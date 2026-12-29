@@ -1,48 +1,48 @@
 /* The org screen's tree of units. Flat: a line leads from each unit to what is under it, and the open row has a soft fill. */
-/* Wide: the list on the left and the page of the open unit on the right. A phone shows one of them, the page once a unit is open. */
+/* Wide: the list on the left and the page of the open unit on the right, each scrolling by itself. A phone shows one of them, the page once a unit is open. */
 .units-page { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
+/* The page begins at the window's edge, and what is only read aloud must not lie past it. */
+.units-page > .sr-only { margin: 0; }
 .units-count { margin: 0 0 var(--space-8); color: var(--ink-2); font-size: var(--text-body); }
 .units-seats { display: inline-flex; align-items: center; gap: var(--space-4); margin-left: var(--space-8); vertical-align: middle; }
 .seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
-.units-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-32); align-items: start; }
+.units-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .units-split[data-open] .units-list { display: none; }
 .units-split:not([data-open]) .units-detail { display: none; }
 @media (min-width: 720px) {
-  .units-split { grid-template-columns: auto minmax(0, 1fr); }
   .units-split[data-open] .units-list, .units-split:not([data-open]) .units-detail { display: block; }
+  /* The two fill the screen from edge to edge, in a page as tall as it that does not scroll. */
+  body:has(main.page .units-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
+  body:has(main.page .units-split) .shell-body > main.page { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: none; min-height: 0; padding: 0; }
+  main.page > .units-page:has(.units-split) { flex: 1; min-height: 0; }
+  .units-split { flex: 1; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
+  .units-list, .units-detail { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .units-list { padding: var(--space-16) var(--space-12) var(--space-24); }
+  /* At its end a tree hands the wheel to the list, which holds the trees of the other organizations. */
+  .units-list .unit-tree { overscroll-behavior: auto; }
+  .units-split[data-open] > .units-detail { border-left: 1px solid var(--border); }
+  /* The strip of a hidden list has that line. */
+  .units-split > .is-hidden + .units-detail { border-left: 0; }
+  /* What the app says over a page keeps its distance from the edges. */
+  main.page:has(.units-split) > :not(.units-page) { margin-inline: var(--gutter); }
 }
-.units-choose { margin: var(--space-16) 0; }
+/* The bar of the page goes from edge to edge on a phone too, and the page has the room beside it. */
+@media (max-width: 719px) {
+  main.page:has(.units-split[data-open]) { padding: 0; }
+  main.page:has(.units-split[data-open]) > :not(.units-page) { margin-inline: var(--gutter); }
+}
+/* What has no bar (a page that is read, was not read, or is not chosen) has the room that a page has under one. */
+.units-detail > :not(.unit-page, .person-page, .units-tools) { margin: var(--space-24); }
+.units-detail > .person-page { box-sizing: border-box; width: 100%; max-width: 816px; margin-inline: auto; padding: var(--space-24) var(--space-24) 64px; }
+@media (max-width: 719px) { .units-detail > .person-page { padding: var(--space-16) var(--space-16) 48px; } }
 
 .units-page .empty > .icon { display: block; width: 28px; height: 28px; margin-bottom: var(--space-8); }
 .unit-not-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--text-body); }
 
-.unit-page { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
-.unit-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); }
-/* The name takes the free width, and the one who answers for the unit stands after it. */
-.unit-title { flex: 1 1 auto; min-width: 0; }
-.unit-head h2 { margin: 0; font-size: var(--text-heading); overflow-wrap: anywhere; }
-.unit-name-line { display: flex; align-items: center; gap: var(--space-8); }
-.unit-name-line h2 { min-width: 0; }
-/* The gear's place beside the name, held before the gear's own script is here so that nothing moves when it comes. It takes no height: the button is taller than the name's line. */
-.unit-gear { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 0; }
-.unit-gear:has(> .unit-gear-none) { display: none; }
-@media (max-width: 719px) { .unit-gear { width: 44px; } }
-.unit-answerer { display: inline-flex; align-items: center; gap: var(--space-8); }
-.unit-answers { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; font-size: var(--text-body); }
+.unit-page { display: flex; flex-direction: column; min-width: 0; }
+.person-page > .unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
 .unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
 .unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }
-.unit-tabbar { display: flex; align-items: flex-end; gap: var(--space-8); border-bottom: 1px solid var(--border); }
-.unit-tabs { display: flex; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
-.unit-actions { display: flex; align-items: center; flex: none; }
-.unit-actions:empty { display: none; }
-.unit-tabs a { min-height: 40px; margin-bottom: -1px; padding: 0 var(--space-12); display: inline-flex; align-items: center; gap: var(--space-4); border-bottom: 2px solid transparent; color: var(--ink-2); font-size: var(--text-body); }
-.unit-tabs a:hover { color: var(--ink); }
-.unit-tabs a > .icon { width: 18px; height: 18px; }
-.unit-tabs a[aria-current='page'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: var(--weight-strong); }
-.unit-tabs-reading { min-height: 41px; align-items: center; padding: 0 var(--space-12); }
-.unit-tabs-reading .skeleton { width: 40%; height: 14px; }
-.unit-frame { min-height: 120px; }
 
 /* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
 .unit-tree {
@@ -169,12 +169,12 @@
 
 /* Wide, the list is beside the page, so the page needs no way back to it, and the rows are as low as a pointer needs. */
 @media (min-width: 720px) {
-  .unit-back { display: none; }
+  .person-page > .unit-back { display: none; }
   .unit-row, .unit-node { min-height: 36px; }
   .unit-person { min-height: 34px; }
 }
 @media (max-width: 719px) { .unit-more { min-height: 44px; } }
 /* The orgs' chips above the trees (the inbox's chips), and each org's name above its tree. */
-.units-orgs { margin: 0 0 var(--space-12); }
+.units-orgs { margin: 0 0 var(--space-16); }
 .units-of-org + .units-of-org { margin-top: var(--space-24); }
 .units-org-name { margin: 0 0 var(--space-8); font-size: var(--text-title); font-weight: var(--weight-heading); color: var(--ink); }

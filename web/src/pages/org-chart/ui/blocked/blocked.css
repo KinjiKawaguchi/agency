@@ -1,9 +1,9 @@
 /* The work of a unit that cannot move, over the tab its page opens on (shared/part.css). */
-.unit-blocked { margin-bottom: var(--space-24); }
+.unit-blocked { margin-bottom: var(--space-32); }
 /* A task or a project that is open has the tab to itself. */
 .unit-frame:has(.ut-main[hidden]) > .unit-blocked { display: none; }
 
-/* While a team is being read: in the unit's name line, so that neither the tabs nor what is under them moves when the answer comes. */
+/* While a team is being read: in the unit's bar, so that neither the tabs nor what is under them moves when the answer comes. */
 .unit-blocked-reading [role="status"] { display: flex; align-items: center; gap: var(--space-4); color: var(--ink-2); }
 .unit-blocked-reading .skeleton { width: var(--space-32); }
 
