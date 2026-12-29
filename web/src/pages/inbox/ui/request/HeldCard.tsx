@@ -2,7 +2,7 @@ import type { RequestHold } from '@/api/clientApi'
 import type { DeskItem } from '@/entities/request'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { Button } from '@/shared/ui/button'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/putOff'
 import { useHold } from '../put-off/useHold'
 import { timeWord } from '../put-off/words'
@@ -24,13 +24,13 @@ export function HeldCard({ item, held, onNext }: HeldCardProps) {
     <div className="request-held" role="status">
       <Icon name="clock" />
       <span>{held.until === undefined ? text.was : text.wasUntil(timeWord(t, fmt, held.until, new Date()))}</span>
-      <Button variant="ghost" size="sm" disabled={isBusy} onClick={takeBack}>
+      <PlainButton look="ghost" className="disabled:opacity-50" disabled={isBusy} onClick={takeBack}>
         {text.takeBack}
-      </Button>
+      </PlainButton>
       {onNext === undefined ? null : (
-        <Button variant="outline" size="sm" onClick={onNext}>
+        <PlainButton look="outline" onClick={onNext}>
           {text.next}
-        </Button>
+        </PlainButton>
       )}
     </div>
   )
