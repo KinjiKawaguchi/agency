@@ -10,10 +10,11 @@ import { DetachButton } from './DetachButton'
 import { everyOf, isReference, partsOf, standingOf } from './panelRules'
 import { draftOf } from './settingsDraft'
 import type { Explanation } from '@/api/teamview'
+import { askAgain } from '@/shared/lib/loading'
 import './plugins.css'
 import '@/i18n/areas/unitPlugins'
 
-const PluginSettingsSheet = lazy(() => import('./PluginSettingsSheet').then((module) => ({ default: module.PluginSettingsSheet })))
+const PluginSettingsSheet = lazy(() => askAgain(() => import('./PluginSettingsSheet')).then((module) => ({ default: module.PluginSettingsSheet })))
 
 interface Props {
   org: string

@@ -68,7 +68,7 @@ interface LoadFailedProps {
 /**
  * What stands where a screen's files did not come. It speaks of a new version only once the node is seen to serve another build than this tab runs, and of the node being out
  * of reach only when nothing answered. A second failure where the node serves the same build loads the whole page: a browser can keep a failed import, and the node answers,
- * so the page will come. Nothing is loaded again without a press, and where no build could be told the whole page is never loaded: what is open in it would go with it.
+ * so the page will come. The files were asked for more than once by then (`askAgain`); from here on nothing is loaded again without a press, and where no build could be told the whole page is never loaded: what is open in it would go with it.
  */
 export function LoadFailed({ failures, onTryAgain, waiting, isPart = false }: LoadFailedProps) {
   const { t } = useI18n()

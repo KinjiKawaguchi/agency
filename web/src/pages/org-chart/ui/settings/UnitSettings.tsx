@@ -8,12 +8,13 @@ import { IconButton } from '@/icons/IconButton'
 import { completeOf } from '@/reading/reading'
 import { useRead, useReadDetail } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { askAgain } from '@/shared/lib/loading'
 import type { TabProps } from '../tabs'
 import { canChangeBudget } from '../tabs/budget/budgetChangeAccess'
 import './settings.css'
 import '@/i18n/areas/orgUnits'
 
-const OwnerTalkCustody = lazy(() => import('./OwnerTalkCustody'))
+const OwnerTalkCustody = lazy(() => askAgain(() => import('./OwnerTalkCustody')))
 
 const refused = (error: unknown) => error instanceof ApiError && (error.status === 403 || error.status === 404)
 

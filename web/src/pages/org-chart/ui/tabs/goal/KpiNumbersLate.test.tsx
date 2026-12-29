@@ -5,6 +5,9 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmUnitPages } from '@/test/warmPages'
 
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
+
 // The files of what the owner opens on a KPI come, or do not, when the test says so.
 const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Array<{ arrive: () => void; fail: () => void }> }))
 vi.mock('./parts', () => {
