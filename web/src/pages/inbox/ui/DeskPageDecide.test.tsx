@@ -9,6 +9,7 @@ import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { priorityKey } from '@/outbox/entry'
 import { warmInbox } from '@/test/warmPages'
 import { filterTree } from './list/narrow/menus'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
@@ -52,7 +53,7 @@ function listenForErrors() {
 describe('what the desk sends of a decision', () => {
   it('signs the option picked with its own label, not the first option’s', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp()
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Reject”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -62,7 +63,7 @@ describe('what the desk sends of a decision', () => {
   it('keeps the label of the option picked with a decision the node did not take', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
-    renderApp({ node, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
@@ -73,7 +74,7 @@ describe('what the desk sends of a decision', () => {
 
   it('signs a decision once when the button is pressed twice before the first is signed', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp()
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     const decide = screen.getByRole('button', { name: 'Decide with “Approve”' })
     fireEvent.click(decide)
@@ -90,7 +91,7 @@ describe('what the desk sends of a decision', () => {
     const client = createApiClient(async (request) =>
       isDown && new URL(request.url, 'http://mock.local').pathname === '/api/devices' ? new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } }) : node.handle(request),
     )
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     // The list of devices the signature needs was read a moment ago; once it is older than the page keeps it, the signature reads it again.
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -111,7 +112,7 @@ describe('what the desk sends of a decision', () => {
 
   it('opens the request before the one sent when it was the last of the pile', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('article')
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
@@ -122,7 +123,7 @@ describe('what the desk sends of a decision', () => {
 
   it('opens the next request when the one sent was not the last', async () => {
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
@@ -134,7 +135,7 @@ describe('the keys of the desk', () => {
   it('pick no option that the request does not have, and say no error of it', async () => {
     const { errors, stop } = listenForErrors()
     const user = userEvent.setup()
-    renderApp()
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('article')
     await user.keyboard('9')
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -164,7 +165,8 @@ describe('the desk when only one request is left', () => {
     const api = createApiClient((request) => node.handle(request))
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: PROPOSAL_TARGET }, title: PROPOSAL, text: 'x' })
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: QUESTION_TARGET }, title: QUESTION, text: 'x' })
-    renderApp({ node, enrolled: true })
+    renderApp({ path: '/desk', node, enrolled: true })
+    await user.click(await screen.findByRole('option', { name: (name) => name.includes(PENDING) }))
     await user.type(await screen.findByRole('textbox', { name: 'Your answer' }), 'Drop it.')
     await user.click(screen.getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(3))
@@ -176,7 +178,7 @@ describe('the desk when only one request is left', () => {
 describe('the confirmation before a decision is sent', () => {
   it('says the org of the request too for someone who belongs to more than one, and the team alone for one org', async () => {
     const user = userEvent.setup()
-    renderApp({ confirmBefore: true, moreOrgs: true })
+    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true, moreOrgs: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(/Acme \/ App/)
@@ -184,7 +186,7 @@ describe('the confirmation before a decision is sent', () => {
 
   it('names the team alone when the viewer belongs to one org', async () => {
     const user = userEvent.setup()
-    renderApp({ confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const dialog = await screen.findByRole('alertdialog')
@@ -197,7 +199,7 @@ describe('the confirmation before a decision is sent', () => {
     const client = createApiClient(async (request) =>
       new URL(request.url, 'http://mock.local').pathname === '/api/devices' ? new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } }) : node.handle(request),
     )
-    renderApp({ node, client, enrolled: true, confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(Date.now() + 60_000)
@@ -215,7 +217,7 @@ describe('the confirmation before a decision is sent', () => {
 describe('the request that is open', () => {
   it('is the request, not a change to sign, when the viewer has one waiting', async () => {
     const node = createTestNode({ rootChanges: [CHANGE] })
-    renderApp({ node, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     expect(within(screen.getByRole('article')).queryByText('Needs a signature')).toBeNull()
   })
@@ -324,7 +326,7 @@ describe('the inbox that could not be read', () => {
 describe('the conditions of the inbox', () => {
   it('count an org chosen once, as the choice and not again among the places held', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/desk', moreOrgs: true })
+    renderApp({ path: PROPOSAL_OPEN, moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     await user.click(openMenu('Filter').getByRole('checkbox', { name: 'Lab' }))
     expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
@@ -362,7 +364,7 @@ describe('what a change of the viewer or of the window does to the page', () => 
       }),
       configurable: true,
     })
-    const { history } = renderApp({ path: '/desk' })
+    const { history } = renderApp({ path: PROPOSAL_OPEN })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     act(() => {
       isPhone = true
@@ -400,7 +402,7 @@ describe('what a change of the viewer or of the window does to the page', () => 
 
   it('counts a team chosen from an open request once, among the conditions', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/desk', moreOrgs: true })
+    renderApp({ path: PROPOSAL_OPEN, moreOrgs: true })
     expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     await user.click(screen.getByTitle('Show only this team’s requests'))
     expect(await screen.findByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()

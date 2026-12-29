@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot, openHandled } from './helpers'
+import { decisionsTaken, enrolBrowser, resetNode, waitOnClock, screenshot, openHandled, showFirstRequest } from './helpers'
 
 // A tunnel serves the page under a named host, not the node's own address. `agency.localhost` reaches the
 // preview server as one while staying a secure context, which WebCrypto needs; `*.test` is mapped to this
@@ -20,6 +20,7 @@ test.beforeEach(async ({ request }) => {
 test('says the sign-in expired when the session ends, keeps the decision, and sends it after a reload', async ({ page, request }) => {
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
+  await showFirstRequest(page)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
@@ -46,6 +47,7 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
 test('does not show the sign-in notice, not even for a moment, when the session is out for an instant and holds again', async ({ page, request }) => {
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
+  await showFirstRequest(page)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
@@ -71,6 +73,7 @@ test('does not show the sign-in notice, not even for a moment, when the session 
 test('does not show the sign-in notice when the connection is out for longer than the wait and comes back, while the browser says it is online', async ({ page, request }) => {
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)
+  await showFirstRequest(page)
   const paper = page.getByRole('article')
   await paper.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
@@ -95,7 +98,7 @@ test('does not show the sign-in notice when the connection is out for longer tha
 
 test('does not call a node that is simply down on this machine an expired sign-in', async ({ page, request }) => {
   await page.goto(`http://127.0.0.1:${PORT}/desk`)
-  await expect(page.getByRole('article')).toBeVisible()
+  await showFirstRequest(page)
   expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
   // A call that gets no answer is tried again with backoff before it is called failed; the page's clock is moved on by hand.
   await page.clock.install()

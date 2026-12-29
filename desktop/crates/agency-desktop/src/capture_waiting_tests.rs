@@ -24,6 +24,10 @@ fn the_flag_names_how_many_orgs_are_waited_for() {
         asked(&[FLAG, "two", "--language", "ja", "--appearance", "dark"]),
         start(Orgs::Two, Words::Japanese, Some(true))
     );
+    assert_eq!(
+        asked(&[FLAG, "two-of-three"]),
+        start(Orgs::TwoOfThree, Words::English, None)
+    );
     for args in [
         &[FLAG][..],
         &[FLAG, "three"],
@@ -39,7 +43,11 @@ fn the_flag_names_how_many_orgs_are_waited_for() {
 #[gpui::test]
 fn each_page_shows_the_code_and_names_the_orgs_it_waits_for(cx: &mut TestAppContext) {
     cx.update(gpui_component::init);
-    for (orgs, named) in [(Orgs::One, &["acme"][..]), (Orgs::Two, &["acme", "lab"])] {
+    for (orgs, named) in [
+        (Orgs::One, &["acme"][..]),
+        (Orgs::Two, &["acme", "lab"]),
+        (Orgs::TwoOfThree, &["acme", "lab"]),
+    ] {
         let start = Start {
             orgs,
             words: Words::Japanese,
@@ -63,5 +71,10 @@ fn each_page_shows_the_code_and_names_the_orgs_it_waits_for(cx: &mut TestAppCont
         );
         let mut visual = VisualTestContext::from_window(*window, cx);
         assert!(visual.debug_bounds("pair-code").is_some(), "{orgs:?}");
+        assert_eq!(
+            visual.debug_bounds("pair-approval").is_some(),
+            orgs == Orgs::TwoOfThree,
+            "{orgs:?}: how it is approved"
+        );
     }
 }

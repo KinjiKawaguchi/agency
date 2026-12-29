@@ -4,6 +4,7 @@ import { renderApp } from '../test/render'
 import { en } from './en'
 import { createFormatters } from './format'
 import { ja } from './ja'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 /** Dotted paths of every leaf in a catalog, with the kind of leaf: text, function, or pair. */
 function leaves(value: unknown, path = ''): string[] {
@@ -76,7 +77,7 @@ describe('locale', () => {
   })
 
   it('labels the options in Japanese too', async () => {
-    renderApp({ locale: 'ja' })
+    renderApp({ path: PROPOSAL_OPEN, locale: 'ja' })
     const group = within((await screen.findByRole('heading', { level: 2, name: /返信が必要/ })).closest('section') as HTMLElement)
     expect(group.getByRole('listbox', { name: '返信が必要' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '決める' })).toBeInTheDocument()
@@ -84,7 +85,7 @@ describe('locale', () => {
 
   it('says a comment is a comment in Japanese, on the button, and sends it as one', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ locale: 'ja' })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, locale: 'ja' })
     await user.type(await screen.findByLabelText(/^コメント/), '十二月からにできませんか。')
     await user.click(screen.getByRole('button', { name: 'コメントを送る' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))

@@ -6,6 +6,7 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 import { filterTree } from './list/narrow/menus'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
@@ -57,7 +58,7 @@ afterEach(() => {
 describe('the bar that keeps deciding in reach', () => {
   it('is not drawn while the box to decide is in view, and is drawn once it is out of view', async () => {
     stubIntersectionObserver()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     expect(screen.queryByRole('group', { name: 'Decide or comment' })).not.toBeInTheDocument()
     setBoxInView(false)
@@ -69,7 +70,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('is one button before an option is picked, and decides with the option at once after, with a second button to comment', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    const { node } = renderApp({ path: '/desk' })
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     setBoxInView(false)
     const bar = await screen.findByRole('group', { name: 'Decide or comment' })
@@ -82,7 +83,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('is one button that opens the box, for a decision that nothing is picked for, and a reply for a question', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     setBoxInView(false)
     expect(within(await screen.findByRole('group', { name: 'Decide or comment' })).getAllByRole('button').map((button) => button.textContent)).toEqual(['Decide or comment'])
@@ -106,7 +107,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('goes back to the one button that opens the box once the chosen option is cleared', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('checkbox', { name: /Approve/ }))
     setBoxInView(false)
@@ -117,7 +118,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('keeps the chosen option when the sheet is closed with Escape, and clears it from the sheet by pressing it again', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     setBoxInView(false)
     await user.click(await screen.findByRole('button', { name: 'Decide or comment' }))
@@ -135,7 +136,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('opens the box in a sheet, moves focus into it, closes with Escape and gives the focus back, and decides from it', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    const { node } = renderApp({ path: '/desk' })
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     setBoxInView(false)
     const opener = within(await screen.findByRole('group', { name: 'Decide or comment' })).getByRole('button', { name: 'Decide or comment' })
@@ -157,7 +158,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('is modal: Tab goes round its controls, and j and k do not move the list behind it', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     setBoxInView(false)
     await user.click(await screen.findByRole('button', { name: 'Decide or comment' }))
@@ -181,7 +182,7 @@ describe('the bar that keeps deciding in reach', () => {
   it('closes from its button and from a press outside it', async () => {
     stubIntersectionObserver()
     const user = userEvent.setup()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     setBoxInView(false)
     await user.click(await screen.findByRole('button', { name: 'Decide or comment' }))
@@ -284,7 +285,7 @@ describe('the inbox on a phone', () => {
   })
 
   it('has no way back where the list and the open request are side by side, and opens a request at once', async () => {
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     expect(document.querySelector('.desk')).not.toHaveAttribute('data-screen')
     expect(document.querySelector('.inbox-back')).toBeNull()
@@ -294,7 +295,7 @@ describe('the inbox on a phone', () => {
 describe('moving through the inbox with the keys', () => {
   it('goes through the requests as the one list shows them, a question between two decisions, and stops at the ends', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/desk' })
+    renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     await user.keyboard('j')
     expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()

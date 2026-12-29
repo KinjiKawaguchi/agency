@@ -116,9 +116,9 @@ impl Screen {
         }
     }
 
-    /// Where the request is approved, while it waits and once the node's list has been read: the orgs that do not list the
-    /// key and the devices that can approve in each, and the command to approve on the node's machine.
-    pub fn approval(&self) -> Option<&Approval> {
+    /// Where the request is approved, while it waits and once the node's list has been read: the orgs it waits for and
+    /// the devices that can approve in each, and the command to approve on the node's machine (`Pairing::approval`).
+    pub fn approval(&self) -> Option<Approval> {
         match self {
             Self::Waiting { pairing } => pairing.approval(),
             Self::NotAdded { .. } | Self::Ended { .. } | Self::Added { .. } => None,

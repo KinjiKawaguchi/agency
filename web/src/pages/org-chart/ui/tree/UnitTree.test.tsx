@@ -5,7 +5,7 @@ import type { OrgChart } from '@/api/clientApi'
 import { I18nProvider } from '@/i18n'
 import { PAGE } from '../../model/unitModel'
 import { UnitTree } from './UnitTree'
-import type { AgentStates } from '../../model/useAgentStates'
+import type { AgentStates } from '@/entities/presence'
 
 // The talk bubble reads the node, which a tree drawn alone has none of; the page test has it.
 vi.mock('@/features/talk-to', () => ({ TalkToOrgAgent: () => null }))

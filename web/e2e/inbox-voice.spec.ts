@@ -63,7 +63,7 @@ test('draws no microphone in the inbox in a browser that has no speech recogniti
     Reflect.deleteProperty(window, 'SpeechRecognition')
     Reflect.deleteProperty(window, 'webkitSpeechRecognition')
   })
-  await page.goto('/desk')
+  await page.goto(`/desk?item=acme:app:${PROPOSAL_ID}`)
   await expect(page.getByRole('article').getByRole('textbox', { name: /^Comment/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0)
 })

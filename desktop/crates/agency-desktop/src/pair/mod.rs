@@ -497,7 +497,7 @@ impl PairView {
     fn approval_block(&self, cx: &mut Context<Self>) -> gpui::Div {
         let words = self.words;
         let muted = cx.theme().muted_foreground;
-        let text = approval::approval_text(words, self.screen.approval());
+        let text = approval::approval_text(words, self.screen.approval().as_ref());
         div()
             .debug_selector(|| "pair-approval".into())
             .max_w(px(560.))

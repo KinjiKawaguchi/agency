@@ -1,11 +1,11 @@
 import { useApi } from '@/api/context'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { orgChartQuery } from '@/api/lazyQueries/chart'
+import { alsoHeads, unitsAbove } from '@/api/chartWay'
 import type { PlaceOf } from '@/features/conversation-list'
 import { completeOf } from '@/reading/reading'
 import { useCapability } from '@/reading/useCapability'
 import { useReadParts } from '@/reading/useReadParts'
-import { alsoHeads, unitsAbove } from './wayTo'
 
 /**
  * Where each agent stands in its org, from the chart of every org of the list (`agents`). It is the read of the organization's page, so the two share one answer. The charts

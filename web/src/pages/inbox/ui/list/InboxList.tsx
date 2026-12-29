@@ -104,8 +104,8 @@ export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; o
 }
 
 /** Before the viewer is known there is nothing of the inbox to draw but its shape; if the viewer cannot be read, that is said instead. */
-export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
-  return error === null ? <InboxSkeleton /> : <InboxFailed error={error} onRetry={onRetry} />
+export function InboxUnread({ error, onRetry, isNoneOpen }: { error: Error | null; onRetry: () => void; isNoneOpen: boolean }) {
+  return error === null ? <InboxSkeleton isNoneOpen={isNoneOpen} /> : <InboxFailed error={error} onRetry={onRetry} />
 }
 
 /** The list folded: each request (and each change to sign) as its number in the list, the open one marked, with its title as its name. */

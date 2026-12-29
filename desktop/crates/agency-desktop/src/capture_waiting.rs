@@ -1,5 +1,6 @@
-//! The start of hosted captures that shows the page that asks to be added while its request waits: `--capture-waiting one|two`,
-//! for one org waited for and for two.
+//! The start of hosted captures that shows the page that asks to be added while its request waits:
+//! `--capture-waiting one|two|two-of-three`, for one org waited for, for two, and for two beside one that is not waited for,
+//! with the explanation of how the request is approved open.
 //!
 //! It is in the build of the `capture-fixtures` feature alone, as `capture_ended` is: the keys are made at the start and are
 //! only in memory, the orgs are made up, no node is asked, and nothing is written.
@@ -17,11 +18,12 @@ use std::{ffi::OsString, process::ExitCode};
 
 pub const FLAG: &str = "--capture-waiting";
 
-/// How many orgs the page waits for.
+/// How many orgs the page waits for, and of how many where that is not all of them.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Orgs {
     One,
     Two,
+    TwoOfThree,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -42,6 +44,7 @@ pub fn start_of(args: &[OsString]) -> Result<Option<Start>, &'static str> {
     let orgs = match orgs.to_str() {
         Some("one") => Orgs::One,
         Some("two") => Orgs::Two,
+        Some("two-of-three") => Orgs::TwoOfThree,
         _ => return Err(USAGE),
     };
     let chosen = Options::read(options, false)?;
@@ -59,24 +62,28 @@ pub fn run(start: Start) -> ExitCode {
     })
 }
 
-/// What the node's list says and what is waited for, where the account's orgs list the key `old`. With one org the app signs
-/// with no key, so that org would do; with two it signs as `old`, which each of them has to replace.
+/// What the node's list says and what is waited for, where the account's orgs list the key `old`, but for `club`, which lists
+/// none. With one org the app signs with no key, so that org would do; with more it signs as `old`, which each org that lists
+/// it has to replace.
 fn listed(orgs: Orgs, old: &PublicKey) -> Option<(Listing, Awaited)> {
     let org = |name: &str| {
         Id::parse(name).ok().map(|org| ListedOrg {
             org,
-            keys: vec![old.clone()],
+            keys: if name == "club" {
+                vec![]
+            } else {
+                vec![old.clone()]
+            },
             labels: vec!["Laptop".to_owned()],
         })
     };
+    let replacing = Awaited::Replacing {
+        signing: old.device_id(),
+    };
     let (names, awaited): (&[&str], _) = match orgs {
         Orgs::One => (&["acme"], Awaited::AnyOrg),
-        Orgs::Two => (
-            &["acme", "lab"],
-            Awaited::Replacing {
-                signing: old.device_id(),
-            },
-        ),
+        Orgs::Two => (&["acme", "lab"], replacing),
+        Orgs::TwoOfThree => (&["acme", "club", "lab"], replacing),
     };
     let listing = Listing {
         orgs: names.iter().map(|name| org(name)).collect::<Option<_>>()?,
@@ -99,7 +106,10 @@ fn page(start: &Start, window: &mut Window, cx: &mut App) -> Option<Entity<PairV
         let new_backend = Box::new(|| Box::new(NoNode) as Box<dyn crate::pair::Backend>);
         PairView::new(new_backend, PairingSystem::Linux, words, window, cx)
     });
-    view.update(cx, |view, cx| view.show_waiting(waiting, awaited, cx));
+    let is_how_open = start.orgs == Orgs::TwoOfThree;
+    view.update(cx, |view, cx| {
+        view.show_waiting(waiting, awaited, is_how_open, cx);
+    });
     Some(view)
 }
 

@@ -6,9 +6,10 @@ import { useHeldNames } from '@/rootchange/useHeldNames'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace, WhoName } from '@/entities/participant'
+import { CardOf } from '../CardOf'
 import { hitOf, type Hit } from '../../model/conditions'
 import type { RequestEntry, SignEntry } from '../../model/entries'
-import { deciderOf, placeOf } from '../../model/entries'
+import { deciderOf, namedIn, placeOf } from '../../model/entries'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
 import '@/i18n/areas/rootChanges'
@@ -67,7 +68,9 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
         </span>
         {hit === undefined ? null : <HitLine hit={hit} query={query} />}
         <span className="inbox-sub">
-          <WhoName name={<Marked text={entry.raisedBy} query={query} />} team={<Marked text={placeOf(entry, isManyOrgs)} query={query} />} />
+          <CardOf who={namedIn(entry.item.view, drafter)}>
+            <WhoName name={<Marked text={entry.raisedBy} query={query} />} team={<Marked text={placeOf(entry, isManyOrgs)} query={query} />} />
+          </CardOf>
           {relayedFor === undefined ? null : (
             <span className="inbox-stand-in">
               <Icon name="stand-in" />

@@ -75,7 +75,7 @@
   width: 100%;
   padding: var(--space-12);
   border: none;
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-row);
   background: none;
   color: var(--ink);
   font: inherit;
@@ -122,7 +122,7 @@ button.inbox-card.is-selected {
 
 /* A request that does not wait for the viewer is told more quietly. */
 .inbox-card.is-quiet .inbox-title {
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
 }
 
 .inbox-new-dot {

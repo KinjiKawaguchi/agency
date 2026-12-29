@@ -5,6 +5,7 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { FIRST, parseState, serializeState, type WindowState } from '../model/windowState'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 import { agentList } from './parts'
 
 // The list is here before a name is pressed, as it is once the window has stood for a moment: ListArrives.test.tsx has it come late.
@@ -124,7 +125,7 @@ describe('the window on a page', () => {
   })
 
   it('is on no page of an account the node has no conversations for', async () => {
-    renderApp({ path: '/desk', node: createTestNode(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: createTestNode(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     noFrame()
     expect(screen.queryByRole('button', { name: 'Talk' })).not.toBeInTheDocument()
@@ -168,21 +169,21 @@ describe('what the window keeps', () => {
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await user.type(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' }), 'one more thing')
     await user.click(screen.getByRole('button', { name: 'Minimize' }))
-    await user.click(await screen.findByRole('button', { name: /^Lead/ }))
+    await user.click(await screen.findByRole('button', { name: 'Lead Team App' }))
     expect(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })).toHaveValue('one more thing')
   })
 
   it('keeps a draft of the page and one of the window together, when each is written while the other is open', async () => {
     const user = userEvent.setup()
     keep(OPEN_LEAD)
-    const first = renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const first = renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     const field = await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not this quarter.')
     await user.type(field, 'one more thing')
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), ' Later.')
     first.unmount()
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter. Later.')
     expect(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })).toHaveValue('one more thing')
   })
@@ -619,7 +620,7 @@ describe('the bar of the inbox’s sign buttons', () => {
     stubIntersectionObserver()
     barIs56()
     keep(OPEN_LEAD)
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     const window = await frame()
     expect(window.style.bottom).toBe('16px')
@@ -634,7 +635,7 @@ describe('the bar of the inbox’s sign buttons', () => {
     stubIntersectionObserver()
     barIs56()
     keep(OPEN_LEAD)
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     setBoxInView(false)
     await screen.findByRole('group', { name: 'Decide or comment' })
@@ -650,7 +651,7 @@ describe('the bar of the inbox’s sign buttons', () => {
     stubIntersectionObserver()
     barIs56()
     keep({ ...OPEN_LEAD, presence: 'closed' })
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     const pill = await tab()
     expect(pill.style.bottom).toBe('calc(var(--tabbar-h) + 16px)')

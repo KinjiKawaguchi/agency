@@ -1,7 +1,14 @@
-import { alsoHeads, unitsAbove } from './wayTo'
+import { alsoHeads, unitsAbove, wayTo } from './chartWay'
 
 const unit = (id: string, label: string, parent?: string) => ({ id, label, ...(parent === undefined ? {} : { parent }), holds: { people: 0, agents: 0 } })
 const chart = { units: [unit('product', 'Product'), unit('dev', 'Development', 'product'), unit('app', 'App', 'dev')] }
+
+describe('the way to a unit', () => {
+  it('goes from the top of the chart down to the unit itself', () => {
+    expect(wayTo(chart, 'app')?.map(({ id }) => id)).toEqual(['product', 'dev', 'app'])
+    expect(wayTo(chart, 'web')).toBeUndefined()
+  })
+})
 
 describe('the units above a team', () => {
   it('are given from the top of the chart down, without the team', () => {

@@ -5,8 +5,10 @@ import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { TeamView } from '@/api/teamview'
 import type { DeskItem } from '@/entities/request'
-import { FirstPost } from './FirstPost'
+import { namedIn } from '../../model/entries'
 import { placedOf } from '../../model/placedComment'
+import { CardOf } from '../CardOf'
+import { FirstPost } from './FirstPost'
 import type { Place } from '@/shared/lib/placeId'
 
 /** A post's words, and the place of the page they are about: by its heading in the page as it is now, else by the heading its line names. */
@@ -38,7 +40,8 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
   const shown = isOpen ? messages : messages.slice(0, SHOWN)
   const hidden = messages.length - shown.length
   const firstId = `first-post-${item.key}`
-  const nameOf = (from: string): string => (item.view === undefined ? undefined : personOf(item.view, from))?.label ?? printable(from)
+  const whoIs = (from: string) => (item.view === undefined ? undefined : personOf(item.view, from))
+  const nameOf = (from: string): string => whoIs(from)?.label ?? printable(from)
   const raisedBy = item.drafter?.label ?? printable(request.from)
   const jumpToFirst = (): void => {
     // Stryker disable next-line OptionalChaining: the first post is drawn in the same list as the button that asks for it, so it is always found; a browser without `scrollIntoView` or `matchMedia` is left alone, which Feed.test.tsx tries
@@ -56,7 +59,13 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
       {shown.map((message, index) => (
         <li key={`${index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`} className={`inbox-post${message.by === undefined ? '' : ' is-owner'}`}>
           <span className="inbox-who">
-            <b>{message.by === viewerId ? text.you : nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
+            {message.by === viewerId ? (
+              <b>{text.you}</b>
+            ) : (
+              <CardOf isPressed who={namedIn(item.view, whoIs(message.from /* shown-ok(lookup): the name whose person is looked for */), message.by)}>
+                <b>{nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
+              </CardOf>
+            )}
             {message.choice === undefined ? null : <span>{text.chose(request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}</span>}
             <span>{fmt.relative(message.at, t.time.justNow)}</span>
           </span>
@@ -78,7 +87,9 @@ export function Feed({ item, viewerId, places, isPageApart = false }: { item: Fe
       ) : null}
       <li className="inbox-post is-first" id={firstId}>
         <span className="inbox-who">
-          <b>{raisedBy}</b>
+          <CardOf isPressed who={namedIn(item.view, item.drafter)}>
+            <b>{raisedBy}</b>
+          </CardOf>
           <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
         </span>
         <FirstPost request={request} author={raisedBy} isPageApart={isPageApart} />

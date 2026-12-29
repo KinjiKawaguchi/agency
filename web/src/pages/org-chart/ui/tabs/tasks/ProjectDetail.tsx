@@ -4,10 +4,10 @@ import { useI18n } from '@/i18n'
 import { Gauge } from '@/shared/Gauge'
 import { AimProperty } from './AimProperty'
 import { DetailShell, Property } from './DetailShell'
-import { StateIcon } from './icons'
+import { shortTitle, StateIcon, type Project, type Task } from '@/entities/task'
 import { PriorityRow } from './PriorityRow'
 import { TaskList } from './TaskList'
-import { progressOf, shortTitle, tasksOfProject, type Project, type Task } from './taskModel'
+import { progressOf, tasksOfProject } from './taskModel'
 import '@/i18n/areas/unitTasks'
 
 interface ProjectDetailProps {

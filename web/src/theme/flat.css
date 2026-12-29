@@ -7,14 +7,6 @@
   border-top: 1px solid var(--border);
 }
 
-.card.flush {
-  padding: 0;
-}
-
-.card-head {
-  margin-bottom: 8px;
-}
-
 .btn.small {
   height: 30px;
   padding: 0 12px;

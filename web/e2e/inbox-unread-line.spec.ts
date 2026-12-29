@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { resetNode } from './helpers'
+import { resetNode, PROPOSAL_AT, settled } from './helpers'
 
 // The line about the teams that could not be read comes at a later read and goes at a later one. What a person is reading stays where it is: the open request, and the rows of a list
 // that has been scrolled past where the line stands.
@@ -36,7 +36,7 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport)
     const site = await changeSite(page)
     await page.clock.install()
-    await page.goto('/desk')
+    await page.goto(viewport.width < 720 ? '/desk' : PROPOSAL_AT)
     const row = page.locator('.inbox').getByRole('option').last()
     await expect(row).toBeVisible()
     await expect(page.locator('.device-notice')).toBeVisible()
@@ -70,9 +70,12 @@ for (const viewport of VIEWPORTS) {
     const open = page.getByRole('article')
     await expect(open).toBeVisible()
     await expect(page.locator('.device-notice')).toBeVisible()
+    await settled(page)
     // Read some way into the request: on a phone the whole page scrolls, and the line at the top of the page comes above what is out of sight.
     await page.mouse.move(viewport.width - 40, viewport.height - 80)
     await page.mouse.wheel(0, 160)
+    // A wheel scrolls after the call has returned. What scrolls is the page on a phone, and the request itself beside the list.
+    await expect.poll(() => page.evaluate(() => Math.max(window.scrollY, ...Array.from(document.querySelectorAll('.desk *'), (element) => element.scrollTop)))).toBeGreaterThan(0)
     await page.clock.runFor(1000)
     const before = await open.boundingBox()
 

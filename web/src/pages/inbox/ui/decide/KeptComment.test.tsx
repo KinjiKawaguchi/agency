@@ -8,6 +8,7 @@ import { pile } from '@/test/pile'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -18,7 +19,7 @@ const PROPOSAL = 'Add a second frontend agent'
 const renderKeeping = (answer: () => Promise<Response>) => {
   const node = createTestNode()
   const client = createApiClient(async (asked) => (asked.method === 'POST' && new URL(asked.url, 'http://mock.local').pathname.endsWith('/envelopes') ? answer() : node.handle(asked)))
-  renderApp({ path: '/desk', node, client, enrolled: true })
+  renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
 }
 
 const renderUntaken = () => renderKeeping(() => new Promise<Response>(() => {}))

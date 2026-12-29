@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { ja } from '@/i18n/ja'
 import { renderApp } from '@/test/render'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -14,7 +15,7 @@ const dialog = () => screen.findByRole('alertdialog', { name: 'Send this?' })
 describe('the confirmation before deciding', () => {
   it('says back what is about to be signed, and sends it only when it is confirmed', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
@@ -36,7 +37,7 @@ describe('the confirmation before deciding', () => {
 
   it('keeps what it says back when a number key is pressed under it, the chosen option’s number too', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const sheet = await dialog()
@@ -50,7 +51,7 @@ describe('the confirmation before deciding', () => {
 
   it('puts the focus on the button that signs, so that Enter sends and does not close', async () => {
     const user = userEvent.setup()
-    renderApp({ confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const send = within(await dialog()).getByRole('button', { name: 'Sign and send' })
@@ -59,7 +60,7 @@ describe('the confirmation before deciding', () => {
 
   it('sends nothing when it is cancelled, by its button or by Escape, and keeps what was picked and written', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Wait.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
@@ -76,7 +77,7 @@ describe('the confirmation before deciding', () => {
 
   it('is left by a press outside it, which sends nothing, and not by a press inside it', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     fireEvent.mouseDown(within(await dialog()).getByText('You chose “Approve”.'))
@@ -89,7 +90,7 @@ describe('the confirmation before deciding', () => {
 
   it('is asked each time until it is turned off, and "do not ask again" turns it off for the next decision', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await user.click(within(await dialog()).getByRole('button', { name: 'Sign and send' }))
@@ -112,7 +113,7 @@ describe('the confirmation before deciding', () => {
 
   it('has a comment sent at once, as it decides nothing', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.type(await screen.findByRole('textbox', { name: /^Comment/ }), 'A question first.')
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
@@ -131,7 +132,7 @@ describe('the confirmation before deciding', () => {
 
   it('is asked for by the keys as it is by the button', async () => {
     const user = userEvent.setup()
-    const { node } = renderApp({ confirmBefore: true })
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await dialog()
@@ -151,7 +152,7 @@ describe('the confirmation before deciding', () => {
 
   it('says it is asked every time until the choice below is made, and that choice sits below the sentence', async () => {
     const user = userEvent.setup()
-    renderApp({ confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
     await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     const sheet = await dialog()

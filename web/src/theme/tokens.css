@@ -98,8 +98,12 @@
   --leading-row: 1.5;
   --leading-body: 1.7;
 
-  /* Weight: running text, a name or a button, a heading. */
+  /* The corner of a row of a list that is filled under the pointer or where it is open: the third corner, beside the two above. */
+  --radius-row: 16px;
+
+  /* Weight: running text, the title of a row that asks nothing of the reader, a name or a button, a heading. */
   --weight-normal: 400;
+  --weight-medium: 500;
   --weight-strong: 600;
   --weight-heading: 700;
 
