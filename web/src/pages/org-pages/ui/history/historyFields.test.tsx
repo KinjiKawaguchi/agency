@@ -48,6 +48,37 @@ describe('the history of a node that gives its words as fields', () => {
     expect(changesShown()).toEqual(sentences)
   })
 
+  it('says what became of a thing in the viewer’s language, with none of the node’s sentences beside it, which stand in the record', async () => {
+    const team = { kind: 'changed', about: 'team', id: 'infra', name: 'Infra', became: { node: 'Lab' } }
+    const changes = ['make carol an answerer', 'start a recovery', 'change team infra', 'move team infra to the node https://lab.example']
+    const changeDetails = [{ kind: 'changed', about: 'member', id: 'carol', name: 'Carol', became: { role: 'answerer' } }, { kind: 'changed', about: 'root', became: { root: 'recoveryStarted' } }, team, team]
+    open([{ version: 1, ...kept, changes, changeDetails }], 'ja')
+    const entry = await entryOf('#1')
+    expect(changesShown()).toEqual(['Carolを「回答のみ」に変更', '組織の鍵の復旧を開始', 'Infraをノード「Lab」に移動'])
+    const record = within(entry).getByLabelText('ノードの記録', { selector: '[role="dialog"]' })
+    expect([...record.querySelectorAll('[lang="en"]')].map((line) => line.textContent)).toEqual(changes)
+  })
+
+  it.each([
+    ['ja', 'Builderを追加App', 'Docsの週次予算を50ドルに変更'],
+    ['en', 'Builder addedApp', 'Docs: weekly budget changed to $50'],
+  ] as const)('shows the added agent’s team and the new weekly amount once in %s', async (locale, agent, budget) => {
+    const changes = ['add agent builder (Builder)', 'set a weekly budget of 50 USD for unit docs']
+    const changeDetails = [
+      { kind: 'added', about: 'agent', id: 'builder', name: 'Builder', place: 'App' },
+      { kind: 'changed', about: 'weeklyBudget', id: 'docs', name: 'Docs', became: { weeklyBudgetUsd: 50 } },
+    ]
+    open([{ version: 1, ...kept, changes, changeDetails }], locale)
+    await entryOf('#1')
+    expect(changesShown()).toEqual([agent, budget])
+  })
+
+  it('keeps the node’s sentence where what became of a thing is a word that came after this app', async () => {
+    open([{ version: 1, ...kept, changes: ['make carol an observer'], changeDetails: [{ kind: 'changed', about: 'member', id: 'carol', name: 'Carol', became: { role: 'observer' } }] }], 'ja')
+    await entryOf('#1')
+    expect(changesShown()).toEqual(['Carolを変更組織のメンバーmake carol an observer'])
+  })
+
   it('does not say that the organization was made where the node keeps nothing from before the entry', async () => {
     open([{ version: 6, changes: [], isKept: false }, { version: 7, at: kept.at, signature: 'notChecked', changes: ['create the org Acme'], changeDetails: [{ kind: 'added', about: 'org', name: 'Acme' }], isKept: true }])
     const entry = await entryOf('#7')
@@ -111,6 +142,16 @@ describe('the history of a node that gives its words as fields', () => {
     open([member(1, 'Bob'), member(2, 'Alice', { signature: 'invalid' }), device(3, 'bob'), device(4, 'carol')])
     expect((await entryOf('#3')).querySelector('.hs-change')).toHaveTextContent('Laptop addedBob')
     expect((await entryOf('#4')).querySelector('.hs-change')).toHaveTextContent('Laptop addedcarol')
+  })
+
+  it('only takes a device holder’s name from a version the node verified', async () => {
+    const device = (version: number, signature: string) => ({
+      version, ...kept, signature, changes: ['add device'],
+      changeDetails: [{ kind: 'added', about: 'device', id: 'd-1', name: 'Laptop', member: 'owner', place: 'Holder' }],
+    })
+    open([device(1, 'valid'), device(2, 'invalid'), { ...device(3, 'notChecked'), comparedWith: 1 }])
+    await entryOf('#3')
+    expect(changesShown()).toEqual(['Laptop addedowner', 'Laptop addedowner', 'Laptop addedHolder'])
   })
 
   it('draws a name without a character that reorders the line', async () => {
