@@ -2,8 +2,8 @@ import { useDeviceCustody } from '@/device/useDecide'
 import { participantEntry, useTalkableAgents } from '@/entities/conversation'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
-import { custodyNote } from '../model/custodyNote'
-import { DockNotice } from './DockNotice'
+import { custodyNote } from '../../model/custodyNote'
+import { DockNotice } from '../DockNotice'
 import '@/i18n/areas/talk'
 
 interface Props {

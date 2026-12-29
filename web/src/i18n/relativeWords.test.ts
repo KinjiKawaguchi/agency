@@ -14,13 +14,13 @@ const SPANS = [
 ] as const
 
 describe('the words of a relative time', () => {
-  it.each(LOCALES)('are those of the language for every count, before now and after it (%s)', (locale) => {
+  it.each(LOCALES)('are those of the language for every count, before now and after it, in Japanese with no space after the number (%s)', (locale) => {
     const fmt = createFormatters(locale, () => NOW)
     const language = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
     const counts = SPANS.flatMap(({ unit, size, first, last }) => Array.from({ length: last - first + 1 }, (_, index) => ({ unit, size, count: first + index })))
     const signed = counts.flatMap((one) => [one, { ...one, count: -one.count }])
     expect(signed).toHaveLength(2 * (59 + 47 + 3999))
-    expect(signed.map(({ size, count }) => fmt.relative(new Date(NOW + count * size).toISOString(), 'now'))).toEqual(signed.map(({ unit, count }) => language.format(count, unit)))
+    expect(signed.map(({ size, count }) => fmt.relative(new Date(NOW + count * size).toISOString(), 'now'))).toEqual(signed.map(({ unit, count }) => (locale === 'ja' ? language.format(count, unit).replace(/(\d) /, '$1') : language.format(count, unit))))
   })
 
   it.each(LOCALES)('have numbers as the language writes them (%s)', (locale) => {

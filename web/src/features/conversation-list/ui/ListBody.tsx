@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { failureText } from '@/api/failure'
+import { chatFailureText } from '@/api/failure'
 import type { ConversationListAnswer, ShownAgent } from '@/api/conversationAnswers'
 import type { TalkAccess } from '@/entities/conversation'
 import { useI18n } from '@/i18n'
@@ -35,7 +35,7 @@ export function ListBody({ access, ...found }: Found & { access: Exclude<TalkAcc
   if (access.status === 'loading') return <LoadingRows />
   if (access.status === 'available') return <Listed answer={access.list} {...found} />
   return (
-    <LoadNotice line={failureText(t, access.error)}>
+    <LoadNotice line={chatFailureText(t, access.error)}>
       <PlainButton look="outline" onClick={() => void queryClient.refetchQueries({ predicate: (read) => read.state.status === 'error' })}>
         {t.talk.readAgain}
       </PlainButton>

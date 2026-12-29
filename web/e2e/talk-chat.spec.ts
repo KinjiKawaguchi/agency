@@ -102,7 +102,7 @@ const headOf = (page: Page) =>
       shouldBeAt: getComputedStyle(detail).overflowY === 'auto' ? detail.getBoundingClientRect().top : 0,
       ground: getComputedStyle(head).backgroundColor,
       behind: [...document.querySelectorAll('.talk-thread > .talk-item')].filter((one) => one.getBoundingClientRect().top < box.bottom && one.getBoundingClientRect().bottom > box.top).length,
-      isAloneOnItsFace: met.every((one) => one?.closest('.talk-head, .talk-back') != null),
+      isAloneOnItsFace: met.every((one) => one?.closest('.talk-head, .talk-back, .talk-whole') != null),
     }
   })
 
@@ -154,7 +154,8 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   }
   const head = await headOf(page)
   const at = await place()
-  expect(at.y).toBeCloseTo(head.top, 0)
+  // In the middle of the head's height.
+  expect(at.y + at.height / 2).toBeCloseTo((head.top + head.bottom) / 2, 0)
   expect(at.height).toBe(44)
   // It is beside the face, and not over it.
   const face = await page.locator('.talk-head > :first-child').boundingBox()
@@ -163,7 +164,13 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   await back.click()
   await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
 
-  // While the conversation is read there is no head: the way back is where it will be with one.
+  // The way back stands in one place: before there is a head, with the head drawn from what the list says of the agent, and with the conversation read.
+  let letListThrough = (): void => undefined
+  const heldList = new Promise<void>((resolve) => (letListThrough = resolve))
+  await page.route('**/api/conversations', async (route) => {
+    await heldList
+    await route.continue()
+  })
   let letThrough = (): void => undefined
   const held = new Promise<void>((resolve) => (letThrough = resolve))
   await page.route('**/api/orgs/acme/teams/app/conversations/lead', async (route) => {
@@ -176,9 +183,14 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   await expect(back).toBeVisible()
   await expect(page.locator('.talk-head')).toHaveCount(0)
   const before = await place()
-  letThrough()
+  letListThrough()
   await expect(page.locator('.talk-head')).toBeVisible()
+  await expect(page.locator('.talk-thread')).toHaveCount(0)
+  expect(await place()).toEqual(before)
+  letThrough()
+  await expect(page.locator('.talk-thread')).toBeVisible()
   expect(await place()).toEqual(before)
   // One row for both, with nothing scrolled.
-  expect((await headOf(page)).top).toBeCloseTo(before.y, 0)
+  const stood = await headOf(page)
+  expect((stood.top + stood.bottom) / 2).toBeCloseTo(before.y + before.height / 2, 0)
 })

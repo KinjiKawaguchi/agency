@@ -62,20 +62,105 @@ describe('a conversation read as a chat', () => {
     await waitFor(() => expect(scrolled).toContain(thread))
   })
 
-  it('goes to the bottom when it is opened and when a reply comes, but not before the node has read the conversation', async () => {
+  it('goes to the bottom when it is opened and when a reply comes to an owner who is there', async () => {
     Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
     let entries: unknown[] = written(3)
     const { node, client } = answering(() => ({ ...sample, entries }))
     renderApp({ path: PATH, node, client, enrolled: true })
     await screen.findByText('Message 3')
     await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
-    // The owner scrolled up to read; a reply arrives and takes them to the newest entry again.
+    // The thread grew under the owner, who did not scroll: a reply takes them to the newest entry.
     document.documentElement.scrollTop = 100
     entries = [...written(3), { kind: 'reply', id: 'c-9', at: hours(0), text: 'A new reply', inReplyTo: [] }]
     await refreshQueries(['conversations'])
     await screen.findByText('A new reply')
     await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
     delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+  })
+
+  it('leaves the place of an owner who reads above, says a reply came, and goes to the end on ask and when they write', async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+    onTestFinished(() => {
+      delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+    })
+    let entries: unknown[] = written(3)
+    const { node, client } = answering(() => ({ ...sample, entries }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByText('Message 3')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    // A browser says that the page was taken to its end.
+    act(() => void document.dispatchEvent(new Event('scroll')))
+    const readAbove = () =>
+      act(() => {
+        window.dispatchEvent(new Event('wheel'))
+        document.documentElement.scrollTop = 100
+        document.dispatchEvent(new Event('scroll'))
+      })
+    readAbove()
+    expect(await screen.findByRole('button', { name: 'To the newest' })).toBeInTheDocument()
+
+    entries = [...entries, { kind: 'reply', id: 'c-9', at: hours(0), text: 'A new reply', inReplyTo: [] }]
+    await refreshQueries(['conversations'])
+    await screen.findByText('A new reply')
+    const newReply = await screen.findByRole('button', { name: 'New reply' })
+    expect(document.documentElement.scrollTop).toBe(100)
+
+    // Reading on downwards, still far from the end, they are still above it.
+    act(() => {
+      document.documentElement.scrollTop = 200
+      document.dispatchEvent(new Event('scroll'))
+    })
+    expect(screen.getByRole('button', { name: 'New reply' })).toBeInTheDocument()
+
+    await user.click(newReply)
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    act(() => void document.dispatchEvent(new Event('scroll')))
+    expect(screen.queryByRole('button', { name: /^(New reply|To the newest)$/ })).not.toBeInTheDocument()
+
+    readAbove()
+    entries = [...entries, { kind: 'message', id: 'f'.repeat(32), at: hours(0), text: 'Written by me', state: 'delivered' }]
+    await refreshQueries(['conversations'])
+    await screen.findByText('Written by me')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+  })
+
+  it('knows an owner who asked for the earlier entries is above the end, though they did not scroll', async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+    onTestFinished(() => {
+      delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+    })
+    let entries: unknown[] = written(12)
+    const { node, client } = answering(() => ({ ...sample, entries }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByText('Message 12')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    // The page stands at its start with the earlier entries over what was on it.
+    document.documentElement.scrollTop = 0
+    await user.click(screen.getByRole('button', { name: 'Show the 4 earlier entries' }))
+    expect(await screen.findByRole('button', { name: 'To the newest' })).toBeInTheDocument()
+    entries = [...entries, { kind: 'reply', id: 'c-9', at: hours(0), text: 'A new reply', inReplyTo: [] }]
+    await refreshQueries(['conversations'])
+    expect(await screen.findByRole('button', { name: 'New reply' })).toBeInTheDocument()
+    expect(document.documentElement.scrollTop).toBe(0)
+  })
+
+  it('draws each chat with its own thread as the page goes from one to another, so that a short chat after a long one shows its entries', async () => {
+    const long = { ...sample, entries: written(30) }
+    const short = { ...sample, talkWith: 'swe-1', label: 'SWE 1', entries: written(3) }
+    const node = createTestNode({ conversations: true, conversationAnswers: { conversations: [long, short] } })
+    const { history } = renderApp({ path: PATH, node, enrolled: true })
+    const thread = (label: string) => screen.findByRole('list', { name: `Conversation with ${label}` })
+    await thread('Lead')
+    // Twice, since what was read before is drawn at once, in the page that stands.
+    for (const _turn of [1, 2]) {
+      act(() => void history.push('/talk/acme/app/swe-1'))
+      expect(within(await thread('SWE 1')).getAllByRole('listitem')).toHaveLength(3)
+      expect(screen.queryByRole('button', { name: /earlier entries|^New reply$|^To the newest$/ })).not.toBeInTheDocument()
+      act(() => void history.push(PATH))
+      expect(within(await thread('Lead')).getAllByRole('listitem')).toHaveLength(8)
+    }
   })
 
   it('keeps the newest entry in view while the thread grows after it was drawn, until the owner takes the page into their own hands', async () => {
@@ -124,12 +209,30 @@ describe('a conversation read as a chat', () => {
   it('says it waits for the agent’s reply, only while the node says a reply is awaited', async () => {
     const waiting = answering(() => ({ ...sample, isAwaitingReply: true, entries: written(1) }))
     const { unmount } = renderApp({ path: PATH, node: waiting.node, client: waiting.client, enrolled: true })
-    expect(await screen.findByText('Waiting for a reply from Lead')).toBeInTheDocument()
+    expect(await screen.findByText('Waiting for a reply')).toBeInTheDocument()
     unmount()
     const quiet = answering(() => ({ ...sample, isAwaitingReply: false, entries: written(1) }))
     renderApp({ path: PATH, node: quiet.node, client: quiet.client, enrolled: true })
     await screen.findByText('Message 1')
-    expect(screen.queryByText(/Waiting for a reply from/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Waiting for a reply')).not.toBeInTheDocument()
+  })
+
+  it('follows the line that says a reply is awaited, which comes under the last entry', async () => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 4000 })
+    onTestFinished(() => {
+      delete (document.documentElement as { scrollHeight?: number }).scrollHeight
+    })
+    let isAwaitingReply = false
+    const { node, client } = answering(() => ({ ...sample, isAwaitingReply, entries: written(3) }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    await screen.findByText('Message 3')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
+    // The page grew under an owner who did not scroll.
+    document.documentElement.scrollTop = 3900
+    isAwaitingReply = true
+    await refreshQueries(['conversations'])
+    await screen.findByText('Waiting for a reply')
+    await waitFor(() => expect(document.documentElement.scrollTop).toBe(4000))
   })
 
   it('says when a message waits for an agent that is not running that it expires after an hour, and says nothing of it for a running one', async () => {
