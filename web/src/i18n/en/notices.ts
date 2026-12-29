@@ -3,6 +3,12 @@
 export const notices = {
   request: (count: number, title: string, team: string) => (count === 1 ? `A request waits for you: ${title} (${team}).` : `${count} requests now wait for you.`),
   participant: (count: number, label: string) => (count === 1 ? `${label} is waiting for you.` : `${count} participants are waiting for you.`),
+  blockedReasons: {
+    needsDecision: 'Needs a decision',
+    external: 'Waiting on an outside party',
+    waitingOnPrevious: 'Waiting on earlier work',
+    timeOrEquipment: 'Waiting on time or equipment',
+  },
   blocked: (count: number, title: string, team: string, reason: string | undefined) => (count === 1 ? `Blocked: ${title} (${team})${reason === undefined ? '' : `: ${reason}`}.` : `${count} work items are newly blocked.`),
   aDevice: 'A device',
   device: (count: number, label: string) => (count === 1 ? `${label} asks to be added as a device.` : `${count} devices ask to be added.`),
