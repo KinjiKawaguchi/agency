@@ -53,6 +53,23 @@ describe('a browser that is a device of one org of the account', () => {
 })
 
 describe('approving from a device that belongs to some of the orgs', () => {
+  it('keeps the safety advice and the remaining organization after approval is held', async () => {
+    const node = nodeWith([browser(['acme']), phone(['lab'])])
+    const client = createApiClient(async (request) => {
+      if (request.method === 'POST' && new URL(request.url, 'http://mock.local').pathname === '/api/devices/changes') return Response.json({ outcome: 'pending' })
+      return node.handle(request)
+    })
+    const key = await deviceKeyOf(await generateKeyPair())
+    await client.calls(deviceChangeCalls).requestDevice({ label: 'Tablet', publicKey: key.publicKey })
+    renderApp({ path: '/devices', node, client, keyStore: testKeyStore() })
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
+    expect(await screen.findByText('Tablet is waiting for the organization’s signature')).toBeInTheDocument()
+    expect(screen.getByText(/It still waits in Lab/)).toBeInTheDocument()
+    expect(screen.getByText(/The code is the check/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Pairing code of Tablet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'The codes match: approve it' })).not.toBeInTheDocument()
+  })
+
   it('names, before the tap, the org it adds the device to and the one where it keeps waiting, and the request stays until the last org holds it', async () => {
     const user = userEvent.setup()
     // The new device asks; this browser is a device of Acme only, the phone of Lab only.

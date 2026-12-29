@@ -35,13 +35,14 @@ function CameFrom({ request }: { request: DeviceRequest }) {
 }
 
 /** What else is told of a request: when it came, and what the new device says about where it keeps its key, as its word only. */
-function AboutRequest({ request }: { request: DeviceRequest }) {
+function AboutRequest({ request, isHeld }: { request: DeviceRequest; isHeld: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.deviceCustody
   const claim = claimOf(request)
   return (
     <Info label={t.settingsSigners.aboutRequest(request.label)}>
       <span className="signers-said">
+        {isHeld ? <span>{text.codeIsTheCheck}</span> : null}
         <span>{t.devicesPage.requestedAt(fmt.relative(request.requestedAt, t.time.justNow))}</span>
         {claim.status === 'unknown' ? null : <span>{claim.status === 'claims' ? text.claims(text.where[claim.custody]) : text.claimsNothing}</span>}
       </span>
@@ -64,7 +65,7 @@ function Beforehand({ request, deviceKey, list }: { request: DeviceRequest; devi
 }
 
 /** Before the tap: the orgs this approval adds the device to, and the orgs where it will still wait for a device of theirs. */
-function ApprovalPlan({ list, request, deviceKey }: { list: DeviceList; request: DeviceRequest; deviceKey: DeviceKey }) {
+function ApprovalPlan({ list, request, deviceKey, isHeld }: Props & { isHeld: boolean }) {
   const { t } = useI18n()
   const labelOf = useOrgLabel()
   const plan = approvalPlanOf(list, request, deviceKey.publicKey)
@@ -72,7 +73,7 @@ function ApprovalPlan({ list, request, deviceKey }: { list: DeviceList; request:
   const added = names(plan.adds.map((one) => one.org))
   return (
     <>
-      {plan.adds.length === 0 ? null : <p className="signers-why">{plan.waits.length > 0 ? t.devicesPage.plan.adds(added) : t.settingsSigners.effect(added, request.label)}</p>}
+      {isHeld || plan.adds.length === 0 ? null : <p className="signers-why">{plan.waits.length > 0 ? t.devicesPage.plan.adds(added) : t.settingsSigners.effect(added, request.label)}</p>}
       {plan.waits.length === 0 ? null : <p className="signers-why">{t.devicesPage.plan.waits(names(plan.waits))}</p>}
     </>
   )
@@ -118,24 +119,16 @@ function useApproval({ request, deviceKey, list }: Props) {
   return { confirm, held, viewer, pendingWords }
 }
 
-function Held({ request, messages, pendingWords }: { request: DeviceRequest; messages: readonly string[]; pendingWords: string }) {
+function Held({ messages, pendingWords }: { messages: readonly string[]; pendingWords: string }) {
   const { t } = useI18n()
-  const waits = messages.includes(pendingWords)
   return (
     <>
-      <div>
-        <h4 className="signers-head">
-          <span>{waits ? t.settingsSigners.waitingRoot(request.label) : t.settingsSigners.asks(request.label)}</span>
-          <AboutRequest request={request} />
-        </h4>
-        <CameFrom request={request} />
-      </div>
       <div role="status">
         {[...new Set(messages)].map((message) => (
           <p key={message}>{message === pendingWords ? t.settingsSigners.finish : message}</p>
         ))}
       </div>
-      {waits ? <Command>agency root-sign</Command> : null}
+      {messages.includes(pendingWords) ? <Command>agency root-sign</Command> : null}
     </>
   )
 }
@@ -147,16 +140,16 @@ export function RequestCard({ request, deviceKey, list }: Props) {
   const claim = claimOf(request)
   return (
     <li className="signers-card">
-      {held.length > 0 ? <Held request={request} messages={held} pendingWords={pendingWords} /> : (
+      <div>
+        <h4 className="signers-head">
+          <span>{held.includes(pendingWords) ? t.settingsSigners.waitingRoot(request.label) : t.settingsSigners.asks(request.label)}</span>
+          <AboutRequest request={request} isHeld={held.length > 0} />
+        </h4>
+        <CameFrom request={request} />
+        <ApprovalPlan list={list} request={request} deviceKey={deviceKey} isHeld={held.length > 0} />
+      </div>
+      {held.length > 0 ? <Held messages={held} pendingWords={pendingWords} /> : (
         <>
-          <div>
-            <h4 className="signers-head">
-              <span>{t.settingsSigners.asks(request.label)}</span>
-              <AboutRequest request={request} />
-            </h4>
-            <CameFrom request={request} />
-            <ApprovalPlan list={list} request={request} deviceKey={deviceKey} />
-          </div>
           <LoadedPicture asks={{ name: request.label, shape: claim.status === 'claims' && claim.custody === 'hardware' ? 'phone' : 'browser' }} agrees={{ shape: 'browser' }} />
           <div>
             <p>{t.settingsSigners.compare(request.label)}</p>
@@ -171,7 +164,7 @@ export function RequestCard({ request, deviceKey, list }: Props) {
             type="button"
             status={confirm.status}
             words={{ idle: t.devicesPage.confirm, pending: t.devicesPage.confirming, success: t.settingsSigners.approved, error: t.settingsSigners.retry }}
-            disabled={confirm.isPending || viewer === undefined || held.length > 0 || claim.status === 'unknown'}
+            disabled={confirm.isPending || confirm.isSuccess || viewer === undefined || held.length > 0 || claim.status === 'unknown'}
             onClick={() => confirm.mutate()}
           />
         </>

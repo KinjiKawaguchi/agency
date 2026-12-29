@@ -131,6 +131,23 @@ describe('devices screen', () => {
     await waitFor(() => expect(screen.queryByLabelText('Pairing code of Phone')).not.toBeInTheDocument())
   })
 
+  it('cannot submit a second approval while a successful request is still listed', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode()
+    let writes = 0
+    const client = createApiClient(async (request) => {
+      if (request.method !== 'POST' || new URL(request.url, 'http://mock.local').pathname !== '/api/devices/changes') return node.handle(request)
+      writes += 1
+      return Response.json({ outcome: 'applied' })
+    })
+    await otherDeviceAsks(node, 'Tablet')
+    renderApp({ path: '/devices', node, client, enrolled: true })
+    await user.click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
+    const done = await screen.findByRole('button', { name: 'Approved' })
+    expect(done).toBeDisabled()
+    expect(writes).toBe(1)
+  })
+
   it('does not offer to approve a device until the account is known, since the change is signed for it', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
