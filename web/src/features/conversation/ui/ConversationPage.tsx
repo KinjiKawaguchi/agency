@@ -68,7 +68,7 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
   const chat = useRef<HTMLDivElement>(null)
   // The first time the thread is drawn, a message sent, and a reply that arrives while the owner is at the end take the owner there.
   const own = kept.length + conversation.entries.filter((entry) => entry.kind === 'message').length
-  const { isAway: isAbove, hasNew, toNewest } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
+  const { isAway: isAbove, hasNew, toNewest, judge } = useFollowEnd(chat, { place, total, own, isAwaiting: conversation.isAwaitingReply, isReady: conversation.readAt !== undefined })
   return (
     <div className="talk-chat" ref={chat}>
       {isInWindow ? null : <ConversationHead conversation={conversation} org={org} team={team} way={way} />}
@@ -78,7 +78,7 @@ function ConversationOf({ conversation, onStale, org, team, talkWith, isInWindow
       ) : total === 0 ? (
         <LaterState>{({ Nothing }) => <Nothing name={conversation.label} state={presenceOf(conversation.state)} />}</LaterState>
       ) : (
-        <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} kept={kept} />
+        <ChatThread key={place} place={{ org, team, talkWith }} conversation={conversation} kept={kept} onShownAll={judge} />
       )}
       <Dock org={org} team={team} talkWith={talkWith} label={conversation.label} isAway={conversation.state === 'away'} onStale={onStale} toNewest={{ isOffered: isAbove, hasNew, go: toNewest }} />
     </div>
