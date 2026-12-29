@@ -48,12 +48,12 @@ describe('the tab and the sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('opens the sheet for the KPI of the card, and a sheet for a new target starts from the first KPI the unit has none for', async () => {
+  it('opens the dialog for a new target with the numbers to choose from, the first of those the unit has none for first', async () => {
     open()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Set a target' }, { timeout: 5000 }))
-    const dialog = within(await screen.findByRole('dialog', { name: 'App: target' }))
-    expect(dialog.getByLabelText('KPI')).toHaveValue('revenue')
+    await user.click(await screen.findByRole('button', { name: 'Add a target' }, { timeout: 5000 }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add a target' }))
+    expect((await dialog.findAllByRole('listitem'))[0]).toHaveTextContent('Monthly revenue')
   })
 })
 
@@ -174,7 +174,9 @@ describe('a unit the chart does not list', () => {
     await waitFor(() => expect(target.reads.about).toBeGreaterThan(0))
     await waitFor(() => expect(target.reads.me).toBeGreaterThan(0))
     await quiet()
-    expect(screen.queryByRole('button', { name: /^(Set a target|Edit)$/ })).toBeNull()
+    // Neither the button of a new target, nor the start of a unit with none, nor the button of a signed one.
+    expect(screen.queryByRole('button', { name: /^(Add a target|Edit)$/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Set a target' })).toBeNull()
   })
 })
 
