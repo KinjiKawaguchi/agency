@@ -67,6 +67,7 @@ pub mod notice;
 pub mod oidc_config;
 pub mod org_chart;
 pub mod org_members;
+mod org_past;
 pub mod orgs;
 pub mod outbox;
 pub mod outcome_readings;

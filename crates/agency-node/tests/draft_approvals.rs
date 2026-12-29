@@ -9,76 +9,17 @@ use agency_core::draft_approvals::{self, SpentDraftApproval};
 use agency_core::held_approvals;
 use agency_core::unit_delegations;
 use agency_core::ErrorKind;
-use agency_proto::root_approval::{words_digest, DraftApproval, DraftApprovalTerms, RootApproval};
+use agency_proto::root_approval::DraftApprovalTerms;
 use agency_proto::unit_keys::Delegation;
-use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed, Timestamp};
+use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed};
+use common::approvals::{
+    approval_of, approve, as_next, draft, listed, newest, send, signed,
+};
 use common::access::{access_token, PUBLIC_HOST};
-use common::guests::with_guest_and_runtime;
 use common::{id, put_org_in_units, Running, TOKEN};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicU32, Ordering};
 
 const OWNER: &str = "alice@example.com";
-
-static NEXT_ONCE: AtomicU32 = AtomicU32::new(1);
-
-/// A one-time id no other approval of this run has.
-fn once() -> String {
-    format!("{:032x}", NEXT_ONCE.fetch_add(1, Ordering::Relaxed))
-}
-
-/// Adds a device of alice's that keeps its key as `custody`, signed by her account key for the first and by `by` after.
-async fn add_device(alice: &Running, key: &AccountKey, custody: Custody, by: Option<&AccountKey>) {
-    let now = Timestamp::parse(&alice.node.now_text()).unwrap();
-    let device = agency_proto::Device::new(
-        key.public().device_id(),
-        "Device".into(),
-        key.public(),
-        now.clone(),
-    )
-    .with_custody(custody);
-    let change = agency_proto::DeviceChange {
-        org: id("acme"),
-        account: id("alice"),
-        op: agency_proto::DeviceOp::Add {
-            device: Box::new(device),
-        },
-        at: now,
-    };
-    let signed = match by {
-        Some(device) => Signed::sign(Kind::Device, change, device.public().device_id(), device),
-        None => Signed::sign(Kind::Device, change, id("alice"), alice.node.key()),
-    }
-    .unwrap();
-    agency_core::devices::submit_device_change(&alice.node, signed)
-        .await
-        .unwrap();
-    alice.root_keys.ask_presence(true);
-    let ids: Vec<String> = agency_core::pending_root::waiting(&alice.node)
-        .unwrap()
-        .into_iter()
-        .map(|one| one.id)
-        .collect();
-    agency_core::pending_root::sign_held(&alice.node, &id("acme"), &ids)
-        .await
-        .unwrap();
-    alice.root_keys.ask_presence(false);
-}
-
-/// Alice's node behind Access, the root of acme written with teams, with a phone (hardware), a browser and a laptop (a
-/// file key) of hers listed.
-async fn listed() -> (Running, AccountKey, AccountKey, AccountKey) {
-    let (alice, _, _) = with_guest_and_runtime().await;
-    let (phone, browser, laptop) = (
-        AccountKey::generate(),
-        AccountKey::generate(),
-        AccountKey::generate(),
-    );
-    add_device(&alice, &phone, Custody::Hardware, None).await;
-    add_device(&alice, &browser, Custody::Browser, Some(&phone)).await;
-    add_device(&alice, &laptop, Custody::File, Some(&phone)).await;
-    (alice, phone, browser, laptop)
-}
 
 /// Writes acme in units, with alice's team `app` under `product` and a weekly budget of 500 there.
 fn put_in_units(alice: &Running) {
@@ -97,28 +38,6 @@ async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
     (alice, phone, browser, laptop)
 }
 
-/// `body` numbered and linked as the next version after the newest, made now.
-fn as_next(alice: &Running, mut body: OrgDefinition) -> OrgDefinition {
-    let next = OrgDefinition::successor_of(&newest(alice), alice.node.now_text());
-    body.version = next.version;
-    body.prev = next.prev;
-    body.at = next.at;
-    body
-}
-
-fn newest(alice: &Running) -> agency_proto::org::SignedOrg {
-    alice.node.store().load_org(&id("acme")).unwrap().unwrap()
-}
-
-/// The next version as an app drafts it: the newest, numbered after it, with `edit` applied to its JSON.
-fn draft(alice: &Running, edit: impl FnOnce(&mut Value)) -> OrgDefinition {
-    let current = newest(alice);
-    let next = OrgDefinition::successor_of(&current, alice.node.now_text());
-    let mut body = serde_json::to_value(&next).unwrap();
-    edit(&mut body);
-    serde_json::from_value(body).unwrap()
-}
-
 /// A draft that lowers product's weekly budget to `usd`: a browser's to approve.
 fn budget_to(alice: &Running, usd: u32) -> OrgDefinition {
     draft(alice, |body| {
@@ -126,63 +45,11 @@ fn budget_to(alice: &Running, usd: u32) -> OrgDefinition {
     })
 }
 
-/// A draft that renames the team: the hardware's to approve.
+/// A draft that renames the team.
 fn renamed(alice: &Running) -> OrgDefinition {
     draft(alice, |body| {
         body["units"][1]["label"] = json!("Mobile app")
     })
-}
-
-/// The approval a device makes of what it was shown: the draft's digest and the digest of the words it showed.
-fn approval_of(terms: &DraftApprovalTerms, key: &AccountKey, alice: &Running) -> RootApproval {
-    let now = agency_proto::clock::parse(&alice.node.now_text()).unwrap();
-    let at = |minutes: i64| {
-        let time = now + agency_proto::clock::Duration::minutes(minutes);
-        Timestamp::parse(&agency_proto::clock::format(time)).unwrap()
-    };
-    RootApproval {
-        org: terms.org.clone(),
-        root: terms.root.clone(),
-        account: terms.account.clone(),
-        device: key.public().device_id(),
-        after: terms.after,
-        after_digest: terms.after_digest.clone(),
-        draft: terms.draft.clone(),
-        words: words_digest(&terms.words),
-        once: once(),
-        at: at(0),
-        ends: at(5),
-    }
-}
-
-fn signed(approval: RootApproval, key: &AccountKey) -> Signed<RootApproval> {
-    let signer = approval.device.clone();
-    Signed::sign(Kind::RootApproval, approval, signer, key).unwrap()
-}
-
-/// Sends `draft` with `approval`, as the route does.
-async fn send(
-    alice: &Running,
-    draft: &OrgDefinition,
-    approval: Signed<RootApproval>,
-) -> agency_core::Result<u64> {
-    let input = DraftApproval {
-        draft: draft.clone(),
-        approval,
-    };
-    draft_approvals::approve(&alice.node, &id("acme"), &input)
-        .await
-        .map(|approved| approved.version)
-}
-
-/// Reads the terms of `draft` and has `key`'s device approve them.
-async fn approve(
-    alice: &Running,
-    draft: &OrgDefinition,
-    key: &AccountKey,
-) -> agency_core::Result<u64> {
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), draft)?;
-    send(alice, draft, signed(approval_of(&terms, key, alice), key)).await
 }
 
 async fn call(running: &Running, path: &str, body: &Value) -> (u16, Value) {
@@ -217,7 +84,7 @@ async fn the_phone_approves_a_draft_over_the_routes_and_the_node_signs_exactly_i
     let (status, terms) = call(&alice, "/api/orgs/acme/draft", &json!(next)).await;
     assert_eq!(status, 200, "{terms}");
     let terms: DraftApprovalTerms = serde_json::from_value(terms).unwrap();
-    assert_eq!(terms.custody, Custody::Hardware);
+    assert_eq!(terms.custody, Custody::Browser);
     assert_eq!(terms.after, before);
     assert_eq!(terms.words, [r#"units[app].label: "App" → "Mobile app""#]);
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
@@ -276,7 +143,8 @@ async fn a_client_makes_a_draft_from_what_the_base_route_gives_it() {
     assert_eq!(status, 409, "{refused}");
 }
 
-/// A browser approves what the table lets it (a budget made lower), and nothing it does not (a label); a file key
+/// A browser approves what the table lets it (a budget made lower), and nothing it does not (a team's
+/// practices); a file key
 /// approves nothing.
 #[tokio::test]
 async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_nothing() {
@@ -287,10 +155,11 @@ async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_no
     let error = approve(&alice, &lower, &laptop).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "a file key: {error:?}");
     let before = newest(&alice).body.version;
-    let error = approve(&alice, &renamed(&alice), &browser)
-        .await
-        .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Forbidden, "a label: {error:?}");
+    let practices = draft(&alice, |body| {
+        body["units"][1]["team"]["practices"] = json!("Be brief")
+    });
+    let error = approve(&alice, &practices, &browser).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Forbidden, "practices: {error:?}");
     assert_eq!(
         error.message,
         "this change is approved only from a device whose key is kept as hardware"

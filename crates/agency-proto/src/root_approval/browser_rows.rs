@@ -49,6 +49,21 @@ pub(super) fn with_rows(
     Some((moved, kept))
 }
 
+/// Whether `draft` adds a unit, an agent or a seat, or gives a unit a team: what the rule judges by the ids that earlier
+/// versions had. A caller that has to read those versions reads them only then.
+pub fn asks_the_past(newest: &OrgDefinition, draft: &OrgDefinition) -> bool {
+    let units = ids(&newest.units, |one| &one.id);
+    let agents = ids(&newest.agents, |one| &one.id);
+    let seats = ids(&newest.seats, |one| &one.id);
+    let has_team = |id: &Id| newest.team(id).is_some();
+    draft
+        .units
+        .iter()
+        .any(|one| !units.contains(&one.id) || (one.team.is_some() && !has_team(&one.id)))
+        || draft.agents.iter().any(|one| !agents.contains(&one.id))
+        || draft.seats.iter().any(|one| !seats.contains(&one.id))
+}
+
 fn ids<T>(entries: &[T], id: impl Fn(&T) -> &Id) -> HashSet<&Id> {
     entries.iter().map(id).collect()
 }

@@ -189,7 +189,8 @@ fn weigh(node: &Node, current: &SignedOrg, draft: &OrgDefinition) -> Result<Weig
     if words.is_empty() {
         return Err(Error::bad_request("the draft changes nothing"));
     }
-    let custody = approval_custody_needed(&current.body, draft)
+    let past = crate::org_past::past_for(node, current, draft)?;
+    let custody = approval_custody_needed(&current.body, draft, &past)
         .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
     let draft =
         draft_digest(draft).ok_or_else(|| Error::bad_request("the draft cannot be read"))?;
