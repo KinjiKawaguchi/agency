@@ -1,6 +1,7 @@
 import { useRouterState } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { MenuPages, OpenPage, type MenuPagesProps } from '@/widgets/page-rows'
 import { useEndOfApprovals, WhoWaited } from './approvals/useEndOfApprovals'
@@ -46,10 +47,11 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
 export function OrgHead() {
   const { pages, marks } = useOrgPages(undefined)
   const { name, list } = usePageSwitch(pages, marks)
-  if (name === null) return null
+  const chart = pages.find((page) => page.id === 'chart')
+  if (chart === undefined) return null
   return (
     <div className="org-head">
-      {name}
+      {name ?? <h2 className="org-page-word"><Icon name={chart.icon} />{chart.title}</h2>}
       {list}
     </div>
   )

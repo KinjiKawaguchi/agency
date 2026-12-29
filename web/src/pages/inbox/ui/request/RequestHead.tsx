@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
 import type { ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
@@ -35,7 +36,7 @@ interface RequestHeadProps {
 /** The one bar over the open request: its title, who raised it, its team and when; the buttons at the right. What has to be known before it is decided, and what holds the owner back, is said under it. */
 export function RequestHead({ me, item, titleId, titleRef, conditions, onConditionsChange, isHeld, onReadExplanation, onBack, children }: RequestHeadProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   return (
     <header className="request-head">
       <div className="request-head-row">
@@ -86,7 +87,7 @@ function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
 /** The line under the title. */
 function RequestMeta({ me, item, conditions, onConditionsChange }: Pick<RequestHeadProps, 'me' | 'item' | 'conditions' | 'onConditionsChange'>) {
   const { t, fmt } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const entry = requestEntryOf(me, item)
   const place = `${entry.org}/${entry.team}`
   const isOnlyHere = conditions.places.includes(place)

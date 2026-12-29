@@ -23,6 +23,7 @@ import { useToast } from '@/shared/Toasts'
 import type { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { withoutRepeats, type NoteWords } from './Note'
 import { QueuedDecisions } from './QueuedDecisions'
+import { orgNames } from './orgNames'
 import '@/i18n/areas/deviceRemoval'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
@@ -114,9 +115,9 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
   // Stryker disable next-line StringLiteral: the name only keeps this key apart from other queries'; the public key in it is what tells one device's code from another's (tested).
   const code = useRead({ queryKey: ['pairing-code', device.publicKey], queryFn: () => pairingCodeOf(device.publicKey), staleTime: Infinity })
   const viewer = completeOf(me)
+  const { names } = orgNames(viewer)
   const pairingCode = completeOf(code)
   const queued = completeOf(log)
-  const pendingWords = `${words.pendingRoot[0]}agency root-sign${words.pendingRoot[1]}`
   const remove = useMutation({
     onMutate: () => {
       isRemoved.current = false
@@ -132,7 +133,7 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
         if (fresh.isThisDevice) await replaceKey()
         return { waiting: [], removedFrom: [], stillIn: [] }
       }
-      if (!isRemovable(fresh)) throw new Error(fresh.lastIn.length > 0 ? row.last(device.label, fresh.lastIn.join(', ')) : row.stillIn(fresh.unsignedIn.join(', ')))
+      if (!isRemovable(fresh)) throw new Error(fresh.lastIn.length > 0 ? row.last(device.label, names(fresh.lastIn)) : row.stillIn(names(fresh.unsignedIn)))
       const steps = await removalSteps(fresh.signedIn, {
         sign: (org, deviceId, signerId) => signChange(ownKey, signerId, removeChangeFor(org, viewer.account.id, deviceId, new Date())),
         submit: (change) => api.calls(deviceChangeCalls).submitDeviceChange(change),
@@ -141,10 +142,10 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
       // Nothing was sent, or every change was refused: the removal failed, and the first failure says why.
       if (outcome.failed !== undefined && !steps.some(mayHaveBeenWritten)) throw outcome.failed.failure
       const waiting: readonly NoteWords[] = [
-        ...(outcome.isPendingRoot ? [{ what: short.removalWaits, more: pendingWords }] : []),
+        ...(outcome.isPendingRoot ? [{ what: short.removalWaits, more: short.finishRemoval, command: 'agency root-sign' }] : []),
         ...outcome.messages.map((what) => ({ what })),
-        ...(outcome.isHandedOn ? [{ what: short.removalHandedOn, more: words.handedOn }] : []),
-        ...(outcome.isNotKnown ? [{ what: short.removalNotKnown, more: words.notKnown, isTrouble: true }] : []),
+        ...(outcome.isHandedOn ? [{ what: short.removalHandedOn, more: short.waitingResult }] : []),
+        ...(outcome.isNotKnown ? [{ what: short.removalNotKnown, more: short.unknownResult, isTrouble: true }] : []),
         ...(outcome.failed === undefined ? [] : [{ what: words.failed, more: deviceWriteFailure(t, words.failed, outcome.failed.failure), isTrouble: true }]),
       ]
       isRemoved.current = waiting.length === 0
@@ -154,10 +155,10 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
       return { waiting, removedFrom: outcome.removedFrom, stillIn: [...fresh.unsignedIn] }
     },
     onSuccess: ({ waiting, removedFrom, stillIn }) => {
-      const left = stillIn.length > 0 ? [{ what: short.stillIn(stillIn.join(', ')), more: row.stillIn(stillIn.join(', ')) }] : []
+      const left = stillIn.length > 0 ? [{ what: short.stillIn(names(stillIn)), more: row.stillIn(names(stillIn)) }] : []
       // Where the device is removed and where it is still listed (this browser cannot sign there, or the removal there is not done) are said apart: "can never sign again" is said only of the orgs it left.
-      if (waiting.length === 0) toast(stillIn.length > 0 ? words.removedFrom(device.label, removedFrom.join(', ')) : plan.isThisDevice ? words.removedThis : words.removed(device.label))
-      else if (removedFrom.length > 0) toast(words.removedFrom(device.label, removedFrom.join(', ')))
+      if (waiting.length === 0) toast(stillIn.length > 0 ? words.removedFrom(device.label, names(removedFrom)) : plan.isThisDevice ? words.removedThis : words.removed(device.label))
+      else if (removedFrom.length > 0) toast(words.removedFrom(device.label, names(removedFrom)))
       onDone(withoutRepeats([...waiting, ...left]))
     },
     onError: (failure) => {
@@ -180,9 +181,9 @@ export function RemoveConfirmation({ device, plan, ownKey, isOpen, onDone, onCan
     >
       <div className="signers-said">
         {pairingCode === undefined ? null : <p>{words.body(device.label, pairingCode)}</p>}
-        {plan.orgs.length > 1 ? <p>{words.fromOrgs(plan.orgs.map((one) => one.org).join(', '))}</p> : null}
+        {plan.orgs.length > 1 ? <p>{words.fromOrgs(names(plan.signedIn.map((one) => one.org)))}</p> : null}
         {plan.isThisDevice ? <p>{words.thisDevice}</p> : null}
-        {plan.unsignedIn.length > 0 ? <p>{row.stillIn(plan.unsignedIn.join(', '))}</p> : null}
+        {plan.unsignedIn.length > 0 ? <p>{row.stillIn(names(plan.unsignedIn))}</p> : null}
         {queued === undefined ? null : <QueuedDecisions count={queuedCount(queued.entries, plan.orgs)} isThisDevice={plan.isThisDevice} label={device.label} />}
       </div>
     </Dialog>

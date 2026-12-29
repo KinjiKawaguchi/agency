@@ -47,7 +47,8 @@ struct SettingsWordsTieTests {
             ("addedOn", ["Nov 1"], W.addedOn("Nov 1")), ("requestedAt", ["Nov 1"], W.requestedAt("Nov 1")), ("codeOf", ["Pixel"], W.codeOf("Pixel")),
             ("confirmed", ["Pixel"], W.confirmed("Pixel")),
             ("plan.adds", ["acme、beta"], W.Plan.adds(["acme", "beta"])), ("plan.waits", ["acme、beta"], W.Plan.waits(["acme", "beta"])),
-            ("lacking.title", [], W.Lacking.title), ("lacking.lead", ["acme、beta"], W.Lacking.lead(["acme", "beta"])),
+            ("ask", [], Ja.Device.add), ("lacking.ask", ["acme、beta"], W.Lacking.ask(["acme", "beta"])),
+            ("lacking.title", ["acme、beta"], W.Lacking.title(["acme", "beta"])), ("lacking.lead", ["acme、beta"], W.Lacking.lead(["acme", "beta"])),
             ("remove.button", [], W.Remove.button), ("remove.buttonFor", ["Pixel"], W.Remove.buttonFor("Pixel")), ("remove.last", ["Pixel", "acme"], W.Remove.last("Pixel", orgs: "acme")),
         ]
     }

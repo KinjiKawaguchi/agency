@@ -1,18 +1,7 @@
 import type { ShownAgent } from '@/api/conversationAnswers'
+import type { PlaceOf, Unit } from '@/entities/agent-place'
 
-export interface Unit {
-  id: string
-  label: string
-}
-
-/** Where an agent stands in its org: the units above its team, from the top, and the units it heads without sitting in them. */
-export interface Place {
-  /** Nothing where the chart is not read or does not have the team. */
-  above: readonly Unit[] | undefined
-  also: readonly string[]
-}
-
-export type PlaceOf = (agent: ShownAgent) => Place
+export type { Place, PlaceOf, Unit } from '@/entities/agent-place'
 
 export const NO_PLACE: PlaceOf = () => ({ above: undefined, also: [] })
 

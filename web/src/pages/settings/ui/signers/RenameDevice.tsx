@@ -13,6 +13,7 @@ import { labelsApart, renamePlanOf } from '@/device/rename'
 import { Icon } from '@/icons/Icon'
 import { Fold } from '../parts/Section'
 import { Note, withoutRepeats, type NoteWords } from './Note'
+import { useRowNames } from './orgNames'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
 
@@ -46,6 +47,7 @@ interface Props {
  */
 export function RenameDevice({ device, list, ownKey }: Props) {
   const { t } = useI18n()
+  const { name, names } = useRowNames()
   const words = t.devicesPage.rename
   const about = completeOf(useRead(aboutQuery(useApi())))
   const [isEditing, setEditing] = useState(false)
@@ -58,7 +60,7 @@ export function RenameDevice({ device, list, ownKey }: Props) {
   const plan = renamePlanOf(list, device.publicKey, ownKey.publicKey, '')
   const apart = labelsApart(plan)
   const canSign = plan.signedIn.length > 0
-  const notes = withoutRepeats([...told, ...(canSign ? [] : [{ what: words.notAddedIn(plan.unsignedIn.join(', ')) }]), ...(apart.length > 0 ? [{ what: words.apart(apart) }] : [])])
+  const notes = withoutRepeats([...told, ...(canSign ? [] : [{ what: words.notAddedIn(names(plan.unsignedIn)) }]), ...(apart.length > 0 ? [{ what: words.apart(apart.map((part) => ({ ...part, orgs: part.orgs.map(name) }))) }] : [])])
   // It opens the field and never closes it: a press while the change is being signed would take away what the save says.
   const open = (): void => {
     if (isEditing) return

@@ -32,7 +32,7 @@ class DeviceRemovalWordsTest {
 
     @Test fun theConfirmationNamesTheDeviceByItsCodeAndSaysWhereItGoesAndWhatItCosts() {
         val sheet = removalSheet(RemovalConfirm(pc, plan, "7F3A-91C2-5E0D", QueuedCount(2, 1, 0, false)), names, ja)
-        assertEquals("会社のパソコンの登録を解除しますか?", sheet.title)
+        assertEquals("会社のパソコンの登録を解除しますか？", sheet.title)
         assertEquals("会社のパソコン(照合コード 7F3A-91C2-5E0D)は、二度と署名できなくなります。", sheet.body)
         assertEquals("Acme, Studio での登録が解除されます。", sheet.fromOrgs)
         assertNull(sheet.stillIn)

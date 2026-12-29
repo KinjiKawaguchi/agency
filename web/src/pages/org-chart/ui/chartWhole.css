@@ -1,6 +1,6 @@
 /* One part of the chart page over the whole window (shared/whole): the head of the org and the other part step aside with the main menu. */
 .units-split, .units-list, .units-detail { position: relative; }
-.units-whole.whole-button { position: absolute; top: var(--space-16); right: var(--space-16); z-index: 3; }
+.units-whole.whole-button { position: absolute; top: var(--space-16); right: calc(var(--chart-edge) + 4px); z-index: 3; }
 /* Over the end of the bar of the open page, which stays at the top; a person's page has no such bar, and the button goes with its head. */
 .units-tools { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); height: 0; }
 .units-tools:has(~ .person-page) { position: absolute; right: 0; }
@@ -9,11 +9,12 @@
 @media (min-width: 720px) {
   /* The room of the button, which stands at the end of the first line of either part. */
   .unit-top > .unit-head { padding-right: 60px; }
-  .units-list :is(.org-head, .units-orgs, .units-count, .units-org-name) { padding-right: 40px; }
+  .units-list > .org-head, [data-whole='list'] .units-list .unit-seek { padding-right: 40px; }
   .units-detail .person-head { padding-right: 40px; }
 
   [data-whole] .org-head { display: none; }
-  [data-whole] .units-split { grid-template-columns: minmax(0, 1fr); }
+  /* The move of full screen draws the panes itself. */
+  [data-whole-moves] .units-split > .sidebar { transition: none; }
   [data-whole='list'] #units-list { width: 100%; }
   [data-whole='list'] #units-list > :is(.sidebar-edge, .sidebar-hide) { display: none; }
   /* What stands over the tree and the room under it. */

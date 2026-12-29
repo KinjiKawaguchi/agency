@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { useId } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -13,7 +14,7 @@ const SORT_ICONS: Readonly<Record<Sort, IconName>> = { recent: 'newest', waiting
 /** The orders the list can stand in, to choose one. */
 export function SortChoice({ conditions, onChange }: { conditions: Conditions; onChange: (next: Conditions) => void }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.filters
+  const text = t.inboxPage.filters
   const name = useId()
   const words: Record<Sort, string> = { recent: text.sortRecent, waiting: text.sortWaiting }
   const choose = (value: unknown): void => {

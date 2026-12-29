@@ -1,9 +1,7 @@
 import type { Messages } from '../en'
 
 export const unitPerson: Messages['unitPerson'] = {
-  back: (unit) => `‹ ${unit}`,
   notFound: { title: 'このメンバーはいません', text: '組織にこのメンバーがいません。' },
-  kinds: { agent: 'エージェント', person: '人' },
   now: {
     title: 'いまやっていること',
     titleYou: 'いまやっていること',
