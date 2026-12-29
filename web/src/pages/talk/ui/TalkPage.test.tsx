@@ -378,7 +378,7 @@ describe('the list beside the open conversation', () => {
     expect(document.querySelector('.talk-list [aria-current]')).toBeNull()
   })
 
-  it('names the back link just Talk, with its mark hidden, and draws it before the list is read', async () => {
+  it('names the back link just Talk, by its title too, and draws it before the list is read', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -392,7 +392,8 @@ describe('the list beside the open conversation', () => {
     await waitFor(() => expect(document.querySelector('.talk-detail .talk-back')).not.toBeNull())
     const back = within(document.querySelector('.talk-detail') as HTMLElement).getByRole('link', { name: 'Talk' })
     expect(back).toHaveAttribute('href', '/talk')
-    expect(back.querySelector('[aria-hidden="true"]')).toHaveTextContent('‹')
+    expect(back).toHaveAttribute('title', 'Talk')
+    expect(back.querySelector('use')).toHaveAttribute('href', '#i-back')
     expect(screen.queryByRole('list', { name: 'Agents' })).not.toBeInTheDocument()
     release()
     expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
@@ -404,14 +405,14 @@ describe('the list beside the open conversation', () => {
     expect(await screen.findByText(/no conversation|not found|could not be found/i)).toBeInTheDocument()
   })
 
-  it('names the way back to the list ‹ Talk, in both languages', async () => {
+  it('names the way back to the list Talk, in both languages', async () => {
     const { unmount } = renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
-    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ Talk')
+    expect(document.querySelector('.talk-back')).toHaveAccessibleName('Talk')
     unmount()
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
-    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ チャット')
+    expect(document.querySelector('.talk-back')).toHaveAccessibleName('チャット')
   })
 
   it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {
