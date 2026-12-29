@@ -1,5 +1,5 @@
 import { WAITING_CLAIM } from '@/mock/features/members'
-import { byOrg, cardsOf } from './claimCards'
+import { byOrg, cardsOf } from './claimOrder'
 
 const claim = (seat: string, pairingCode = '1111-2222-3333', org = 'acme') => ({ ...WAITING_CLAIM, id: `${org}.${seat}`, org, seat, pairingCode })
 const [dan, eve, fay] = [claim('dan'), claim('eve'), claim('fay')]
