@@ -2,6 +2,10 @@
 .talk-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: start; min-width: 0; }
 .talk-split[data-open] .talk-list-pane { display: none; }
 .talk-detail { min-width: 0; display: flex; flex-direction: column; min-height: 100%; }
+/* The head of the conversation stays at the top of what scrolls, which is the page on a phone and the pane on a wide screen: an entry that is gone to, or takes the focus, stands below it. */
+/* Two rules, not a list: where a rule of .talk-detail stands before the list, the build drops the page from it. */
+html:has(.talk-detail) { scroll-padding-top: calc(var(--height-large) + var(--space-12)); }
+.talk-detail { scroll-padding-top: calc(var(--height-large) + var(--space-12)); }
 @media (min-width: 720px) {
   .talk-split[data-open] { grid-template-columns: 296px minmax(0, 1fr); }
   .talk-split[data-open] .talk-list-pane { display: block; padding-right: var(--space-12); border-right: 1px solid var(--border); }

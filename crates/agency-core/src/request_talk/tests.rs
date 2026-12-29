@@ -1,5 +1,5 @@
 use super::*;
-use agency_proto::view::{RequestOption, ThreadMessage};
+use agency_proto::view::{RequestOption, RequestTurn, ThreadMessage};
 use proptest::prelude::{prop_assert_eq, proptest};
 
 fn at(minute: u8) -> Timestamp {
@@ -140,4 +140,45 @@ fn a_time_is_after_another_only_when_it_is_later() {
     assert!(!is_after(&at(1), &at(2)));
     let with_fraction = Timestamp::parse("2026-11-24T12:00:00.000Z").unwrap();
     assert!(!is_after(&at(0), &with_fraction), "the same moment");
+}
+
+#[test]
+fn a_team_keeps_the_records_with_the_newest_marks_only() {
+    let marked = |minute: usize| {
+        let at = format!("2026-11-24T{:02}:{:02}:00Z", minute / 60, minute % 60);
+        (format!("a-{minute}"), Timestamp::parse(&at).unwrap())
+    };
+    let mut of_team: BTreeMap<String, Timestamp> = (0..MAX_SEEN + 2).map(marked).collect();
+
+    within_bound(&mut of_team);
+
+    assert_eq!(of_team.len(), MAX_SEEN);
+    assert!(!of_team.contains_key("a-0") && !of_team.contains_key("a-1"));
+    assert!(of_team.contains_key("a-2"));
+}
+
+#[test]
+fn of_another_nodes_answer_only_the_requests_on_the_teams_turn_are_taken() {
+    let view: TeamView = serde_json::from_value(serde_json::json!({
+        "org": "acme",
+        "team": "app",
+        "label": "App",
+        "generatedAt": "2026-11-24T12:00:00Z",
+        "people": [],
+        "requests": [],
+        "work": [],
+        "epics": [],
+    }))
+    .unwrap();
+    let mut on_team = request(vec![comment(1)]);
+    on_team.waiting = Some(RequestTurn::Team);
+    let mut on_owner = on_team.clone();
+    on_owner.id = "r-2".into();
+    on_owner.answer_with.target = "r-2".into();
+    on_owner.waiting = Some(RequestTurn::Owner);
+
+    let answer = vec![on_team.clone(), on_owner];
+    let taken = elsewhere::taken(&view, answer, &view.org, &view.team).unwrap();
+
+    assert_eq!(taken, [on_team]);
 }

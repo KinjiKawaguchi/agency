@@ -1,11 +1,15 @@
+import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors } from './helpers'
+import { pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpers'
 
-// The conversation as a chat: the layout that jsdom cannot see. The box to write is fixed at the foot of the page, the newest entry is above it, and a short
-// conversation sits at the bottom of the page, next to the box.
+// The conversation as a chat: the layout that jsdom cannot see. The head is fixed at the top and the box to write at the foot of the page, the newest entry is above the
+// box, and a short conversation sits at the bottom of the page, next to it.
+
+const DIRECTORY = 'e2e-screenshots'
 
 let errors: () => string[]
 test.beforeEach(({ page }) => {
+  mkdirSync(DIRECTORY, { recursive: true })
   errors = trackErrors(page)
 })
 test.afterEach(() => {
@@ -15,11 +19,11 @@ test.afterEach(() => {
 const entry = (index: number, hoursAgo: number) => ({ kind: index % 3 === 0 ? 'reply' : 'message', id: index.toString(16).padStart(32, '0'), at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), text: `Entry ${index}`, ...(index % 3 === 0 ? { inReplyTo: [] } : { state: 'delivered' }) })
 const conversation = (count: number) => ({ org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', state: 'working', readAt: new Date().toISOString(), isAwaitingReply: false, entries: Array.from({ length: count }, (_, index) => entry(index + 1, count - index)) })
 
-async function open(page: Page, request: Parameters<typeof resetNode>[0], count: number, size: { width: number; height: number }): Promise<void> {
+async function open(page: Page, request: Parameters<typeof resetNode>[0], count: number, size: { width: number; height: number }, theme = 'light'): Promise<void> {
   await resetNode(request, { chart: 'sample', conversations: true })
   await page.route('**/api/orgs/acme/teams/app/conversations/lead', (route) => route.fulfill({ json: conversation(count) }))
   await page.setViewportSize(size)
-  await page.goto('/talk/acme/app/lead')
+  await page.goto(`/talk/acme/app/lead?theme=${theme}`)
   await expect(page.getByRole('list', { name: 'Conversation with Lead' })).toBeVisible()
 }
 
@@ -76,3 +80,64 @@ test('keeps the last entry above the box when a long reply is typed into it', as
   const at = await boxes(page)
   expect(at.dock.bottom).toBeLessThanOrEqual(at.foot + 1)
 })
+
+/** Scrolls what scrolls the conversation, the pane or the page, to a part of its way. */
+const scrollTo = (page: Page, part: number) =>
+  page.evaluate((part) => {
+    const detail = document.querySelector('.talk-detail') as HTMLElement
+    const scroller = getComputedStyle(detail).overflowY === 'auto' ? detail : (document.scrollingElement as HTMLElement)
+    scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) * part
+  }, part)
+
+/** The head against what is around it: where it should stand, how many entries are behind it, and whether anything but the head is met on its face. */
+const headOf = (page: Page) =>
+  page.evaluate(() => {
+    const head = document.querySelector('.talk-head') as HTMLElement
+    const detail = document.querySelector('.talk-detail') as HTMLElement
+    const box = head.getBoundingClientRect()
+    const met = [0.02, 0.25, 0.5, 0.75, 0.98].flatMap((across) => [0.1, 0.5, 0.9].map((down) => document.elementFromPoint(box.left + box.width * across, box.top + box.height * down)))
+    return {
+      top: box.top,
+      bottom: box.bottom,
+      shouldBeAt: getComputedStyle(detail).overflowY === 'auto' ? detail.getBoundingClientRect().top : 0,
+      ground: getComputedStyle(head).backgroundColor,
+      behind: [...document.querySelectorAll('.talk-thread > .talk-item')].filter((one) => one.getBoundingClientRect().top < box.bottom && one.getBoundingClientRect().bottom > box.top).length,
+      isAloneOnItsFace: met.every((one) => one !== null && head.contains(one)),
+    }
+  })
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) {
+    test(`keeps the head at the top while the entries scroll under it, in ${theme} at ${size.width} px wide`, async ({ page, request }) => {
+      await open(page, request, 40, size, theme)
+      await page.getByRole('button', { name: 'Show the 32 earlier entries' }).click()
+      await page.waitForFunction(() => document.querySelectorAll('.talk-reply .md p').length === 13)
+      await scrollTo(page, 0.5)
+      await screenshot(page, { path: `${DIRECTORY}/talk-head-stays-${theme}-${size.width}.png`, animations: 'disabled' })
+      const head = await headOf(page)
+      expect(head.top).toBeCloseTo(head.shouldBeAt, 0)
+      // Entries are behind it, and nothing of them is seen or pressed through it.
+      expect(head.behind).toBeGreaterThan(0)
+      expect(head.isAloneOnItsFace).toBe(true)
+      expect(head.ground).toMatch(/^rgb\(/)
+    })
+  }
+}
+
+for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 700 }]) {
+  test(`goes to an entry below the head, not behind it, at ${size.width} px wide`, async ({ page, request }) => {
+    await open(page, request, 40, size)
+    await page.getByRole('button', { name: 'Go to the first entry' }).click()
+    const entries = page.locator('.talk-thread > .talk-item')
+    await expect(entries).toHaveCount(40)
+    await expect(entries.first()).toBeInViewport({ ratio: 1 })
+    expect((await boxes(page)).thread.top).toBeGreaterThanOrEqual((await headOf(page)).bottom)
+    // An entry above the ones in sight, as the way to a message that was not sent goes to it.
+    await scrollTo(page, 1)
+    await entries.nth(9).evaluate((entry) => entry.scrollIntoView({ block: 'nearest' }))
+    const top = await entries.nth(9).evaluate((entry) => entry.getBoundingClientRect().top)
+    const { bottom } = await headOf(page)
+    expect(top).toBeGreaterThanOrEqual(bottom)
+    expect(top - bottom).toBeLessThan(24)
+  })
+}
