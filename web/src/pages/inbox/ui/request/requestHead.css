@@ -55,7 +55,6 @@
 /* A round button of one icon: its name is its label and its title. */
 .icon-button.request-icon {
   position: relative;
-  display: inline-grid;
   flex: none;
   place-items: center;
   width: var(--height-normal);
@@ -103,6 +102,13 @@
 
 .request-comments {
   position: relative;
+}
+
+/* What the comment mode waits for. */
+.request-pointing {
+  margin: 0 var(--space-16) var(--space-8);
+  color: var(--accent);
+  font-size: var(--text-support);
 }
 
 /* How many comments there are, on the button that opens them; the button's name says it too. */

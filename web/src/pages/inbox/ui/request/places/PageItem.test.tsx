@@ -58,14 +58,15 @@ async function open(view: TeamView = withPage()) {
 }
 
 describe('an open request with a page', () => {
-  it('has the page in its main pane under one bar with two buttons, and no first post until the drawer is opened', async () => {
+  it('has the page in its main pane under one bar with its buttons, and no first post until the drawer is opened', async () => {
     const user = userEvent.setup()
     await open()
     const article = screen.getByRole('article')
     expect(article).toHaveClass('is-request')
     expect(article.querySelector('.page-pane iframe')).toBe(frameOf())
     expect(within(article).getByText('Not the app’s screen')).toBeVisible()
-    expect(tools().getAllByRole('button')).toHaveLength(2)
+    // Its scripts do not run here, so no part of it can be pressed for a comment.
+    expect(tools().getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Show this request in full screen', 'Add a comment', 'Decide'])
     expect(drawerButton()).toHaveAttribute('aria-pressed', 'false')
     expect(drawerButton()).toHaveAccessibleName('Add a comment')
     expect(decideButton()).toHaveAttribute('aria-expanded', 'false')
