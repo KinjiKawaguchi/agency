@@ -23,9 +23,15 @@ describe('reading the history answer', () => {
   it('keeps the unit and the agent whose key signed a version, as the node gave them, and makes them printable', () => {
     const read = readHistory({ entries: [{ ...entry, signedBy: 'agent scout, with key 3f9c of unit dev, marked by the root’s node', unit: bad('deX'), agent: 'scout', note: 'staffing' }] })
     expect(read.entries[0]).toMatchObject({ unit: 'de?', agent: 'scout' })
-    expect(read.entries[0]).not.toHaveProperty('note')
+    expect(read.entries[0]).toHaveProperty('note', 'staffing')
     expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('unit')
     expect(readHistory({ entries: [entry] }).entries[0]).not.toHaveProperty('agent')
+  })
+
+  it('retains a printable note only for a verified agent version', () => {
+    const asked = { ...entry, agent: 'scout', note: bad('askX') }
+    const read = readHistory({ entries: [asked, { ...asked, signature: 'invalid' }, { ...entry, note: 'unattributed' }] })
+    expect(read.entries.map((one) => one.note)).toEqual(['ask?', undefined, undefined])
   })
 
   it('keeps the fields of the signer and of each change, printable, and a subject it does not know as it came', () => {
@@ -60,6 +66,7 @@ describe('reading the history answer', () => {
     ['a valid signature with a signer that is null', { entries: [{ ...entry, signedBy: null }] }],
     ['a signing unit that is empty', { entries: [{ ...entry, unit: '' }] }],
     ['a signing agent that is not text', { entries: [{ ...entry, agent: 7 }] }],
+    ['an agent note that is not text', { entries: [{ ...entry, agent: 'scout', note: 7 }] }],
     ['a `more` that is not a flag', { entries: [], more: 'yes' }],
     ['a signer that is not an object', { entries: [{ ...entry, signer: 'root' }] }],
     ['a signer with a key it cannot say', { entries: [{ ...entry, signer: { key: 'other' } }] }],
