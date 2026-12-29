@@ -74,7 +74,6 @@ export const nav: Messages['nav'] = {
   fold: 'メニューをたたむ',
   unfold: 'メニューを開く',
   rest: (count) => `ほか ${count} 件`,
-  fewer: '少なくする',
   desk: 'インボックス',
   org: 'チーム',
   organization: '組織',
