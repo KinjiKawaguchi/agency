@@ -45,5 +45,6 @@ export const unitPerson: Messages['unitPerson'] = {
     rootKeyHere: '組織の鍵（このノード）',
     line: (label, value) => `${label}: ${value}`,
   },
-  where: { title: '所属', main: '主務', also: '兼務', head: '責任者' },
+  where: { title: '所属' },
+  head: { alsoOne: (unit) => `${unit}を兼務`, alsoMany: (count) => `ほか${count}つを兼務` },
 }

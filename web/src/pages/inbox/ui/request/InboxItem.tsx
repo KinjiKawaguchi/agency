@@ -1,4 +1,4 @@
-import '@/i18n/areas/inboxPage'
+import '@/i18n/areas/requestText'
 import '@/i18n/areas/openRequest'
 import { lazy, Suspense, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
@@ -124,7 +124,6 @@ function InboxDocument({ me, item, draft, signing, conditions, onConditionsChang
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment
-  const text = t.inboxPage
   const commentOn = (words: string): void => {
     onChange({ text: withQuote(t.openRequest.quoted(words), draft.text) })
     open.startComment()
@@ -152,7 +151,7 @@ function InboxDocument({ me, item, draft, signing, conditions, onConditionsChang
         {hasPage ? (
           <div className="page-pane">
             {over}
-            <Suspense fallback={<p className="muted page-drawing">{text.explanation.pageDrawing}</p>}>
+            <Suspense fallback={<p className="muted page-drawing">{t.requestText.explanation.pageDrawing}</p>}>
               <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} />
             </Suspense>
           </div>

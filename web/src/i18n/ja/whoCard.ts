@@ -5,7 +5,8 @@ export const whoCard: Messages['whoCard'] = {
   main: '主務',
   also: '兼務',
   head: '責任者',
-  post: (words) => words.join('・'),
+  // A template, as the other words with holes: the Apple apps' tests read this file.
+  post: (words) => `${words.join('・')}`,
   levels: (count) => `ほか${count}段`,
   mates: (count) => `+${count}`,
   waits: (when) => `あなたの返信を待っています・${when}`,

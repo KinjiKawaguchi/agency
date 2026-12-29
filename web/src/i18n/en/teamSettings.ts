@@ -1,4 +1,10 @@
 export const teamSettings = {
+  agent: {
+    products: { 'claude-code': 'Claude Code', codex: 'Codex' },
+    levels: { low: 'Low', medium: 'Medium', high: 'High' },
+    title: 'Settings', job: 'Job', edit: 'Change job', product: 'Product', model: 'Model', effort: 'Reasoning effort', brief: 'Instructions',
+    about: 'After approval, changes take effect the next time the agent starts.',
+  },
   title: (name: string) => `${name} settings`,
   back: 'Back to the chart', close: 'Close settings',
   basics: 'Basics', team: 'Team', agents: 'Agents', name: 'Name',

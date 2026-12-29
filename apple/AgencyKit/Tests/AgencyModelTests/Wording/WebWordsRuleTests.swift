@@ -18,10 +18,13 @@ struct WebWordsRuleTests {
     func inboxParts() throws {
         let desk = try WebWords(source: "const desk = { inbox: { title: '一覧' } }")
         let details = try WebWords(source: "const inboxDetails = { detail: { back: '戻る' } }")
-        let inbox = try WebWords(inbox: details, desk: desk)
-        #expect(inbox.mismatches([("title", [], "一覧"), ("detail.back", [], "戻る")]).isEmpty)
-        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: details, desk: web) }
-        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: web, desk: desk) }
+        let request = try WebWords(source: "const requestText = { explanation: { source: '出典' } }")
+        let native = try WebWords(source: "const nativeInbox = { settings: { on: '表示する' } }")
+        let inbox = try WebWords(inbox: details, desk: desk, parts: [request, native])
+        #expect(inbox.mismatches([("title", [], "一覧"), ("detail.back", [], "戻る"), ("explanation.source", [], "出典"), ("settings.on", [], "表示する")]).isEmpty)
+        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: details, desk: web, parts: [request]) }
+        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: web, desk: desk, parts: [request]) }
+        #expect(throws: WebWords.ReadError.self) { try WebWords(inbox: details, desk: desk, parts: [request, details]) }
     }
 
     @Test("a word the app says that is the web's is no difference, with a hole filled and a word in an object")

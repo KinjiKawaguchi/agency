@@ -1,15 +1,14 @@
-import { Link, useParams, useSearch } from '@tanstack/react-router'
+import { Link, useParams } from '@tanstack/react-router'
 import type { ShownAgent } from '@/api/conversationAnswers'
-import { requestKey } from '@/api/teams'
 import { orgAgentEntry, participantEntry, useTalkableAgents, useTalkLink } from '@/entities/conversation/@x/participant'
 import { useI18n } from '@/i18n'
-import { useRequestLink } from '@/shared/lib/requestLink'
 import { Icon } from '@/icons/Icon'
 import { LoadNotice } from '@/shared/lib/loading'
 import { Loading } from '@/shared/Skeleton'
 import { PlainButton, plainLook } from '@/shared/ui/plain-button'
 import type { Named } from '../../model/named'
-import { useCard, type Card } from '../../model/useCard'
+import { useCard } from '../../model/useCard'
+import { Asks } from '../Asks'
 import { WhoFace } from '../Participant'
 import { Place } from './Place'
 import { Plan } from './Plan'
@@ -31,32 +30,6 @@ const CardWaits = () => (
     </span>
   </Loading>
 )
-
-/** The request of theirs that waits for the viewer's answer, with the way to it where it is not the one that is open, and how many more do. */
-function Awaited({ awaited, onLeave }: { awaited: Card['awaited']; onLeave: () => void }) {
-  const { t, fmt } = useI18n()
-  const text = t.whoCard
-  const [first, ...more] = awaited
-  const search = useSearch({ strict: false })
-  const item = first === undefined ? undefined : requestKey(first.team.view, first.request)
-  const link = useRequestLink(item ?? '' /* stand-in-ok(routing): no link without a request */)
-  if (first === undefined) return null
-  return (
-    <div className="who-card-asks">
-      <Icon name="inbox" />
-      <span>
-        <small>{text.waits(fmt.relative(first.request.createdAt, t.time.justNow))}</small>
-        <b>{first.request.title}</b>
-        {more.length === 0 ? null : <small>{text.moreRequests(more.length)}</small>}
-      </span>
-      {item === search.item || item === search.request ? null : (
-        <Link {...link} className={plainLook('primary')} onClick={onLeave}>
-          {text.reply}
-        </Link>
-      )}
-    </div>
-  )
-}
 
 /** The way to the conversation with an agent the node lists; none where it is the one that is open. */
 function Chat({ agent, onLeave }: { agent: ShownAgent; onLeave: () => void }) {
@@ -98,7 +71,7 @@ export function CardBody({ who, onLeave }: { who: Named; onLeave: () => void }) 
         </span>
       </header>
       {place !== undefined ? <Place {...place} /> : isLoading || who.teamLabel === undefined ? null : <p>{who.teamLabel}</p>}
-      <Awaited awaited={awaited} onLeave={onLeave} />
+      <Asks awaited={awaited} onLeave={onLeave} />
       {plan === undefined ? null : <Plan reading={plan} onLeave={onLeave} />}
       {tasks === undefined || isPlanAwaited ? null : <Tasks tasks={tasks} unread={unread} />}
       {isLoading ? <CardWaits /> : null}

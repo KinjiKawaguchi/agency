@@ -547,7 +547,7 @@ describe('what was handled, at the end of the list', () => {
     expect(screen.queryByText('A decision of the log')).toBeNull()
     expect(head('Handled')).toHaveTextContent('1')
     await user.click(head('Handled'))
-    expect(screen.getByText('A decision of the log')).toBeInTheDocument()
+    expect(await screen.findByText('A decision of the log')).toBeInTheDocument()
     await user.click(head('Handled'))
     expect(screen.queryByText('A decision of the log')).toBeNull()
   })

@@ -1,6 +1,7 @@
 import type { Messages } from '../en'
 
 export const orgDraft: Messages['orgDraft'] = {
+  job: (agent, from, to) => `${agent}の担当を「${from ?? 'ノードの設定'}」から「${to ?? 'ノードの設定'}」に変えます。`,
   renameTeam: (team, label) => `チーム「${team}」の名前を「${label}」に変えます。`,
   node: (team, from, to) => `${team}を動かすノードを${from}から${to}に変えます。`,
   apps: (team) => `${team}のエージェントへの送信元をアプリだけにします。`,
