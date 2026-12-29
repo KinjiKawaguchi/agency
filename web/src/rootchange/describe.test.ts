@@ -79,22 +79,22 @@ describe('what a held change says in Japanese, from its kind and fields (agency#
 
   it('words a target, and says the present one only when the definition holds it', () => {
     const set = change({ kind: 'setTarget', unit: 'web', kpi: 'signups', value: '500', by: '2026-12-31' })
-    expect(describeChange(set, JA)).toBe('単位「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする')
-    expect(describeChange(set, JA, NAMES)).toBe('単位「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える')
-    expect(describeChange({ ...set, kpi: 'revenue' }, JA, NAMES)).toBe('単位「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする')
-    expect(describeChange(change({ kind: 'clearTarget', unit: 'web', kpi: 'signups' }), JA, NAMES)).toBe('単位「Web」から、KPI「Sign-ups」の目標を外す')
+    expect(describeChange(set, JA)).toBe('チーム「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする')
+    expect(describeChange(set, JA, NAMES)).toBe('チーム「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える')
+    expect(describeChange({ ...set, kpi: 'revenue' }, JA, NAMES)).toBe('チーム「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする')
+    expect(describeChange(change({ kind: 'clearTarget', unit: 'web', kpi: 'signups' }), JA, NAMES)).toBe('チーム「Web」から、KPI「Sign-ups」の目標を外す')
   })
 
   it('words a unit’s weekly budget, and says the present one only when the definition holds it', () => {
     const set = change({ kind: 'setUnitBudget', unit: 'web', weeklyBudgetUsd: 500 })
-    expect(describeChange(set, JA)).toBe('単位「web」の週次予算を 500 米ドルにする')
-    expect(describeChange(set, JA, NAMES)).toBe('単位「Web」の週次予算を、300 米ドルから 500 米ドルに変える')
-    expect(describeChange({ ...set, weeklyBudgetUsd: 0 }, JA)).toBe('単位「web」の週次予算を 0 米ドルにする')
+    expect(describeChange(set, JA)).toBe('チーム「web」の週次予算を 500 米ドルにする')
+    expect(describeChange(set, JA, NAMES)).toBe('チーム「Web」の週次予算を、300 米ドルから 500 米ドルに変える')
+    expect(describeChange({ ...set, weeklyBudgetUsd: 0 }, JA)).toBe('チーム「web」の週次予算を 0 米ドルにする')
   })
 
   it('says a budget taken away only with the amount the definition holds, and the node’s words when it holds none', () => {
     const clear = change({ kind: 'clearUnitBudget', unit: 'web' })
-    expect(describeChange(clear, JA, NAMES)).toBe('単位「Web」の週次予算（300 米ドル）を取り除く')
+    expect(describeChange(clear, JA, NAMES)).toBe('チーム「Web」の週次予算（300 米ドル）を取り除く')
     expect(describeChange(clear, JA)).toBe('the node’s english')
     expect(describeChange({ ...clear, unit: 'other' }, JA, NAMES)).toBe('the node’s english')
   })
@@ -107,7 +107,7 @@ describe('what a held change says in Japanese, from its kind and fields (agency#
 
   it('puts the node’s own English lines under the Japanese frame of an agent’s change, unchanged', () => {
     const lines = ['add member erin (Erin)', 'remove device d2 of bob']
-    expect(describeChange(change({ kind: 'unitChange', member: 'bot-1', unit: 'web', changes: lines }), JA, NAMES)).toBe('エージェント bot-1 が単位「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob')
+    expect(describeChange(change({ kind: 'unitChange', member: 'bot-1', unit: 'web', changes: lines }), JA, NAMES)).toBe('エージェント bot-1 がチーム「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob')
   })
 
   it('makes what somebody wrote printable, and quotes it', () => {
@@ -128,7 +128,7 @@ describe('what a held change says in Japanese, from its kind and fields (agency#
   it('keeps the node’s words until the org’s definition is read, so that no id stands in for a name', () => {
     const reading: HeldNames = { ...NO_NAMES, isReading: (org) => org === 'acme' }
     expect(describeChange(change({ kind: 'setTarget', unit: 'web', kpi: 'signups', value: '5', by: '2026-12-31' }), JA, reading)).toBe('the node’s english')
-    expect(describeChange(change({ kind: 'setTarget', org: 'lab', unit: 'web', kpi: 'signups', value: '5', by: '2026-12-31' }), JA, reading)).toContain('単位「web」')
+    expect(describeChange(change({ kind: 'setTarget', org: 'lab', unit: 'web', kpi: 'signups', value: '5', by: '2026-12-31' }), JA, reading)).toContain('チーム「web」')
   })
 
   it('leaves English as it is: the four sentences, and the node’s own English for every other kind', () => {

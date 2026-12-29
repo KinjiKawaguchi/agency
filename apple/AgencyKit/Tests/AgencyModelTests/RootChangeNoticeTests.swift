@@ -142,7 +142,7 @@ struct RootChangeHeldKindsTests {
     @Test("the id stands where the org gives no name, and for an org that was not read")
     func ids() throws {
         #expect(try said(#","kind":"setAim","team":"app","epic":"P-12","kpi":"signups""#) == "チーム「app」の方針で、プロジェクト「P-12」の狙いを KPI「signups」にする")
-        #expect(try said(#","kind":"clearTarget","unit":"other","kpi":"x""#, names: names) == "単位「other」から、KPI「x」の目標を外す")
+        #expect(try said(#","kind":"clearTarget","unit":"other","kpi":"x""#, names: names) == "チーム「other」から、KPI「x」の目標を外す")
         #expect(HeldChangeNames(units: ["lab/web": "Lab Web"]).unit("acme", "web") == nil, "the same id is another unit in another org")
     }
 
@@ -156,20 +156,20 @@ struct RootChangeHeldKindsTests {
     @Test("a target, with the present one only when the org holds it")
     func targets() throws {
         let set = #","kind":"setTarget","unit":"web","kpi":"signups","value":"500","by":"2026-12-31""#
-        #expect(try said(set) == "単位「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする")
-        #expect(try said(set, names: names) == "単位「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える")
-        #expect(try said(set.replacingOccurrences(of: "signups", with: "revenue"), names: names) == "単位「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする")
-        #expect(try said(#","kind":"clearTarget","unit":"web","kpi":"signups""#, names: names) == "単位「Web」から、KPI「Sign-ups」の目標を外す")
+        #expect(try said(set) == "チーム「web」の KPI「signups」の目標を、2026-12-31 までに 500 にする")
+        #expect(try said(set, names: names) == "チーム「Web」の KPI「Sign-ups」の目標を、2026-12-01 までに 300 から、2026-12-31 までに 500 に変える")
+        #expect(try said(set.replacingOccurrences(of: "signups", with: "revenue"), names: names) == "チーム「Web」の KPI「Revenue」の目標を、2026-12-31 までに 500 にする")
+        #expect(try said(#","kind":"clearTarget","unit":"web","kpi":"signups""#, names: names) == "チーム「Web」から、KPI「Sign-ups」の目標を外す")
     }
 
     @Test("a unit's weekly budget, with the present one only when the org holds it, and a budget taken away only with its amount")
     func budgets() throws {
         let set = #","kind":"setUnitBudget","unit":"web","weeklyBudgetUsd":500"#
-        #expect(try said(set) == "単位「web」の週次予算を 500 米ドルにする")
-        #expect(try said(set, names: names) == "単位「Web」の週次予算を、300 米ドルから 500 米ドルに変える")
-        #expect(try said(#","kind":"setUnitBudget","unit":"web","weeklyBudgetUsd":0"#) == "単位「web」の週次予算を 0 米ドルにする")
+        #expect(try said(set) == "チーム「web」の週次予算を 500 米ドルにする")
+        #expect(try said(set, names: names) == "チーム「Web」の週次予算を、300 米ドルから 500 米ドルに変える")
+        #expect(try said(#","kind":"setUnitBudget","unit":"web","weeklyBudgetUsd":0"#) == "チーム「web」の週次予算を 0 米ドルにする")
         let clear = #","kind":"clearUnitBudget","unit":"web""#
-        #expect(try said(clear, names: names) == "単位「Web」の週次予算（300 米ドル）を取り除く")
+        #expect(try said(clear, names: names) == "チーム「Web」の週次予算（300 米ドル）を取り除く")
         #expect(try said(clear) == "the node's english", "the wire carries no amount, and the org was not read")
     }
 
@@ -184,7 +184,7 @@ struct RootChangeHeldKindsTests {
     @Test("an agent's change is a Japanese frame with the node's English lines after it, unchanged")
     func unitChange() throws {
         #expect(try said(#","kind":"unitChange","member":"bot-1","unit":"web","after":3,"changes":["add member erin (Erin)","remove device d2 of bob"]"#, names: names)
-            == "エージェント bot-1 が単位「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob")
+            == "エージェント bot-1 がチーム「Web」で変えた内容への署名:add member erin (Erin); remove device d2 of bob")
     }
 
     @Test("the node's own words stand for a kind the app does not know, and for a known kind that lacks a field its sentence needs")

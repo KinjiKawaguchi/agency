@@ -159,7 +159,7 @@ describe('the settings sheet of a plugin on a unit', () => {
   it('says it in Japanese', async () => {
     setup({ panels: sample.unit.panels, put: answered }, 'ja')
     expect(screen.getByRole('combobox', { name: '読む間隔' })).toHaveDisplayValue('1 時間ごと')
-    expect(screen.getByRole('checkbox', { name: '組織の木で、単位に印を付ける' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: '組織の木で、チームに印を付ける' })).toBeChecked()
     expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
   })
 })

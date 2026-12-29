@@ -57,7 +57,7 @@ for (const language of ['en', 'ja']) {
     'members.agents': 'エージェント',
     'members.agentsCount': '{count} 体',
     'members.agentsPointer': '組織の画面で見る',
-    'members.unitsUnread': '単位を読み込めませんでした。',
+    'members.unitsUnread': 'チームを読み込めませんでした。',
     'members.nodes': 'ノード',
     'members.runsTeamsOnly': 'チームを動かすだけ',
     'appNotices.always': '常時接続',

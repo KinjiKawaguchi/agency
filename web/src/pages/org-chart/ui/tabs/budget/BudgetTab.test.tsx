@@ -55,7 +55,7 @@ describe('the budget tab', () => {
   it('draws the node’s week, subtree totals, exact mock words and only the home threshold', async () => {
     const { calls } = show()
     expect(await screen.findByText('$100')).toBeInTheDocument()
-    expect(screen.getByText('この単位の週次予算は、まだ決まっていません。')).toBeInTheDocument()
+    expect(screen.getByText('このチームの週次予算は、まだ決まっていません。')).toBeInTheDocument()
     expect(screen.getByText(/11月30日 から/)).toBeInTheDocument()
     expect(screen.getByText('使った金額の内訳')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/org/acme/research?tab=budget')
@@ -312,7 +312,7 @@ it('orders weekly spend, the one breakdown and subscriptions, with the unit’s 
   expect(await screen.findByText('デザインに直接所属')).toBeInTheDocument()
   expect([...document.querySelectorAll('.share-row')].at(-1)).toHaveTextContent('$10')
   expect(screen.getByText('予算 $200')).toBeInTheDocument()
-  expect(screen.queryByText('この単位の週次予算は、まだ決まっていません。')).toBeNull()
+  expect(screen.queryByText('このチームの週次予算は、まだ決まっていません。')).toBeNull()
   expect(screen.queryByRole('button', { name: /予算を決める|編集/ })).toBeNull()
 })
 it.each([403, 404])('keeps readable allocation when spend and subscriptions are refused (%s)', async status => {
@@ -363,7 +363,7 @@ it('uses the node spend state rather than deriving it from money', async () => {
 
 it('puts the unset-budget sentence before the spend number', async () => {
   show()
-  const sentence = await screen.findByText('この単位の週次予算は、まだ決まっていません。')
+  const sentence = await screen.findByText('このチームの週次予算は、まだ決まっていません。')
   await screen.findByText('$100')
   expect(sentence.compareDocumentPosition(document.querySelector('.budget-number')!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
 })

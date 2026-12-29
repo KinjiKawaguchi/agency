@@ -35,7 +35,7 @@ extension Ja {
             case .epic: "プロジェクト"
             case .kpi: "KPI"
             case .replaces: "置き換える KPI"
-            case .unit: "単位"
+            case .unit: "チーム"
             case .value: "値"
             case .by: "期日"
             case .weeklyBudgetUsd: "週次予算（米ドル）"
@@ -54,8 +54,8 @@ extension Ja {
             case .clearAim: "狙いを外す"
             case .setTarget: "目標を決める"
             case .clearTarget: "目標を外す"
-            case .setUnitBudget: "単位の週次予算を決める"
-            case .clearUnitBudget: "単位の週次予算を取り除く"
+            case .setUnitBudget: "チームの週次予算を決める"
+            case .clearUnitBudget: "チームの週次予算を取り除く"
             case .setTalkCustody: "チームのエージェントに書けるブラウザやアプリ"
             }
         }

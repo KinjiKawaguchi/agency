@@ -33,7 +33,7 @@ extension Ja {
             case .decision: "決定が断られたとき"
             case .reply: "エージェントが返信したとき"
             case .teamNode: "チームのノードが応答しなくなったとき、また応答したとき"
-            case .unit: "エージェントが委任された単位を変えたとき"
+            case .unit: "エージェントが委任されたチームを変えたとき"
             case .rule: "決まりを守れていないとき"
             }
         }

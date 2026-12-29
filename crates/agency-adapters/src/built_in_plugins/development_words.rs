@@ -40,7 +40,7 @@ const JAPANESE: Words = Words {
     cost: "1 件あたりの費用",
     not_known: "不明",
     another_node: "別のノード",
-    none: "この単位にチームはありません。",
+    none: "このチームに、エージェントのチームはありません。",
 };
 
 fn words(language: Language) -> &'static Words {

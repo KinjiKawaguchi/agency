@@ -1,4 +1,4 @@
-// The org screen's unit tree. Its words follow the owner's mock v24 and docs/glossary.md ("Unit": 単位).
+// The org screen's unit tree. Its words follow the owner's mock v24 and docs/glossary.md ("Unit": チーム).
 export const orgUnits = {
   title: 'Units',
   treeLabel: 'Tree of units',

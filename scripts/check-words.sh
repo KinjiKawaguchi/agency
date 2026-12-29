@@ -31,6 +31,12 @@ ENGLISH_ANDROID='(^|[^A-Za-z])(ticket|epic)s?([^A-Za-z]|$)'
 
 failed=0
 
+# 単位 is what a number is measured in. A unit of the org is チーム, so every other use of the word is refused: the phrases of a measure are blanked out first.
+# The last two are the labels of the field that picks a measure.
+measures_blanked() {
+  visible "$1" | sed -E 's/単位は ?(ミリ秒|秒|パーセント|件数|\$\{currency\}|\\\(currency\))//g; s/単位のない数//g; s/（単位: //g; s/KPI の単位//g; s/ドル単位//g; s/durationLabel = "単位"//; s/"goal\.kpi\.unit": "単位"//'
+}
+
 # Prints the file's lines with comments and the allowed phrases blanked out, so line numbers still match.
 visible() {
   sed -E 's|^[[:space:]]*//.*$||; s/ホスト名//g; s/セルフホスト//g; s/Apple のサーバー//g; s/デバイスに同期//g; s/通知が有効なデバイス//g; s/リードタイム//g; s/離席//g; s/席を外//g' "$1"
@@ -64,6 +70,10 @@ for file in web/src/i18n/ja/*.ts docs/*.ja.md apple/AgencyKit/Sources/AgencyMode
     docs/*) [ -f "$file" ] && check "$file" "$OWNER_DOCS" "a word the owner dropped" ;;
     *) [ -f "$file" ] && check "$file" "$OWNER_SCREENS" "a word the owner dropped" ;;
   esac
+done
+# The node's plugins write screen text too, and the notice of a push is outside the web's catalogs.
+for file in web/src/i18n/ja/*.ts web/public/push-notice.js docs/*.ja.md apple/AgencyKit/Sources/AgencyModel/Wording/*.swift apple/AgencyKit/Sources/AgencyWidget/WidgetWording.swift apple/Shared/ja.lproj/*.strings android/*/src/main/res/values-ja*/strings.xml android/*/src/main/resources/agency/*/*ja.json crates/agency-adapters/src/built_in_plugins/*.rs; do
+  [ -f "$file" ] && check "$file" '単位' "say チーム for a unit of the org" measures_blanked
 done
 for file in web/src/i18n/en/*.ts android/*/src/main/res/values/strings.xml android/*/src/main/res/values-en*/strings.xml android/*/src/main/resources/agency/*/en.json; do
   [ -f "$file" ] && check "$file" "$ENGLISH" "a word the glossary does not allow"
