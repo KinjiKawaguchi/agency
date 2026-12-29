@@ -64,7 +64,7 @@ A move, or a list of participants, can have the effect of a change in the second
 4. **A budget is avoided.** A unit that has a weekly budget (its own or its plan's) is removed; or some unit or agent that stays had a unit with a budget above it that is not above it in the draft. `is_any_budget_raised` compares a unit with the unit of the same id, which was enough while a browser could move nothing.
 5. **An agent that holds a delegation comes into a team.** An agent that holds a delegation in the draft is in a team it was not in, or a participant name comes to stand for it. An agent is in a team when the team's unit is its unit or above it, or when the team's participants name it. The team's practices and its other agents would then reach the holder of a key.
 6. **A name passes for another's.** A label that the draft writes on a seat or an agent, or the id of one it adds, is one that an agent's unit key may not write (`is_label_ok`): after folding it is the label or the id of another person, seat, external party or agent, or a reserved word. The label of an agent and an added id are in it for the sake of a run: checked on seats alone, a second draft could give an agent the name that the first gave a seat.
-7. **A seat is renamed while someone is on the way to it.** A link for the seat is open, or a claim of it waits. The person was invited to one name, and the owner would confirm another.
+7. **A seat is renamed while someone is on the way to it.** A link for the seat is open, or a claim of it waits. A link is a claim link or a join invite that names the seat, and it is open while it is not used, not withdrawn and not expired. The person was invited to one name, and the owner would confirm another.
 
 ## What a node checks before it applies it
 
@@ -72,9 +72,9 @@ The root's node works the custody out itself, from the newest version it keeps, 
 
 `approval_custody_needed` stays a pure function: the node reads the versions it keeps and hands it the set of ids they had, of every kind that "a new id" names. Where a version is missing or cannot be read, the node hands over that the set is not known, and every added unit, team, agent and seat then needs the hardware.
 
-Which seats have an open link or a waiting claim is handed over in the same way, read under the lock of the org's versions and the node's write lock as the version is made, so that no link is made between the check and the signature.
+Which seats have an open link (a claim link or a join invite that names the seat) or a waiting claim is handed over in the same way, read under the lock of the org's versions and the node's write lock as the version is made, so that no link is made between the check and the signature.
 
-**Confirming who takes a seat.** A browser may add a seat, so the confirmation is what keeps a browser's key from bringing a person in. Today a client's confirmation is held for the owner only where the root key asks for presence or a passphrase (`must_hold`), and is signed at once where it does not. A draft is approved only on a node of the second kind (`signable_org` refuses the first). So the pull request that builds the rule also changes this: **while approvals are on for the org, a confirmation that comes from a client is held too**, as the change `claimSeat`, which a device approves only with a key the hardware keeps, or the owner signs with `agency root-sign`. The terminal's `agency claim-confirm` signs at once, as today. The words of a held confirmation, and of the root key's prompt, name the unit that the person comes into.
+**Confirming who takes a seat.** A browser may add a seat, so the confirmation is what keeps a browser's key from bringing a person in. Today a client's confirmation is held for the owner only where the root key asks for presence or a passphrase (`must_hold`), and is signed at once where it does not. A draft is approved only on a node of the second kind (`signable_org` refuses the first). So the pull request that builds the rule also changes this: **while approvals are on for the org, a confirmation that comes from a client is held too**, as the change `claimSeat`, which a device approves only with a key the hardware keeps, or the owner signs with `agency root-sign`. The terminal's `agency claim-confirm` signs at once, as today. The words of a held confirmation, and of the root key's prompt, name the unit that the person comes into. They are made from the version it will be signed over, not from the one at which it was held, so a unit renamed meanwhile is named as it is now.
 
 A **held change** is asked the same rule over the version it would sign, and the higher of that and its own table counts, so no held change needs less than it does today: `addMember`, `claimSeat` and `addDevice` stay `hardware` by their table.
 
@@ -86,7 +86,9 @@ A program that has the browser's key can, within the rule:
 - add teams and agents, in a unit with no budget too. An added agent has no brief, and works by the practices of its team;
 - write a label or a `job`: one printable line of at most 80 characters each, which a screen or a runtime shows as data;
 - name the owner of a team it adds, who is a person of the org;
-- add seats, and give a seat another name, one that was invited already too. It brings nobody in: see "Confirming who takes a seat".
+- add seats, and give a seat another name, also one whose earlier link was withdrawn or has expired. It brings nobody in: see "Confirming who takes a seat".
+
+Turning approvals off leaves the seats that a browser added, and a client's confirmation is signed at once again, for those seats too. So whoever turns approvals off because of a browser removes that browser's device and looks at the seats first.
 
 Every version is in the org's history with the node's words, the approval is limited to six a minute for an org, and removing the browser's device ends all of it.
 
@@ -102,7 +104,8 @@ Nothing on the wire changes, so there is no capability. A client that confirms a
 
 - **Property tests** generate the versions, each made from the one before by random changes, and check the first property against a second, plain statement of it, not against the rule's own helpers. The run is of three approvals to begin with. The run's test must fail when the check of an id that comes back is taken out.
 - **A test for each row** of both tables and for each of the seven exceptions. Each deciding line is broken by hand, and a test must fail.
-- **One test of the whole way**, on a node with approvals on: a seat approved in a browser, its link, its claim, a client's confirmation that is held and that a browser's key cannot approve, and the approval by a key the hardware keeps.
+- **One test of the whole way**, on a node with approvals on: a seat approved in a browser, its link, its claim, a client's confirmation that is held and that a browser's key cannot approve, and the approval by a key the hardware keeps. Beside it: with approvals off the same confirmation is signed at once, and the words of a held one have the unit's new name when the unit was renamed while it waited.
+- **A rename refused for each of the two kinds of link**, a claim link and a join invite that names the seat.
 - `spec/claims/ClaimLifecycle.tla` has the confirmation that is held. The pull request that builds the rule adds that approvals are on as a reason to hold it, and a break that signs it at once.
 - The model of the owner's changes in `spec/` does not read which fields a draft changes, so it does not change.
 
