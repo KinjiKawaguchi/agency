@@ -5,6 +5,12 @@ export const notices: Messages['notices'] = {
   // The words of the iPhone app's banner (apple/AgencyKit/Sources/AgencyModel/Wording/JaNews.swift), so both clients say the same.
   request: (count, title, team) => (count === 1 ? `${team}: 「${title}」があなたを待っています` : `${count} 件のリクエストがあなたを待っています`),
   participant: (count, label) => (count === 1 ? `${label} があなたの返事を待っています` : `メンバー ${count} 人があなたの返事を待っています`),
+  blockedReasons: {
+    needsDecision: '返信待ち',
+    external: '外部の対応待ち',
+    waitingOnPrevious: '先行する仕事待ち',
+    timeOrEquipment: '時間か機材待ち',
+  },
   blocked: (count, title, team, reason) => (count === 1 ? `${team}: 「${title}」が止まりました${reason === undefined ? '' : ` (${reason})`}` : `${count} 件の仕事が止まりました`),
   aDevice: 'ブラウザやアプリ',
   device: (count, label) => (count === 1 ? `ブラウザやアプリ「${label}」が登録を待っています` : `${count} つのブラウザやアプリが登録を待っています`),
