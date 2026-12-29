@@ -12,10 +12,8 @@ use agency_core::ErrorKind;
 use agency_proto::root_approval::DraftApprovalTerms;
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed};
-use common::approvals::{
-    approval_of, approve, as_next, draft, listed, newest, send, signed,
-};
 use common::access::{access_token, PUBLIC_HOST};
+use common::approvals::{approval_of, approve, as_next, draft, listed, newest, send, signed};
 use common::{id, put_org_in_units, Running, TOKEN};
 use serde_json::{json, Value};
 

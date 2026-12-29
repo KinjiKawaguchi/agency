@@ -56,9 +56,13 @@ fn renamed_seat(alice: &Running) -> OrgDefinition {
 async fn claim(alice: &Running, key: &AccountKey) {
     let made = claims::seat_invite(&alice.node, &id("acme"), id("finance"), DAVE).unwrap();
     let code = made.link.split("code=").nth(1).unwrap().to_owned();
-    claims::redeem(&alice.node, &ClaimInput::signed(&code, key, "Firefox"), DAVE)
-        .await
-        .unwrap();
+    claims::redeem(
+        &alice.node,
+        &ClaimInput::signed(&code, key, "Firefox"),
+        DAVE,
+    )
+    .await
+    .unwrap();
 }
 
 async fn confirm(alice: &Running, key: &AccountKey) -> ClientConfirmation {
@@ -176,9 +180,7 @@ async fn a_held_confirmation_names_the_unit_as_it_is_called_now() {
     assert_eq!(what, expected("Lab"));
     let code = dave.public().pairing_code();
     assert_eq!(named, format!("{what} (pairing code {code})"));
-    let next = draft(&alice, |body| {
-        body["units"][2]["label"] = json!("Research")
-    });
+    let next = draft(&alice, |body| body["units"][2]["label"] = json!("Research"));
     approve(&alice, &next, &browser).await.unwrap();
     assert_eq!(words(&alice).0, expected("Research"));
 }
@@ -217,7 +219,9 @@ async fn a_seat_with_an_open_join_invite_is_not_renamed_by_a_browser() {
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "{error:?}");
     let open = open_invites(&alice.node, &id("acme")).unwrap();
-    withdraw_invite(&alice.node, &id("acme"), &open[0].id).await.unwrap();
+    withdraw_invite(&alice.node, &id("acme"), &open[0].id)
+        .await
+        .unwrap();
     approve(&alice, &renamed_seat(&alice), &browser)
         .await
         .unwrap();
@@ -235,7 +239,13 @@ async fn an_id_from_an_earlier_version_is_not_new_and_a_missing_version_makes_no
     let back = add("agents", json!({ "id": "scout", "label": "Scout" }));
     assert_eq!(custody_of(&alice, &draft(&alice, back)), Custody::Hardware);
     let other = || add("agents", json!({ "id": "writer", "label": "Writer" }));
-    assert_eq!(custody_of(&alice, &draft(&alice, other())), Custody::Browser);
+    assert_eq!(
+        custody_of(&alice, &draft(&alice, other())),
+        Custody::Browser
+    );
     std::fs::remove_file(alice.data_dir().join("orgs/acme.history/000002.json")).unwrap();
-    assert_eq!(custody_of(&alice, &draft(&alice, other())), Custody::Hardware);
+    assert_eq!(
+        custody_of(&alice, &draft(&alice, other())),
+        Custody::Hardware
+    );
 }
