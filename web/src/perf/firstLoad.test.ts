@@ -120,7 +120,7 @@ describe('what the script every page loads holds', () => {
     expect(loaded.filter(file => file.startsWith('pages/org-chart/ui/tabs/budget/'))).toEqual([])
   })
 
-  it('does not hold the readers of the answers of a screen that loads on demand, nor the claim page: each is fetched with what asks for it', () => {
+  it('does not hold the readers of the answers of a screen that loads on demand, the claim page, nor the words of the changes that wait for the root key: each is fetched with what asks for it', () => {
     const lazy = [
       'api/activityAnswers.ts',
       'api/budgetAnswers.ts',
@@ -134,6 +134,9 @@ describe('what the script every page loads holds', () => {
       'claim/ClaimPage.tsx',
       'claim/useClaim.ts',
       'i18n/areas/claim.ts',
+      'i18n/areas/rootChanges.ts',
+      'i18n/en/rootChanges.ts',
+      'i18n/ja/rootChanges.ts',
     ]
     expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
   })

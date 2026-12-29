@@ -17,7 +17,7 @@ function leaves(value: unknown, path = ''): string[] {
 
 describe('message catalogs', () => {
   it('give the same keys, of the same kind, in every locale', () => {
-    const withoutHeldWords = (paths: string[]) => paths.filter((path) => !path.startsWith('desk.rootChanges.held.'))
+    const withoutHeldWords = (paths: string[]) => paths.filter((path) => !path.startsWith('rootChanges.held.'))
     expect(withoutHeldWords(leaves(ja))).toEqual(withoutHeldWords(leaves(en)))
   })
 

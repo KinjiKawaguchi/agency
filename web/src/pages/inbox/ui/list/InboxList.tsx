@@ -29,6 +29,7 @@ import { useSaysHere } from '@/shared/saidByPage'
 import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
+import '@/i18n/areas/rootChanges'
 
 interface InboxListProps {
   me: Me
@@ -154,7 +155,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const seen = useSeen(requests, selected, !isLoading)
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
-  const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.desk.rootChanges, names), conditions))
+  const visibleSigns = signs.filter((entry) => matchesSign(entry, describeChange(entry.change, t.rootChanges, names), conditions))
   const visibleMine = visible.filter((entry) => entry.isMine)
   const others = conditions.hasOthers ? visible.filter((entry) => !entry.isMine) : []
   const ownCount = visibleMine.length + visibleSigns.length
@@ -195,7 +196,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   if (fold?.isFolded === true) {
     const numbered = [
       ...visibleMine.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
-      ...visibleSigns.map((entry) => ({ key: entry.key, title: describeChange(entry.change, t.desk.rootChanges, names), isUnread: false })),
+      ...visibleSigns.map((entry) => ({ key: entry.key, title: describeChange(entry.change, t.rootChanges, names), isUnread: false })),
       ...others.map((entry) => ({ key: entry.key, title: entry.item.request.title, isUnread: unreadOf(entry, seen) > 0 })),
     ]
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />

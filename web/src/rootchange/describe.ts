@@ -3,7 +3,7 @@ import { printable } from '../shared/printable'
 import type { HeldChange, HeldKpi } from './changes'
 import { NO_NAMES, type HeldNames } from './names'
 
-type Words = Messages['desk']['rootChanges']
+type Words = Messages['rootChanges']
 
 /**
  * What a change does, in the page's words from its kind and fields; the node's English `what` for a kind that is not known, for a language that does not word it, or for a change that has

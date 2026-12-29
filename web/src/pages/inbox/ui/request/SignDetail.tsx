@@ -5,6 +5,7 @@ import { describeChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { placeLabelOf } from '../../model/entries'
 import type { SignEntry } from '../../model/entries'
+import '@/i18n/areas/rootChanges'
 
 // Approving from this browser is fetched only toward a root's node that takes approvals, so that the script every page loads does not carry it.
 const HeldApprovalBox = lazy(() => import('./held/HeldApprovalBox').then((module) => ({ default: module.HeldApprovalBox })))
@@ -28,7 +29,7 @@ export function SignDetail({ me, entry }: { me: Me; entry: SignEntry }) {
           <span className="inbox-kind">{text.kinds.sign}</span>
           <span className="inbox-tag">{placeLabelOf(entry)}</span>
         </div>
-        <h2 id={`sign-title-${entry.key}`}>{describeChange(entry.change, t.desk.rootChanges, names)}</h2>
+        <h2 id={`sign-title-${entry.key}`}>{describeChange(entry.change, t.rootChanges, names)}</h2>
         <p className="inbox-item-meta">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</p>
       </header>
       <div className="inbox-box">
