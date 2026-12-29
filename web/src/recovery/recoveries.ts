@@ -25,4 +25,7 @@ export function recoveriesOf(me: Me): Recovery[] {
   })
 }
 
+/** The command that cancels a waiting recovery. An id the node would not have made is never put into a command to paste into a terminal: only its name is given. */
+export const cancelCommandOf = (orgId: string): string => (isId(orgId) ? `agency root-cancel-recovery --org ${orgId}` : 'agency root-cancel-recovery')
+
 export { isId }
