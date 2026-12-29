@@ -53,7 +53,7 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
   const back = unit === undefined ? undefined : chart.units.find((one) => one.id === unit)
   const backLink = (
     <Link className="unit-back person-back" {...unitLink(org, unit)}>
-      {t.unitPerson.back(back?.label ?? t.orgUnits.page.back)}
+      {t.orgUnits.personHeader.back(back?.label ?? t.orgUnits.page.back)}
     </Link>
   )
   if (member === undefined) {
@@ -79,7 +79,6 @@ type Member = OrgChart['members'][number]
 
 function Member({ org, chart, member, via }: { org: string; chart: OrgChart; member: Member; via: string | undefined }) {
   const { t, fmt } = useI18n()
-  const text = t.unitPerson
   const isAgent = member.kind === 'agent'
   const access = useTasksAccess({ org })
   const agents = useAgentStates(org)
@@ -102,7 +101,7 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
         <div className="person-head-text">
           <h2>{member.label}</h2>
           <p className="muted">
-            {isAgent ? text.kinds.agent : text.kinds.person}
+            {isAgent ? t.orgUnits.personHeader.kinds.agent : t.orgUnits.personHeader.kinds.person}
             {head === undefined ? null : ` · ${head.word === 'needs-you' || head.word === 'waiting' ? t.unitParticipants.person.states[head.word] : t.talk.states[head.word]}${head.since === undefined ? '' : ` ${t.unitState.agents.since(fmt.clock(head.since))}`}`}
           </p>
           {member.unit === undefined ? null : <PlaceLine org={chart.label} way={treeOf(chart).pathOf(member.unit).map((one) => one.label)} name={member.label} />}

@@ -2,18 +2,24 @@
 import Foundation
 import Testing
 
-/// The words of a member's page are the web's, letter for letter: each is read from `web/src/i18n/ja/unitPerson.ts` and `unitParticipants.ts`. A word the web has that the page does not draw
+/// The words of a member's page are the web's, letter for letter: each is read from `web/src/i18n/ja/unitPerson.ts`, `orgUnits.ts` and `unitParticipants.ts`. A word the web has that the page does not draw
 /// yet is named here as not built, so that the slice that builds it takes it out of the list and compares it; a key that is in neither list fails, so that no web word is forgotten.
 @Suite("The words of a member's page are the web's")
 struct PersonPageWordsTieTests {
+    private static func headerPairs() -> [(key: String, args: [String], app: String)] {
+        typealias W = Ja.UnitPerson
+        return [
+            ("personHeader.back", ["App"], W.back("App")),
+            ("personHeader.kinds.agent", [], W.kindAgent),
+            ("personHeader.kinds.person", [], W.kindPerson),
+        ]
+    }
+
     private static func pairs() -> [(key: String, args: [String], app: String)] {
         typealias W = Ja.UnitPerson
         return [
-            ("back", ["App"], W.back("App")),
             ("notFound.title", [], W.notFoundTitle),
             ("notFound.text", [], W.notFoundText),
-            ("kinds.agent", [], W.kindAgent),
-            ("kinds.person", [], W.kindPerson),
             ("now.title", [], W.Now.title),
             ("now.titleYou", [], W.Now.titleYou),
             ("now.unreadable", [], W.Now.unreadable),
@@ -63,13 +69,17 @@ struct PersonPageWordsTieTests {
     @Test("each word the member's page draws is the web's, read from the web's files")
     func same() throws {
         let person = try WebWords.named("unitPerson")
-        let differences = person.mismatches(Self.pairs()) + (try WebWords.named("unitParticipants")).mismatches(Self.participantPairs())
+        let chart = try WebWords.named("orgUnits")
+        let differences = chart.mismatches(Self.headerPairs()) + person.mismatches(Self.pairs()) + (try WebWords.named("unitParticipants")).mismatches(Self.participantPairs())
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
     @Test("every word of the web's page is either compared here or named as not built: none is forgotten")
     func nothingForgotten() throws {
         let web = try WebWords.named("unitPerson")
+        let chart = try WebWords.named("orgUnits")
+        let header = Set(chart.entries.keys.filter { $0.hasPrefix("personHeader.") })
+        #expect(header == Set(Self.headerPairs().map(\.key)))
         let compared = Set(Self.pairs().map(\.key))
         let unaccounted = Set(web.entries.keys).subtracting(compared).subtracting(Self.notBuilt)
         #expect(unaccounted.isEmpty, Comment(rawValue: "the web has words the page neither compares nor lists as not built: \(unaccounted.sorted())"))

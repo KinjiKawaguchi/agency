@@ -3,43 +3,43 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import sample from '../../../../../testdata/orgchart.sample.json'
+import { SLIDE_MS } from './useSliding'
 
 describe('the units page', () => {
-  it('draws the tree of the org’s units with their count, and opens the page of one in the address', async () => {
+  it('draws the tree of the org’s units, and opens the page of one in the address', async () => {
     const user = userEvent.setup()
     const { history } = renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     const tree = await screen.findByRole('group', { name: 'Tree of units' })
     const first = tree.querySelector('.unit-node') as HTMLElement
-    expect(screen.getByText(/^\d+ units?, \d+ participants?$/)).toBeInTheDocument()
     await user.click(first)
     await waitFor(() => expect(history.location.pathname).toMatch(/^\/org\/acme\/[^/]+$/))
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
   })
 
-  it('counts the seats beside the units and the members, apart from them', async () => {
+  it('gives the tree the whole page while nothing is open, though it was left hidden beside a page', async () => {
+    window.localStorage.setItem('agency.sidebar.units', JSON.stringify({ hidden: true, width: 336 }))
     renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
-    expect(screen.getByText(`Not joined ${sample.seats.length}`)).toBeInTheDocument()
-    expect(screen.getByTitle('Not joined')).toHaveClass('units-seats')
+    expect(screen.queryByRole('separator', { name: 'Width of the tree of units' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /the tree of units$/ })).toBeNull()
+    window.localStorage.clear()
   })
 
-  it('counts no seats where the org has none', async () => {
-    const node = createTestNode({ chart: 'sample' })
-    const client = createApiClient(async (request) => {
-      if (!new URL(request.url, 'http://mock.local').pathname.endsWith('/chart')) return node.handle(request)
-      return new Response(JSON.stringify({ ...sample, seats: [] }), { headers: { 'content-type': 'application/json' } })
-    })
-    renderApp({ path: '/org', node, client, enrolled: true })
+  it('lets the line between the two slide for a moment when something is opened, and not at the first draw', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
-    expect(screen.queryByTitle('Not joined')).toBeNull()
-    expect(screen.queryByText(/^Not joined/)).toBeNull()
+    const split = (): Element => document.querySelector('.units-split') as Element
+    expect(split()).not.toHaveAttribute('data-sliding')
+    await user.click(screen.getByRole('button', { name: 'Development' }))
+    expect(split()).toHaveAttribute('data-sliding')
+    await waitFor(() => expect(split()).not.toHaveAttribute('data-sliding'), { timeout: SLIDE_MS * 4 })
   })
 
-  it('has the tree in a sidebar: its edge makes it wider, and hidden it stays hidden over a new visit until it is shown again', async () => {
+  it('has the tree in a sidebar beside an open page: its edge makes it wider, and hidden it stays hidden over a new visit until it is shown again', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ chart: 'sample' })
-    renderApp({ path: '/org', node, enrolled: true })
+    renderApp({ path: '/org/acme/dev', node, enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
     const edge = screen.getByRole('separator', { name: 'Width of the tree of units' })
     expect(edge).toHaveAttribute('aria-valuenow', '320')
@@ -49,7 +49,7 @@ describe('the units page', () => {
     expect(screen.queryByRole('group', { name: 'Tree of units' })).toBeNull()
     expect(JSON.parse(window.localStorage.getItem('agency.sidebar.units') ?? '{}')).toEqual({ hidden: true, width: 336 })
     cleanup()
-    renderApp({ path: '/org', node, enrolled: true })
+    renderApp({ path: '/org/acme/dev', node, enrolled: true })
     await user.click(await screen.findByRole('button', { name: 'Show the tree of units' }))
     expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
     expect(screen.getByRole('separator', { name: 'Width of the tree of units' })).toHaveAttribute('aria-valuenow', '336')
@@ -58,7 +58,6 @@ describe('the units page', () => {
   it('says the same in Japanese, with the owner’s words', async () => {
     renderApp({ path: '/org', locale: 'ja', node: createTestNode({ chart: 'sample' }), enrolled: true })
     expect(await screen.findByRole('group', { name: 'チームの木' })).toBeInTheDocument()
-    expect(screen.getByText(/^チーム \d+ つ、メンバー \d+ 人$/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'チーム' })).toBeInTheDocument()
   })
 })
@@ -97,8 +96,6 @@ describe('the org screen of an account that belongs to more than one org', () =>
     expect(orgNames()).toEqual(['Acme', 'Lab', 'Club'])
     expect(screen.getAllByRole('group', { name: 'Tree of units' })).toHaveLength(3)
     expect(chips().getAllByRole('button').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
-    expect(screen.getAllByText(/^\d+ units?, \d+ participants?$/)).toHaveLength(3)
-    expect(within(screen.getByRole('region', { name: 'Lab' })).getByText('2 units, 4 participants')).toBeInTheDocument()
   })
 
   it('narrows the trees to the orgs chosen in the chips, keeps the choice, and draws every org again in one step', async () => {
