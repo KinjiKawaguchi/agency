@@ -127,7 +127,7 @@ export function OwnBrowser({ deviceKey, list }: { deviceKey: DeviceKey; list: De
     </div>
   )
   return (
-    <Section title={t.devicesPage.thisDevice} icon="display">
+    <Section title={t.devicesPage.thisDevice} icon="browser">
       <div className="signers-card">
         {isAsked ? (
           <>

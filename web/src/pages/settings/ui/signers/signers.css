@@ -1,5 +1,7 @@
 /* The page of the browsers and apps that sign. */
-.signers-requests { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.signers-requests { margin: 0; padding: 0; list-style: none; }
+/* The space between two cards is a part of the later one, so that it goes with it. */
+.signers-requests > li + li .signers-card { margin-top: 12px; }
 .signers-card { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; margin-top: 8px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-panel); font-size: var(--text-body); line-height: var(--leading-row); }
 .signers-card p { margin: 0; }
 .signers-card > * { max-width: 100%; overflow-wrap: anywhere; }

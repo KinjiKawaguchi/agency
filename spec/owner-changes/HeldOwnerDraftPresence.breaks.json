@@ -1,0 +1,66 @@
+[
+  {
+    "invariant": "DraftOnce",
+    "break": "an allowed draft stays allowed once it is signed, and is not checked against the newest version again (each alone keeps it to one version)",
+    "edits": [
+      [
+        "    /\\ draft[d].prompt = \"allowed\"\n    /\\ draft' = [draft EXCEPT ![d].prompt = \"over\"]\n",
+        "    /\\ draft[d].prompt = \"allowed\"\n    /\\ draft' = [draft EXCEPT ![d].prompt = \"allowed\"]\n"
+      ],
+      [
+        "    /\\ IF Fits(d) \\* after the press\n",
+        "    /\\ IF Applies(draft[d].budget, Last)\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftSpent",
+    "break": "the approval is not spent before the prompt goes up",
+    "edits": [
+      [
+        "    /\\ spent' = spent \\cup {d}\n",
+        "    /\\ UNCHANGED spent\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftBound",
+    "break": "what the owner allowed is signed without the checks again, onto a version made while the prompt was up",
+    "edits": [
+      [
+        "    /\\ IF Fits(d) \\* after the press\n",
+        "    /\\ IF TRUE\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftAllowed",
+    "break": "the draft is signed while its prompt is still up",
+    "edits": [
+      [
+        "    /\\ draft[d].prompt = \"allowed\"\n",
+        "    /\\ draft[d].prompt \\in {\"up\", \"allowed\"}\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "DraftAskedOnce",
+    "break": "an approval that raised a prompt raises another when it is sent again",
+    "edits": [
+      [
+        "    /\\ d \\notin spent \\* one prompt for one approval\n",
+        ""
+      ]
+    ]
+  },
+  {
+    "invariant": "OnePrompt",
+    "break": "a prompt goes up while another is on the screen",
+    "edits": [
+      [
+        "    /\\ \\A o \\in DraftApprovals : draft[o].prompt \\notin {\"up\", \"allowed\"}\n",
+        ""
+      ]
+    ]
+  }
+]

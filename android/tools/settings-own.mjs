@@ -41,6 +41,7 @@ export const ownWords = {
     'history.fork': 'It does not follow the version before it: the history forks here.',
     'history.comparedWith': 'Its changes are counted from version {number}, since the versions between are not kept here.',
     'history.empty': 'The node keeps no version of this org.',
+    'history.noChanges': 'No change is listed.',
   },
   ja: {
     'members.roles.member': 'メンバー',
@@ -83,5 +84,6 @@ export const ownWords = {
     'history.fork': 'ひとつ前の版に続いていません: 組織の変更履歴がここで分かれています。',
     'history.comparedWith': '間の版がこのノードにないため、変更は版 {number} からの分です。',
     'history.empty': 'このノードは、この組織の版を保管していません。',
+    'history.noChanges': '変更は書かれていません。',
   },
 }

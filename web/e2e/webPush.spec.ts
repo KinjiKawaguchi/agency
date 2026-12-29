@@ -81,7 +81,7 @@ for (const [theme, width, height] of [['light', 1100, 900], ['dark', 390, 844]] 
     await page.goto(`/settings?item=notices&theme=${theme}`)
     await expect(page.getByText('The last notification did not arrive.')).toBeVisible()
     await page.getByRole('button', { name: 'The last notification did not arrive. Details' }).click()
-    await expect(page.getByText(/^The browser’s maker did not take the one of/)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText(/^The notification service run by the browser’s maker did not accept the notification from/)).toBeInViewport({ ratio: 1 })
     await expect(page.getByRole('switch', { name: 'Get them while Agency is closed too' })).toBeChecked()
     await screenshot(page, { path: `${DIRECTORY}/web-push-failing-${theme}-${width}.png`, fullPage: true, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

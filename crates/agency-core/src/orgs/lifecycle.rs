@@ -137,8 +137,21 @@ pub(crate) fn amend_with(
 pub(crate) fn amend_with_held(
     node: &Node,
     org: &Id,
+    versions: &VersionsHeld,
+    edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
+    before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
+) -> Result<SignedOrg> {
+    let sign = |body| sign(node, body);
+    amend_signed_by(node, org, versions, edit, sign, before_publish)
+}
+
+/// `amend_with_held`, signed by `sign`: for a root key the owner allowed already, for this one version.
+pub(crate) fn amend_signed_by(
+    node: &Node,
+    org: &Id,
     _versions: &VersionsHeld,
     edit: impl FnOnce(&mut OrgDefinition) -> Result<()>,
+    sign: impl FnOnce(OrgDefinition) -> Result<SignedOrg>,
     before_publish: impl FnOnce(&SignedOrg) -> Result<()>,
 ) -> Result<SignedOrg> {
     let current = load(node, org)?;
@@ -153,7 +166,7 @@ pub(crate) fn amend_with_held(
     // What the edit removes leaves the reach of every agent-held delegation that names it, in the same version.
     let body = without_removed(&current.body, body);
     refuse_next_version(node, &current.body, &body)?;
-    let doc = sign(node, body)?;
+    let doc = sign(body)?;
     // What this node publishes, every node of the org takes: a node that refuses one version refuses each that follows it.
     verify_root_successor(&current, &doc).map_err(|why| {
         Error::new(

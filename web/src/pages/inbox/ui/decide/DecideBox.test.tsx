@@ -96,10 +96,10 @@ describe('what the box says is ready to send', () => {
 })
 
 describe('the options of a request in the box', () => {
-  it('numbers them from 1, in order, as a group named Options', async () => {
+  it('has them in order, each with a mark and no number, as a group named Options', async () => {
     show({ item: optioned() })
     const group = await screen.findByRole('group', { name: 'Options' })
-    expect([...group.querySelectorAll('.inbox-option-key')].map((key) => key.textContent)).toEqual(['1', '2', '3'])
+    expect([...group.querySelectorAll('.inbox-option-mark')].map((mark) => mark.textContent)).toEqual(['', '', ''])
     expect([...group.querySelectorAll('.inbox-option-name')].map((name) => name.firstChild?.textContent)).toEqual(['Alpha', 'Beta', 'Gamma'])
     expect(group).toHaveClass('inbox-options')
   })
@@ -123,7 +123,7 @@ describe('the options of a request in the box', () => {
     show({ item: optioned(), links: linksOf('beta') })
     const group = await screen.findByRole('group', { name: 'Options' })
     const [alpha, beta, gamma] = [...group.querySelectorAll('label')] as HTMLElement[]
-    expect(alpha?.querySelector('.inbox-rec')).toHaveTextContent('The author’s recommendation')
+    expect(alpha?.querySelector('.inbox-rec')).toHaveTextContent(/^Recommended$/)
     expect(alpha?.querySelector('.inbox-rec.is-page')).toBeNull()
     expect(beta?.querySelector('.inbox-rec')).toHaveClass('inbox-rec', 'is-page')
     expect(beta?.querySelector('.inbox-rec')).toHaveTextContent('The page recommends')
@@ -189,11 +189,9 @@ describe('the words of the box', () => {
   it('marks an answer that cannot be left out, and not one that an option can stand for', async () => {
     const { unmount } = show({ item: withRequest(baseItem(), { options: [] }) })
     expect(await screen.findByRole('textbox', { name: 'Your answer' })).toBeRequired()
-    expect(screen.getByText('Required')).toBeInTheDocument()
     unmount()
     show({ item: asked() })
     expect(await screen.findByRole('textbox', { name: REPLY })).not.toBeRequired()
-    expect(screen.queryByText('Required')).toBeNull()
   })
 })
 
@@ -262,26 +260,28 @@ describe('the button of the answer', () => {
 describe('the box that is the options first', () => {
   const choiceFirst = (props: Partial<Shown> = {}): Shown => ({ item: optioned(), ...props })
 
-  it('has the options only, marked as what cannot be left out, until an option is chosen', async () => {
+  it('has the options, and the button that waits for one of them, until an option is chosen', async () => {
     show(choiceFirst())
     const outer = await box()
     expect(outer).toHaveClass('inbox-box', 'is-choice-first')
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['About deciding'])
-    expect(screen.getByText('Required')).toBeInTheDocument()
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Decide', 'About deciding'])
+    expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled()
     expect(outer.querySelector('.inbox-chosen')).toBeNull()
   })
 
-  it('opens the words and the decision under the option chosen only, and closes them when it is taken back', async () => {
+  it('opens the words under the options once one is chosen, whose name the button has, and closes them when it is taken back', async () => {
     const user = userEvent.setup()
     show(choiceFirst())
     await user.click(await screen.findByRole('checkbox', { name: /Beta/ }))
-    const labels = [...document.querySelectorAll('.inbox-options > *')]
-    const chosen = document.querySelector('.inbox-chosen') as HTMLElement
-    expect(labels.indexOf(chosen) - labels.findIndex((node) => node.textContent?.includes('Beta'))).toBe(1)
-    expect(within(chosen).getByRole('button', { name: 'Decide with “Beta”' })).toBeEnabled()
+    expect(document.querySelector('.inbox-options')?.nextElementSibling).toHaveClass('inbox-chosen')
+    const decide = screen.getByRole('button', { name: 'Decide with “Beta”' })
+    expect(decide).toBeEnabled()
+    // One short word is drawn; which option it decides on is in its name and its title.
+    expect(decide).toHaveTextContent(/^Decide$/)
     await user.click(screen.getByRole('checkbox', { name: /Beta/ }))
     expect(document.querySelector('.inbox-chosen')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Decide' })).toBeDisabled()
   })
 
   it('holds the decision while the explanation is held, and sends it as a decision otherwise', async () => {

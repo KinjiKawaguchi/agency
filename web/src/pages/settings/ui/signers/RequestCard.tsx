@@ -138,7 +138,7 @@ export function RequestCard({ request, deviceKey, list }: Props) {
   const { confirm, held, viewer, pendingWords } = useApproval({ request, deviceKey, list })
   const claim = claimOf(request)
   return (
-    <li className="signers-card">
+    <div className="signers-card">
       <div>
         <h4 className="signers-head">
           <span>{held.includes(pendingWords) ? t.settingsSigners.waitingRoot(request.label) : t.settingsSigners.asks(request.label)}</span>
@@ -169,6 +169,6 @@ export function RequestCard({ request, deviceKey, list }: Props) {
         </>
       )}
       {confirm.error === null ? null : <p className="signers-error" role="alert">{deviceWriteFailure(t, t.devicesPage.confirmFailed, confirm.error)}</p>}
-    </li>
+    </div>
   )
 }

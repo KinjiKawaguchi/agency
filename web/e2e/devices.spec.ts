@@ -78,7 +78,7 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // A browser that has not turned the confirmation off is asked first, as a first decision is.
-  await page.getByRole('alertdialog', { name: 'Send this?' }).getByRole('button', { name: 'Sign and send' }).click()
+  await page.getByRole('alertdialog', { name: 'Decide on “Approve”?' }).getByRole('button', { name: 'Decide' }).click()
   await decisionsTaken(page, request)
 
   // The mock node checked the signature of the browser's WebCrypto key over the canonical text.

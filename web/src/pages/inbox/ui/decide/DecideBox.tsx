@@ -1,6 +1,6 @@
-import '@/i18n/areas/openRequest'
+import '@/i18n/areas/requestParts'
 import '@/i18n/areas/pagePlaces'
-import { Fragment, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
 import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
@@ -33,60 +33,44 @@ interface DecideBoxProps {
   links?: PageLinks | undefined
 }
 
-/** What cannot be left out, marked beside its name. */
-function RequiredMark() {
-  const { t } = useI18n()
-  return (
-    <span className="inbox-required">
-      <span aria-hidden="true">*</span>
-      <span className="sr-only">{t.openRequest.required}</span>
-    </span>
-  )
-}
-
 /** The keys that work the box, behind an info; where there is no keyboard there is no info either. */
 function AboutBox() {
   const { t } = useI18n()
   const text = t.desk.inbox.box
   return (
     <span className="inbox-keys">
-      <Info label={t.openRequest.about}>{text.keys(sendKeyOf())}</Info>
+      <Info label={t.requestParts.about}>{text.keys(sendKeyOf())}</Info>
     </span>
   )
 }
 
-/** The options of a request, each a toggle: pressing the chosen one again takes the choice back. What is chosen may open more under it (`underChosen`). */
-function Options({ item, draft, onChange, recommendedByPage, underChosen }: { item: DeskItem; draft: Draft; onChange: (change: Partial<Draft>) => void; recommendedByPage: string | undefined; underChosen?: ReactNode }) {
+/** The options of a request, each a toggle: pressing the chosen one again takes the choice back. */
+function Options({ item, draft, onChange, recommendedByPage }: { item: DeskItem; draft: Draft; onChange: (change: Partial<Draft>) => void; recommendedByPage: string | undefined }) {
   const { t } = useI18n()
   const text = t.desk.inbox.box
   return (
     <div className="inbox-options" role="group" aria-label={text.options}>
-      {item.request.options.map((option, index) => (
-        <Fragment key={option.key}>
-          <label className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
-            {/* A checkbox: pressing the chosen option again takes the choice back, and a screen reader says each option is chosen or not, as a toggle. */}
-            <Checkbox className="sr-only" value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: choiceAfterPress(draft.choice, option.key) })} />
-            <span className="inbox-option-key" aria-hidden="true">
-              {index + 1}
+      {item.request.options.map((option) => (
+        <label key={option.key} className={`inbox-option${draft.choice === option.key ? ' is-picked' : ''}`}>
+          {/* A checkbox: pressing the chosen option again takes the choice back, and a screen reader says each option is chosen or not, as a toggle. */}
+          <Checkbox className="sr-only" value={option.key} checked={draft.choice === option.key} onChange={() => onChange({ choice: choiceAfterPress(draft.choice, option.key) })} />
+          <span className="inbox-option-mark" aria-hidden="true" />
+          <span className="inbox-option-body">
+            <span className="inbox-option-name">
+              {option.text}
+              {option.isRecommended ? <span className="inbox-rec">{t.requestParts.recommended}</span> : null}
+              {option.key === recommendedByPage ? <span className="inbox-rec is-page">{t.pagePlaces.recommendsMark}</span> : null}
             </span>
-            <span className="inbox-option-body">
-              <span className="inbox-option-name">
-                {option.text}
-                {option.isRecommended ? <span className="inbox-rec">{text.recommended}</span> : null}
-                {option.key === recommendedByPage ? <span className="inbox-rec is-page">{t.pagePlaces.recommendsMark}</span> : null}
-              </span>
-              {option.detail === undefined ? null : <span className="inbox-option-detail">{option.detail}</span>}
-            </span>
-          </label>
-          {draft.choice === option.key ? underChosen : null}
-        </Fragment>
+            {option.detail === undefined ? null : <span className="inbox-option-detail">{option.detail}</span>}
+          </span>
+        </label>
       ))}
     </div>
   )
 }
 
 /** The words to send, with what is said of them: whether they are kept, who takes them, and how far over the node's limit they are. */
-function Words({ draft, itemKey, label, id, isRequired = false, about, onChange }: { draft: Draft; itemKey: string; label: string; id: string; isRequired?: boolean; about?: ReactNode; onChange: (change: Partial<Draft>) => void }) {
+function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }: { draft: Draft; itemKey: string; label: string; /** What the empty field says. */ hint: string; id: string; isRequired?: boolean; onChange: (change: Partial<Draft>) => void }) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.box
   const overId = `${id}-over`
@@ -95,19 +79,14 @@ function Words({ draft, itemKey, label, id, isRequired = false, about, onChange 
   const voice = useInboxVoice(draft.text, itemKey, (spoken) => onChange({ text: spoken }))
   return (
     <>
-      <div className="inbox-label-row">
-        <label className="inbox-note-label" htmlFor={id}>
-          {label}
-        </label>
-        {isRequired ? <RequiredMark /> : null}
-        {about}
-      </div>
       <div className="inbox-note-row">
         <Textarea
           id={id}
           ref={voice.ref}
           className="inbox-note"
-          rows={3}
+          rows={1}
+          aria-label={label}
+          placeholder={hint}
           value={draft.text}
           aria-required={isRequired}
           aria-invalid={over > 0}
@@ -129,6 +108,19 @@ function Words({ draft, itemKey, label, id, isRequired = false, about, onChange 
         </p>
       ) : null}
     </>
+  )
+}
+
+/** The button that sends, and beside it the keys that work the box. It says what it does in one word; its name says with which option. */
+function SendRow({ word, name, isDisabled, onPress }: { word: string; name: string; isDisabled: boolean; onPress: () => void }) {
+  const { t } = useI18n()
+  return (
+    <div className="inbox-send">
+      <PlainButton look="primary" aria-label={name} title={t.desk.inbox.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} onClick={onPress}>
+        {word}
+      </PlainButton>
+      <AboutBox />
+    </div>
   )
 }
 
@@ -154,21 +146,17 @@ function AnswerBox(props: DecideBoxProps) {
     <div className="inbox-box">
       {options.length === 0 ? null : <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} />}
       {placePickerOf(props)}
-      <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : text.replyLabel} isRequired={options.length === 0} about={<AboutBox />} />
+      <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : text.replyLabel} hint={isQuestion ? t.requestParts.answer : t.requestParts.note} isRequired={options.length === 0} />
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} org={item.view.org} />
       ) : (
-        <div className="inbox-actions">
-          <PlainButton look="primary" title={text.withSendKey(primaryText, sendKeyOf())} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
-            {primaryText}
-          </PlainButton>
-        </div>
+        <SendRow word={verb} name={primaryText} isDisabled={isHeld || !actions.isPrimaryReady} onPress={() => onSend(false)} />
       )}
     </div>
   )
 }
 
-/** The box that is the options first: the option chosen opens, under it, the words sent with the decision and Decide with it. */
+/** The box that is the options first: once one is chosen, the words sent with the decision come under them. */
 function ChoiceFirstBox(props: DecideBoxProps) {
   const { item, draft, signing, onChange, onSend, links, isHeld = false } = props
   const { t } = useI18n()
@@ -176,30 +164,17 @@ function ChoiceFirstBox(props: DecideBoxProps) {
   const actions = actionsOf(item, draft)
   const chosen = item.request.options.find((option) => option.key === draft.choice)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
-  const underChosen =
-    chosen === undefined ? null : (
-      <div className="inbox-chosen">
-        {placePickerOf(props)}
-        <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={text.noteWithDecision} />
-        {canSign ? (
-          <div className="inbox-actions">
-            <PlainButton look="primary" title={text.withSendKey(text.decideWith(chosen.text), sendKeyOf())} disabled={isHeld || !actions.isPrimaryReady} onClick={() => onSend(false)}>
-              {text.decideWith(chosen.text)}
-            </PlainButton>
-          </div>
-        ) : (
-          <CannotSign signing={signing} org={item.view.org} />
-        )}
-      </div>
-    )
   return (
     <div className="inbox-box is-choice-first">
-      <div className="inbox-label-row">
-        <span className="inbox-note-label">{text.options}</span>
-        <RequiredMark />
-        <AboutBox />
-      </div>
-      <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} underChosen={underChosen} />
+      <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} />
+      {chosen === undefined ? null : (
+        <div className="inbox-chosen">
+          {placePickerOf(props)}
+          <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={text.noteWithDecision} hint={t.requestParts.note} />
+          {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
+        </div>
+      )}
+      {canSign ? <SendRow word={text.decide} name={chosen === undefined ? text.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} onPress={() => onSend(false)} /> : null}
     </div>
   )
 }

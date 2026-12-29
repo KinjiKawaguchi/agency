@@ -61,6 +61,7 @@ MODELS = (
     ("owner-changes", "HeldOwnerChange", "HeldOwnerChange"),
     ("owner-changes", "HeldOwnerChange", "HeldOwnerApproval"),
     ("owner-changes", "HeldOwnerChange", "HeldOwnerDraft"),
+    ("owner-changes", "HeldOwnerChange", "HeldOwnerDraftPresence"),
     ("claims", "ClaimLifecycle", "ClaimLifecycle"),
     ("claims", "ClaimLifecycle", "ClaimLifecycleLive"),
     ("key-move", "KeyMove", "KeyMove"),

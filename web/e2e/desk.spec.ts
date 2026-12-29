@@ -30,7 +30,7 @@ test('lists the most urgent request first and opens none by itself, from a page 
   await expect(page.getByRole('article')).toHaveCount(0)
   await first.click()
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
-  await expect(page.getByRole('article').getByText(/^From Lead/)).toBeVisible()
+  await expect(page.getByRole('article').locator('.request-meta')).toHaveText(/^\S*Lead\s*App/)
 })
 
 test('decides a proposal: picks an option, moves on at once, and the node has it', async ({ page, request }) => {
@@ -74,10 +74,9 @@ test('works from the keyboard: j and k move, a number picks, Control+Enter sends
 test('asks for an answer before sending anything', async ({ page, request }) => {
   await enrolBrowser(page, request)
   await page.goto(PROPOSAL_AT)
-  // Nothing is picked or written: no button sends, and the options are marked as what cannot be left out.
+  // Nothing is picked or written: the button that decides cannot be pressed.
   const box = await openDecide(page)
-  await expect(box.getByRole('button', { name: /^Decide/ })).toHaveCount(0)
-  await expect(box.getByText('*', { exact: true })).toBeVisible()
+  await expect(box.getByRole('button', { name: 'Decide', exact: true })).toBeDisabled()
   const snapshot = (await (await request.get('/api/orgs/acme/teams/app/view')).json()) as { view: { requests: unknown[] } }
   expect(snapshot.view.requests).toHaveLength(3)
 })
@@ -147,16 +146,15 @@ test('asks before it signs: a confirmation says what is sent, can be cancelled, 
   const paper = page.getByRole('article')
   await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
-  const sheet = page.getByRole('alertdialog', { name: 'Send this?' })
-  await expect(sheet).toContainText(PROPOSAL)
-  await expect(sheet).toContainText('You chose “Approve”.')
+  const sheet = page.getByRole('alertdialog', { name: 'Decide on “Approve”?' })
+  await expect(sheet).toContainText('This cannot be undone.')
   await sheet.getByRole('button', { name: 'Cancel' }).click()
   await expect(sheet).toHaveCount(0)
   expect(await acceptedEnvelopes(request)).toBe(0)
   await openDecide(page)
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
-  await page.getByRole('alertdialog', { name: 'Send this?' }).getByRole('checkbox', { name: /Do not ask again/ }).check()
-  await page.getByRole('alertdialog', { name: 'Send this?' }).getByRole('button', { name: 'Sign and send' }).click()
+  await sheet.getByRole('checkbox', { name: 'Don’t ask next time' }).check()
+  await sheet.getByRole('button', { name: 'Decide' }).click()
   await decisionsTaken(page, request)
   expect(await page.evaluate(() => window.localStorage.getItem('agency.inbox.confirmBefore'))).toBe('off')
   // The settings hold the same value, and turn it back on.

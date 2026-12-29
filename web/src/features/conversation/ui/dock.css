@@ -1,39 +1,46 @@
 /* The foot of a conversation: what there is to know before writing, a line each, and the box to write. */
-.talk-dock { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-12) 0 var(--space-8); background: var(--bg); }
+.talk-dock { position: sticky; bottom: var(--tabbar-h); z-index: 2; display: flex; flex-direction: column; gap: var(--space-8); padding: 8px 0 12px; background: var(--bg); }
 /* The box that is held while the chat is not there stands at the foot too, though nothing above it fills the page. */
 .talk-dock[inert] { margin-top: auto; }
 
-.talk-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-12); padding: 0 var(--space-4) 0 var(--space-12); color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); animation: talk-come var(--time-change) var(--ease-move); }
+.talk-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 32px; gap: 4px 6px; padding: 0 var(--space-4) 0 var(--space-12); color: var(--ink-2); font-size: 13px; line-height: 1.5; animation: talk-come var(--time-change) var(--ease-move); }
 .talk-notice-line { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .talk-notice strong { min-width: 0; font-weight: var(--weight-normal); }
 .talk-notice.is-trouble strong { color: var(--destructive-text); font-weight: var(--weight-strong); }
-/* The way on is a link, and links are plain text in this theme: underlined, so that it reads as the thing to press. */
-.talk-notice a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 @keyframes talk-come { from { opacity: 0; transform: translateY(4px); } }
 
 .talk-composer { display: flex; flex-direction: column; gap: var(--space-8); }
 /* One box holds the field and its two buttons, and takes the focus of the field as its own. */
-.talk-composer-row { display: flex; align-items: flex-end; gap: var(--space-4); box-sizing: border-box; min-height: var(--height-large); padding: var(--space-2) var(--space-4) var(--space-2) 0; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); transition: border-color var(--time-touch), box-shadow var(--time-touch); }
+.talk-composer-row { display: flex; align-items: flex-end; gap: var(--space-4); box-sizing: border-box; min-height: var(--height-large); padding: 0 6px 0 0; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); transition: border-color var(--time-touch), box-shadow var(--time-touch); }
 .talk-composer-row:has(.talk-field:focus-visible) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .talk-composer-row:has(.talk-field[aria-invalid="true"]) { border-color: var(--destructive-text); box-shadow: none; }
-.talk-field { box-sizing: border-box; flex: 1; width: 100%; min-width: 0; min-height: var(--height-normal); max-height: 12.5rem; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-16); border: 0; background: none; color: inherit; font: inherit; line-height: var(--leading-body); resize: none; field-sizing: content; }
+.talk-field { box-sizing: border-box; flex: 1; width: 100%; min-width: 0; min-height: 42px; max-height: 12.5rem; padding: 9px 4px 9px 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.7; resize: none; field-sizing: content; }
 .talk-field:focus-visible { outline: none; }
 .talk-send { background: var(--accent); color: var(--on-accent); transition: transform var(--time-change) var(--ease-move), opacity var(--time-change); }
 .talk-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
-.talk-send:disabled { transform: scale(0.86); }
+.talk-composer-row .icon-button { width: 32px; height: 32px; margin-block: 5px; }
+.talk-composer-row .icon-button .icon { width: 16px; height: 16px; }
+.talk-composer-row .talk-send:disabled { opacity: 0.28; transform: scale(0.86); }
 
 /* While the browser listens the whole box has the colour of it, and the microphone breathes. */
 .talk-composer-row:has(.is-listening) { border-color: var(--seal); box-shadow: 0 0 0 3px var(--seal-soft); }
 .talk-composer-row .icon-button.is-listening { background: var(--seal-soft); color: var(--seal); }
-.talk-composer-row .icon-button.is-listening .icon { animation: talk-breathe 1.4s ease-in-out infinite; }
-@keyframes talk-breathe { 50% { transform: scale(1.16); } }
+.talk-bars { display: inline-flex; align-items: center; gap: 2px; height: 16px; }
+.talk-bars i { width: 2px; height: 100%; border-radius: 1px; background: currentColor; animation: talk-speak 0.9s ease-in-out infinite; }
+.talk-bars i:nth-child(2n) { animation-duration: 0.7s; }
+.talk-bars i:nth-child(3n) { animation-duration: 1.1s; }
+@keyframes talk-speak { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
 
-.talk-composer-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4) var(--space-16); padding: 0 var(--space-12); font-size: var(--text-note); }
 .talk-composer-note:empty { display: none; }
-.talk-count { order: 1; margin-left: auto; font-variant-numeric: tabular-nums; }
-.talk-count.is-over, .talk-problem { color: var(--destructive-text); }
-.talk-problem { display: inline-flex; align-items: center; gap: var(--space-4); }
-
+.talk-count { margin-left: auto; padding: 0 12px; font-size: var(--text-note); font-variant-numeric: tabular-nums; }
+.talk-closed { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border: 1px solid var(--border); border-radius: 20px; font-size: 13px; line-height: 1.6; }
+.talk-closed p { flex: 1; margin: 0; }
+@media (max-width: 719px) {
+  .talk-field { font-size: 16px; }
+  .talk-composer-row .icon-button { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+  .talk-detail .talk-dock { width: calc(100% + 8px); margin-inline: -4px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .talk-notice, .talk-composer-row .icon-button.is-listening .icon { animation: none; }
+  .talk-notice, .talk-bars i { animation: none; }
+  .talk-bars i:nth-child(odd) { transform: scaleY(0.5); }
 }

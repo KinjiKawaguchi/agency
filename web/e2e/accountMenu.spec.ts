@@ -50,6 +50,21 @@ test("the person's face at the head of the settings opens the same menu under it
   const face = page.getByRole('button', { name: 'Alice', exact: true })
   const menu = page.getByRole('dialog', { name: 'Alice' })
   await face.click()
+  const period = menu.getByText('5 hours', { exact: true }).first()
+  await expect(period).toBeVisible()
+  const alignment = await menu.locator('.account-when:visible').evaluateAll((lines) => lines.map((line) => {
+    const row = line.getBoundingClientRect()
+    const reset = line.lastElementChild!.getBoundingClientRect()
+    const forecast = line.querySelector('.account-short')?.getBoundingClientRect()
+    return Math.abs(row.right - reset.right) < 1 && (!forecast || (Math.abs(row.left - forecast.left) < 1 && forecast.top === reset.top))
+  }))
+  expect(alignment).toContain(true)
+  expect(alignment).not.toContain(false)
+  expect(await period.evaluate((label) => {
+    const range = document.createRange()
+    range.selectNodeContents(label)
+    return range.getClientRects().length
+  })).toBe(1)
   await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
   await expect
     .poll(async () => {
