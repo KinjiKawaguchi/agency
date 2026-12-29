@@ -9,7 +9,6 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.SurfaceView
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -34,7 +33,7 @@ class PageSurfaceActivity : Activity() {
 }
 
 /** What one page did when it was drawn by the host that ships, in its own process, through the app's side of the bind. */
-internal class ServiceOutcome(val outcome: Outcome, val longestStallMillis: Long, val ended: PageUnavailable?, val words: List<PageWord>)
+internal class ServiceOutcome(val outcome: Outcome, val delay: ThreadDelay?, val ended: PageUnavailable?, val words: List<PageWord>)
 
 /**
  * Draws pages through [PageSession] into one surface view of [PageSurfaceActivity], the way a screen of the app will. A page counts as having run when the relay said it was drawn or that it moved; while it ran, the app's own thread is timed, since the process boundary is what keeps a hung page off it.
@@ -53,48 +52,24 @@ internal class ServiceRun(private val instrumentation: Instrumentation) {
         var reason: PageUnavailable? = null
         var isEnded = false
         var session: PageSession? = null
-        val stall = StallTimer(main).also { it.start() }
-        main.post {
-            val opened = PageSession(instrumentation.targetContext, { word -> words += word; if (word == PageWord.DRAWN) drawnOrEnded.countDown() },
-                { why -> reason = why; isEnded = true; drawnOrEnded.countDown() })
-            session = opened
-            opened.open(activity.surface, PageContent(page, "the page was not drawn", emptyList()))
+        val delay = StallTimer(main).measure {
+            main.post {
+                val opened = PageSession(instrumentation.targetContext, { word -> words += word; if (word == PageWord.DRAWN) drawnOrEnded.countDown() },
+                    { why -> reason = why; isEnded = true; drawnOrEnded.countDown() })
+                session = opened
+                opened.open(activity.surface, PageContent(page, "the page was not drawn", emptyList()))
+            }
+            try {
+                drawnOrEnded.await(25, TimeUnit.SECONDS)
+                Thread.sleep(settleMillis)
+            } finally {
+                main.post { session?.close() }
+            }
         }
-        drawnOrEnded.await(25, TimeUnit.SECONDS)
-        Thread.sleep(settleMillis)
-        main.post { session?.close() }
         // The relay says it is ready before the page is handed to it, and an end can come from a page that was refused: only a word that the page's own document caused shows that it ran.
         val hasRun = PageWord.DRAWN in words || PageWord.MOVED in words
         val seen = "words " + words.joinToString(",") { it.name.lowercase() } + if (isEnded) " ended" else ""
         val says = if (hasRun) listOf("ran", seen) else listOf("not-run", seen)
-        return ServiceOutcome(counted(says), stall.stop(), reason, words.toList())
-    }
-}
-
-/** Times the app's main thread: a message every few milliseconds, and the longest gap between two of them. */
-private class StallTimer(private val main: Handler) {
-    @Volatile private var isRunning = true
-    @Volatile private var longest = 0L
-    private var last = SystemClock.uptimeMillis()
-    private val tick = object : Runnable {
-        override fun run() {
-            val now = SystemClock.uptimeMillis()
-            longest = maxOf(longest, now - last - INTERVAL)
-            last = now
-            if (isRunning) main.postDelayed(this, INTERVAL)
-        }
-    }
-
-    fun start() {
-        main.post { last = SystemClock.uptimeMillis(); tick.run() }
-    }
-
-    fun stop(): Long {
-        isRunning = false
-        return longest
-    }
-
-    private companion object {
-        const val INTERVAL = 10L
+        return ServiceOutcome(counted(says), delay, reason, words.toList())
     }
 }

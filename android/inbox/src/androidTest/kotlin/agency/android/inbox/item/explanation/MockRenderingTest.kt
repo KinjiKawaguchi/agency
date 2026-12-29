@@ -7,8 +7,11 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -28,6 +31,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -90,11 +95,9 @@ class MockRenderingTest {
             while (!drawn && SystemClock.uptimeMillis() < deadline) {
                 instrumentation.waitForIdleSync()
                 SystemClock.sleep(200)
-                val bitmap = instrumentation.uiAutomation.takeScreenshot()
-                var heading = Rect()
-                var ink = 0
-                instrumentation.runOnMainSync { heading = Rect(activity.headingBounds); ink = activity.headingInk }
-                drawn = hasTealCard(bitmap) && hasHeading(bitmap, heading, ink)
+                val frame = frameOf(activity, deadline) ?: continue
+                val bitmap = frame.bitmap
+                drawn = hasTealCard(bitmap) && hasHeading(bitmap, frame.heading, frame.ink)
                 if (drawn) save(bitmap)
                 bitmap.recycle()
             }
@@ -106,6 +109,31 @@ class MockRenderingTest {
             }
             assertTrue("The real WebView card and the native request heading must both draw", drawn)
         } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    private data class Frame(val bitmap: Bitmap, val heading: Rect, val ink: Int)
+
+    /** Read the hardware-rendered window in the same coordinates as boundsInWindow. A display capture can show another surface. */
+    private fun frameOf(activity: MockTestActivity, deadline: Long): Frame? {
+        val copied = CountDownLatch(1)
+        var result = PixelCopy.ERROR_SOURCE_NO_DATA
+        var frame: Frame? = null
+        instrumentation.runOnMainSync {
+            val decor = activity.window.decorView
+            if (!decor.isLaidOut || !decor.isShown || decor.width == 0 || decor.height == 0) return@runOnMainSync
+            val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+            frame = Frame(bitmap, Rect(activity.headingBounds), activity.headingInk)
+            PixelCopy.request(activity.window, bitmap, {
+                result = it
+                copied.countDown()
+            }, Handler(Looper.getMainLooper()))
+        }
+        val captured = frame ?: return null
+        if (!copied.await(deadline - SystemClock.uptimeMillis(), TimeUnit.MILLISECONDS)) return null
+        if (result == PixelCopy.SUCCESS) return captured
+        android.util.Log.w("MockRenderingTest", "Window copy returned $result")
+        captured.bitmap.recycle()
+        return null
     }
 
     @Test fun scriptsNetworkFormsLinksAndRefreshCannotEscape() {
