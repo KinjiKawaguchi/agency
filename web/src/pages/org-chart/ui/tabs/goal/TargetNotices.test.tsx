@@ -28,7 +28,7 @@ describe('the lines that say a change waits', () => {
   it('says what is asked in the KPI’s unit, until what the target stays, and where to sign', () => {
     const [line] = show([SET])
     expect(line).toHaveTextContent("A change of the target for Activation to 45% by Mar 31, 2027 waits for the root key's signature. Until it is signed, the target stays 40%.")
-    expect(line).toHaveTextContent('It is listed under Needs a signature in the inbox.')
+    expect(line).toHaveTextContent('It is listed in the inbox.')
     expect(line?.id).toBe(heldLineId('activation'))
     expect(heldLineId('activation')).toBe('target-held-activation')
   })
@@ -84,6 +84,6 @@ describe('the lines that say a change waits', () => {
   it('says it in Japanese with the glossary’s words, the sentences joined without a space', () => {
     const [line] = show([SET], { locale: 'ja' })
     expect(line?.textContent).toContain('Activation の目標を 45%（2027年3月31日まで）にする変更が、組織の鍵の署名を待っています。署名されるまで、今の 40% のままです。')
-    expect(line).toHaveTextContent('インボックスの「署名が必要」に出ています。')
+    expect(line).toHaveTextContent('インボックスに出ています。')
   })
 })

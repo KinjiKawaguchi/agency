@@ -20,7 +20,7 @@ public enum IconName: String, CaseIterable, Sendable {
     case handled, newest
     case head
     case activity, tasks, target, budget, results, timeline
-    case whole, unwhole
+    case whole, unwhole, point
     case seal, comment, resend, discard
 
     /// The id of the symbol in the sheet.

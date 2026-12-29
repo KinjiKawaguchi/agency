@@ -59,7 +59,7 @@ for (const viewport of VIEWPORTS) for (const theme of ['light', 'dark'] as const
     await sheet.getByRole('button', { name: '変更を送る' }).click()
     await expect(sheet).not.toBeVisible()
     await expect(page.locator('.budget-waiting')).toContainText('今の $50 のままです。')
-    await expect(page.locator('.budget-waiting')).toContainText('インボックスの「署名が必要」に出ています。')
+    await expect(page.locator('.budget-waiting')).toContainText('インボックスに出ています。')
     await screenshot(page, { path: `${DIRECTORY}/budget-edit-held-${viewport.name}-${theme}.png` })
     expect(await pageScrollsSideways(page)).toBe(false)
   })

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { DecisionEntry, Me } from '@/api/clientApi'
@@ -130,21 +130,26 @@ async function show(shown: Shown = {}) {
 const headOf = (name: string): HTMLElement | null => Array.from(document.querySelectorAll<HTMLElement>('.inbox-group-head button')).find((head) => head.textContent?.includes(name)) ?? null
 const head = (name: string): HTMLElement => headOf(name) as HTMLElement
 const cardTitles = (): Array<string | null | undefined> => screen.queryAllByRole('option').map((card) => card.querySelector('.inbox-title')?.textContent)
+/** The one list of what waits for the viewer. */
+const waitingList = (): HTMLElement | null => screen.queryByRole('listbox', { name: 'Inbox' })
+const waitingRows = (): HTMLElement[] => within(waitingList() as HTMLElement).getAllByRole('option')
+const signRow = (): HTMLElement => screen.getByRole('option', { name: /Add member Carol/ })
+const changeAt = (receivedAt: string) => ({ ...CHANGE, receivedAt })
 const results = (): HTMLElement | null => document.querySelector('.inbox-results')
 const resultsText = (): string | null | undefined => results()?.textContent
 const failureOf = (label: string): UnreadTeam => ({ org: 'lab', team: 'notebook', label, failure: { error: new Error('The node is not ready.'), at: Date.now() } })
 
 afterEach(() => window.localStorage.clear())
 
-describe('the groups of the list', () => {
-  it('lists the requests that wait for the viewer under one heading, and the others under theirs, the selected one marked', async () => {
+describe('the list and its groups', () => {
+  it('lists what waits for the viewer as one list, and the others under their heading, the selected one marked', async () => {
     const items = itemsOf()
     await show({ items, selected: keyOf(items, QUESTION) })
     const cards = screen.getAllByRole('option')
     expect(cards.map((card) => card.getAttribute('aria-selected'))).toContain('true')
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(QUESTION)
     expect(screen.getAllByRole('option', { selected: false })).toHaveLength(2)
-    expect(head('Needs a reply')).toHaveTextContent('2')
+    expect(waitingRows()).toHaveLength(2)
     expect(head('Waiting for another member’s reply')).toHaveTextContent('1')
   })
 
@@ -162,28 +167,29 @@ describe('the groups of the list', () => {
     expect(screen.getByText(PENDING)).toBeInTheDocument()
   })
 
-  it('folds the group of the requests and the group of the changes to sign, each by its own heading', async () => {
-    const user = userEvent.setup()
-    await show({ me: meOf([acme], [CHANGE]) })
-    expect(screen.getByRole('button', { name: /Add member Carol/ })).toBeInTheDocument()
-    await user.click(head('Needs a signature'))
-    expect(screen.queryByRole('button', { name: /Add member Carol/ })).toBeNull()
-    expect(screen.getAllByRole('option')).toHaveLength(3)
-    await user.click(head('Needs a reply'))
-    expect(screen.getAllByRole('option')).toHaveLength(1)
-    await user.click(head('Needs a signature'))
-    expect(screen.getByRole('button', { name: /Add member Carol/ })).toBeInTheDocument()
+  it('lists the answers and the signatures that wait in one list, newest first', async () => {
+    const shown = await show({ me: meOf([acme], [changeAt('2999-01-01T00:00:00Z')]) })
+    expect(waitingRows()).toHaveLength(3)
+    expect(waitingRows()[0]).toBe(signRow())
+    shown.rerender({ me: meOf([acme], [changeAt('2000-01-01T00:00:00Z')]) })
+    expect(waitingRows()[2]).toBe(signRow())
+  })
+
+  it('puts a signature after a request that stops a member, where the ones that stop the most come first', async () => {
+    await show({ me: meOf([acme], [changeAt('2999-01-01T00:00:00Z')]), conditions: { sort: 'waiting', hasOthers: false } })
+    const rows = waitingRows()
+    expect(rows.indexOf(screen.getByRole('option', { name: new RegExp(QUESTION) }))).toBeLessThan(rows.indexOf(signRow()))
   })
 
   it('marks the change to sign that is open', async () => {
     await show({ me: meOf([acme], [CHANGE]), selected: 'sign:c1' })
-    expect(screen.getByRole('button', { name: /Add member Carol/ })).toHaveAttribute('aria-current', 'true')
+    expect(signRow()).toHaveAttribute('aria-selected', 'true')
   })
 
   it('does not mark the change to sign when another is open', async () => {
     const items = itemsOf()
     await show({ me: meOf([acme], [CHANGE]), items, selected: keyOf(items, QUESTION) })
-    expect(screen.getByRole('button', { name: /Add member Carol/ })).not.toHaveAttribute('aria-current')
+    expect(signRow()).toHaveAttribute('aria-selected', 'false')
   })
 
   it('names the org of each card only for someone who belongs to more than one', async () => {
@@ -194,8 +200,7 @@ describe('the groups of the list', () => {
     expect(document.querySelector('.inbox-card')).not.toHaveTextContent('Acme /')
   })
 
-  it('tells the order of the requests it shows, again when it changes, and none when the group is folded', async () => {
-    const user = userEvent.setup()
+  it('tells the order of what waits, the changes to sign with it, and again when it changes', async () => {
     const items = itemsOf()
     const shown = await show({ items })
     const order = shown.orders.at(-1)
@@ -203,8 +208,8 @@ describe('the groups of the list', () => {
     const [first] = items.filter((item) => item.isMine)
     shown.rerender({ items: [first as DeskItem] })
     expect(shown.orders.at(-1)).toEqual([(first as DeskItem).key])
-    await user.click(head('Needs a reply'))
-    expect(shown.orders.at(-1)).toEqual([])
+    shown.rerender({ me: meOf([acme], [changeAt('2999-01-01T00:00:00Z')]), items: [first as DeskItem] })
+    expect(shown.orders.at(-1)).toEqual(['sign:c1', (first as DeskItem).key])
   })
 
   it('tells a new order even when its keys would join into the same text as the old one', async () => {
@@ -255,8 +260,8 @@ describe('what narrows the list', () => {
 
   it('counts a change to sign that matches, and none of the requests', async () => {
     await show({ me: meOf([acme], [CHANGE]), conditions: { query: 'carol', hasOthers: false } })
-    expect(screen.queryAllByRole('option')).toEqual([])
-    expect(document.querySelectorAll('.inbox-sign')).toHaveLength(1)
+    expect(waitingRows()).toHaveLength(1)
+    expect(waitingRows()[0]).toHaveClass('inbox-sign')
     expect(resultsText()).toBe('1 of 3 requests match.')
   })
 
@@ -483,7 +488,7 @@ describe('the open request among the cards', () => {
     const items = itemsOf()
     const shown = await show({ me: meOf([acme], [CHANGE]), items })
     await user.click(screen.getByRole('option', { name: new RegExp(PENDING) }))
-    await user.click(screen.getByRole('button', { name: /Add member Carol/ }))
+    await user.click(signRow())
     expect(shown.selected).toEqual([keyOf(items, PENDING), 'sign:c1'])
   })
 })
@@ -516,17 +521,16 @@ describe('the list when what it was given changes', () => {
   })
 })
 
-describe('the groups that are there only when they hold something', () => {
-  it('has no group of changes to sign when there is none, and none of the requests when none is the viewer’s', async () => {
+describe('the list and the groups that are there only when they hold something', () => {
+  it('has no list of what waits when nothing is the viewer’s, and no group of others when everything is', async () => {
     const items = itemsOf()
     const others = await show({ items: items.map((item) => ({ ...item, isMine: false })) })
-    expect(headOf('Needs a signature')).toBeNull()
-    expect(headOf('Needs a reply')).toBeNull()
+    expect(waitingList()).toBeNull()
     expect(head('Waiting for another member’s reply')).toHaveTextContent('3')
     others.view.unmount()
     await show({ items: items.filter((item) => item.isMine) })
     expect(headOf('Waiting for another member’s reply')).toBeNull()
-    expect(head('Needs a reply')).toHaveTextContent('2')
+    expect(waitingRows()).toHaveLength(2)
   })
 
   it('says nothing is empty or unmatched while there is something to list', async () => {
@@ -548,16 +552,34 @@ describe('what was handled, at the end of the list', () => {
     expect(screen.queryByText('A decision of the log')).toBeNull()
   })
 
-  it('stands after the requests that wait for another member, which stand after the viewer’s and the changes to sign', async () => {
+  it('stands after the requests that wait for another member, which stand after what waits for the viewer', async () => {
     await show({ me: meOf([acme], [CHANGE]), log: [LOGGED] })
     const names = Array.from(document.querySelectorAll('.inbox-group-head button')).map((button) => button.textContent)
-    expect(names).toEqual(['Needs a reply2', 'Needs a signature1', 'Waiting for another member’s reply1', 'Handled1'])
+    expect(names).toEqual(['Waiting for another member’s reply1', 'Handled1'])
+    expect((waitingList() as HTMLElement).compareDocumentPosition(head('Handled'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('is there below the calm picture when nothing waits', async () => {
     await show({ items: [], log: [LOGGED] })
     expect(screen.getByText(EMPTY)).toBeInTheDocument()
     expect(head('Handled')).toBeInTheDocument()
+  })
+})
+
+describe('the controls over a list that could not be read', () => {
+  const filter = () => screen.queryByRole('button', { name: /^Filter/ })
+
+  it('are not there with nothing to narrow', async () => {
+    await show({ items: [], error: new Error('x') })
+    expect(filter()).toBeNull()
+  })
+
+  it('stay while requests are listed, and while only a change to sign is', async () => {
+    const withRequests = await show({ error: new Error('x') })
+    expect(filter()).not.toBeNull()
+    withRequests.view.unmount()
+    await show({ items: [], me: meOf([acme], [CHANGE]), error: new Error('x') })
+    expect(filter()).not.toBeNull()
   })
 })
 

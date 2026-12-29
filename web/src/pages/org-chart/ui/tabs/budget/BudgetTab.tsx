@@ -77,7 +77,7 @@ function Breakdown({ org, chart, unit, readings }: TabProps & { readings: readon
   const total = spendOf(readings)
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
   if (rows.length === 0 || total.differentWeeks !== undefined) return null
-  return <Part title={t.unitBudget.breakdown} icon="results"><p className="muted">{t.unitBudget.breakdownHint}</p>
+  return <Part title={t.unitBudget.breakdown} icon="results" about={t.unitBudget.breakdownHint}>
     {rows.map(row => <div className="budget-row" key={row.unit.id}>
       {row.self ? <span>{t.unitBudget.self}</span> : <Link to="/org/{-$org}/{-$unit}" params={{ org, unit: row.unit.id }} search={{ tab: 'budget' }}>{row.unit.label}</Link>}
       {row.spend.amount === undefined || total.amount === undefined ? <span className="muted budget-unknown">{t.unitBudget.noSpend}</span> : <>

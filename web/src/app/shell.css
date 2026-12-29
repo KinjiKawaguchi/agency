@@ -102,6 +102,8 @@
 @media (max-width: 719px) {
   :root {
     --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px));
+    /* The bar is as wide as the scrollbar leaves the window: its room is kept from the start, so that the bar stands still when a page grows past the window. */
+    scrollbar-gutter: stable;
   }
 
   .shell-body {
