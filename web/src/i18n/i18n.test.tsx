@@ -53,7 +53,7 @@ describe('formatters', () => {
 
   it('writes relative times in the locale', () => {
     expect(createFormatters('en', () => now).relative('2026-01-10T09:00:00Z', 'just now')).toBe('3 hours ago')
-    expect(createFormatters('ja', () => now).relative('2026-01-10T09:00:00Z', 'たった今')).toBe('3 時間前')
+    expect(createFormatters('ja', () => now).relative('2026-01-10T09:00:00Z', 'たった今')).toBe('3時間前')
   })
 
   it('says "just now" under a minute', () => {

@@ -45,17 +45,14 @@ export const talk = {
   conversationWith: (label: string) => `Conversation with ${label}`,
   team: (label: string) => `Team ${label}`,
   reading: 'Reading the conversation…',
-  nothingWritten: 'Nothing has been written yet.',
   awayTitle: (label: string) => `${label} is not running`,
   away: 'A message waits until it starts. After an hour it expires, and is not delivered later.',
-  waitingFor: (label: string) => `Waiting for a reply from ${label}`,
   earlier: (count: string) => `Show the ${count} earlier entries`,
   toFirst: 'Go to the first entry',
   seeInOrg: 'See in the org',
   youWrote: 'You',
   replyFrom: (label: string) => label,
   writtenAgain: 'Written again after a held reply',
-  held: 'This reply was held, because it looked as if it held a secret. Its words are not shown.',
   message: {
     queued: (label: string) => `Waiting for ${label}`,
     queuedAway: (label: string) => `Waiting for ${label}. It expires if an hour passes before it starts.`,
@@ -107,9 +104,6 @@ export const talk = {
     retrying: (retry: string | null) => `Not sent yet. ${retry === null ? 'Trying again now.' : `Next try ${retry}.`}`,
     failed: 'Not sent.',
   },
-  notFound: 'There is no conversation with this agent. Its team may not offer it any more.',
-  readFailedLead: 'This may not be the latest.',
-  readFailed: 'The conversation could not be read just now. What is shown is what was read last.',
 } as const
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

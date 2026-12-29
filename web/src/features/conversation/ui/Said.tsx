@@ -4,6 +4,7 @@ import { Bubble, BubbleContent } from '@/shared/ui/bubble'
 import { Info } from '@/shared/ui/info'
 import { Marker, MarkerContent } from '@/shared/ui/marker'
 import { Message, MessageContent } from '@/shared/ui/message'
+import { saidAt } from '../model/saidAt'
 import './thread.css'
 import '@/i18n/areas/talk'
 
@@ -19,8 +20,8 @@ interface SaidProps {
 
 /** What one entry says, at the side of whoever wrote it. Who that is and when are said to a screen reader; the eye has the side, and the time after a pause. */
 export function Said({ who, isMine, at, isAfterPause, note, children }: SaidProps) {
-  const { fmt } = useI18n()
-  const time = <time className="talk-time" dateTime={at}>{fmt.dateTime(at)}</time>
+  const { fmt, locale } = useI18n()
+  const time = <time className="talk-time" dateTime={at}>{saidAt(at, { fmt, locale })}</time>
   return (
     <>
       {isAfterPause ? (

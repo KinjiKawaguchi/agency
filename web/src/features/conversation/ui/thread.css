@@ -1,10 +1,11 @@
 /* The entries of a conversation. The owner's own messages alone are in a bubble, at the right; a reply is plain text over the width. */
 .talk-fold { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4) var(--space-12); }
 .talk-thread { list-style: none; margin: auto auto 0; padding: 0; }
-.talk-item { position: relative; padding-top: var(--space-4); }
-.talk-item.is-mine + .talk-item.is-agent, .talk-item.is-agent + .talk-item.is-mine { padding-top: var(--space-16); }
+.talk-item { position: relative; padding-top: 6px; }
+.talk-item.is-mine + .talk-item.is-agent, .talk-item.is-agent + .talk-item.is-mine { padding-top: 20px; }
 .talk-thread > .talk-end { height: 0; padding: 0; margin: 0; border: 0; list-style: none; }
-.talk-pause { padding: var(--space-12) 0; font-variant-numeric: tabular-nums; }
+.talk-pause { padding: 14px 0 var(--space-12); font-variant-numeric: tabular-nums; }
+.talk-item:first-child .talk-pause { padding-top: 0; }
 .talk-note { font-size: var(--text-note); }
 
 .talk-own { display: flex; flex-direction: row-reverse; align-items: center; gap: var(--space-4); width: 100%; }
@@ -29,10 +30,12 @@ p.talk-status:is(.is-refused, .is-expired, .is-failed) { color: var(--destructiv
 .talk-refusal { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-4) var(--space-12); max-width: 100%; }
 .talk-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
 
-/* A reply held back: a frame and a lock that no reply's text can make. */
-.talk-held { display: flex; align-items: center; gap: var(--space-8); width: fit-content; margin: 0; padding: var(--space-8) var(--space-12); border: 1px dashed var(--border-strong); border-radius: var(--radius-panel); color: var(--ink-2); font-size: var(--text-support); }
-.talk-held .icon { width: 18px; height: 18px; }
+
+/* A reply that comes while the chat is open. */
+.talk-item.is-coming { animation: talk-fade var(--time-change) var(--ease-move); }
+@keyframes talk-fade { from { opacity: 0; transform: translateY(4px); } }
 
 @media (prefers-reduced-motion: reduce) {
+  .talk-item.is-coming { animation: none; }
   .talk-item.is-sending .talk-own, .talk-item.is-sending .talk-own-mark { animation: none; }
 }

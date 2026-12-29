@@ -2,13 +2,13 @@ import { lazy, Suspense } from 'react'
 import type { ConversationAnswer, ShownItem } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
-import { Icon } from '@/icons/Icon'
 import { Bubble, BubbleContent } from '@/shared/ui/bubble'
 import { askAgain } from '@/shared/lib/loading'
 import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
 import { RefusalLine } from './refusal/RefusalLine'
 import { OwnText, Said } from './Said'
+import { LaterState } from './states/LaterState'
 import './thread.css'
 import '@/i18n/areas/talk'
 
@@ -22,12 +22,14 @@ interface EntryProps<Item extends ShownItem = ShownItem> {
   entry: Item
   conversation: ConversationAnswer
   isAfterPause: boolean
+  /** It came while the chat was open: a reply then fades in. */
+  isComing?: boolean
 }
 
 /** An entry of the conversation as the node holds it: the owner's message, the agent's reply, or a reply held back. */
-export function Entry({ entry, ...rest }: EntryProps) {
+export function Entry({ entry, isComing = false, ...rest }: EntryProps) {
   if (entry.kind === 'message') return <OwnEntry entry={entry} {...rest} />
-  return <AgentEntry entry={entry} {...rest} />
+  return <AgentEntry entry={entry} isComing={isComing} {...rest} />
 }
 
 type OwnItem = Extract<ShownItem, { kind: 'message' }>
@@ -53,24 +55,21 @@ function OwnEntry({ entry, conversation, isAfterPause }: EntryProps<OwnItem>) {
   )
 }
 
-function AgentEntry({ entry, conversation, isAfterPause }: EntryProps<Exclude<ShownItem, OwnItem>>) {
+function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Exclude<ShownItem, OwnItem>>) {
   const { t } = useI18n()
   const said = { who: t.talk.replyFrom(conversation.label), isMine: false, at: entry.at, isAfterPause }
   if (entry.kind === 'held') {
     // A reply held back is drawn by the page, never by the agent's words: a frame and an icon that a reply's text cannot make, whatever it says.
     return (
-      <li className="talk-item is-agent is-held">
+      <li className={`talk-item is-agent is-held${isComing ? ' is-coming' : ''}`}>
         <Said {...said}>
-          <p className="talk-held">
-            <Icon name="lock" />
-            {t.talk.held}
-          </p>
+          <LaterState>{({ HeldLine }) => <HeldLine />}</LaterState>
         </Said>
       </li>
     )
   }
   return (
-    <li className="talk-item is-agent">
+    <li className={`talk-item is-agent${isComing ? ' is-coming' : ''}`}>
       <Said {...said} note={entry.isWrittenAgain === true ? t.talk.writtenAgain : undefined}>
         <Bubble variant="ghost">
           <BubbleContent className="talk-reply">
