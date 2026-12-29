@@ -339,6 +339,10 @@
       "signer": "d-a652124afda7"
     }
   },
+  "draftCode": {
+    "code": "7486-b14c-c2d0",
+    "draft": "7486b14cc2d0e10b66630bebcfcd4c850c8fb4cf7165b81b383d32c6f31e71bb"
+  },
   "envelope": {
     "canonical": "{\"account\":\"alice\",\"at\":\"2026-11-24T12:00:00Z\",\"id\":\"00112233445566778899aabbccddeeff\",\"kind\":\"answer\",\"org\":\"acme\",\"payload\":{\"choice\":\"ア\",\"text\":\"\"},\"target\":\"r-20260101-000000-abcd\",\"team\":\"app\"}",
     "signature": "TZ8RbVmH8OD+bG45WJG5OA/FGlCr7+Qtap6RoOh91J6mWS++gTkUq2Eov6Pt7BAIAARnuZ+6EpgxzMVtbAGNBA==",

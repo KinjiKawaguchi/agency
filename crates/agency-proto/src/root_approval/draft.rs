@@ -1,7 +1,7 @@
 //! The wire of an approval of a draft (docs/protocol.md, "An approval from the owner's device", its routes): what a client
 //! sends for the root's node to word and weigh a draft, what the node answers before a device signs, and what it answers
 //! once it signed the draft as the next version.
-use super::RootApproval;
+use super::{DraftPresence, RootApproval};
 use crate::ids::Id;
 use crate::keys::PublicKey;
 use crate::org::{Custody, OrgDefinition};
@@ -18,6 +18,11 @@ use ts_rs::TS;
 pub struct DraftBase {
     pub definition: OrgDefinition,
     pub digest: String,
+    /// Where the owner allows the draft, when the root key asks for presence on its machine's screen. Given only to a
+    /// client that said it can wait for it (`?presence=screen`): any other is refused there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub presence: Option<DraftPresence>,
 }
 
 /// The root's node's answer to a draft (`POST /api/orgs/<org>/draft`): what an approval of it must name, the node's words
@@ -42,6 +47,11 @@ pub struct DraftApprovalTerms {
     /// The least custody of the device that may approve the draft (`approval_custody_needed`), for the client to offer it
     /// only on such a device. The node decides again when the approval comes.
     pub custody: Custody,
+    /// Where the owner allows the draft, when the root key asks for presence on its machine's screen. Given only to a
+    /// client that said it can wait for it (`?presence=screen`): any other is refused there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub presence: Option<DraftPresence>,
 }
 
 /// A draft and a device's approval of it (`POST /api/orgs/<org>/draft/approve`). The node words the draft again from the

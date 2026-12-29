@@ -61,7 +61,7 @@ pub fn set(node: &Node, org: &Id, is_on: bool) -> Result<()> {
     })
 }
 
-const ASKS_FOR_PRESENCE: &str =
+pub(crate) const ASKS_FOR_PRESENCE: &str =
     "the root key asks for the owner's presence at each signature, so a device's approval \
      cannot stand in for it: sign at the terminal with `agency root-sign`";
 

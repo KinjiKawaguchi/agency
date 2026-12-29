@@ -2,210 +2,21 @@
 //! the root's node words a draft the owner made in an app, and signs it as the next version on an approval from one of
 //! the owner's devices, only where the owner turned approvals on and the root key asks for no presence, only for the
 //! custody the draft needs, only for the draft and words the approval names, only onto the version it binds, and only
-//! once for each approval. Each test holds one of these conditions.
+//! once for each approval. Each test holds one of these conditions. A root key that asks for presence is in
+//! `draft_presence.rs`.
 mod common;
 
 use agency_core::draft_approvals::{self, SpentDraftApproval};
+use agency_core::draft_presence::Asker;
 use agency_core::held_approvals;
 use agency_core::unit_delegations;
 use agency_core::ErrorKind;
-use agency_proto::root_approval::{words_digest, DraftApproval, DraftApprovalTerms, RootApproval};
+use agency_proto::root_approval::DraftApprovalTerms;
 use agency_proto::unit_keys::Delegation;
-use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed, Timestamp};
-use common::access::{access_token, PUBLIC_HOST};
-use common::guests::with_guest_and_runtime;
-use common::{id, put_org_in_units, Running, TOKEN};
-use serde_json::{json, Value};
-use std::sync::atomic::{AtomicU32, Ordering};
-
-const OWNER: &str = "alice@example.com";
-
-static NEXT_ONCE: AtomicU32 = AtomicU32::new(1);
-
-/// A one-time id no other approval of this run has.
-fn once() -> String {
-    format!("{:032x}", NEXT_ONCE.fetch_add(1, Ordering::Relaxed))
-}
-
-/// Adds a device of alice's that keeps its key as `custody`, signed by her account key for the first and by `by` after.
-async fn add_device(alice: &Running, key: &AccountKey, custody: Custody, by: Option<&AccountKey>) {
-    let now = Timestamp::parse(&alice.node.now_text()).unwrap();
-    let device = agency_proto::Device::new(
-        key.public().device_id(),
-        "Device".into(),
-        key.public(),
-        now.clone(),
-    )
-    .with_custody(custody);
-    let change = agency_proto::DeviceChange {
-        org: id("acme"),
-        account: id("alice"),
-        op: agency_proto::DeviceOp::Add {
-            device: Box::new(device),
-        },
-        at: now,
-    };
-    let signed = match by {
-        Some(device) => Signed::sign(Kind::Device, change, device.public().device_id(), device),
-        None => Signed::sign(Kind::Device, change, id("alice"), alice.node.key()),
-    }
-    .unwrap();
-    agency_core::devices::submit_device_change(&alice.node, signed)
-        .await
-        .unwrap();
-    alice.root_keys.ask_presence(true);
-    let ids: Vec<String> = agency_core::pending_root::waiting(&alice.node)
-        .unwrap()
-        .into_iter()
-        .map(|one| one.id)
-        .collect();
-    agency_core::pending_root::sign_held(&alice.node, &id("acme"), &ids)
-        .await
-        .unwrap();
-    alice.root_keys.ask_presence(false);
-}
-
-/// Alice's node behind Access, the root of acme written with teams, with a phone (hardware), a browser and a laptop (a
-/// file key) of hers listed.
-async fn listed() -> (Running, AccountKey, AccountKey, AccountKey) {
-    let (alice, _, _) = with_guest_and_runtime().await;
-    let (phone, browser, laptop) = (
-        AccountKey::generate(),
-        AccountKey::generate(),
-        AccountKey::generate(),
-    );
-    add_device(&alice, &phone, Custody::Hardware, None).await;
-    add_device(&alice, &browser, Custody::Browser, Some(&phone)).await;
-    add_device(&alice, &laptop, Custody::File, Some(&phone)).await;
-    (alice, phone, browser, laptop)
-}
-
-/// Writes acme in units, with alice's team `app` under `product` and a weekly budget of 500 there.
-fn put_in_units(alice: &Running) {
-    let units = json!([
-        { "id": "product", "label": "Product", "head": "alice", "weeklyBudgetUsd": 500 },
-        { "id": "app", "label": "App", "parent": "product", "team": { "node": alice.url() } },
-    ]);
-    put_org_in_units(alice, units, json!([]), &[("alice", "product")], "product");
-}
-
-/// `listed`, with the org in units, approvals turned on, and a root key that asks for no presence.
-async fn ready() -> (Running, AccountKey, AccountKey, AccountKey) {
-    let (alice, phone, browser, laptop) = listed().await;
-    put_in_units(&alice);
-    held_approvals::set(&alice.node, &id("acme"), true).unwrap();
-    (alice, phone, browser, laptop)
-}
-
-/// `body` numbered and linked as the next version after the newest, made now.
-fn as_next(alice: &Running, mut body: OrgDefinition) -> OrgDefinition {
-    let next = OrgDefinition::successor_of(&newest(alice), alice.node.now_text());
-    body.version = next.version;
-    body.prev = next.prev;
-    body.at = next.at;
-    body
-}
-
-fn newest(alice: &Running) -> agency_proto::org::SignedOrg {
-    alice.node.store().load_org(&id("acme")).unwrap().unwrap()
-}
-
-/// The next version as an app drafts it: the newest, numbered after it, with `edit` applied to its JSON.
-fn draft(alice: &Running, edit: impl FnOnce(&mut Value)) -> OrgDefinition {
-    let current = newest(alice);
-    let next = OrgDefinition::successor_of(&current, alice.node.now_text());
-    let mut body = serde_json::to_value(&next).unwrap();
-    edit(&mut body);
-    serde_json::from_value(body).unwrap()
-}
-
-/// A draft that lowers product's weekly budget to `usd`: a browser's to approve.
-fn budget_to(alice: &Running, usd: u32) -> OrgDefinition {
-    draft(alice, |body| {
-        body["units"][0]["weeklyBudgetUsd"] = json!(usd)
-    })
-}
-
-/// A draft that renames the team: the hardware's to approve.
-fn renamed(alice: &Running) -> OrgDefinition {
-    draft(alice, |body| {
-        body["units"][1]["label"] = json!("Mobile app")
-    })
-}
-
-/// The approval a device makes of what it was shown: the draft's digest and the digest of the words it showed.
-fn approval_of(terms: &DraftApprovalTerms, key: &AccountKey, alice: &Running) -> RootApproval {
-    let now = agency_proto::clock::parse(&alice.node.now_text()).unwrap();
-    let at = |minutes: i64| {
-        let time = now + agency_proto::clock::Duration::minutes(minutes);
-        Timestamp::parse(&agency_proto::clock::format(time)).unwrap()
-    };
-    RootApproval {
-        org: terms.org.clone(),
-        root: terms.root.clone(),
-        account: terms.account.clone(),
-        device: key.public().device_id(),
-        after: terms.after,
-        after_digest: terms.after_digest.clone(),
-        draft: terms.draft.clone(),
-        words: words_digest(&terms.words),
-        once: once(),
-        at: at(0),
-        ends: at(5),
-    }
-}
-
-fn signed(approval: RootApproval, key: &AccountKey) -> Signed<RootApproval> {
-    let signer = approval.device.clone();
-    Signed::sign(Kind::RootApproval, approval, signer, key).unwrap()
-}
-
-/// Sends `draft` with `approval`, as the route does.
-async fn send(
-    alice: &Running,
-    draft: &OrgDefinition,
-    approval: Signed<RootApproval>,
-) -> agency_core::Result<u64> {
-    let input = DraftApproval {
-        draft: draft.clone(),
-        approval,
-    };
-    draft_approvals::approve(&alice.node, &id("acme"), &input)
-        .await
-        .map(|approved| approved.version)
-}
-
-/// Reads the terms of `draft` and has `key`'s device approve them.
-async fn approve(
-    alice: &Running,
-    draft: &OrgDefinition,
-    key: &AccountKey,
-) -> agency_core::Result<u64> {
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), draft)?;
-    send(alice, draft, signed(approval_of(&terms, key, alice), key)).await
-}
-
-async fn call(running: &Running, path: &str, body: &Value) -> (u16, Value) {
-    let request = reqwest::Client::new().post(format!("{}{path}", running.url()));
-    answer(request.header("x-agency-token", TOKEN).json(body)).await
-}
-
-async fn read(running: &Running, path: &str) -> (u16, Value) {
-    answer(reqwest::Client::new().get(format!("{}{path}", running.url()))).await
-}
-
-/// Sends `request` as the owner, signed in through Access.
-async fn answer(request: reqwest::RequestBuilder) -> (u16, Value) {
-    let response = request
-        .header("host", PUBLIC_HOST)
-        .header("cf-ray", "1")
-        .header("cf-access-jwt-assertion", access_token(OWNER, |_| {}))
-        .send()
-        .await
-        .unwrap();
-    let status = response.status().as_u16();
-    (status, response.json().await.unwrap_or(Value::Null))
-}
+use agency_proto::{AccountKey, Custody, Kind, OrgDefinition, Signed};
+use common::drafts::*;
+use common::id;
+use serde_json::json;
 
 /// The ticket's case, over the routes: the owner renames a team in the app, reads the node's words for it, and the phone
 /// approves it; the node signs exactly the draft as the next version, with no presence prompt.
@@ -282,7 +93,7 @@ async fn a_client_makes_a_draft_from_what_the_base_route_gives_it() {
 async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_nothing() {
     let (alice, _, browser, laptop) = ready().await;
     let lower = budget_to(&alice, 300);
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), &lower).unwrap();
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &lower, Asker::default()).unwrap();
     assert_eq!(terms.custody, Custody::Browser);
     let error = approve(&alice, &lower, &laptop).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Forbidden, "a file key: {error:?}");
@@ -312,7 +123,7 @@ async fn a_browser_approves_only_what_the_draft_lets_a_browser_and_a_file_key_no
 async fn an_approval_of_another_draft_or_other_words_is_refused() {
     let (alice, phone, _, _) = ready().await;
     let next = renamed(&alice);
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap();
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap();
     let other = budget_to(&alice, 300);
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
     let error = send(&alice, &other, approval).await.unwrap_err();
@@ -345,7 +156,7 @@ async fn an_approval_of_another_draft_or_other_words_is_refused() {
 async fn an_approval_signs_one_version_at_most() {
     let (alice, phone, _, _) = ready().await;
     let next = renamed(&alice);
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap();
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap();
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
     let version = send(&alice, &next, approval.clone()).await.unwrap();
     let error = send(&alice, &next, approval.clone()).await.unwrap_err();
@@ -363,7 +174,7 @@ async fn an_approval_signs_one_version_at_most() {
     );
 
     let lower = budget_to(&alice, 300);
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), &lower).unwrap();
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &lower, Asker::default()).unwrap();
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
     let mut stopped = spent;
     stopped.insert(
@@ -387,14 +198,14 @@ async fn an_approval_signs_one_version_at_most() {
 async fn a_draft_after_which_another_version_was_signed_is_refused() {
     let (alice, phone, browser, _) = ready().await;
     let next = renamed(&alice);
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap();
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap();
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
     approve(&alice, &budget_to(&alice, 300), &browser)
         .await
         .unwrap();
     let error = send(&alice, &next, approval).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap_err();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
 }
 
@@ -410,7 +221,7 @@ async fn a_draft_with_another_number_or_another_digest_of_the_newest_is_refused(
         let mut body = serde_json::to_value(budget_to(&alice, 300)).unwrap();
         body[field] = value;
         let next: OrgDefinition = serde_json::from_value(body).unwrap();
-        let error = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap_err();
+        let error = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Conflict, "{field}: {error:?}");
         assert!(
             error.message.contains("does not follow the newest version"),
@@ -429,7 +240,7 @@ async fn a_draft_is_taken_within_a_minute_ahead_of_the_clock_and_not_beyond() {
         let mut body = serde_json::to_value(budget_to(&alice, 300)).unwrap();
         body["at"] = json!(agency_proto::clock::format(at));
         let next: OrgDefinition = serde_json::from_value(body).unwrap();
-        draft_approvals::terms(&alice.node, &id("acme"), &next)
+        draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default())
     };
     made(30).unwrap();
     let error = made(180).unwrap_err();
@@ -442,7 +253,7 @@ async fn a_draft_is_taken_within_a_minute_ahead_of_the_clock_and_not_beyond() {
 #[tokio::test]
 async fn drafts_the_node_never_signs_on_an_approval() {
     let (alice, phone, _, _) = ready().await;
-    let terms = |draft: &OrgDefinition| draft_approvals::terms(&alice.node, &id("acme"), draft);
+    let terms = |draft: &OrgDefinition| draft_approvals::terms(&alice.node, &id("acme"), draft, Asker::default());
     let other = draft(&alice, |body| body["org"] = json!("other"));
     assert_eq!(terms(&other).unwrap_err().kind, ErrorKind::BadRequest);
     let same = draft(&alice, |_| {});
@@ -497,7 +308,7 @@ async fn no_draft_is_taken_while_a_recovery_of_the_root_waits() {
     let signed = Signed::sign(Kind::Org, waiting, id("alice"), alice.node.key()).unwrap();
     alice.node.store().save_org(&signed).unwrap();
     let next = renamed(&alice);
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap_err();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     let error = approve(&alice, &next, &phone).await.unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
@@ -514,7 +325,7 @@ async fn a_draft_that_leaves_the_units_is_refused() {
     held_approvals::set(&alice.node, &id("acme"), true).unwrap();
     let before = newest(&alice);
     let back = as_next(&alice, flat);
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &back).unwrap_err();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &back, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
     let error = approve(&alice, &renamed(&alice), &phone).await;
     assert!(error.is_ok(), "a draft in units is signed: {error:?}");
@@ -531,7 +342,7 @@ async fn a_draft_moves_an_org_to_units_and_changes_nothing_else_with_it() {
     let lifted = as_next(&alice, agency_proto::org_units::lift(&before.body).unwrap());
     let mut more = lifted.clone();
     more.label = "Acme Inc".into();
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &more).unwrap_err();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &more, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
     approve(&alice, &lifted, &phone).await.unwrap();
     assert!(agency_proto::org::verify_successor(&before, &newest(&alice)).is_ok());
@@ -559,7 +370,7 @@ async fn what_signing_would_refuse_is_refused_before_a_device_approves_it() {
     let hidden = draft(&alice, |body| {
         body["units"][1]["label"] = json!("Mobile\u{202e} app")
     });
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &hidden).unwrap_err();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &hidden, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::BadRequest, "{error:?}");
     unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     let delegation = Delegation {
@@ -573,7 +384,7 @@ async fn what_signing_would_refuse_is_refused_before_a_device_approves_it() {
     let removed = draft(&alice, |body| {
         body["units"].as_array_mut().unwrap().remove(1);
     });
-    let error = draft_approvals::terms(&alice.node, &id("acme"), &removed).unwrap_err();
+    let error = draft_approvals::terms(&alice.node, &id("acme"), &removed, Asker::default()).unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict, "{error:?}");
     assert!(error.message.contains("unit-key-remove"), "{error:?}");
 }
@@ -583,7 +394,7 @@ async fn what_signing_would_refuse_is_refused_before_a_device_approves_it() {
 async fn a_seventh_approval_of_a_draft_in_a_minute_is_not_looked_at() {
     let (alice, phone, _, _) = ready().await;
     let next = renamed(&alice);
-    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next).unwrap();
+    let terms = draft_approvals::terms(&alice.node, &id("acme"), &next, Asker::default()).unwrap();
     let approval = signed(approval_of(&terms, &phone, &alice), &phone);
     let other = budget_to(&alice, 300);
     for _ in 0..6 {

@@ -155,6 +155,10 @@ mod tests {
                     "only the node's owner approves a draft of the org"
                 ),
                 (
+                    "GET /api/orgs/{org}/draft/asked/{once}".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),
