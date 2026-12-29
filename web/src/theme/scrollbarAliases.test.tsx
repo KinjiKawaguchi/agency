@@ -10,7 +10,6 @@ const MARKUP = [
   ['inbox-item', 'pages/inbox/ui/request/InboxItem.tsx', 'article'],
   ['inbox-item', 'pages/inbox/ui/request/SignDetail.tsx', 'article'],
   ['inbox-item', 'pages/inbox/ui/InboxSkeleton.tsx', 'div'],
-  ['inbox-act', 'pages/inbox/ui/request/DecidedDetail.tsx', 'div'],
   ['inbox-others', 'pages/inbox/ui/request/DecidedDetail.tsx', 'p'],
   ['inbox-cmd', 'pages/inbox/ui/request/SignDetail.tsx', 'div'],
   ['inbox-sheet', 'shared/sheet/DecideSheet.tsx', 'div'],

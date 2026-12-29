@@ -4,9 +4,9 @@ import type { ShownPriority, ShownStatus, TeamTickets } from '@/api/ticketsAnswe
 import { keysOf, levelOf, shortTitle, type Copies, type Project, type Task } from '@/entities/task'
 import { progressOf } from './order'
 
-/** The views of the tab, in the order of their row: the tasks under their projects, by state side by side, the projects with how far each is, and the tasks by state in one list. */
+/** Views every source offers, including a board that says nothing about dates. */
 export const TASK_VIEWS = ['tree', 'board', 'projects', 'list'] as const
-export type TaskView = (typeof TASK_VIEWS)[number]
+export type TaskView = (typeof TASK_VIEWS)[number] | 'milestones' | 'iterations'
 
 /** The states a task is grouped by, in the order the tab lists them: what is being worked on first, what is finished last. */
 export const STATE_ORDER: readonly ShownStatus[] = ['inProgress', 'release', 'next', 'backlog', 'done', 'unknown']

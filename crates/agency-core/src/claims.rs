@@ -1,6 +1,7 @@
 //! Claim links for seats. The secret code is returned once and is stored only as a SHA-256 digest.
 use crate::error::{Error, ErrorKind, Result};
 use crate::guests::check_email;
+use crate::held_approvals;
 use crate::node::Node;
 use crate::orgs::{is_root, load};
 use crate::pending_root::RootChange;
@@ -173,6 +174,15 @@ pub async fn seat_invite_from_client(
     let _versions = crate::orgs::hold_versions(node, org)?;
     let _guard = node.write_lock().lock().await;
     make_link(node, org, seat, email)
+}
+
+/// The seats of `org` with a claim link that can still be redeemed, or a claim that waits for the owner. An error when a
+/// claim cannot be read, so that none is passed over.
+pub(crate) fn awaited_seats(node: &Node, org: &Id) -> Result<Vec<Id>> {
+    let now = node.now();
+    let claims = node.store().claims()?.into_iter();
+    let open = claims.filter(|(_, record)| &record.org == org && record.is_open(now));
+    Ok(open.map(|(_, record)| record.seat).collect())
 }
 
 fn unknown() -> Error {
@@ -480,7 +490,7 @@ pub async fn confirm(node: &Node, org: &Id, seat: &Id, pairing: &str) -> Result<
 }
 
 /// What the owner's client is answered when it confirms a claim: the version that made the seat a member, or, when
-/// the root key asks for the owner's presence, the handle of the confirmation held for `agency root-sign`.
+/// it is held, the handle of the confirmation that waits for the owner.
 #[derive(Debug)]
 pub enum ClientConfirmation {
     Signed(Box<SignedOrg>),
@@ -489,7 +499,9 @@ pub enum ClientConfirmation {
 
 /// `confirm` for the owner's client. When the root key asks for the owner's presence, the client is not where the
 /// owner is present: the confirmation is checked as `confirm` checks it and held as a root change of its own kind
-/// (`claimSeat`), which `agency root-sign` names and signs (docs/protocol.md, "Pending root changes").
+/// (`claimSeat`), which `agency root-sign` names and signs (docs/protocol.md, "Pending root changes"). It is held too
+/// while the org takes approvals from the owner's devices: a browser's key may add a seat there, and must not be what
+/// brings a person into it, so a device whose key the hardware keeps approves it, or `agency root-sign` signs it.
 pub async fn confirm_from_client(
     node: &Node,
     org: &Id,
@@ -497,7 +509,8 @@ pub async fn confirm_from_client(
     pairing: &str,
 ) -> Result<ClientConfirmation> {
     let doc = load(node, org)?;
-    if !crate::pending_root::must_hold(node, &doc) {
+    let is_held = crate::pending_root::must_hold(node, &doc) || held_approvals::is_on(node, org);
+    if !is_held {
         return confirm(node, org, seat, pairing)
             .await
             .map(|doc| ClientConfirmation::Signed(Box::new(doc)));
@@ -529,7 +542,7 @@ fn redeemed_with_pairing(
     Ok((record, redemption))
 }
 
-/// Holds the owner's confirmation of `seat`'s claim for the root key's presence. There is at most one for a seat: the
+/// Holds the owner's confirmation of `seat`'s claim. There is at most one for a seat: the
 /// same confirmation again answers the same handle, and one for a key the claim no longer holds is replaced.
 async fn hold_confirmation(
     node: &Node,

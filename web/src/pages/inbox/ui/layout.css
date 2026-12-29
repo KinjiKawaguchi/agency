@@ -154,37 +154,3 @@
     translate: 24px 0;
   }
 }
-
-@media (min-width: 1400px) {
-  .desk > .inbox-item:not(.is-request) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 390px;
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'head act'
-      'feed act';
-    column-gap: 28px;
-    row-gap: 16px;
-    align-content: start;
-  }
-
-  .inbox-item-head {
-    grid-area: head;
-  }
-
-  .inbox-feed {
-    grid-area: feed;
-    min-width: 0;
-  }
-
-  .inbox-act,
-  .desk > .inbox-item:not(.is-request) > .inbox-others {
-    grid-area: act;
-    position: sticky;
-    top: 0;
-    align-self: start;
-    max-height: calc(100dvh - 16px - 16px - 56px);
-    overflow-y: auto;
-  }
-}
-

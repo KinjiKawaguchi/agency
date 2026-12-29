@@ -15,17 +15,16 @@ import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
-import { canDecide, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
+import { canDecide, isWaiting, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { ConfirmPlace } from './decide/ConfirmPlace'
-import { decidedDetail, openRequest } from './request/parts'
+import { decidedDetail, openRequest, signDetail } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
 import { useRichRequests } from './request/explanation/useRichRequests'
 import { useRequestAhead } from './request/useRequestAhead'
 import { sentTextOf } from '../model/placedComment'
-import { SignDetail } from './request/SignDetail'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from '../model/entries'
@@ -118,7 +117,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
 
   const items = useMemo(() => openItems(teams), [teams])
   // Where the keys and a decision go on to: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
-  const offered = useMemo(() => items.filter((item) => item.isMine || conditions.hasOthers), [items, conditions.hasOthers])
+  const offered = useMemo(() => items.filter((item) => isWaiting(item) || (!item.isMine && conditions.hasOthers)), [items, conditions.hasOthers])
+  // Where a request that was put off leads on to: the first that waits, never one that was put off too or is in talk.
+  const nextWaiting = offered.find((item) => isWaiting(item) && item.key !== requested)
   const signs = useMemo(() => (me === undefined ? NO_SIGNS : rootChangesOf(me).map((change) => signEntryOf(me, change))), [me])
   // A change that waits for the root key's signature may be the open one: it is opened by its key, which no request has.
   const selectedSign = signs.find((entry) => entry.key === requested)
@@ -241,8 +242,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     },
   })
 
-  // The open request can have the whole window, which it keeps as the next one opens in its place.
-  const whole = useWhole(current !== undefined)
+  // What is open can have the whole window, which it keeps as the next one opens in its place.
+  const whole = useWhole(current !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
@@ -278,10 +279,12 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           {pile}
         </Sidebar>
         {selectedSign !== undefined ? (
-          <SignDetail key={selectedSign.key} me={me} entry={selectedSign} />
+          <OnDemandPart key="sign" source={signDetail} shape={<InboxItemSkeleton />}>
+            {(SignDetail) => <SignDetail key={selectedSign.key} me={me} entry={selectedSign} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+          </OnDemandPart>
         ) : decidedId !== undefined ? (
           <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
-            {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+            {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>
         ) : current === undefined ? (
           openPlace
@@ -302,6 +305,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 onReadExplanation={watching.read}
                 whole={whole}
                 sendPlaces={sendPlaces}
+                onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)}
                 onBack={isPhone ? () => onSelect(undefined) : undefined}
               />
             )}

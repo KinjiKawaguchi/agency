@@ -11,6 +11,7 @@ const snapshot: TeamSnapshot = { view: sampleTeamView, viewer: 'owner', mine: []
 function apiAnswering(script: Array<number | 'ok'>): { api: ApiClient; calls: () => number } {
   let calls = 0
   const api = {
+    about: async () => ({ capabilities: [] }),
     teamSnapshot: () => {
       const next = script[Math.min(calls, script.length - 1)]
       calls += 1
@@ -97,4 +98,51 @@ describe('the poll of a team', () => {
     expect(await pollAfter(404)).toBe(false)
   })
 
+})
+
+it.each([
+  { capabilities: [], apart: false },
+  { capabilities: ['requestTalk'], apart: false },
+  { capabilities: ['requestHolds'], apart: false },
+  { capabilities: ['requestTalk', 'requestHolds'], apart: true },
+])('reads both groups only when offered together ($capabilities)', async ({ capabilities, apart }) => {
+  const teamSnapshot = vi.fn(async () => snapshot)
+  const api = { about: async () => ({ capabilities }), teamSnapshot } as unknown as ApiClient
+  const client = createQueryClient([])
+  client.setQueryData(['me'], { account: { id: 'owner' } })
+  const result = await read(client, api)
+  expect(teamSnapshot.mock.calls).toEqual([apart ? ['acme', 'app', true] : ['acme', 'app']])
+  expect(result.status === 'ready' && result.team.hasGroups === true).toBe(apart)
+})
+
+it.each([true, undefined])('reads a hosted member’s groups from the viewer flag alone (%s)', async (supportsRequestGroups) => {
+  const client = createQueryClient([])
+  client.setQueryData(['me'], { guest: { member: 'guest', org: 'acme' }, supportsRequestGroups })
+  const about = vi.fn()
+  const teamSnapshot = vi.fn(async () => snapshot)
+  const api = { about, teamSnapshot } as unknown as ApiClient
+  const result = await read(client, api)
+  expect(about).not.toHaveBeenCalled()
+  expect(client.getQueryData(['about'])).toBeUndefined()
+  expect(teamSnapshot.mock.calls).toEqual([supportsRequestGroups ? ['acme', 'app', true] : ['acme', 'app']])
+  expect(result.status === 'ready' && result.team.hasGroups === true).toBe(supportsRequestGroups === true)
+})
+
+it('uses the ordinary list before the viewer is known and after a guest leaves the cache', async () => {
+  const client = createQueryClient([0])
+  const about = vi.fn()
+  const teamSnapshot = vi.fn(async () => snapshot).mockRejectedValueOnce(new ApiError('Try again', 503))
+  const api = { about, teamSnapshot } as unknown as ApiClient
+  await read(client, api)
+  client.setQueryData(['me'], { guest: { member: 'guest', org: 'acme' }, supportsRequestGroups: true })
+  await read(client, api)
+  client.removeQueries({ queryKey: ['me'] })
+  await client.refetchQueries({ queryKey: [...TEAM_KEY, 'acme', 'app'] })
+  expect(about).not.toHaveBeenCalled()
+  expect(teamSnapshot.mock.calls).toEqual([
+    ['acme', 'app'],
+    ['acme', 'app'],
+    ['acme', 'app', true],
+    ['acme', 'app'],
+  ])
 })

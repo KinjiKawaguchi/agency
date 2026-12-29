@@ -14,7 +14,8 @@ import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
 import { answerOfUnit, tasksOfUnit, type MissingTeam } from '../../../model/unitTasks'
 import { AddTask, AddTaskSheet, useCreatable } from './AddTask'
-import { projectDetail, projectsProgress, taskBoard, taskDetail } from './parts'
+import { projectDetail, projectsProgress, taskBoard, taskDetail, taskPeriods } from './parts'
+import { choicesOf, periodsOf } from './periodModel'
 import { DETAIL_SHAPE, DetailWaiting, RowsShape } from './shapes'
 import { TaskList } from './TaskList'
 import { TasksHead } from './TasksHead'
@@ -57,7 +58,7 @@ function missingLine(t: Messages, one: MissingTeam, name: string): string {
 
 export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, locale } = useI18n()
-  const [view, setView] = useState<TaskView>('tree')
+  const [requested, setView] = useState<TaskView>('tree')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
   const filters = useMemo((): Filters => (onAssignee === undefined ? chosen : { ...chosen, assignee: assignee ?? 'all' }), [chosen, assignee, onAssignee])
@@ -66,13 +67,15 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     if (onAssignee !== undefined && next.assignee !== filters.assignee) onAssignee(next.assignee === 'all' ? undefined : next.assignee)
   }
   const [showDone, setShowDone] = useState(false)
-  // The tree's own narrowing by state: the list groups by state and the board has a column for each.
+  // Every tree shares this filter. The list and board group by state themselves.
   const [stateChoice, setStateChoice] = useState<StateChoice>('all')
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
     return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, 'merged') }
   }, [answer, chart, unit])
   const { unitTasks, tasks, projects } = scoped
+  const choices = choicesOf(unitTasks.teams)
+  const view = choices.views.includes(requested) ? requested : 'tree'
   // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
   const openingKey = opening === undefined ? undefined : taskKeyOf(tasks, opening.task)
   const [selected, setSelected] = useState<string | undefined>(openingKey)
@@ -115,7 +118,11 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
       }),
     [asked, unitTasks.teams, projects, t],
   )
-  const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
+  const allTasks = useMemo(() => [...tasks, ...provisional], [tasks, provisional])
+  // State choices, counts and rows must agree on which tasks the source can place.
+  const periods = useMemo(() => view === 'milestones' || view === 'iterations' ? periodsOf(unitTasks.teams, view, allTasks) : undefined, [unitTasks.teams, view, allTasks])
+  const eligible = useMemo(() => periods === undefined ? allTasks : periods.flatMap((group) => group.tasks), [periods, allTasks])
+  const shownTasks = useMemo(() => tasksMatching(eligible, filters), [eligible, filters])
   // The projects the tab lists: a project whose tasks are all done is in no list.
   const listedProjects = useMemo(() => projectRows(projects), [projects])
   const shownProjects = useMemo(() => projectsMatching(listedProjects, filters), [listedProjects, filters])
@@ -141,10 +148,11 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
   // A task that was just asked for is something to show, so that it appears where it was asked from.
   const isEmpty = tasks.length === 0 && provisional.length === 0 && listedProjects.length === 0
   const isTree = view === 'tree'
+  const usesTree = isTree || periods !== undefined
   const treeTasks = useMemo(() => tasksInState(shownTasks, stateChoice), [shownTasks, stateChoice])
-  const roots = useMemo(() => rootsOf(projects, treeTasks), [projects, treeTasks])
-  const shown = isTree ? treeTasks.length : view === 'projects' ? shownProjects.length : shownTasks.length
-  const isNarrowed = hasFilters(filters) || (isTree && stateChoice !== 'all')
+  const roots = useMemo(() => rootsOf(projects, treeTasks, allTasks), [projects, treeTasks, allTasks])
+  const shown = usesTree ? treeTasks.length : view === 'projects' ? shownProjects.length : shownTasks.length
+  const isNarrowed = hasFilters(filters) || (usesTree && stateChoice !== 'all')
   const widen = (): void => {
     setFilters(NO_FILTERS)
     setStateChoice('all')
@@ -196,6 +204,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
         ) : (
           <>
             <TasksHead
+              choices={choices}
               view={view}
               onView={setView}
               filters={filters}
@@ -204,7 +213,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
               projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
               showDone={showDone}
               onShowDone={setShowDone}
-              stateRow={isTree ? { states: statesOf([...tasks, ...provisional], stateChoice), chosen: stateChoice, onChoose: setStateChoice } : undefined}
+              stateRow={usesTree ? { states: statesOf(eligible, stateChoice), chosen: stateChoice, onChoose: setStateChoice } : undefined}
               add={addTask(false)}
             />
             {shown === 0 && isNarrowed ? (
@@ -214,7 +223,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                   {t.unitTasks.noMatch.remove}
                 </PlainButton>
               </div>
-            ) : isTree && shown === 0 ? (
+            ) : usesTree && shown === 0 ? (
               // Projects with no task yet make a tree with no row.
               <div className="empty ut-none">{noTasks}</div>
             ) : isTree ? (
@@ -225,6 +234,22 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
               </OnDemandPart>
             ) : view === 'list' ? (
               <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
+            ) : periods !== undefined && (view === 'milestones' || view === 'iterations') ? (
+              <OnDemandPart key={view} source={taskPeriods} shape={<RowsShape rows={3} />}>
+                {({ TaskPeriods }) => (
+                  <TaskPeriods
+                    view={view}
+                    tracker={choices.tracker}
+                    periods={periods}
+                    tasks={treeTasks}
+                    all={allTasks}
+                    projects={projects}
+                    selected={selected}
+                    onOpenTask={(key) => open({ kind: 'task', key }, 'list')}
+                    onOpenProject={(key) => open({ kind: 'project', key }, 'list')}
+                  />
+                )}
+              </OnDemandPart>
             ) : (
               <OnDemandPart key="projects" source={projectsProgress} shape={<RowsShape rows={shownProjects.length} />}>
                 {({ ProjectsWithProgress }) => (

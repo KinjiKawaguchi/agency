@@ -1,4 +1,9 @@
 export const orgDraft = {
+  renameTeam: (team: string, label: string) => `Rename the team ${team} to ${label}.`,
+  node: (team: string, from: string, to: string) => `Run ${team} on ${to} in place of ${from}.`,
+  apps: (team: string) => `Stop browsers from sending messages to the agents of ${team}.`,
+  end: (team: string, who: string) => `End the delegation to ${who} for ${team}.`,
+  deleteTeam: (team: string) => `Delete the empty team ${team}.`,
   join: (team: string, name: string, id: string) => `Add ${id} to ${team} under the participant name ${name}.`,
   leave: (team: string, name: string, id: string) => `Remove the participant name ${name} for ${id} from ${team}.`,
   team: (team: string, parent: string) => `Add the team ${team} under ${parent}.`,

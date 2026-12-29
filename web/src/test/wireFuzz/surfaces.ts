@@ -4,6 +4,7 @@ import type { ApiClient } from '../../api/client'
 import { checked } from '../../api/calls/transport'
 import { activityCalls } from '../../api/calls/activity'
 import { budgetCalls } from '../../api/calls/budget'
+import { draftCalls } from '../../api/calls/orgDraft'
 import { chartCalls } from '../../api/calls/chart'
 import { claimCalls } from '../../api/calls/claim'
 import { convergenceCalls } from '../../api/calls/convergence'
@@ -68,6 +69,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'decisions', path: '/api/decisions', fixtures: [read('client/decision-log.json'), read('client/decision-log-member.json')], run: (api) => api.decisions(50) },
   { name: 'decision', path: '/api/decisions/01010101010101010101010101010101', fixtures: [read('client/decision-entry.json')], run: (api) => api.decision('01010101010101010101010101010101') },
   { name: 'devices', path: '/api/devices', fixtures: [read('client/device-list.json'), read('client/device-list-p256.json')], run: (api) => api.devices() },
+  { name: 'draftBase', path: `/api/orgs/${ORG}/draft`, fixtures: [{ definition: read('client/org-in-units.json'), digest: 'a'.repeat(64) }], run: (api) => api.calls(draftCalls).draftBase(ORG, new AbortController().signal) },
   { name: 'orgChart', path: `/api/orgs/${ORG}/chart`, fixtures: [read('client/org-chart.json'), read('client/org-chart-in-units.json'), read('orgchart.sample.json')], run: (api) => api.calls(chartCalls).orgChart(ORG) },
   { name: 'budget', path: `/api/orgs/${ORG}/teams/${TEAM}/budget`, fixtures: [read('budget.sample.json')], run: (api) => api.calls(budgetCalls).budget(ORG, TEAM) },
   { name: 'timelines', path: `/api/orgs/${ORG}/teams/${TEAM}/timelines`, fixtures: [read('timelines.sample.json')], run: (api) => api.calls(timelinesCalls).timelines(ORG, TEAM) },

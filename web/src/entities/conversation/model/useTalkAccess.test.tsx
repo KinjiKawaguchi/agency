@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
@@ -26,7 +26,7 @@ function accessOn(node: Node, handle: (request: Request, path: string) => Promis
       <ApiProvider client={client}>{children}</ApiProvider>
     </QueryClientProvider>
   )
-  return { ...renderHook(() => useTalkAccess(), { wrapper }), paths }
+  return { ...renderHook(() => useTalkAccess(), { wrapper }), paths, queryClient }
 }
 
 const talkNode = () => createMockNode({ conversations: true, moreOrgs: false })
@@ -47,6 +47,16 @@ describe('whether the viewer has conversations with agents to show', () => {
     const { result, paths } = accessOn(createMockNode({ conversations: true, moreOrgs: false, guest: { member: 'carol', label: 'Carol' } }))
     await waitFor(() => expect(result.current).toEqual({ status: 'none' }))
     expect(paths).not.toContain('/api/about')
+    expect(paths).not.toContain('/api/conversations')
+  })
+
+  it('does not use another feature’s cached capabilities to ask for a hosted member’s conversations', async () => {
+    const { result, paths, queryClient } = accessOn(createMockNode({ conversations: true, guest: { member: 'carol', label: 'Carol' } }))
+    await waitFor(() => expect(result.current.status).toBe('none'))
+    await act(async () => {
+      queryClient.setQueryData(['about'], { capabilities: ['agentMessages'] })
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
     expect(paths).not.toContain('/api/conversations')
   })
 

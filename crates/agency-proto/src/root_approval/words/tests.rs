@@ -98,6 +98,16 @@ fn a_key_or_an_id_that_could_read_as_more_of_the_path_is_quoted_and_hidden_chara
     assert_eq!(words(&before, &after), [r#"label: "a" → "a?b""#]);
 }
 
+#[test]
+fn an_id_of_letters_digits_hyphens_and_underscores_stands_in_a_path_as_it_is() {
+    let before = json!({ "units": [{ "id": "web-2_b", "label": "a" }] });
+    let after = json!({ "units": [{ "id": "web-2_b", "label": "b" }] });
+    assert_eq!(
+        words(&before, &after),
+        [r#"units[web-2_b].label: "a" → "b""#]
+    );
+}
+
 fn leaf() -> impl Strategy<Value = Value> {
     prop_oneof![
         Just(Value::Null),

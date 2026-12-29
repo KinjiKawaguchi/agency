@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { useFolding } from './foldState'
@@ -9,6 +9,7 @@ import type { AgentStates } from '@/entities/presence'
 import { TreeSearch } from './TreeSearch'
 import { keyOfRow, TreeRow, type RowActions } from './UnitTreeRows'
 import { useTreeSearch } from './useTreeSearch'
+import { Editable, type RowEditor } from './Editable'
 import { OrgBranch } from './OrgBranch'
 import { OnlyWay } from './only'
 import { useStack } from './useStack'
@@ -20,6 +21,7 @@ import '@/i18n/areas/orgUnits'
 
 interface Props {
   org: string
+  empty?: ReactNode
   chart: OrgChart
   /** The unit that is open, if any. */
   selected: string | undefined
@@ -119,12 +121,20 @@ function actionsOf(props: Props, branches: ReturnType<typeof useBranches>): RowA
  * of them, with a count of the levels they hide. Many children of one unit come a page at a time.
  */
 export function UnitTree(props: Props) {
+  const state = useBranches(props)
+  return (
+    <Editable chart={props.chart} org={props.org}>
+      {(edit) => !edit && props.empty ? props.empty : <TreeView props={props} state={state} edit={edit} />}
+    </Editable>
+  )
+}
+
+function TreeView({ props, state, edit }: { props: Props; state: ReturnType<typeof useBranches>; edit: RowEditor | undefined }) {
   const { t } = useI18n()
   const text = t.orgUnits
-  const state = useBranches(props)
   const { tree, root, rows, lines, query, setQuery, scroller, narrowed, showOnly, foldedOrg, toggleOrg } = state
   const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, scroller)
-  const actions = actionsOf(props, state)
+  const actions = { ...actionsOf(props, state), edit }
   const branches = rows.map((row, index) => (
     <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
   ))
@@ -151,7 +161,7 @@ export function UnitTree(props: Props) {
         </div>
         <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
           {root === undefined ? (
-            <OrgBranch name={props.chart.label} searching={narrowed !== undefined} folded={foldedOrg} onToggle={toggleOrg}>{branches}</OrgBranch>
+            <OrgBranch name={props.chart.label} searching={narrowed !== undefined} folded={foldedOrg} edit={edit} onToggle={toggleOrg}>{branches}</OrgBranch>
           ) : branches}
         </div>
       </div>

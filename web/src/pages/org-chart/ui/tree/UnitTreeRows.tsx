@@ -22,6 +22,7 @@ type RowOf<Kind extends Row['kind']> = Extract<Row, { kind: Kind }>
 
 /** What the rows of one tree share: what is open, and what a press on a row does. */
 export interface RowActions {
+  edit?: import('./Editable').RowEditor | undefined
   /** Whether a search has narrowed the tree: all it left is open, and nothing folds. */
   isNarrowed: boolean
   /** The unit the tree shows alone, if it does. */
@@ -88,13 +89,14 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
       ) : (
         <span className="unit-fold" />
       )}
+      {actions.edit?.grip(row)}
       {/* A page of someone under the unit is open with the unit in the address: only their row is the one that is open. */}
       <PlainButton look="bare" className="unit-node" aria-current={actions.selected === row.id && actions.openedPerson === undefined && actions.openedSeat === undefined ? 'true' : undefined} title={unit.label} onClick={() => actions.onSelect(row.id)}>
         <span className="unit-name">{unit.label}</span>
         <UnitMarks tree={actions.tree} unit={row.id} isFolded={!isOpen} isBroken={actions.marked?.has(row.id) === true} />
         {row.depth >= SAYS_LEVEL_FROM ? <span className="unit-level">{text.level(row.depth + 1)}</span> : null}
       </PlainButton>
-      {row.hasChildren && row.id !== actions.root ? <OnlyButton name={unit.label} onPress={() => actions.onOnly(row.id)} /> : null}
+      {!actions.edit && row.hasChildren && row.id !== actions.root ? <OnlyButton name={unit.label} onPress={() => actions.onOnly(row.id)} /> : null}
     </RowFrame>
   )
 }
@@ -102,11 +104,16 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
 function PersonRow({ row, lines, actions }: { row: RowOf<'person'>; lines: readonly number[]; actions: RowActions }) {
   const { member, role, isCopy, sitsIn } = row.card
   const isAgent = member.kind === 'agent'
+  const replaced = row.unit !== undefined && actions.edit?.replacedHead?.(row.unit)
+  // Only a copy named by the replaced head goes away. Moving the agent elsewhere keeps the heads it still holds.
+  if (isCopy && replaced) return null
+  const place = isAgent ? actions.edit?.newPlace?.(member.id, row.unit) : undefined
   // stand-in-ok(routing): the unit a row of the tree is under, for the layout to read back; a person the org put in no unit is under none.
   const underUnit = row.unit ?? ''
   const state = isAgent ? actions.agentStates.states.get(member.id) : undefined
   return (
     <RowFrame depth={row.depth} underOrg={actions.root === undefined} lines={lines} unit={underUnit} marks={{ 'data-person': member.id }} motion={actions.motionOf(row)}>
+      {actions.edit?.grip(row)}
       {/* The button of the name is stretched over all of this, and the card stands beside it. */}
       <span className="unit-person" data-hover-card-name="">
         <WhoCard who={memberNamed(actions.org, member, state)}>
@@ -114,7 +121,7 @@ function PersonRow({ row, lines, actions }: { row: RowOf<'person'>; lines: reado
           <PlainButton look="bare" className="unit-name unit-person-name" aria-current={actions.openedPerson === member.id ? 'true' : undefined} onClick={() => actions.onOpenPerson(member.id, row.unit)}>
             {member.label}
           </PlainButton>
-          {role === undefined ? null : <HeadBadge isAlso={isCopy} sitsIn={sitsIn?.label} />}
+          {role === undefined || replaced ? null : <HeadBadge isAlso={place ? place.isAlso : isCopy} sitsIn={place ? place.sitsIn : sitsIn?.label} />}
         </WhoCard>
       </span>
       {isAgent ? actions.talkTo(member.id) : null}
@@ -154,11 +161,16 @@ function MoreRow({ row, lines, actions }: { row: RowOf<'more'>; lines: readonly 
 }
 
 /** One row of the tree, whatever it is of. */
-export function TreeRow({ row, lines, actions }: { row: Row; lines: readonly number[]; actions: RowActions }) {
+function OriginalRow({ row, lines, actions }: { row: Row; lines: readonly number[]; actions: RowActions }) {
   if (row.kind === 'unit') return <UnitRow row={row} lines={lines} actions={actions} />
   if (row.kind === 'person') return <PersonRow row={row} lines={lines} actions={actions} />
   if (row.kind === 'seat') return <SeatRow row={row} lines={lines} actions={actions} />
   return <MoreRow row={row} lines={lines} actions={actions} />
+}
+
+export function TreeRow(props: { row: Row; lines: readonly number[]; actions: RowActions }) {
+  const original = <OriginalRow {...props} />
+  return props.actions.edit ? props.actions.edit.wrap(props.row, original) : original
 }
 
 /** What tells one row of a tree from another, over a new drawing. */

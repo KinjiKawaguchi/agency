@@ -7,12 +7,14 @@ import { StateIcon } from '@/entities/task'
 import { DetailHead, type WaysOut } from './DetailShell'
 import { TASK_VIEWS, type Filters, type TaskView } from './taskModel'
 import { TaskViewWord } from './TaskViewWord'
+import type { ViewChoices } from './periodModel'
 import '@/i18n/areas/unitTasks'
 
 // The shapes that stand where the parts of the tab will be, in their sizes, so that nothing moves when they come. A control's words are written in its
 // shape: they are what gives it its width, and they are the client's own or the node's answer.
 
 interface ToolsShapeProps {
+  choices: ViewChoices
   view: TaskView
   filters: Filters
   /** The states of the tree's own row; none where the tree is not shown. */
@@ -37,22 +39,22 @@ export function AssigneeChip({ assignee, children }: { assignee: string; childre
 }
 
 /** The row of views before it can be pressed: its words are the client's own, so they stand from the start. */
-export const ViewsShape = ({ view }: { view: TaskView }) => (
+export const ViewsShape = ({ view, choices }: { view: TaskView; choices?: ViewChoices }) => (
   <div className="ut-views">
-    {TASK_VIEWS.map((one) => (
+    {(choices?.views ?? TASK_VIEWS).map((one) => (
       <span key={one} data-on={one === view ? '' : undefined}>
-        <TaskViewWord view={one} />
+        <TaskViewWord view={one} tracker={choices?.tracker} />
       </span>
     ))}
   </div>
 )
 
-export function ToolsShape({ view, filters, states, add }: ToolsShapeProps) {
+export function ToolsShape({ choices, view, filters, states, add }: ToolsShapeProps) {
   const { t } = useI18n()
   return (
     <>
       <div className="ut-top">
-        <ViewsShape view={view} />
+        <ViewsShape view={view} choices={choices} />
         {add}
       </div>
       <div className="ut-tools">

@@ -6,7 +6,7 @@ interface GroupHeadProps {
   /** The group's picture, beside its name. */
   mark: ReactNode
   label: string
-  count: number
+  count: number | undefined
   isFolded: boolean
   onToggle: () => void
   /** What has to be told of the group though it is folded. */
@@ -23,7 +23,7 @@ export function GroupHead({ mark, label, count, isFolded, onToggle, children }: 
         </span>
         {mark}
         <span>{label}</span>
-        <span className="count">{count}</span>
+        {count === undefined ? null : <span className="count">{count}</span>}
         {children}
       </PlainButton>
     </h2>

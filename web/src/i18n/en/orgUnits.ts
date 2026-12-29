@@ -1,6 +1,7 @@
 // The org screen's unit tree. Its words follow the owner's mock v24 and docs/glossary.md ("Unit": チーム).
 export const orgUnits = {
   title: 'Units',
+  edit: { open: 'Change the organization', short: 'Change', finish: 'Finish editing', done: 'Done' },
   personHeader: {
     back: (unit: string) => `‹ ${unit}`,
     kinds: { agent: 'Agent', person: 'Person' },

@@ -23,6 +23,7 @@ import { PageFailed } from './PageFailed'
 import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
+import { NativeBadge } from '../native/NativeBadge'
 import { useMenuFold } from './useMenuFold'
 import { UnitsPage as OrgPage } from '@/pages/org-chart'
 
@@ -49,6 +50,7 @@ function AppShell({ path }: { path: string }) {
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
   return (
     <TalkWindowProvider>
+      <NativeBadge />
       <EntryCountsProvider>
         <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
           <MainNav />
