@@ -38,7 +38,7 @@ function Answers({ seat, members, chart }: Details) {
           <ul className="seat-asks">{seat.askAbout.map((topic, index) => <li key={index}>{topic}</li>)}</ul>
         )}
       </Part>
-      <Part title={text.relays} icon="people" about={<>{text.untilJoined(seat.label)} <span>{text.approval}</span></>}>
+      <Part title={text.relays} icon="stand-in" about={<>{text.untilJoined(seat.label)} <span>{text.approval}</span></>}>
         {seat.answeredBy.length === 0 ? <p>{text.teamOwner}</p> : (
           <ol className="seat-relays">
             {seat.answeredBy.map((id, index) => {

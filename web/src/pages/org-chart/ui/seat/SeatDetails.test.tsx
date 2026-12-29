@@ -53,6 +53,7 @@ describe('what the seat is asked and who answers', () => {
     open({ locale: 'ja' })
     const asks = await screen.findByRole('region', { name: '聞かれること' })
     const relays = screen.getByRole('region', { name: '代理返答者' })
+    expect(relays.querySelector('.part-head > .icon use')).toHaveAttribute('href', '#i-stand-in')
     expect(within(asks).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Icons', 'Colors'])
     expect(within(relays).getAllByRole('listitem').map((item) => item.querySelector('b')?.textContent)).toEqual(['TWO', 'ONE'])
     for (const part of [asks, relays]) {
@@ -87,10 +88,28 @@ describe('what the seat is asked and who answers', () => {
 })
 
 describe('the invitation of an open seat', () => {
+  it.each([
+    ['en', 'Their email address', 'No invitation yet'],
+    ['ja', '相手のメールアドレス', 'まだ招待していません'],
+  ] as const)('leaves the empty state out beside the form in %s', async (locale, label, empty) => {
+    open({ locale })
+    expect(await screen.findByRole('textbox', { name: label })).toBeVisible()
+    expect(screen.queryByText(empty)).toBeNull()
+  })
+
+  it.each([
+    ['en', 'No invitation yet'],
+    ['ja', 'まだ招待していません'],
+  ] as const)('keeps the empty state when only the read is offered in %s', async (locale, empty) => {
+    open({ locale, features: ['claimLinkStatus'] })
+    expect(await screen.findByText(empty)).toBeVisible()
+    expect(screen.queryByRole('form')).toBeNull()
+  })
+
   it('shows the link once only after an explicit write, reads again and forgets the link when the seat changes', async () => {
     const invitation = vi.fn(() => status('waiting')).mockImplementationOnce(() => Response.json({ state: 'none' }))
     const { history, calls } = open({ invitation })
-    expect(await screen.findByText('No invitation yet')).toBeVisible()
+    expect(await screen.findByRole('textbox', { name: 'Their email address' })).toBeVisible()
     expect(calls).not.toContain(make)
     // The menu reads all claims for its count. The seat asks only for its own status.
     expect(calls.filter((url) => url === '/api/claims').length).toBeLessThanOrEqual(1)

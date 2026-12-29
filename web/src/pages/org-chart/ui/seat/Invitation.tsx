@@ -39,15 +39,16 @@ function Current({ org, seat, canMake }: Seat & { canMake: boolean }) {
   const mayOffer = canMake && status?.state !== 'used' && !isNotTheOwner(failure)
   return (
     <>
-      {status === undefined ? <ReadFailure queryKey={query.queryKey} message={text.unread} /> : <State status={status} />}
+      {status === undefined ? <ReadFailure queryKey={query.queryKey} message={text.unread} /> : <State status={status} hasForm={mayOffer} />}
       {mayOffer && status?.state === 'waiting' ? <p className="muted seat-replace">{text.replace}</p> : null}
       {mayOffer ? <InviteForm org={org} seat={seat} autoFocus={false} canMake={status !== undefined} /> : null}
     </>
   )
 }
 
-function State({ status }: { status: ClaimLinkStatus }) {
+function State({ status, hasForm }: { status: ClaimLinkStatus; hasForm: boolean }) {
   const { t, fmt } = useI18n()
+  if (hasForm && status.state === 'none') return null
   const text = t.seatInvitation
   const until = status.state === 'none' ? undefined : status.until
   return (
