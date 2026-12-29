@@ -3,7 +3,7 @@
 // client turns it into a 503, "could not answer"); a value this client does not know (a unit, a `goodWhen`, a state)
 // does not: it is kept as unknown. Nothing is ever filled in: a missing number stays missing.
 import { MalformedAnswer } from './malformedAnswer'
-import { READING_STATES, type KpiInfo, type KpiSeries, type KpiUnit, type NumberEntry, type NumberOnDay, type Outcomes, type Reading, type ReadingStateName, type Readings } from './outcomesApi'
+import { READING_STATES, type KpiInfo, type KpiSeries, type KpiUnit, type NumberEntry, type NumberOnDay, type FigureState, type Outcomes, type Reading, type ReadingStateName, type Readings, type TargetFigure, type UnitFigures, type UnitReadings } from './outcomesApi'
 
 type Raw = Record<string, unknown>
 
@@ -133,4 +133,35 @@ export const readNumberHistory = (raw: unknown): NumberEntry[] => asList(raw, 'h
 export function readReadings(raw: unknown): Readings {
   const given = asObject(raw, 'answer')
   return { org: text(given.org, 'org'), generatedAt: text(given.generatedAt, 'time'), readings: asList(given.readings, 'readings').map(reading) }
+}
+
+const FIGURE_STATES: readonly FigureState[] = ['notLinked', 'noNumber', 'known']
+
+function targetFigure(raw: unknown): TargetFigure {
+  const given = asObject(raw, 'target reading')
+  const figureState = FIGURE_STATES.find((one) => one === given.figure) ?? 'unknown'
+  // As with a reading: numbers are the unit's only when the node says it has a figure.
+  const isKnown = figureState === 'known'
+  const first = isKnown ? optional(given.first, (value) => numberOnDay(value, 'first number')) : undefined
+  const latest = isKnown ? optional(given.latest, (value) => numberOnDay(value, 'latest number')) : undefined
+  return {
+    kpi: text(given.kpi, 'KPI'),
+    figure: figureState,
+    points: isKnown ? asList(given.points, 'points').map((point) => numberOnDay(point, 'point')) : [],
+    work: asList(given.work, 'work').map(reading),
+    ...(first === undefined ? {} : { first }),
+    ...(latest === undefined ? {} : { latest }),
+    ...(given.unread === true ? { unread: true } : {}),
+    ...uncounted(given.uncounted),
+  }
+}
+
+function unitFigures(raw: unknown): UnitFigures {
+  const given = asObject(raw, 'unit reading')
+  return { unit: text(given.unit, 'unit'), targets: asList(given.targets, 'targets').map(targetFigure) }
+}
+
+export function readUnitReadings(raw: unknown): UnitReadings {
+  const given = asObject(raw, 'answer')
+  return { org: text(given.org, 'org'), generatedAt: text(given.generatedAt, 'time'), units: asList(given.units, 'units').map(unitFigures) }
 }
