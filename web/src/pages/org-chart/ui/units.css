@@ -10,9 +10,10 @@
 .seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
 .units-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .units-split[data-open] .units-list { display: none; }
-.units-split:not([data-open]) .units-detail { display: none; }
+.units-split:not([data-open]) > .units-main { display: none; }
 @media (min-width: 720px) {
-  .units-split[data-open] .units-list, .units-split:not([data-open]) .units-detail { display: block; }
+  .units-split[data-open] .units-list { display: block; }
+  .units-split:not([data-open]) > .units-main { display: flex; }
   /* The two fill the screen from edge to edge, in a page as tall as it that does not scroll. */
   body:has(main.page .units-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
   body:has(main.page .units-split) .shell-body > main.page { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: none; min-height: 0; padding: 0; }
@@ -26,9 +27,9 @@
   .units-page:first-child > .org-head { margin-top: -20px; }
   /* At its end a tree hands the wheel to the list, which holds the trees of the other organizations. */
   .units-list .unit-tree { overscroll-behavior: auto; }
-  .units-split[data-open] > .units-detail { border-left: 1px solid var(--border); }
+  .units-split[data-open] > .units-main { border-left: 1px solid var(--border); }
   /* The strip of a hidden list has that line. */
-  .units-split > .is-hidden + .units-detail { border-left: 0; }
+  .units-split > .is-hidden + .units-main { border-left: 0; }
   /* What the app says over a page keeps its distance from the edges. */
   main.page:has(.units-split) > :not(.units-page) { margin-inline: var(--gutter); }
 }
