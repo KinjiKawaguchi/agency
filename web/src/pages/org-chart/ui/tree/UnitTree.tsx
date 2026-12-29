@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { useFolding } from './foldState'
@@ -8,28 +8,15 @@ import { linesOf } from './chartLines'
 import type { AgentStates } from '@/entities/presence'
 import { TreeSearch } from './TreeSearch'
 import { keyOfRow, TreeRow, type RowActions } from './UnitTreeRows'
-import { unitsAbove, type UnitHit } from './unitSearch'
-import { INDENT, PAGE, firstVisible, rowsOf, shiftOf, stackOf, treeOf, type UnitTree as Tree } from '../../model/unitModel'
+import { useTreeSearch } from './useTreeSearch'
+import { OrgBranch } from './OrgBranch'
+import { OnlyWay } from './only'
+import { useStack } from './useStack'
+import { useFoldMotion } from './useFoldMotion'
+import { INDENT, PAGE, rootOf, rowsOf, treeOf } from '../../model/unitModel'
 import '@/shared/ui/theme.css'
 import '../units.css'
 import '@/i18n/areas/orgUnits'
-
-/** A "show more" row stands in its parent, and a person and a seat are under their unit, so the way of each includes that unit; a unit's own row stacks only what is above it. */
-const isOnItsUnitsWay = (row: HTMLElement): boolean => row.dataset.more !== undefined || row.dataset.person !== undefined || row.dataset.seat !== undefined
-
-/** Whether a row is under `unit`; a row under no unit names '' there. */
-const isUnder = (row: HTMLElement, unit: string | undefined): boolean => (unit === undefined ? row.dataset.unit === '' : row.dataset.unit === unit)
-
-/** A line of the stack: the 12px of units.css at its line height of 1.6, and the room under the last line. */
-const STACK_LINE = 19.2
-const STACK_BOTTOM = 5
-
-/** How tall the stack is when the row of `unit` is the first below it: a line for each ancestor shown and one for those that are hidden. */
-function stackHeight(tree: Tree, unit: string, isParent: boolean): number {
-  const { shown, hiddenUpTo } = stackOf(tree.pathOf(unit).slice(0, isParent ? undefined : -1))
-  const lines = shown.length + (hiddenUpTo === undefined ? 0 : 1)
-  return lines === 0 ? 0 : lines * STACK_LINE + STACK_BOTTOM
-}
 
 interface Props {
   org: string
@@ -51,103 +38,54 @@ interface Props {
   marked?: ReadonlySet<string>
 }
 
-/**
- * The tree of an org's units, whole and as deep as the org is. Each level steps right by the same width; as the list scrolls into a deep branch the
- * tree slides left with it, so that the row being read stays near the left edge, and the units above it that slid out of sight stay on top, a few
- * of them, with a count of the levels they hide. Many children of one unit come a page at a time.
- */
-export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedPerson, onOpenSeat, openedSeat, agentStates, marked }: Props) {
-  const { t } = useI18n()
-  const text = t.orgUnits
+/** The rows in view and the folds to keep when a search ends. */
+function useBranches({ org, chart, selected, openedPerson, openedSeat }: Props) {
+  const [foldedOrg, setFoldedOrg] = useState(false)
   const tree = useMemo(() => treeOf(chart), [chart])
   const ids = useMemo(() => chart.units.map((unit) => unit.id), [chart])
   const { folded, toggle, unfold } = useFolding(org, ids)
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({})
-  const rows = useMemo(() => rowsOf(tree, folded, limits), [tree, folded, limits])
-  const lines = useMemo(() => linesOf(rows.map((row) => row.depth)), [rows])
+  const [only, setOnly] = useState<string | undefined>(undefined)
+  const root = rootOf(tree, only, { unit: selected, person: openedPerson, seat: openedSeat })
   const scroller = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLDivElement>(null)
-  const stackBox = useRef<HTMLDivElement>(null)
-  // The row at the top of the list: its unit, and whether the unit is the row's own way (a "show more" row stands in its parent, whose way includes it).
-  const [reading, setReading] = useState<{ unit: string; isParent: boolean } | undefined>(undefined)
-
-  const update = useCallback(() => {
-    const view = scroller.current
-    const slider = canvas.current
-    if (view === null || slider === null) return
-    const top = view.getBoundingClientRect().top
-    const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
-    // stand-in-ok(routing): a row that names no unit (none does) stacks nothing; this reads the DOM of the tree, not a value of the node.
-    const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, node.dataset.unit ?? '', isOnItsUnitsWay(node))
-    const index = firstVisible(
-      nodes.length,
-      (at) => (nodes[at] as HTMLElement).getBoundingClientRect().bottom - top,
-      (at) => stackHeightOf(nodes[at] as HTMLElement) + 2,
-    )
-    const first = index === undefined ? undefined : nodes[index]
-    if (first === undefined) return
-    slider.style.setProperty('--shift', `${shiftOf(Number(first.dataset.depth), INDENT)}px`)
-    // stand-in-ok(scale): the geometry of the stack that is drawn, a pixel height; the stack is empty before it is shown.
-    view.style.setProperty('--stack', `${stackBox.current?.offsetHeight ?? 0}px`)
-    // stand-in-ok(routing): the unit a row is of, read back from the tree's own rows, each of which names one.
-    const unit = first.dataset.unit ?? ''
-    const isParent = isOnItsUnitsWay(first)
-    setReading((now) => (now?.unit === unit && now.isParent === isParent ? now : { unit, isParent }))
-  }, [tree])
-
-  useEffect(() => {
-    const view = scroller.current
-    if (view === null) return
-    let queued = 0
-    const onScroll = (): void => {
-      if (queued !== 0) return
-      queued = requestAnimationFrame(() => {
-        queued = 0
-        update()
-      })
+  const { query, setQuery, narrowed } = useTreeSearch(chart, tree, scroller)
+  const rows = useMemo(() => rowsOf(tree, folded, limits, narrowed, root), [tree, folded, limits, narrowed, root])
+  const lines = useMemo(() => linesOf(rows.map((row) => row.depth + (root === undefined ? 1 : 0))), [rows, root])
+  const { press, keepOpen, moves } = useFoldMotion(toggle)
+  const motion = moves(rows, keyOfRow)
+  const showOnly = (unit: string | undefined): void => {
+    setFoldedOrg(false)
+    if (unit !== undefined) {
+      keepOpen(unit)
+      unfold([unit])
     }
-    view.addEventListener('scroll', onScroll, { passive: true })
-    update()
-    return () => {
-      view.removeEventListener('scroll', onScroll)
-      if (queued !== 0) cancelAnimationFrame(queued)
-    }
-  }, [update, rows])
+    setOnly(unit)
+  }
 
-  const { hidden, shown, hiddenUpTo } = stackOf(reading === undefined ? [] : tree.pathOf(reading.unit).slice(0, reading.isParent ? undefined : -1))
-  // The target lands just below the stack it will have, which is of its own ancestors, not the one being shown now.
-  const scrollToRow = useCallback(
-    (target: HTMLElement | null | undefined): void => {
-      const view = scroller.current
-      if (view === null || target === null || target === undefined) return
-      // stand-in-ok(routing): a row that names no unit stacks nothing; this reads the DOM of the tree, not a value of the node.
-      view.scrollTop += target.getBoundingClientRect().top - view.getBoundingClientRect().top - stackHeight(tree, target.dataset.unit ?? '', isOnItsUnitsWay(target))
-    },
-    [tree],
-  )
-  const scrollTo = (id: string): void => scrollToRow(canvas.current?.querySelector<HTMLElement>(`[data-unit="${CSS.escape(id)}"]`))
-
-  // A match that was opened is a row of the tree: the units above it are open and show all their children, and once it is drawn it is scrolled to and has the focus the match had.
-  const [found, setFound] = useState<UnitHit | undefined>(undefined)
-  // The last match that was shown: a chart that is read again must not take the focus back to it.
-  const shownHit = useRef<UnitHit | undefined>(undefined)
-  const openHit = (hit: UnitHit): void => {
-    const above = unitsAbove(tree, hit)
+  // What is opened while the words narrow the tree is still in it once they are gone: the units above are open and show all their children.
+  const keepInTree = (unit: string | undefined, isItsOwn: boolean): void => {
+    if (narrowed === undefined) return
+    setFoldedOrg(false)
+    if (unit === undefined) return
+    const above = tree.pathOf(unit).slice(0, isItsOwn ? -1 : undefined).map((one) => one.id)
     unfold(above)
     setLimits((now) => ({ ...now, ...Object.fromEntries(above.map((id) => [id, Math.max(PAGE, tree.childrenOf(id).length)])) }))
-    setFound(hit)
-    if (hit.kind === 'unit') onSelect(hit.id)
-    else onOpenPerson(hit.member.id, hit.unit)
   }
-  useEffect(() => {
-    if (found === undefined || found === shownHit.current || canvas.current === null) return
-    shownHit.current = found
-    // A unit's own row is the first that names it; a head of several units has a row in each, and theirs is the one in the unit they sit in.
-    const target = Array.from(canvas.current.querySelectorAll<HTMLElement>('[data-row]')).find((row) => (found.kind === 'unit' ? row.dataset.unit === found.id : row.dataset.person === found.member.id && isUnder(row, found.unit)))
-    scrollToRow(target)
-    target?.querySelector<HTMLElement>('.unit-node, .unit-person-name')?.focus({ preventScroll: true })
-  }, [found, scrollToRow])
-  const actions: RowActions = {
+  return {
+    tree, root, rows, lines, query, setQuery, scroller, narrowed, motion, keepInTree, showOnly,
+    foldedOrg, toggleOrg: () => setFoldedOrg((current) => !current),
+    toggleUnit: (unit: string) => press(unit, !folded.has(unit)),
+    showMore: (parent: string) => setLimits((now) => ({ ...now, [parent]: (now[parent] ?? PAGE) + PAGE })),
+  }
+}
+
+function actionsOf(props: Props, branches: ReturnType<typeof useBranches>): RowActions {
+  const { org, selected, openedPerson, openedSeat, agentStates, marked, onSelect, onOpenPerson, onOpenSeat } = props
+  const { tree, root, narrowed, motion, keepInTree, showOnly, toggleUnit, showMore } = branches
+  return {
+    root,
+    onOnly: showOnly,
+    isNarrowed: narrowed !== undefined,
     org,
     tree,
     selected,
@@ -155,37 +93,68 @@ export function UnitTree({ org, chart, selected, onSelect, onOpenPerson, openedP
     openedSeat,
     agentStates,
     marked,
-    onSelect,
-    onOpenPerson,
-    onOpenSeat,
-    onToggle: toggle,
-    onMore: (parent) => setLimits((now) => ({ ...now, [parent]: (now[parent] ?? PAGE) + PAGE })),
+    onSelect: (unit) => {
+      keepInTree(unit, true)
+      onSelect(unit)
+    },
+    onOpenPerson: (member, unit) => {
+      keepInTree(unit, false)
+      onOpenPerson(member, unit)
+    },
+    onOpenSeat: (seat, unit) => {
+      keepInTree(unit, false)
+      onOpenSeat(seat, unit)
+    },
+    onToggle: toggleUnit,
+    closing: motion.closing,
+    motionOf: motion.of,
+    onMore: showMore,
     talkTo: (agent) => <TalkToOrgAgent org={org} member={agent} className="unit-talk" />,
   }
+}
+
+/**
+ * The tree of an org's units, whole and as deep as the org is. Each level steps right by the same width; as the list scrolls into a deep branch the
+ * tree slides left with it, so that the row being read stays near the left edge, and the units above it that slid out of sight stay on top, a few
+ * of them, with a count of the levels they hide. Many children of one unit come a page at a time.
+ */
+export function UnitTree(props: Props) {
+  const { t } = useI18n()
+  const text = t.orgUnits
+  const state = useBranches(props)
+  const { tree, root, rows, lines, query, setQuery, scroller, narrowed, showOnly, foldedOrg, toggleOrg } = state
+  const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, scroller)
+  const actions = actionsOf(props, state)
+  const branches = rows.map((row, index) => (
+    <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
+  ))
+  const isNothing = narrowed !== undefined && rows.length === 0
   return (
-    <TreeSearch org={org} chart={chart} tree={tree} onOpen={openHit}>
-    <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
-      <div className="unit-stack-slot">
-      <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
-        {hiddenUpTo === undefined ? null : (
-          <PlainButton look="bare" className="unit-anc more" onClick={() => scrollTo(hiddenUpTo.id)}>
-            {text.moreAbove(hidden)}
-          </PlainButton>
-        )}
-        {shown.map((unit, index) => (
-          <PlainButton key={unit.id} look="bare" className="unit-anc" style={{ paddingLeft: index * 10 }} onClick={() => scrollTo(unit.id)}>
-            {index === 0 ? '' : '└ '}
-            {unit.label}
-          </PlainButton>
-        ))}
+    <>
+      <TreeSearch query={query} onChange={setQuery} isNothing={isNothing} />
+      {root === undefined ? null : <OnlyWay org={props.chart.label} tree={tree} root={root} onShow={showOnly} />}
+      <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
+        <div className="unit-stack-slot">
+          <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
+            {hiddenUpTo === undefined ? null : (
+              <PlainButton look="bare" className="unit-anc more" onClick={() => scrollTo(hiddenUpTo.id)}>
+                {text.moreAbove(hidden)}
+              </PlainButton>
+            )}
+            {shown.map((unit, index) => (
+              <PlainButton key={unit.id} look="bare" className="unit-anc" style={{ paddingLeft: index * 10 }} onClick={() => scrollTo(unit.id)}>
+                {index === 0 ? '' : '└ '}
+                {unit.label}
+              </PlainButton>
+            ))}
+          </div>
+        </div>
+        <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
+          {root === undefined ? (
+            <OrgBranch name={props.chart.label} searching={narrowed !== undefined} folded={foldedOrg} onToggle={toggleOrg}>{branches}</OrgBranch>
+          ) : branches}
+        </div>
       </div>
-      </div>
-      <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
-        {rows.map((row, index) => (
-          <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
-        ))}
-      </div>
-    </div>
-    </TreeSearch>
+    </>
   )
 }

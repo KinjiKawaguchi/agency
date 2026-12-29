@@ -24,6 +24,8 @@ interface SidebarProps {
   hasOwnHide?: boolean
   /** What hides the sidebar, when that is not its kept state (the talk window, which is minimized). */
   onHide?: () => void
+  /** Nothing stands beside it, so it has the whole page: no edge to drag and nothing to hide, and what it holds stays where it is for when something does. */
+  isAlone?: boolean
   children: ReactNode
 }
 
@@ -31,14 +33,14 @@ interface SidebarProps {
  * A sidebar of the app: as wide as it was left, with an edge that is dragged or moved with the keys to make it wider or narrower, and a way to hide it to its edge and show it again. Its
  * state and width are kept in this browser, each sidebar under its own name (`useSidebar`). On a phone it is only what it holds.
  */
-export function Sidebar({ sidebar, id, className, folded, hasOwnHide = false, onHide, children }: SidebarProps) {
+export function Sidebar({ sidebar, id, className, folded, hasOwnHide = false, onHide, isAlone = false, children }: SidebarProps) {
   const { t } = useI18n()
   const isPhone = useMediaQuery(PHONE)
   if (isPhone) return <>{children}</>
   const words = t.sidebars
   const name = words.names[sidebar.spec.name]
   const classes = `sidebar${className === undefined ? '' : ` ${className}`}`
-  if (sidebar.isHidden) {
+  if (sidebar.isHidden && !isAlone) {
     if (folded !== undefined) return <>{folded}</>
     return (
       <div id={id} className={`${classes} is-hidden`} data-side={sidebar.spec.side}>
@@ -49,10 +51,10 @@ export function Sidebar({ sidebar, id, className, folded, hasOwnHide = false, on
   const hide = onHide ?? (() => sidebar.setHidden(true))
   const style = { '--sidebar-w': `${sidebar.width}px` } as CSSProperties
   return (
-    <div id={id} className={classes} data-side={sidebar.spec.side} style={style}>
+    <div id={id} className={isAlone ? `${classes} is-alone` : classes} data-side={sidebar.spec.side} style={style}>
       <div className="sidebar-body">{children}</div>
-      <SidebarEdge sidebar={sidebar} controls={id} onToggle={hide} />
-      {hasOwnHide ? null : <IconButton icon="dock" className="sidebar-hide" label={words.hide(name)} aria-expanded aria-controls={id} onClick={hide} />}
+      {isAlone ? null : <SidebarEdge sidebar={sidebar} controls={id} onToggle={hide} />}
+      {isAlone || hasOwnHide ? null : <IconButton icon="dock" className="sidebar-hide" label={words.hide(name)} aria-expanded aria-controls={id} onClick={hide} />}
     </div>
   )
 }

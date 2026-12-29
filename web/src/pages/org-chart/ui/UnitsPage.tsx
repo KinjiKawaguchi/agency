@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
-import type { Me, OrgChart } from '@/api/clientApi'
+import type { CSSProperties, ReactNode } from 'react'
+import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
 import { orgChartQuery } from '@/api/lazyQueries/chart'
@@ -16,7 +16,7 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useWhole, WholeButton } from '@/shared/whole'
 import { useStartAtTop } from './bar/useStartAtTop'
-import { SeatCircle } from './SeatCircle'
+import { useSliding } from './useSliding'
 import { WithSide } from './side/Side'
 import { INDENT } from '../model/unitModel'
 import { showsConvergence } from './convergence/access'
@@ -61,34 +61,19 @@ interface Props {
   via?: unknown
 }
 
-/** The shape of the tree while it is read: only the count is a value, so only it is a bar; the rows are bars of the real shape, a level apart. */
+/** The shape of the tree while it is read: rows of a face and a name, a level apart. */
 function UnitsSkeleton() {
   const { t } = useI18n()
   return (
     <Loading>
-      <p className="units-count">
-        <Skeleton kind="short" />
-      </p>
-      {[0, 1, 2, 1, 2].map((depth, index) => (
-        <div key={index} style={{ padding: `10px 0 10px ${8 + depth * INDENT}px` }}>
+      {[0, 1, 1, 2, 2, 1, 2].map((depth, index) => (
+        <div key={index} className="units-wait" style={{ paddingLeft: 12 + depth * INDENT }}>
+          <Skeleton kind="box" />
           <Skeleton kind="short" />
         </div>
       ))}
       <span className="sr-only">{t.orgUnits.loading}</span>
     </Loading>
-  )
-}
-
-/** How many seats no one has taken, after the count of members: nothing where the node does not say the seats, or the org has none. */
-function SeatCount({ seats }: { seats: OrgChart['seats'] }) {
-  const { t, fmt } = useI18n()
-  if (seats === undefined || seats.length === 0) return null
-  return (
-    <span className="units-seats" title={t.orgUnits.notJoined}>
-      <SeatCircle size={14} />
-      <span aria-hidden="true">{fmt.integer(seats.length)}</span>
-      <span className="sr-only">{t.orgUnits.seatsCount(seats.length)}</span>
-    </span>
   )
 }
 
@@ -99,9 +84,8 @@ interface Open {
   seat: string | undefined
 }
 
-/** The tree of one org: how many units and participants it has, and the tree. An org with no unit says so where its tree would be. */
+/** The tree of one org. An org with no unit says so where its tree would be. */
 function OrgTree({ org, open, tab, onOpened }: { org: string; open: Open | undefined; tab: UnitTab; onOpened: () => void }) {
-  const { t } = useI18n()
   const api = useApi()
   const navigate = useNavigate()
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
@@ -113,24 +97,18 @@ function OrgTree({ org, open, tab, onOpened }: { org: string; open: Open | undef
     onOpened()
   }
   return (
-    <>
-      <p className="units-count">
-        {t.orgUnits.count(chart.units.length, chart.members.length)}
-        <SeatCount seats={chart.seats} />
-      </p>
-      <UnitTree
-        org={org}
-        chart={chart}
-        agentStates={agentStates}
-        marked={marked}
-        selected={open?.unit}
-        openedPerson={open?.person}
-        openedSeat={open?.seat}
-        onSelect={(unit) => show(unit, {})}
-        onOpenPerson={(person, from) => show(from, { person })}
-        onOpenSeat={(seat, from) => show(from, { seat })}
-      />
-    </>
+    <UnitTree
+      org={org}
+      chart={chart}
+      agentStates={agentStates}
+      marked={marked}
+      selected={open?.unit}
+      openedPerson={open?.person}
+      openedSeat={open?.seat}
+      onSelect={(unit) => show(unit, {})}
+      onOpenPerson={(person, from) => show(from, { person })}
+      onOpenSeat={(seat, from) => show(from, { seat })}
+    />
   )
 }
 
@@ -140,17 +118,7 @@ function OpenPage({ org, open: { unit, person, seat }, tab, assignee, asked }: {
   const { data: chart } = useSuspenseQuery(orgChartQuery(api, org))
   if (person !== undefined) return <PersonPage org={org} chart={chart} unit={unit} member={person} />
   if (seat !== undefined) return <SeatPage org={org} chart={chart} unit={unit} seat={seat} />
-  return unit === undefined ? <ChooseUnit /> : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />
-}
-
-function ChooseUnit() {
-  const { t } = useI18n()
-  return (
-    <div className="units-choose empty">
-      <Icon name="org" />
-      <p className="muted">{t.orgUnits.page.choose}</p>
-    </div>
-  )
+  return unit === undefined ? null : <UnitPage org={org} chart={chart} unit={unit} tab={tab} assignee={assignee} asked={asked} />
 }
 
 /** What stands in the place of the tree of an org that has no unit. */
@@ -188,23 +156,24 @@ const stay = (): void => undefined
 /** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
 function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
-  const isOpen = open.unit !== undefined || open.person !== undefined || open.seat !== undefined
+  const isOpen = named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined)
   const { whole, toggle, leave } = useWhole(isOpen)
   const step = useRouterState({ select: (state) => state.location.state.__TSR_index })
   const detail = useStartAtTop(isOpen ? JSON.stringify([named, open.unit, open.person, open.seat, tab]) : undefined, step)
   const words = t.orgUnits.whole
   const sidebar = useSidebar(SIDEBARS.units)
-  // Wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
+  const isSliding = useSliding(isOpen)
+  // With nothing open the tree has the page. Open, wide, the list and the page are side by side; on a phone one is shown at a time, the page once a unit is open.
   return (
-    <div className="units-split" data-open={isOpen ? '' : undefined}>
-      <Sidebar sidebar={sidebar} id="units-list">
+    <div className="units-split" data-open={isOpen ? '' : undefined} data-sliding={isSliding ? '' : undefined} style={{ '--list-w': `${sidebar.width}px` } as CSSProperties}>
+      <Sidebar sidebar={sidebar} id="units-list" isAlone={!isOpen}>
         <div className="units-list">
           <WholeButton className="units-whole" isWhole={whole === 'list'} words={{ enter: words.chart, leave: words.leave }} onToggle={() => toggle('list')} />
           {over}
           {orgs.map((one) => (
             <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
               {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
-              <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+              <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />} isPictured>
                 <OrgTree org={one.id} open={named === one.id ? open : undefined} tab={tab} onOpened={whole === 'list' ? leave : stay} />
               </Region>
               {hasConvergence ? (
@@ -218,9 +187,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
       </Sidebar>
       <WithSide>
         <div ref={detail} className="units-detail">
-          {named === undefined || !isOpen ? (
-            <ChooseUnit />
-          ) : (
+          {named === undefined || !isOpen ? null : (
             <>
               {/* Not the page's own: it is there while the page is read and where it cannot be, since the list and the menu are away then. */}
               <div className="units-tools">
@@ -254,7 +221,7 @@ export function UnitsPage(props: Props) {
   const { t } = useI18n()
   // The account and what the node can do are read for the whole screen: a failed read is said here, and the menu and the rest of the app stay.
   return (
-    <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />}>
+    <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />} isPictured>
       <OrgScreen {...props} />
     </Region>
   )

@@ -79,6 +79,17 @@ for (const [name, width] of [['wide', 1280], ['narrow', 390]] as const) {
   })
 }
 
+test('draws the vacant seat icon and a state only on an agent identified by the team', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', timelines: true })
+  await page.goto('/org/acme')
+  const glyph = page.locator('.unit-seat > .seat-circle .icon').first()
+  await expect(glyph).toBeVisible()
+  await expect(glyph).toHaveCSS('width', '18px')
+  await expect(glyph.locator('use')).toHaveAttribute('href', '#i-person')
+  await expect(page.locator('[data-person="app-lead"] .unit-face .state-mark')).toBeVisible()
+  await expect(page.locator('.unit-seat .state-mark')).toHaveCount(0)
+})
+
 test('the tree takes the whole window and gives it back at Escape, and keeps its place while the page has it', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample' })
   await page.setViewportSize({ width: 1280, height: 420 })
