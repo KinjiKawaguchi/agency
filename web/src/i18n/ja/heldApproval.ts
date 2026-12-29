@@ -21,7 +21,7 @@ export const heldApproval: Messages['heldApproval'] = {
   cannotSign: 'このブラウザは承認に署名できません。鍵を読めないか、この組織に登録されていません。',
   retry: 'もう一度試す',
   fields: {
-    kind: '変更', member: 'メンバー', label: '名前', device: 'ブラウザやアプリ', key: '鍵', keyCustody: '鍵の保管場所', team: 'チーム', epic: 'プロジェクト', kpi: 'KPI', replaces: '置き換える KPI',
+    kind: '変更', member: 'メンバー', label: '名前', device: 'ブラウザやアプリ', key: '鍵', keyCustody: '鍵の保管場所', team: 'エージェントのチーム', epic: 'プロジェクト', kpi: 'KPI', replaces: '置き換える KPI',
     unit: 'チーム', value: '値', by: '期日', weeklyBudgetUsd: '週次予算（米ドル）', after: '前のバージョン', changes: '変える内容', custody: 'エージェントに書けるブラウザやアプリ',
   },
   kinds: {

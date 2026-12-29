@@ -31,7 +31,7 @@ extension Ja {
             case .device: "ブラウザやアプリ"
             case .key: "鍵"
             case .keyCustody: "鍵の保管場所"
-            case .team: "チーム"
+            case .team: "エージェントのチーム"
             case .epic: "プロジェクト"
             case .kpi: "KPI"
             case .replaces: "置き換える KPI"

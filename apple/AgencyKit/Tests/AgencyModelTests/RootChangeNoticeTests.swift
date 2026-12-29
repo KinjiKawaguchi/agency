@@ -184,7 +184,7 @@ struct RootChangeHeldKindsTests {
     @Test("an agent's change is a Japanese frame with the node's English lines after it, unchanged")
     func unitChange() throws {
         #expect(try said(#","kind":"unitChange","member":"bot-1","unit":"web","after":3,"changes":["add member erin (Erin)","remove device d2 of bob"]"#, names: names)
-            == "エージェント bot-1 がチーム「Web」で変えた内容への署名:add member erin (Erin); remove device d2 of bob")
+            == "エージェント bot-1 がチーム「Web」で変えた内容への署名: add member erin (Erin); remove device d2 of bob")
     }
 
     @Test("the node's own words stand for a kind the app does not know, and for a known kind that lacks a field its sentence needs")
