@@ -1,5 +1,6 @@
+import { hoursBetween, MAX_HOURS } from './hoursBetween'
 import type { LatencySeries } from '@/api/metricsApi'
-import { hasHours, hoursBetween, isExactTrend, MAX_HOURS, trendFor, trendOf } from './trend'
+import { hasHours, isExactTrend, trendFor, trendOf } from './trend'
 
 const HOUR = 3_600_000
 const START = Date.parse('2026-11-24T10:00:00Z')

@@ -251,7 +251,7 @@ describe('the switch for the notifications of this browser', () => {
     expect(await screen.findByText('The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     isBusy = false
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Read again' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Load again' }))
     expect(await theSwitch()).not.toBeChecked()
   })
 
@@ -303,10 +303,10 @@ describe('the switch for the notifications of this browser', () => {
       for (const one of await screen.findAllByRole('switch')) expect(one).toBeChecked()
     }
 
-    it('says that the last one did not arrive, and behind the ⓘ when and whose server did not take it', async () => {
+    it('says that the last one did not arrive, and behind the ⓘ when and which service did not accept it', async () => {
       await openedAgainAfter({ lastFailure: { at: '2026-11-24T11:00:00Z', reason: 'push.example answered 503' } })
       expect(await screen.findByText('The last notification did not arrive.')).toBeInTheDocument()
-      expect(screen.getByText(/^Google did not take the one of Nov 24/)).toBeInTheDocument()
+      expect(screen.getByText(/^The notification service run by Google did not accept the notification from Nov 24/)).toBeInTheDocument()
     })
 
     it('says nothing of it when the last failure is older than one it took', async () => {
@@ -318,7 +318,7 @@ describe('the switch for the notifications of this browser', () => {
       await openedAgainAfter({ lastFailure: { at: '2026-11-24T11:00:00Z', reason: 'push.example answered 503' } }, 'ja')
       expect(screen.getByRole('switch', { name: 'このブラウザで通知を受け取る' })).toBeChecked()
       expect(await screen.findByText('最後の通知が届きませんでした。')).toBeInTheDocument()
-      expect(screen.getByText(/の通知を、Googleが受け付けませんでした。/)).toBeInTheDocument()
+      expect(screen.getByText(/の通知を、Googleの通知サービスが受け付けませんでした。/)).toBeInTheDocument()
     })
   })
 })
