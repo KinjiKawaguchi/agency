@@ -22,6 +22,7 @@ export const talk = {
     searching: 'Searching…',
     searchFailed: 'The search could not be run',
     searchAgain: 'Search again',
+    yesterday: 'Yesterday',
     narrow: 'Filter',
     narrowCount: (count: number) => `Filter, ${count} chosen`,
     tree: 'Agents',

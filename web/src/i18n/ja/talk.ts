@@ -22,6 +22,7 @@ export const talk: Messages['talk'] = {
     searching: '検索しています…',
     searchFailed: '検索できませんでした',
     searchAgain: 'もう一度検索する',
+    yesterday: '昨日',
     narrow: '絞り込み',
     narrowCount: (count) => `絞り込み、${count}件`,
     tree: 'エージェント',

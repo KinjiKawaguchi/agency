@@ -4,6 +4,7 @@ import type { ShownAgent } from '@/api/conversationAnswers'
 import { Way, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { since } from '../model/since'
 import type { Place } from '../model/place'
 import './conversationList.css'
 import '@/i18n/areas/talk'
@@ -35,8 +36,8 @@ function Unread({ count }: { count: number }) {
 
 /** When the last thing was written; the node's time, or that it is not known when it cannot be read. */
 function Ago({ at }: { at: string }) {
-  const { t, fmt } = useI18n()
-  return <span className="talk-ago">{fmt.since(at, t.time.justNow)}</span>
+  const { t, fmt, locale } = useI18n()
+  return <span className="talk-ago">{since(at, { fmt, locale, justNow: t.time.justNow, yesterday: t.talk.head.yesterday })}</span>
 }
 
 /** The units the agent heads besides its own team. */

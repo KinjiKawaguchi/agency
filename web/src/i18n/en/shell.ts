@@ -126,7 +126,6 @@ export const time = {
     return isPast ? `${span} ago` : `in ${span}`
   },
   unknown: 'Time not known',
-  yesterday: 'Yesterday',
 } as const
 
 export const loading = {
