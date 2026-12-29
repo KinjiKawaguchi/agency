@@ -286,10 +286,15 @@ describe('a change that waits for the root key’s signature, opened', () => {
     const written: string[] = []
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void written.push(text) }, configurable: true })
     renderApp({ path: '/desk', node: createTestNode({ rootChanges: [{ id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }] }) })
-    await user.click(await screen.findByRole('option', { name: /Add member Carol/ }))
+    await user.click(await screen.findByRole('option', { name: /Add Carol to/ }))
     const detail = screen.getByRole('article')
-    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('Add member Carol (carol)')
-    expect(detail).toHaveTextContent('Needs a signature')
+    expect(within(detail).getByRole('heading', { level: 2 })).toHaveTextContent('Add Carol to the organization')
+    // Whom it is about stands on its card, by name and id, over the org they join: nothing says who asked for it, which the node does not give.
+    expect(detail).toHaveTextContent('Add member Carol (carol)')
+    const card = detail.querySelector('.change-card') as HTMLElement
+    expect(card.querySelector('.change-who')).toHaveTextContent('Carol')
+    expect(card.querySelector('.change-who small')).toHaveTextContent('carol')
+    expect(within(card).getByText('Added to').nextElementSibling).toHaveTextContent('Acme')
     expect(detail).toHaveTextContent('To sign them together, run this on the root key’s node:')
     await user.click(within(detail).getByRole('button', { name: 'Copy' }))
     expect(written).toEqual(['agency root-sign'])

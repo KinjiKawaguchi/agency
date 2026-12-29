@@ -1,7 +1,7 @@
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { personOf } from '@/people/viewer'
-import { describeChange } from '@/rootchange/describe'
+import { titleOfChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -88,10 +88,10 @@ export function RequestCard({ entry, isSelected, isManyOrgs, query, unread, onSe
   )
 }
 
-/** A change that waits for the root key's signature: it is told with the command that signs it; its detail offers to approve it from this browser where the root's node takes approvals. */
+/** The row names the change. Its detail gives the full terms and the available ways to sign. */
 export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
   const { t, fmt } = useI18n()
-  const description = describeChange(entry.change, t.rootChanges, useHeldNames([entry.change]))
+  const title = titleOfChange(entry.change, t.rootChanges, useHeldNames([entry.change]))
   return (
     <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
       <span className="inbox-sign-mark">
@@ -99,7 +99,7 @@ export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { e
       </span>
       <span className="inbox-card-words">
         <span className="inbox-title">
-          <Marked text={description} query={query} />
+          <Marked text={title} query={query} />
         </span>
         <span className="inbox-sub">
           {isManyOrgs ? <span>{entry.orgLabel}</span> : null}
