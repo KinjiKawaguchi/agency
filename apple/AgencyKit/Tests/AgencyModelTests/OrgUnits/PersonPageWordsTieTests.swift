@@ -65,11 +65,12 @@ struct PersonPageWordsTieTests {
         return [("main", [], W.main), ("also", [], W.also), ("head", [], W.head)]
     }
 
-    /// Only the web shows the live mark and the other teams a member heads in the bar.
+    /// Only the web shows the live mark, the other teams a member heads in the bar, and the Assigned tasks heading.
     private static let notBuilt: Set<String> = [
         "now.live",
         "head.alsoOne",
         "head.alsoMany",
+        "held.assignedTitle",
     ]
 
     @Test("each word the member's page draws is the web's, read from the web's files")

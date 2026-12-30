@@ -54,10 +54,14 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
     expect(await within(goal).findByRole('img', { name: 'A rule is not kept' })).toBeInTheDocument()
   })
 
-  it('lists plugins in the empty unit and opens the checked add form with the chosen plugin', async () => {
+  it('offers only the catalog cards for adding a plugin in the empty unit', async () => {
     open({ unitPanels: [], plugins: [{ id: 'uptime', label: 'Uptime', reads: 'Reads response time.', isOn: true, attachedTo: [], settings: [], rules: [], outputs: [{ id: 'delay', label: 'Response time', unit: 'seconds' }] }] })
-    const catalog = await plugins()
+    const catalog = within(await screen.findByRole('region', { name: 'Add a plugin' }, { timeout: 5000 }))
+    expect(catalog.getByRole('heading', { name: 'Add a plugin' })).toBeInTheDocument()
     expect(catalog.getByText('Response time', { exact: true })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Plugins' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Add a plugin$/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('This unit has no targets yet')).not.toBeInTheDocument()
     await userEvent.click(catalog.getByRole('button', { name: 'Add Uptime' }))
     const sheet = within(await screen.findByRole('dialog', { name: 'Add a plugin' }))
     expect(sheet.getByRole('radio', { name: /Uptime/ })).toBeChecked()

@@ -188,7 +188,7 @@ function Answers({ org, chart, unit }: { org: string; chart: OrgChart; unit: Org
     <div className="unit-answers" role="group" aria-label={t.orgUnits.page.head(head.label)}>
       <WhoCard isPressed side="bottom" className="unit-answerer" who={memberNamed(org, head)}>
         <Face label={head.label} kind={head.kind === 'agent' ? 'agent' : 'human'} size="xs" />
-        <span className="unit-name">{head.label}</span>
+        <strong className="unit-name">{head.label}</strong>
       </WhoCard>
       <HeadBadge isAlso={head.unit !== unit.id} sitsIn={chart.units.find((one) => one.id === head.unit)?.label} />
     </div>

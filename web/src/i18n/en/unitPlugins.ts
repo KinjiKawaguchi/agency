@@ -9,6 +9,12 @@ export const unitPlugins = {
     title: 'A plugin is needed to set targets',
     detail: 'Set a target and a deadline for the numbers a plugin reads.',
   },
+  /** Web catalog and add sheet. Native clients use the shared attach words below. */
+  webAttach: {
+    title: 'Add a plugin',
+    submit: 'Add',
+    failed: 'The plugin was not added.',
+  },
   /** Beside a plugin of an upper unit, on the units below it: where it is attached. */
   from: (unit: string) => `Attached to ${unit}`,
   /** Attaching a plugin to a unit, and detaching it: the plugins of the unit's page. */

@@ -3,7 +3,7 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Info } from '@/shared/ui/info'
 import { effectOf } from './figureModel'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import { Moved } from './figureParts'
 import '@/i18n/areas/unitFigures'
 import '@/i18n/areas/outcomes'
@@ -11,7 +11,7 @@ import '@/i18n/areas/durationUnits'
 
 function WorkRow({ kpi, work, team, titleOf }: { kpi: KpiInfo; work: Reading; team: string; titleOf: (epic: string) => string }) {
   const { t, fmt, locale } = useI18n()
-  const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
+  const show = (value: number) => formatGoalValue(value, kpi, locale, t.durationUnits)
   const { shippedOn } = work
   const effect = effectOf(work)
   return (

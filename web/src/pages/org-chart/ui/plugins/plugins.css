@@ -3,6 +3,9 @@
 .unit-plugin-row { min-width: 0; border-bottom: 1px solid var(--border); font-size: var(--text-body); }
 .unit-plugin-line { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; }
 .unit-plugin-line > .icon-button, .unit-plugin-line > [data-slot='button'] { flex: none; }
+.unit-plugin-start h3 { margin: 0 0 var(--space-8); font-size: var(--text-support); }
+.unit-plugin-start .unit-goal-empty h3 { margin: 0; font-size: var(--text-title); }
+.unit-plugin-start .unit-goal-empty p { margin: 0; }
 .unit-plugin-catalog { display: grid; gap: var(--space-8); }
 .unit-plugin-catalog > li { padding: var(--space-12) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); }
 .unit-plugin-catalog b { min-width: 0; overflow-wrap: anywhere; }

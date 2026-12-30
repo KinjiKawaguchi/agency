@@ -18,13 +18,13 @@ interface Props {
   onClose: () => void
 }
 
-/** The sheet "＋ プラグインを足す" opens: the plugins that can be attached, one chosen (one that is attached already cannot be), what it does for a plugin the node does not have yet (nothing: that one is added on the node's machine), and the add. The attachment takes the plugin's own defaults. */
+/** Selects a plugin to attach with its defaults. Already attached plugins stay visible and cannot be chosen. */
 export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose, initial }: Props) {
   const { t } = useI18n()
   const api = useApi()
   const client = useQueryClient()
   const name = useId()
-  const text = t.unitPlugins.attach
+  const text = { ...t.unitPlugins.attach, ...t.unitPlugins.webAttach }
   const listed = attachableSpecs(plugins)
   const [chosen, setChosen] = useState(() => listed.find((plugin) => plugin.id === initial && !isAttachedTo(plugin, org, unit))?.id)
   const mutation = useMutation({

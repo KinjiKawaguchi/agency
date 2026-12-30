@@ -14,6 +14,7 @@ import { useShownTarget } from './shownTarget'
 import { FigureValues, Moved, Way } from './figureParts'
 import type { UnitStanding } from './useUnitFigures'
 import { WorkEffects } from './WorkEffects'
+import { formatGoalDeadline } from './format'
 import '@/i18n/areas/unitFigures'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitTargetEditor'
@@ -119,8 +120,8 @@ function SeparateNumbers({ goal, orgs, isWholeOrg, loading }: { goal: Goal; orgs
   return (
     <>
       <div className="unit-goal-now">
-        {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
-        {above === undefined ? null : <p className="muted">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
+        {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), formatGoalDeadline(own.by, fmt))}</p>}
+        {above === undefined ? null : <p className="muted">{t.unitGoal.above(above.unit.label, show(above.target.value), formatGoalDeadline(above.target.by, fmt))}</p>}
         {loading ? <div aria-busy="true" className="unit-goal-course"><Skeleton kind="title" /><Skeleton kind="box" /></div> : null}
         {orgs === undefined ? null : (
           <div className="unit-goal-course">

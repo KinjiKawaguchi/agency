@@ -1,7 +1,13 @@
 import { formatDuration, type DurationUnits } from '@/trends/duration'
 import type { KpiInfo } from '@/api/outcomesApi'
 import type { Locale } from '@/i18n/locale'
+import type { Formatters } from '@/i18n/format'
 import { MINUTE_SECONDS } from '@/trends/time'
+
+/** A goal's deadline names the year only when it differs from the reader's local calendar year. */
+export function formatGoalDeadline(date: string, fmt: Formatters): string {
+  return date.startsWith(`${new Date().getFullYear()}-`) ? fmt.shortDate(date) : fmt.calendarDate(date)
+}
 
 /** Seconds on the card or the axis, with up to the six decimal places the node stores. */
 export function formatKpiSeconds(value: number, locale: Locale): string {
@@ -32,13 +38,16 @@ export function formatKpiValue(value: number, kpi: KpiInfo, locale: Locale, unit
       return `${plain(2)}×`
     case 'seconds':
       // A duration is read as a span: its sign is kept, its unit chosen by its size.
-      if (Math.abs(value) < MINUTE_SECONDS) return formatKpiSeconds(value, locale)
       return value < 0 ? `−${formatDuration(-value, units)}` : formatDuration(value, units)
     case 'count':
     case 'unknown':
       return plain(2)
   }
 }
+
+/** Goal readings under a minute use seconds to show differences within the minute. */
+export const formatGoalValue: typeof formatKpiValue = (value, kpi, locale, units) =>
+  kpi.unit === 'seconds' && Math.abs(value) < MINUTE_SECONDS ? formatKpiSeconds(value, locale) : formatKpiValue(value, kpi, locale, units)
 
 /** The same for the ticks of an axis, where room is short: money and counts in the short form of the language (¥2M, 1.2K). A tick is a round number, and is written whole. */
 export function formatKpiAxis(value: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): string {
@@ -54,7 +63,7 @@ export function formatKpiAxis(value: number, kpi: KpiInfo, locale: Locale, units
 }
 
 /** Whether a change is written as 0 in the unit (a yen, or a percent to two decimals, rounds it away): it is then no movement. */
-export const isWrittenAsZero = (change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): boolean => !/[1-9]/.test(formatKpiChange(Math.abs(change), kpi, locale, units).replace(/ポイント|points/, ''))
+export const isWrittenAsZero = (change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): boolean => isZero(formatGoalChangeSize(change, kpi, locale, units))
 
 /** How large a change is, in the KPI's own unit and without its direction: 4 points (of a percent), 3, 1.2×. For a sentence that says the direction in words. */
 export function formatKpiChangeSize(change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): string {
@@ -62,10 +71,18 @@ export function formatKpiChangeSize(change: number, kpi: KpiInfo, locale: Locale
   return kpi.unit === 'percent' ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(Math.abs(change))}${locale === 'ja' ? 'ポイント' : ' points'}` : formatKpiValue(Math.abs(change), kpi, locale, units)
 }
 
+export const formatGoalChangeSize: typeof formatKpiChangeSize = (change, kpi, locale, units) =>
+  kpi.unit === 'seconds' ? formatGoalValue(Math.abs(change), kpi, locale, units) : formatKpiChangeSize(change, kpi, locale, units)
+
+const isZero = (text: string): boolean => !/[1-9]/.test(text.replace(/ポイント|points/, ''))
+
+/** A change that rounds to zero has no direction. */
+const signedChange = (change: number, shown: string): string => `${isZero(shown) ? '' : change > 0 ? '+' : '−'}${shown}`
+
 /** A change in the KPI's own unit, with its sign: +4 points (of a percent), −3, +1.2×. */
 export function formatKpiChange(change: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): string {
-  const shown = formatKpiChangeSize(change, kpi, locale, units)
-  // A change that is written as 0 has no sign: "+0 points" would say a direction the number does not have.
-  const isZero = !/[1-9]/.test(shown.replace(/ポイント|points/, ''))
-  return `${isZero ? '' : change > 0 ? '+' : '−'}${shown}`
+  return signedChange(change, formatKpiChangeSize(change, kpi, locale, units))
 }
+
+export const formatGoalChange: typeof formatKpiChange = (change, kpi, locale, units) =>
+  signedChange(change, formatGoalChangeSize(change, kpi, locale, units))

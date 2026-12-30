@@ -39,16 +39,16 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
     <section className="part person-held" aria-label={text.assignedTitle}>
       {isAccessAwaited || identity.status === 'loading' ? (
         <Loading quiet>
-          <Head count={undefined} isAwaited />
+          <Head />
           <Skeleton kind="line" />
         </Loading>
       ) : identity.names.size === 0 ? (
         <>
-          <Head count={undefined} isAwaited={false} />
+          <Head />
           <Nothing icon="tasks">{identity.unread.length === 0 ? (kind === 'agent' ? text.unnamed : text.unnamedMember) : text.unread(identity.unread)}</Nothing>
         </>
       ) : (
-        <Region what={text.assignedTitle} skeleton={<Head count={undefined} isAwaited />}>
+        <Region what={text.assignedTitle} skeleton={<><Head /><Skeleton kind="line" /></>}>
           <HeldRead org={org} chart={chart} member={member} via={via} names={identity.names} unreadViews={identity.unread} />
         </Region>
       )}
@@ -56,21 +56,9 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
   )
 }
 
-/** The heading with the number of tasks held: the words stay while the number is read, and only the number is a bar. */
-function Head({ count, isAwaited }: { count: number | undefined; isAwaited: boolean }) {
-  const { t, fmt } = useI18n()
-  return (
-    <PartHead
-      title={t.unitPerson.held.assignedTitle}
-      icon="tasks"
-      beside={
-        <>
-          {count !== undefined ? <span className="count">{fmt.integer(count)}</span> : null}
-          {isAwaited ? <Skeleton kind="short" /> : null}
-        </>
-      }
-    />
-  )
+function Head() {
+  const { t } = useI18n()
+  return <PartHead title={t.unitPerson.held.assignedTitle} icon="tasks" />
 }
 
 function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string; chart: OrgChart; member: string; via: string | undefined; names: ReadonlyMap<string, string>; unreadViews: readonly string[] }) {
@@ -81,12 +69,10 @@ function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string
   const held = heldBy(data, names)
   // A team the tickets lack and a team whose view could not be read are both ones whose tasks of the member are not known; each is named once.
   const unread = [...new Set([...held.unread.map((team) => chart.units.find((unit) => unit.id === team)?.label ?? team), ...unreadViews])]
-  const count = held.groups.reduce((sum, group) => sum + group.tasks.length, 0)
   const holder = chart.members.find((one) => one.id === member)
   return (
     <>
-      {/* With a team unread the number would count only the others and read as the whole. */}
-      <Head count={unread.length === 0 ? count : undefined} isAwaited={false} />
+      <Head />
       {held.groups.length === 0 && unread.length === 0 ? <Nothing icon="tasks">{text.empty}</Nothing> : null}
       {held.groups.length === 0 ? null : <Suspense fallback={<Skeleton kind="line" />}>
         <HeldRows held={held} place={{ org, member, via, holder }} />

@@ -91,7 +91,7 @@ describe('the page of a person or an agent', () => {
     }
     const ok = (body: unknown) => () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
-    it('lists them by project with their state, the number held beside the heading and the backlog counted', async () => {
+    it('lists them by project with their state and counts the backlog', async () => {
       openWith(ok(held))
       // The held tasks' code is loaded when the page needs it, which takes longer than a default wait in a full run.
       // The bar that stands in while the code loads is the same region, so the section is taken once what it holds is drawn.
@@ -101,7 +101,7 @@ describe('the page of a person or an agent', () => {
       expect(within(section).getByText('Fix the date on the invoice page')).toBeInTheDocument()
       // The one done and the two in the backlog are not listed; the backlog is counted.
       expect(within(section).queryByText('Store the passkey’s public key')).not.toBeInTheDocument()
-      expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
+      expect(within(section).getByRole('heading', { name: 'Assigned tasks' })).toHaveTextContent(/^Assigned tasks$/)
       const backlog = within(section).getByRole('link', { name: 'See 2 tasks in the backlog of App' })
       // The tasks tab of the team narrows to the name the team gives the agent, by the address.
       expect(backlog.getAttribute('href')).toContain('tab=tasks')
@@ -142,7 +142,7 @@ describe('the page of a person or an agent', () => {
       openWith(ok({ ...held, teams: held.teams.map((team) => ({ ...team, withoutEpic: [...team.withoutEpic, ...more(team)] })) }))
       await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
       const section = screen.getByRole('region', { name: 'Assigned tasks' })
-      expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
+      expect(within(section).getAllByRole('link').filter((link) => link.classList.contains('person-held-task'))).toHaveLength(2)
       expect(within(section).getByRole('link', { name: 'See 3 tasks in the backlog of App' })).toBeInTheDocument()
     })
 
@@ -168,8 +168,6 @@ describe('the page of a person or an agent', () => {
       // The node's own answer gives `lead` no task: the epic is the project's and the tasks are others'.
       openWith(ok(sampleTickets))
       expect(await screen.findByText('No tasks in progress, waiting for release or next.', undefined, { timeout: 5000 })).toBeInTheDocument()
-      // With every team read, none held is said as 0 beside the heading.
-      expect(screen.getByRole('region', { name: 'Assigned tasks' }).querySelector('.count')?.textContent?.trim()).toBe('0')
     })
 
     it('says it in Japanese with the states joined by 、, as the owner reads them', async () => {

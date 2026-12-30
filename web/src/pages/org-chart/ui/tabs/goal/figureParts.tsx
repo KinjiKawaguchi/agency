@@ -2,7 +2,7 @@ import type { Target } from '../../../../../../../bindings/Target'
 import type { KpiInfo, TargetFigure } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { formatKpiChangeSize, formatKpiValue, isWrittenAsZero } from './format'
+import { formatGoalDeadline, formatGoalChangeSize, formatGoalValue, isWrittenAsZero } from './format'
 import { daysTo, reachOf } from './figureModel'
 import { movementOf } from './movement'
 import '@/i18n/areas/unitFigures'
@@ -17,7 +17,7 @@ const NEAR_DAYS = 14
 /** The unit's latest number and the target it is to reach; `Unknown` where the unit has no number of its own. */
 export function FigureValues({ kpi, target, figure, children }: { kpi: KpiInfo; target: Target; figure: Pick<TargetFigure, 'latest'>; children?: React.ReactNode }) {
   const { t, locale } = useI18n()
-  const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
+  const show = (value: number) => formatGoalValue(value, kpi, locale, t.durationUnits)
   return (
     <p className="unit-goal-values">
       <strong>{figure.latest === undefined ? t.unitFigures.unknown : show(figure.latest.value)}</strong>
@@ -34,6 +34,7 @@ export function Way({ kpi, target, figure, today, above, onCard = false }: { kpi
   const reach = reachOf(target, figure, kpi.goodWhen, today)
   const left = daysTo(target.by, today)
   const stand = reach?.isMet === true ? 'met' : reach?.isLate === true ? 'late' : undefined
+  const deadline = t.unitFigures.until(formatGoalDeadline(target.by, fmt))
   return (
     <>
       {reach === undefined || (onCard && figure.first?.value === Number(target.value)) ? null : (
@@ -43,8 +44,8 @@ export function Way({ kpi, target, figure, today, above, onCard = false }: { kpi
       )}
       <span className="unit-goal-when" data-stand={stand}>
         {stand === 'met' ? <><Icon name="check" />{t.unitFigures.met}</> : null}
-        {stand === 'late' ? <><Icon name="clock" />{t.unitFigures.late(-left)}</> : null}
-        {stand === undefined || onCard ? t.unitFigures.until(fmt.calendarDate(target.by)) : null}
+        {stand === 'late' ? <><Icon name="clock" />{t.unitFigures.late(-left)}<time className="sr-only" dateTime={target.by}> {deadline}</time></> : null}
+        {stand === undefined || (stand === 'met' && onCard) ? deadline : null}
         {stand === undefined && left >= 0 && left <= NEAR_DAYS ? t.unitFigures.left(left) : null}
         {above === undefined ? null : <span className="muted">{above}</span>}
       </span>
@@ -60,7 +61,7 @@ export function Moved({ kpi, from, to }: { kpi: KpiInfo; from: number; to: numbe
   return (
     <span className={`unit-goal-moved-by unit-goal-move${quality === undefined ? '' : ` is-${quality}`}`}>
       <span className="unit-goal-moved-mark" data-down={to < from || undefined}><Icon name="up" /></span>
-      {formatKpiChangeSize(to - from, kpi, locale, t.durationUnits)}
+      {formatGoalChangeSize(to - from, kpi, locale, t.durationUnits)}
       {quality === undefined ? null : <small>{t.unitFigures[quality]}</small>}
     </span>
   )

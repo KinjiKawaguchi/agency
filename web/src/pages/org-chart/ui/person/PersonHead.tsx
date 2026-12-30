@@ -48,7 +48,7 @@ export function PersonHead({ org, chart, unit, member, state, said, end }: Perso
           {said}
         </div>
       }
-      beside={isHead ? <HeadBadge isAlso={false} /> : undefined}
+      titleMark={isHead ? <HeadBadge isAlso={false} /> : undefined}
       end={end}
     />
   )

@@ -7,6 +7,7 @@ import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
 import { Skeleton } from '@/shared/Skeleton'
 import { countsOf, type Counts } from './figureModel'
+import { formatGoalDeadline } from './format'
 import { FigureValues, Way } from './figureParts'
 import { targetsBelow } from './goalModel'
 import { useShownTarget } from './shownTarget'
@@ -72,7 +73,7 @@ function TargetRow({ kpi, target, unit, standing, today }: { kpi: Kpi; target: T
   if (figure === undefined || today === undefined) {
     return (
       <li>
-        <span>{kpi.label}</span> <span className="muted">{t.unitGoal.target(show(target.value), fmt.calendarDate(target.by))}</span>
+        <span>{kpi.label}</span> <span className="muted">{t.unitGoal.target(show(target.value), formatGoalDeadline(target.by, fmt))}</span>
         {standing.state === 'loading' ? <Skeleton /> : null}
       </li>
     )

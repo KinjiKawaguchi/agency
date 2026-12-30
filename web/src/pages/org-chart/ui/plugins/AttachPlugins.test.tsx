@@ -121,11 +121,11 @@ describe('the add sheet', () => {
 
   it('says it in Japanese', () => {
     open({ locale: 'ja' })
-    expect(screen.getByRole('dialog', { name: 'プラグインを足す' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'プラグインを追加' })).toBeInTheDocument()
     expect(screen.getByText('App に付けます。下のチームにも出ます。')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /B（付いています）/ })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '足す' })).toBeInTheDocument()
-    expect(screen.getByText(/^このノードにまだないプラグインは、ここでは足せません。ノードのマシンで config\.json の「plugins」に書き足し/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '追加' })).toBeInTheDocument()
+    expect(screen.getByText('このノードにまだないプラグインは、ここでは追加できません。ノードのマシンで config.json の「plugins」に追加し、ノードを起動し直すと、設定の「入れられるもの」に出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても追加されません。')).toBeInTheDocument()
   })
 })
 

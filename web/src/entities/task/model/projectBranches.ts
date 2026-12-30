@@ -34,9 +34,10 @@ export function branchesOfProject(project: Project, all: readonly Task[], matche
   for (const task of ordered) {
     const key = parents.get(task.key)
     if (key === undefined) continue
-    const siblings = branches.get(key) ?? []
-    siblings.push({ ...task, isContext: !own.has(task.key) })
-    branches.set(key, siblings)
+    const branch = { ...task, isContext: !own.has(task.key) }
+    const siblings = branches.get(key)
+    if (siblings === undefined) branches.set(key, [branch])
+    else siblings.push(branch)
   }
   return branches
 }

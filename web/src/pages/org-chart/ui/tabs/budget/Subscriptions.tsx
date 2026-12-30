@@ -11,7 +11,7 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { fundingQuery } from './funding'
 import { useFundingAccess } from './useFundingAccess'
 import { sameAsOf, thresholdOf } from './budgetModel'
-import type { BudgetFunding } from './fundingAnswers'
+import { reportsRunOut, type BudgetFunding } from './fundingAnswers'
 import { SubscriptionCard } from '@/funding/SubscriptionCard'
 import { reachesAt } from '@/funding/forecast'
 import { IconButton } from '@/icons/IconButton'
@@ -70,7 +70,7 @@ type Plan = Extract<NodeFundingEntry, { state: 'read' }>['sources'][number]
 function needsAttention(source: Plan, now: number, threshold: number | undefined): boolean {
   return source.windows.some((one) => {
     if (Date.parse(one.resetsAt) <= now) return false
-    if (one.utilization >= 100 || one.forecast?.fullAt !== undefined || one.forecast?.status === 'willRunOut') return true
+    if (one.utilization >= 100 || one.forecast?.fullAt !== undefined || reportsRunOut(one)) return true
     return one.name === 'sevenDay' && threshold !== undefined && (one.utilization > threshold || reachesAt(one, threshold, now) !== undefined)
   })
 }
