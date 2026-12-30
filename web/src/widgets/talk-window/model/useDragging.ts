@@ -8,8 +8,6 @@ export type Letting = { kind: 'moved'; position: Position } | { kind: 'docked' }
 export interface Held {
   /** Where the window is while it is held. */
   now: Placed
-  /** Where a floating window was when it was picked up (the dotted outline shows it); none for one taken from the side. */
-  origin: Placed | null
   /** The pointer is at the right edge: let go there, the window docks (the place it would take is shown). */
   isOverDock: boolean
 }
@@ -66,7 +64,7 @@ export function useDragging({ at, viewport, reserved, isDocked }: Where, onLet: 
     const begun = start.current
     if (begun === null || begun.origin === null) return null
     const now = placed({ right: begun.origin.right - (event.clientX - begun.x), bottom: begun.origin.bottom - (event.clientY - begun.y) }, begun.origin, viewport, reserved)
-    return { now, origin: isDocked ? null : begun.origin, isOverDock: isInDockZone(event.clientX, viewport) }
+    return { now, isOverDock: isInDockZone(event.clientX, viewport) }
   }
   const end = (): void => {
     start.current = null

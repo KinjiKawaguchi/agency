@@ -446,11 +446,10 @@ describe('moving the window', () => {
     const grip = await head()
     fireEvent.pointerDown(grip, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: 500, clientY: 300, pointerId: 1 })
-    // Held: it is where the pointer is, and the dotted outline is where it was.
+    // The frame follows the pointer, leaving no mark where it started.
     expect((await frame()).style.right).toBe('116px')
-    expect(document.querySelector('.tw-ghost')).toHaveStyle({ right: '16px', bottom: '16px' })
-    fireEvent.pointerUp(grip, { clientX: 500, clientY: 300, pointerId: 1 })
     expect(document.querySelector('.tw-ghost')).toBeNull()
+    fireEvent.pointerUp(grip, { clientX: 500, clientY: 300, pointerId: 1 })
     expect(kept().position).toEqual({ right: 116, bottom: 116 })
     await act(async () => history.push('/settings'))
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
@@ -461,9 +460,10 @@ describe('moving the window', () => {
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     const grip = await head()
+    const initialRight = (await frame()).style.right
     fireEvent.pointerDown(within(grip).getByRole('button', { name: 'Minimize' }), { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: 100, clientY: 100, pointerId: 1 })
-    expect(document.querySelector('.tw-ghost')).toBeNull()
+    expect((await frame()).style.right).toBe(initialRight)
     fireEvent.pointerDown(grip, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: -9000, clientY: 9000, pointerId: 1 })
     fireEvent.pointerUp(grip, { clientX: -9000, clientY: 9000, pointerId: 1 })

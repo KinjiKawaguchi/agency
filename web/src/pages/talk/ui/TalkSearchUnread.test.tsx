@@ -221,7 +221,7 @@ describe('searching the talk list', () => {
     await search(user, 'sign-in')
     await waitFor(() => expect(rowNames()).toEqual(['Lead']))
     expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('1 agent')
-    expect(document.querySelector('.talk-missing')).toHaveTextContent(en.talk.teamsMissing)
+    expect(document.querySelector('.talk-missing')).toHaveTextContent(en.chatState.agentsMissing)
   })
 
   it('narrows the answer by the teams chosen, and the words are never in the address or in what the browser keeps', async () => {

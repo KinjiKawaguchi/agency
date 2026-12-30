@@ -23,8 +23,9 @@ function permanentReason(t: Messages, { status, code }: KeptMessage): string | u
 
 /** Why a message was not sent, as what follows the few words of its line. */
 function whyNotSent(t: Messages, entry: KeptMessage): string {
+  if (entry.isUnreachable === true) return t.chatState.homeNotReached
   const what = t.talk.keptState.failed
-  const sentence = entry.isUnreachable === true ? t.desk.tray.unreachable : t.app.writeFailure(what, writeTail(t, entry.status, entry.reason, entry.code))
+  const sentence = t.app.writeFailure(what, writeTail(t, entry.status, entry.reason, entry.code))
   return sentence.startsWith(what) ? sentence.slice(what.length) : sentence
 }
 
@@ -53,7 +54,7 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
     if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
   }, [entry.id])
   return (
-    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
+    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}${isComing ? ' is-coming' : ''}`}>
       <Said who={t.talk.youWrote} isMine at={entry.createdAt} isAfterPause={isAfterPause}>
         <OwnText text={entry.signed.body.text} isPaused={isPaused} waiting={isStopped || isPaused ? undefined : sending} />
         <RequestMentions text={entry.signed.body.text} />
