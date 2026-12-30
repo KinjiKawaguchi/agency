@@ -139,6 +139,16 @@
     padding: var(--space-16) var(--space-24) 0;
   }
 
+  /* Keep room for the fold button beside both filters in the resizable list. */
+  .desk:not([data-screen]) .inbox-head {
+    padding-inline: var(--space-16) var(--space-8);
+  }
+
+  .desk:not([data-screen]) .inbox-head h1 {
+    gap: var(--space-8);
+    font-size: var(--text-title);
+  }
+
   .inbox > :not(.inbox-head, .inbox-top),
   .inbox-top > * {
     margin-inline: var(--space-12);
@@ -176,8 +186,8 @@
   }
 
   .inbox-kinds > :is(button, span) {
-    height: var(--height-small);
-    min-height: var(--height-small);
+    height: var(--height-large);
+    min-height: var(--height-large);
   }
 
   .inbox-search-shape {

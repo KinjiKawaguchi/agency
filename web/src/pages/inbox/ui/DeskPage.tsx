@@ -31,7 +31,7 @@ import { signEntryOf, type SignEntry } from '../model/entries'
 import { rootChangesOf } from '@/rootchange/changes'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
 import { MissingRequest } from './request/MissingRequest'
-import { decidedIdOf } from '../model/decided'
+import { decidedIdOf, decidedKeyOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { asGiven } from '@/shared/printable'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
@@ -266,7 +266,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     <div className="desk-pile">
       <div className="inbox-stage">
         {listVisible ? <RecoveryNotice me={me} /> : null}
-        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={requested} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={answer === undefined ? requested : decidedKeyOf(answer.id)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
       </div>
     </div>
   )

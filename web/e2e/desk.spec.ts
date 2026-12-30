@@ -55,6 +55,9 @@ test('decides a proposal, keeps the answer in view and offers the next request',
   // The request has left the team's view, but the log under the pile still names it, with where it stands.
   const recent = await openHandled(page)
   await expect(recent.getByRole('listitem').first()).toContainText(PROPOSAL)
+  // A handled row still spans the list when the request has loaded the drawer's styles.
+  const groupWidth = await recent.evaluate((group) => group.clientWidth)
+  expect(await recent.getByRole('listitem').first().evaluate((row) => row.clientWidth)).toEqual(groupWidth)
   const log = (await (await request.get('/api/decisions?limit=1')).json()) as { entries: Array<{ title?: string; target: string }> }
   expect(log.entries[0]).toMatchObject({ title: PROPOSAL, target: PROPOSAL_ID })
 })

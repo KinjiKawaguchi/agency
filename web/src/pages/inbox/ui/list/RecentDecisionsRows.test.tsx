@@ -197,6 +197,7 @@ describe('a decision of the log that answers a request', () => {
   it('says the option chosen by its label, and the words after it, with one space between', async () => {
     await show({ log: [logged('a', { choice: 'free', choiceLabel: 'Free plan', text: 'Thanks' })] })
     expect(answerOf(rows()[0] as HTMLElement)).toBe('Chose “Free plan”. Thanks')
+    expect(rows()[0]?.querySelector('.decided-top time')).toBeVisible()
   })
 
   it('says the option chosen by its key when it has no label, and leaves out the space when there are no words', async () => {

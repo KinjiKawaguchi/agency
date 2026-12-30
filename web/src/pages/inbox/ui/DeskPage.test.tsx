@@ -189,6 +189,8 @@ describe('decision desk', () => {
     const paper = within(screen.getByRole('article', { name: PROPOSAL }))
     expect(paper.getByText('Start next week.')).toBeInTheDocument()
     expect(receipt).toBeVisible()
+    const handled = await screen.findByRole('region', { name: 'Handled' })
+    await waitFor(() => expect(within(handled).getByRole('button', { name: PROPOSAL })).toHaveAttribute('aria-current', 'true'))
     expect(paper.queryByRole('button', { name: 'Decide' })).toBeNull()
     await user.keyboard('{Control>}{Enter}{/Control}')
     await user.click(paper.getByRole('button', { name: 'Next request' }))

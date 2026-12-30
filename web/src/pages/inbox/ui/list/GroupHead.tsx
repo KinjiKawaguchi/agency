@@ -12,7 +12,7 @@ export function GroupBody({ folded, children }: { folded: boolean; children: Rea
   }, [folded])
   if (folded && !shown) return null
   return (
-    <div ref={body} className="inbox-fold" inert={folded} onAnimationEnd={(event) => {
+    <div ref={body} className="inbox-group-body" inert={folded} onAnimationEnd={(event) => {
       if (folded && event.target === event.currentTarget) setShown(false)
     }}>
       <div>{children}</div>

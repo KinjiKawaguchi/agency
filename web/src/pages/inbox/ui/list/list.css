@@ -1,12 +1,13 @@
-.inbox-fold {
+.inbox-group-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .inbox-fold { animation: inbox-unfold var(--time-change) var(--ease-move); }
-  .inbox-fold[inert] { animation-name: inbox-fold; }
-  .inbox-fold > div { min-height: 0; overflow: clip; }
+  .inbox-group-body { animation: inbox-unfold var(--time-change) var(--ease-move); }
+  .inbox-group-body[inert] { animation-name: inbox-fold; }
+  .inbox-group-body > div { min-height: 0; overflow: clip; }
 }
 
 @keyframes inbox-unfold { from { grid-template-rows: 0fr; } }
