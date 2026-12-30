@@ -5,6 +5,7 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
 import { printable } from '@/shared/printable'
 import { Destination, Pick, Tool, type Close } from './Picker'
+import { useSettings } from '../tree/Editable'
 import { useDraft } from './localDraft'
 import '@/i18n/areas/chartEdit'
 
@@ -96,17 +97,20 @@ export function Rename({ seat }: { seat: Seat }) {
 }
 
 function EditTeam({ unit, name, close }: { unit: string; name: string; close: Close }) {
+  const { org, shape } = useDraft().base.definition
+  const editing = useSettings(org, shape)
   const [action, select] = useState<'head' | 'move'>()
   const { t } = useI18n()
   if (action === 'head') return <AddHead unit={unit} close={close} />
   if (action === 'move') return <Destination item={{ id: unit, label: name, kind: 'team' }} close={close} />
   return <>
+    {editing && <PlainButton look="row" onClick={() => { close(); editing.choose(org, unit) }}><Icon name="settings" />{t.orgUnits.page.settings(name)}</PlainButton>}
     <PlainButton look="row" onClick={() => select('move')}><Icon name="org-chart" />{t.chartEdit.place}</PlainButton>
     <PlainButton look="row" onClick={() => select('head')}><Icon name="head" />{t.chartEdit.head}</PlainButton>
   </>
 }
 
-/** The chart only changes where the unit sits and who heads it. The team's own settings keep their checks on its page. */
+/** The quick changes and the full settings share the same pending edits. */
 export function TeamTools({ unit, name }: { unit: string; name: string }) {
   const { t } = useI18n()
   return <Tool label={t.chartEdit.teamChanges(name)} icon="settings">

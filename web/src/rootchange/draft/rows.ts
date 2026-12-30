@@ -53,10 +53,10 @@ const marks: Record<OrgChange['kind'], DraftRow['mark']> = {
 }
 
 export function row(org: OrgDefinition, change: OrgChange, needsHardware: boolean, participants: readonly ParticipantChange[]): DraftRow {
-  const describe = (t: Messages['orgDraft']) => [
+  const describe = (t: Messages['orgDraft']) => printable([
     sentence(t, org, change),
     ...participants.map(({ kind, team, name, id }) => t[kind](named(team), name, id)),
-  ].join(' ')
+  ].join(' '))
   return {
     change, mark: marks[change.kind], needsHardware,
     en: describe(catalogOf('en').orgDraft),

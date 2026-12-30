@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, type CSSProperties, type ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
@@ -24,7 +24,7 @@ import { ConvergenceShape } from './convergence/ConvergenceShape'
 import { PersonPageShape } from './person/PersonPageShape'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
-import { Editing } from './tree/Editable'
+import { Editing, SettingsSlot, useEditing } from './tree/Editable'
 import { UnitTree } from './tree/UnitTree'
 import { tabOf, type UnitTab } from '../model/unitTabs'
 import { useAgentStates } from '@/entities/presence'
@@ -157,8 +157,10 @@ const stay = (): void => undefined
 /** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
 function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
-  const isOpen = named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined)
+  const team = useContext(Editing)?.team
+  const isOpen = team !== undefined || named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined)
   const { whole, toggle, leave } = useWhole(isOpen)
+  useEffect(() => { if (whole === 'list' && team !== undefined) leave() }, [whole, team, leave])
   const step = useRouterState({ select: (state) => state.location.state.__TSR_index })
   const detail = useStartAtTop(isOpen ? JSON.stringify([named, open.unit, open.person, open.seat, tab]) : undefined, step)
   const words = t.orgUnits.whole
@@ -168,7 +170,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
   return (
     <div className="units-split" data-open={isOpen ? '' : undefined} data-sliding={isSliding ? '' : undefined} style={{ '--list-w': `${sidebar.width}px` } as CSSProperties}>
       <Sidebar sidebar={sidebar} id="units-list" isAlone={!isOpen}>
-        <div className="units-list">
+        <div className="units-list" inert={team !== undefined}>
           <WholeButton className="units-whole" isWhole={whole === 'list'} words={{ enter: words.chart, leave: words.leave }} onToggle={() => toggle('list')} />
           {over}
           {orgs.map((one) => (
@@ -188,7 +190,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
       </Sidebar>
       <WithSide>
         <div ref={detail} className="units-detail">
-          {named === undefined || !isOpen ? null : (
+          {team !== undefined ? <SettingsSlot kind="team" id={team} /> : named === undefined || !isOpen ? null : (
             <>
               {/* Not the page's own: it is there while the page is read and where it cannot be, since the list and the menu are away then. */}
               <div className="units-tools">
@@ -236,9 +238,10 @@ function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson,
   const { data: me } = useSuspenseQuery(meQuery(api))
   const { data: about } = useSuspenseQuery(aboutQuery(api))
   const choice = useOrgChoice(me, 'org')
-  const [editing, choose] = useState<string>()
+  const roots = me.orgs.filter(one => !me.guest && one.isRoot).map(one => one.id)
+  const editing = useEditing(about.capabilities.includes('draftPresence'), roots)
   // The orgs chosen, or every org; and the org whose unit is open, which stays drawn though the choice leaves it out.
-  const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org || one.id === editing)
+  const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org || one.id === editing.org)
   const over = (
     <>
       {head}
@@ -253,7 +256,7 @@ function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson,
       {me.orgs.length === 0 ? (
         <NoUnits />
       ) : hasTrees ? (
-        <Editing value={{ org: editing, choose, canWait: about.capabilities.includes('draftPresence') }}>
+        <Editing value={editing}>
           <Forest over={over} orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
         </Editing>
       ) : (

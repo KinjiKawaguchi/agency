@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -21,7 +21,33 @@ export interface RowEditor {
 }
 
 export type DrawTree = (edit?: RowEditor) => ReactNode
-export const Editing = createContext<{ org: string | undefined; canWait: boolean; choose: (org?: string) => void } | undefined>(undefined)
+type Panel = { kind: 'team' | 'agent'; id: string; element: HTMLElement }
+
+/** The chart keeps one session. Its settings render at the open team's or agent's place. */
+export function useEditing(canWait: boolean, roots: readonly string[]) {
+  const [org, select] = useState<string>()
+  const [team, open] = useState<string>()
+  const [panel, place] = useState<Panel>()
+  const choose = (org?: string, unit?: string) => {
+    select(org)
+    open(unit)
+  }
+  return { org, choose, canWait, team, panel, place, roots }
+}
+export const Editing = createContext<ReturnType<typeof useEditing> | undefined>(undefined)
+
+export function useSettings(org: string, shape?: number) {
+  const editing = useContext(Editing)
+  if (shape === 2 && editing?.roots.includes(org) && (!editing.org || editing.org === org)) return editing
+}
+
+export function SettingsSlot({ kind, id }: Pick<Panel, 'kind' | 'id'>) {
+  const place = useContext(Editing)?.place
+  const attach = useCallback((element: HTMLElement | null) => {
+    place?.(element ? { element, kind, id } : undefined)
+  }, [place, kind, id])
+  return <div className={kind === 'team' ? 'team-slot' : 'agent-slot'} ref={attach} />
+}
 
 export function EditButton({ finish, start }: { finish?: () => void; start?: () => void }) {
   const { t } = useI18n()

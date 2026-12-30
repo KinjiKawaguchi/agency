@@ -35,7 +35,7 @@ function end(org: OrgDefinition, edit: End) {
 
 /** Check both languages and the mark against only the fields this sentence can describe. */
 function check(detail: DraftRow, say: (words: Words) => string, mark: DraftRow['mark'] = 'changed') {
-  if (detail.mark !== mark || detail.ja !== say(catalogOf('ja').orgDraft) || detail.en !== say(catalogOf('en').orgDraft)) {
+  if (detail.mark !== mark || detail.ja !== printable(say(catalogOf('ja').orgDraft)) || detail.en !== printable(say(catalogOf('en').orgDraft))) {
     throw new Error('Undescribed setting')
   }
 }
