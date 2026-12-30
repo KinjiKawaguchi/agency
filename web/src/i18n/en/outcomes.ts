@@ -15,6 +15,7 @@ export const outcomes = {
   higher: 'Higher is better.',
   lower: 'Lower is better.',
   trend: (label: string) => `${label}, over the period`,
+  // The next two are the Android app's.
   chartNoData: 'No number',
   listed: 'Numbers',
   movement: {
