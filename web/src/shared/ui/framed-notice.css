@@ -1,0 +1,40 @@
+.framed-notice {
+  --notice-ink: var(--destructive-text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--panel);
+  font-size: var(--text-support);
+}
+
+.framed-notice[data-waiting] { --notice-ink: var(--hold); }
+.framed-notice:not([data-waiting]) { border-color: color-mix(in oklch, var(--notice-ink) 35%, var(--border)); }
+
+.framed-notice > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--notice-ink);
+}
+
+.framed-notice-words {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.framed-notice-words strong { color: var(--notice-ink); }
+.framed-notice-words p { white-space: pre-line; }
+
+.framed-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin-inline-start: auto;
+}

@@ -149,3 +149,10 @@
   border-radius: 50%;
   background: var(--flow);
 }
+
+.failed-answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--seal);
+}

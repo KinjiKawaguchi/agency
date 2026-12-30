@@ -24,6 +24,7 @@ interface RequestCardProps {
   /** How many replies of the team the viewer has not read. */
   unread: number
   isNew?: boolean
+  isStopped?: boolean
   onSelect: () => void
 }
 
@@ -56,7 +57,7 @@ function Waits({ entry }: { entry: RequestEntry }) {
 }
 
 /** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
-export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, isNew, onSelect }: RequestCardProps) {
+export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, isNew, isStopped, onSelect }: RequestCardProps) {
   const { t, fmt, locale } = useI18n()
   const text = t.desk.inbox.card
   const { request, relayedFor, drafter, held, inTalk } = entry.item
@@ -86,13 +87,14 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
             )}
             <Waits entry={entry} />
             {status}
+            {isStopped ? <span className="failed-answer-label"><Icon name="info" />{t.inboxPage.failedReply}</span> : null}
             {hasReply ? <span className="inbox-replied">{t.inboxPage.newReply}</span> : null}
             <ViaMark request={request} />
           </span>
           <span className="sr-only">{when}</span>
         </span>
       </PlainButton>
-      <PutOff item={entry.item} look="row" />
+      {isStopped ? null : <PutOff item={entry.item} look="row" />}
     </div>
   )
 }

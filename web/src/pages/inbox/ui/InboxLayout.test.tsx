@@ -46,7 +46,7 @@ describe('the inbox on a phone', () => {
   it('has a way back to the list from a link to a request that is not there, and does not open another', async () => {
     stubMatchMedia(['(max-width: 719px)'])
     renderApp({ path: '/desk?item=acme%3Aapp%3Ar-gone' })
-    expect(await screen.findByText('This request is not in the inbox')).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox', { selector: '.framed-notice strong' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: PROPOSAL })).toBeNull()
     await userEvent.setup().click(screen.getByRole('button', { name: /Inbox$/ }))
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()

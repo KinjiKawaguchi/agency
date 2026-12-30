@@ -4,13 +4,14 @@ import '@/i18n/areas/pagePlaces'
 import type { ReactNode } from 'react'
 import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
-import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
+import { charactersOver } from '@/device/messageText'
 import { sendKeyOf } from '@/shared/sendKey'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Info } from '@/shared/ui/info'
 import { Textarea } from '@/shared/ui/textarea'
-import { choiceAfterPress, type Draft, DraftStorageNote } from '@/entities/draft'
+import { choiceAfterPress, type Draft } from '@/entities/draft'
+import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'
 import { CannotSign } from './CannotSign'
@@ -73,7 +74,7 @@ function Options({ item, draft, onChange, recommendedByPage }: { item: DeskItem;
 
 /** The words to send, with what is said of them: whether they are kept, who takes them, and how far over the node's limit they are. */
 function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }: { draft: Draft; itemKey: string; label: string; /** What the empty field says. */ hint: string; id: string; isRequired?: boolean; onChange: (change: Partial<Draft>) => void }) {
-  const { t, fmt } = useI18n()
+  const { t } = useI18n()
   const text = t.requestText.box
   const overId = `${id}-over`
   const over = charactersOver(sentTextOf(draft))
@@ -102,13 +103,9 @@ function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }
         {voice.mic}
       </div>
       {voice.interim}
-      <DraftStorageNote hasText={draft.text !== ''} />
+      <AnswerDraftNotice hasText={draft.text !== ''} />
       {draft.text === '' ? null : <p className="hint">{text.wordsCustody}</p>}
-      {over > 0 ? (
-        <p id={overId} className="hint is-over" role="status">
-          {text.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
-        </p>
-      ) : null}
+      <AnswerLimitNotice id={overId} over={over} />
     </>
   )
 }

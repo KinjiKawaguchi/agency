@@ -4,15 +4,19 @@ import { useOutbox } from '@/outbox/OutboxProvider'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useTeams } from '@/teams/useTeams'
 import { openItems, waitingForViewer } from './items'
-import { isFailedAnswer } from './failedAnswer'
+import { stoppedRequestsOf } from './stoppedRequests'
 
 /** What waits in the inbox across every team, when the reads are complete. */
 export function useWaiting(): Waiting {
-  const { me, teams, isLoading, error } = useTeams()
+  const read = useTeams()
+  const { me, teams, isLoading, error } = read
   const { entries } = useOutbox()
   if (me === undefined || isLoading) return error === null ? { status: 'loading' } : { status: 'unknown' }
   if (error !== null || teams.some(({ source }) => hasReplicaNotice(source) && source.fetchedAt === undefined)) return { status: 'unknown' }
-  return { status: 'known', count: waitingForViewer(openItems(teams), rootChangesOf(me), entries.filter(isFailedAnswer), (item) => item).length }
+  const items = openItems(teams)
+  const stopped = stoppedRequestsOf(read, items, entries)
+  if (stopped.isUnknown) return { status: 'unknown' }
+  return { status: 'known', count: waitingForViewer(stopped.rows, rootChangesOf(me), stopped.disclosures, (item) => item, stopped.backed).length }
 }
 
 /**

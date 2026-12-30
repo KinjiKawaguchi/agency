@@ -26,6 +26,27 @@ export const requestParts = {
   commented: 'Commented',
   notDecidedOn: (option: string) => `“${option}” could not be sent`,
   notSent: 'Your reply could not be sent',
+  retry: 'Retry',
+  decideAgain: 'Decide again',
+  signing: {
+    unsupported: 'This browser cannot sign',
+    notRegistered: 'This browser is not registered',
+    waiting: 'Waiting for registration approval',
+    register: 'Add this device',
+  },
+  receipt: {
+    sending: 'Sending the decision',
+    failed: 'The decision could not be sent',
+    noDecision: 'This answer did not decide the request.',
+    expired: 'The signature expired',
+    choice: (choice: string) => `Choice: “${choice}”`,
+    wordsRefused: 'Send words to the team from a registered app',
+    wordsWhy: 'The team does not take words for its agents from a key kept as this browser keeps it. You can take out the words and keep the choice.',
+    chooseOnly: 'Keep only the choice',
+    notAccepted: 'The decision was not accepted',
+    currentWhy: 'The request may have been decided elsewhere, withdrawn, or no longer be waiting for you.',
+    viewCurrent: 'See the current request',
+  },
   /** Where a new member is added, in the card of a change to the organization. */
   addedTo: 'Added to',
 } as const

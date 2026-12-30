@@ -1,8 +1,9 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/oneByOne'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Press, type ReactNode } from 'react'
-import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
-import { DraftStorageNote, type Draft } from '@/entities/draft'
+import { charactersOver } from '@/device/messageText'
+import type { Draft } from '@/entities/draft'
+import { AnswerDraftNotice, AnswerLimitNotice } from '../decide/AnswerNotices'
 import type { DeskItem } from '@/entities/request'
 import '@/i18n/areas/pagePlaces'
 import '@/i18n/areas/requestParts'
@@ -114,7 +115,7 @@ function useNote(hasOptions: boolean, draft: Draft, onChange: DockProps['onChang
 
 /** All that can be done with the open request, always in sight under what is read: a press on an option decides; a request without options is replied to in words. */
 export function Dock({ item, draft, isOff, onChange, onAnswer, onSkip, talk, later, recommendedByPage }: DockProps) {
-  const { t, fmt } = useI18n()
+  const { t } = useI18n()
   const text = t.oneByOne
   const { options } = item.request
   const hasOptions = options.length > 0
@@ -148,12 +149,8 @@ export function Dock({ item, draft, isOff, onChange, onAnswer, onSkip, talk, lat
           ) : null}
         </div>
       ) : null}
-      <DraftStorageNote hasText={draft.text !== ''} />
-      {over > 0 ? (
-        <p className="hint is-over" role="status">
-          {t.requestText.box.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
-        </p>
-      ) : null}
+      <AnswerDraftNotice hasText={draft.text !== ''} />
+      <AnswerLimitNotice over={over} />
       {hasOptions ? <Options item={item} pressed={pressed} isOff={cannotSend} recommendedByPage={recommendedByPage} onPress={press} /> : null}
       <DockFoot talk={talk} later={later} onSkip={onSkip}>
         {hasOptions ? <NoteToggle isNoted={isNoted} onToggle={toggleNote} /> : null}

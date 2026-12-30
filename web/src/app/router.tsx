@@ -19,6 +19,7 @@ import { AccountFace } from './AccountEntry'
 import { approvalsToSay, EntryCountsProvider, useCountsOfEntries } from './EntryCounts'
 import { MainNav, PHONE } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
+import { useNodeNotice } from './nodeNotice'
 import { PageFailed } from './PageFailed'
 import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
@@ -55,28 +56,37 @@ function AppShell({ path }: { path: string }) {
       <NativeBadge />
       <EntryCountsProvider>
         <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
-          <MainNav />
-          <div className="shell-body">
-            <NodeNoticeLine />
-            <ShellTop />
-            <Notices />
-            <main className="page">
-              <SignInExpiredBanner />
-              <AddDeviceNotice />
-              {isWaiting ? (
-                <Loading>
-                  <Skeleton kind="title" />
-                  <Skeleton />
-                </Loading>
-              ) : (
-                <Outlet />
-              )}
-            </main>
-          </div>
+          <ShellPage isWaiting={isWaiting} />
           {isWaiting || shown === '/desk' || shown === '/desk/' || typeof request !== 'string' || request === '' ? null : <RequestSide key={request} selected={request} />}
         </SidebarProvider>
       </EntryCountsProvider>
     </TalkWindowProvider>
+  )
+}
+
+function ShellPage({ isWaiting }: { isWaiting: boolean }) {
+  const notice = useNodeNotice()
+  return (
+    <>
+      <MainNav isOffline={notice?.kind === 'offline'} />
+      <div className="shell-body">
+        <NodeNoticeLine notice={notice} />
+        <ShellTop />
+        <Notices />
+        <main className="page">
+          <SignInExpiredBanner />
+          <AddDeviceNotice />
+          {isWaiting ? (
+            <Loading>
+              <Skeleton kind="title" />
+              <Skeleton />
+            </Loading>
+          ) : (
+            <Outlet />
+          )}
+        </main>
+      </div>
+    </>
   )
 }
 

@@ -211,8 +211,7 @@
   justify-content: center;
 }
 
-.inbox-fold > [data-slot='button'],
-.inbox-exp-changed > [data-slot='button'] {
+.inbox-fold > [data-slot='button'] {
   height: var(--height-normal);
   padding-inline: var(--space-16);
 }
@@ -270,20 +269,6 @@
     min-height: var(--height-large);
     margin-block: -23px -11px;
   }
-}
-
-/* The note that the explanation was replaced: a thin rule at its side in the colors of the text, one button, and nothing of an alert. */
-.inbox-exp-changed {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-12);
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-12);
-  border-left: 3px solid var(--border-strong);
-  color: var(--ink);
-  font-size: var(--text-body);
 }
 
 /* The words of the page a post is about, quoted; pressed, they lead to the place. */

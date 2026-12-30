@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { resetNode, showFirstRequest, PROPOSAL_AT } from './helpers'
+import { FRAME, withPage } from './pageHarness'
 
 // The service worker would answer for the file it keeps; here the network is what answers.
 test.use({ serviceWorkers: 'block' })
@@ -23,4 +24,17 @@ test('a part whose styles are lost leaves the menu and a way back, and a reload 
   await expect(page.getByRole('heading', { name: 'Add a second frontend agent' })).toBeVisible()
   await expect(notice).toHaveCount(0)
   expect(asked).toBeGreaterThan(1)
+})
+
+test('a request page whose files are missing still offers its plain text', async ({ page, request }) => {
+  await resetNode(request, { richRequests: true })
+  const plain = 'The author supplied this plain-text explanation.'
+  await withPage(page, '<!doctype html><title>Explanation</title><p>This is the page.</p>', plain)
+  await page.route(/\/assets\/PageMain-[^/]+\.js$/, (route) => route.abort('internetdisconnected'))
+  await page.goto(PROPOSAL_AT)
+  const notice = page.getByRole('alert').filter({ hasText: 'The page could not be displayed' })
+  await expect(notice.getByRole('button', { name: 'Load it again' })).toBeVisible()
+  await notice.getByRole('button', { name: 'Read as text' }).click()
+  await expect(page.getByText(plain)).toBeVisible()
+  await expect(page.locator(FRAME)).toHaveCount(0)
 })

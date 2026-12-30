@@ -1,11 +1,11 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/openRequest'
-import { lazy, Suspense, type ReactNode, type Ref } from 'react'
+import { type ReactNode, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
-import { askAgain, onDemand, OnDemandPart } from '@/shared/lib/loading'
+import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Sidebar } from '@/shared/sidebar'
 import { WholeButton, type Whole } from '@/shared/whole'
 import type { Draft } from '@/entities/draft'
@@ -22,6 +22,7 @@ import type { Conditions } from '../../model/conditions'
 import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
 import { placedPostsOf } from './places/posts'
+import { RequestedPage } from './places/RequestedPage'
 import { withQuote } from './quotes'
 import { ConfirmPlace } from '../decide/ConfirmPlace'
 import type { ConfirmSendProps } from '../decide/ConfirmSend'
@@ -72,8 +73,6 @@ export interface InboxItemProps {
   onBack?: (() => void) | undefined
 }
 
-/** The page is loaded when it is drawn: the script every page loads does not carry it. */
-const PageMain = lazy(() => askAgain(() => import('./places/PageMain')))
 export const commentDrawer = onDemand(async () => (await import('./places/CommentDrawer')).default)
 const placeComposer = onDemand(async () => (await import('./places/PlaceComposer')).PlaceComposer)
 
@@ -193,9 +192,7 @@ function InboxDocument(props: InboxItemProps) {
         {hasPage ? (
           <div className="page-pane">
             {over}
-            <Suspense fallback={<p className="muted page-drawing">{t.requestText.explanation.pageDrawing}</p>}>
-              <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} composer={composer} />
-            </Suspense>
+            <RequestedPage request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} composer={composer} />
           </div>
         ) : (
           <RequestText id={bodyId} request={request} author={author} title={over} onComment={canComment ? commentOn : undefined} />

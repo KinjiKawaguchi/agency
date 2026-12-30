@@ -2,6 +2,7 @@ import '@/i18n/areas/inboxPage'
 import type { TeamRequest } from '@/api/teamview'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
 import { viaMarkOf } from './via'
 
 /**
@@ -28,5 +29,8 @@ export function ViaLine({ request }: { request: Pick<TeamRequest, 'via'> }) {
   const mark = viaMarkOf(request)
   if (mark === undefined) return null
   const text = t.inboxPage.via
-  return <p className="inbox-item-meta">{mark === 'revokedAgentKey' ? text.revokedAgentKeyTitle : text.agentKeyTitle}</p>
+  if (mark === 'revokedAgentKey') {
+    return <DeferredFramedNotice title={text.senderUnverified} reason={text.revokedAgentKeyTitle}><p>{text.checkBeforeDeciding}</p></DeferredFramedNotice>
+  }
+  return <p className="inbox-item-meta">{text.agentKeyTitle}</p>
 }

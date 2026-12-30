@@ -65,21 +65,20 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     return { user, node, later }
   }
 
-  it('is not sent: the row says so with the discard sentence, offers only to discard it, and the node is not asked', async () => {
+  it('shows the signature age and a discard-first action without asking the node', async () => {
     const { user, later } = await keptFor(8)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
-    const row = await openFailedAnswer(PROPOSAL)
-    expect(row).toHaveTextContent('Could not be sent')
-    expect(row).toHaveTextContent('This decision was signed more than seven days ago. Discard it and decide again.')
-    expect(row).toHaveTextContent('Discarding it puts the request back in the list, with what you wrote.')
-    expect(row).not.toHaveTextContent(/refused/i)
+    expect(await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })).toBeInTheDocument()
+    const receipt = within(screen.getByRole('article', { name: PROPOSAL }))
+    expect(receipt.getByText('This decision was signed more than seven days ago. Discard it and decide again.')).toBeInTheDocument()
+    expect(receipt.queryByText(/refused/i)).not.toBeInTheDocument()
     // No reason is kept or told: no node refused it, and the lost connection it waited with is not its end.
-    expect(row).not.toHaveTextContent('Failed to fetch')
+    expect(receipt.queryByText('Failed to fetch')).not.toBeInTheDocument()
     expect(loadOutbox()[0]?.reason).toBeUndefined()
-    expect(within(row).queryByText('Send again')).not.toBeInTheDocument()
+    expect(receipt.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
     expect(later.attempts()).toBe(0)
     expect(loadOutbox()[0]?.isExpired).toBe(true)
-    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await user.click(receipt.getByRole('button', { name: 'Decide again' }))
     expect(loadOutbox()).toHaveLength(0)
   })
 
@@ -88,12 +87,13 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     await waitFor(() => expect(later.attempts()).toBe(1))
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     expect(loadOutbox()[0]?.isExpired).toBeUndefined()
-    expect(await openFailedAnswer(PROPOSAL)).not.toHaveTextContent('signed more than seven days ago')
+    await screen.findByRole('button', { name: 'Decide again' })
+    expect(screen.getByRole('article', { name: PROPOSAL })).not.toHaveTextContent('signed more than seven days ago')
   })
 
   it('says it in Japanese', async () => {
     await keptFor(8, 0, 'ja')
-    expect(await openFailedAnswer(PROPOSAL)).toHaveTextContent('署名から 7 日を過ぎています。破棄して、もう一度決めてください。')
+    expect(await screen.findByText('署名から 7 日を過ぎています。破棄して、もう一度決めてください。')).toBeInTheDocument()
   })
 })
 

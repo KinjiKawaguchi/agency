@@ -155,7 +155,6 @@ export default function AccountMenu({ id, label, under }: AccountMenuProps): Rea
     setPlace({
       top: below + window.scrollY,
       '--under': `${below}px`,
-      '--account-viewport': `${window.innerWidth}px`,
     } as CSSProperties)
   }, [under])
   useEffect(() => {
