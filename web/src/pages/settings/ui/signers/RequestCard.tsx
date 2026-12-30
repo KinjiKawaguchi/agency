@@ -55,7 +55,7 @@ function Beforehand({ request, deviceKey, list }: { request: DeviceRequest; devi
   const { t } = useI18n()
   const text = t.deviceCustody
   const hold = holdFor(list, deviceKey.publicKey, request)
-  if (claimOf(request).status === 'unknown') return <p><Trouble what={t.settingsSigners.cannotApprove}>{text.claimsUnknown}</Trouble></p>
+  if (claimOf(request).status === 'unknown') return <p><Trouble what={t.settingsSigners.cannotApprove}>{t.settingsSigners.unknownCustody(request.label)}</Trouble></p>
   if (hold === undefined) return null
   return (
     <p>
@@ -112,7 +112,6 @@ function useApproval({ request, deviceKey, list }: Props) {
     onSuccess: (waiting) => {
       if (waiting.length === 0) toast(t.devicesPage.confirmed(request.label))
     },
-    onError: (failure) => toast(deviceWriteFailure(t, t.devicesPage.confirmFailed, failure), 'error'),
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return { confirm, held, viewer, pendingWords }
@@ -156,7 +155,9 @@ export function RequestCard({ request, deviceKey, list }: Props) {
           </div>
           <Alert>
             <Icon name="info" />
-            <AlertDescription><p>{t.devicesPage.compare}</p><p>{t.deviceCustody.codeIsTheCheck}</p></AlertDescription>
+            <AlertDescription>
+              <p><span>{t.devicesPage.compare}</span>{' '}<span>{t.deviceCustody.codeIsTheCheck}</span></p>
+            </AlertDescription>
           </Alert>
           <Beforehand request={request} deviceKey={deviceKey} list={list} />
           <SaveButton

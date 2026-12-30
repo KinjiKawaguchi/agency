@@ -1,6 +1,6 @@
 /* The page of the latency: each kind is a list of groups on one scale. Its lines fold their columns by their own width. */
 main.page:has(> .latency) { max-width: none; padding: 24px clamp(24px, 5vw, 72px) 96px; }
-.latency { display: grid; gap: 32px; max-width: 656px; }
+.latency { display: grid; gap: 32px; max-width: 672px; }
 .latency > .page-title { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 -8px; font-size: var(--text-heading); line-height: var(--leading-heading); }
 .latency > .page-title > .icon { flex: none; width: 24px; height: 24px; margin-top: 2px; }
 @media (max-width: 719px) { main.page:has(> .latency) { padding: 10px var(--gutter) 88px; } .latency { gap: 24px; } }
@@ -12,19 +12,22 @@ main.page:has(> .latency) { max-width: none; padding: 24px clamp(24px, 5vw, 72px
 .latency-kind { container-type: inline-size; min-width: 0; }
 .latency-kind ul { margin: 0; padding: 0; list-style: none; }
 /* Keep the three times aligned with their headings, including “over 30 s” in a wide font. */
-.latency-kind > header, .latency-row { display: grid; grid-template-columns: 140px minmax(44px, 1fr) 94px 87px 87px 58px 44px 16px; align-items: center; gap: 0 7px; }
+.latency-kind > header, .latency-row { display: grid; grid-template-columns: 140px minmax(44px, 1fr) 70px 68px 68px 58px 44px 16px; align-items: center; gap: 0 7px; }
 .latency-kind > header { min-height: 32px; color: var(--ink-3); font-size: 12px; text-align: right; }
-.latency-kind > header > div { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px 8px; white-space: nowrap; }
-.latency-kind h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; text-wrap: nowrap; }
+/* The 95% heading is right-aligned, leaving room before its words. */
+.latency-kind > header > div { grid-column: 1 / 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-inline-end: -32px; text-align: left; }
+.latency-kind h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; }
 .latency-kind h2 > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
-.latency-kind > header small { font-size: 12px; }
+.latency-kind > header small { font-size: 12px; white-space: nowrap; }
 .latency-row { position: relative; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; cursor: pointer; }
 .latency-row::before { content: ''; position: absolute; inset: 0 -10px; border-radius: 8px; z-index: -1; transition: background var(--time-change); }
 .latency-kind { isolation: isolate; }
 .latency-row:hover::before { background: var(--hover); }
 .latency-name { display: flex; align-items: center; gap: 6px; font-weight: 500; text-align: left; }
-.latency-main { font-weight: 700; white-space: nowrap; }
-.latency-row > .latency-more { color: var(--ink-2); white-space: nowrap; }
+/* A long time can break before its unit when the column is narrow. */
+.latency-main, .latency-row > .latency-more { white-space: normal; }
+.latency-main { font-weight: 700; }
+.latency-row > .latency-more { color: var(--ink-2); }
 .latency-chevron { display: grid; place-items: center; color: var(--ink-3); rotate: -90deg; transition: rotate var(--time-change) var(--ease-move); }
 .latency-chevron .icon { width: 14px; height: 14px; }
 .latency-row[aria-expanded='true'] .latency-chevron { rotate: 90deg; }
@@ -65,9 +68,8 @@ main.page:has(> .latency) { max-width: none; padding: 24px clamp(24px, 5vw, 72px
 
 @container (max-width: 619px) {
   .latency-kind > header { display: flex; }
-  .latency-kind > header > div { flex: 1; flex-wrap: wrap; min-width: 0; }
+  .latency-kind > header > div { flex: 1; min-width: 0; margin-inline-end: 0; }
   .latency-kind > header small { margin-left: auto; }
-  .latency-kind h2 { text-wrap: wrap; }
   .latency-kind > header > span, .latency-row > .latency-more { display: none; }
   .latency-row { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 8px 10px; padding: 10px 0 14px; }
   .latency-row > .latency-bar { grid-area: 2 / 1 / auto / -1; }

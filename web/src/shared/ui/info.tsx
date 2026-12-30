@@ -25,6 +25,7 @@ function Info({
   label,
   isWide = false,
   isTrouble = false,
+  ellipsis = false,
   said,
   children,
 }: {
@@ -34,6 +35,8 @@ function Info({
   isWide?: boolean
   /** It stands at the end of a line that says what went wrong, and has that line's colour. */
   isTrouble?: boolean
+  /** The words it opens are cut from the line at this point. */
+  ellipsis?: boolean
   /** Words that are part of the mark: it stands before them, mark and words are one button, and they are its name. `label` then names only what it opens. */
   said?: string
   children: React.ReactNode
@@ -101,7 +104,7 @@ function Info({
             : "text-(--ink-3) hover:text-foreground aria-expanded:text-foreground"
         )}
       >
-        <Icon name="info" />
+        {ellipsis ? <span aria-hidden="true">…</span> : <Icon name="info" />}
         {said === undefined ? null : <span>{said}</span>}
       </button>
       <span

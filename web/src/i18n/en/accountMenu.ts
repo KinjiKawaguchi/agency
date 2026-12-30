@@ -1,6 +1,7 @@
 /** The menu that opens from the person's own name: how much of each subscription is used, and the way out. */
 export const accountMenu = {
   limits: 'Plan limits',
+  readRefused: 'Could not read the plan limits.',
   windows: { sevenDay: '1 week', fiveHour: '5 hours' },
   used: (window: string, percent: string) => `${window}: ${percent} used`,
   runsOut: (when: string) => `Runs out around ${when}`,

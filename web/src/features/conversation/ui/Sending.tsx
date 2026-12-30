@@ -1,7 +1,7 @@
 import '@/i18n/areas/talk'
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
-import { useDeviceCustody, useSigningState } from '@/device/useDecide'
+import { useDeviceCustody, useSigningState } from '@/device/signingState'
 import { messageTextProblem } from '@/device/messageText'
 import { useSignMessage } from '@/device/useSignMessage'
 import { participantEntry, useTalkableAgents } from '@/entities/conversation'

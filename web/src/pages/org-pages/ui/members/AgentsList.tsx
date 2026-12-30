@@ -30,13 +30,17 @@ export function AgentsList({ org, words, filter }: { org: string; words: string;
         {agents.map((agent) => (
           <li key={agent.id} aria-hidden={!isShown(agent) || undefined}>
             <Fold isOpen={isShown(agent)}>
-              <WhoCard isPressed side="bottom" className="mb-row mb-agent" who={memberNamed(org, agent, agent.state)}>
+              <div className="mb-row" data-hover-card-name>
                 <WhoFace who={{ name: agent.label, kind: 'agent' }} size="md" state={agent.state} />
                 <span className="mb-who">
-                  <b>{agent.label}</b>
+                  <b>
+                    <WhoCard isPressed side="bottom" className="mb-row-open" who={memberNamed(org, agent, agent.state)}>
+                      {agent.label}
+                    </WhoCard>
+                  </b>
                   <PlaceLine place={agent.place} />
                 </span>
-              </WhoCard>
+              </div>
             </Fold>
           </li>
         ))}

@@ -14,5 +14,5 @@ export const deviceCustody: Messages['deviceCustody'] = {
     unknown: 'このリクエストがどう届いたかは、この画面が知らない形です。',
   },
   codeIsTheCheck: '確かめられるのはコードだけです。目の前にあり、画面にこのコードが出ているブラウザやアプリだけを承認してください。',
-  holdsHere: (mine, theirs) => `ここで承認すると、組織の鍵のノードが署名するまで待ちます。このブラウザの鍵は「${mine}」として扱われ、「${theirs}」より下の順位です。`,
+  holdsHere: (mine, theirs) => `このブラウザの鍵は「${mine}」として扱われ、登録を求めている鍵の「${theirs}」より弱い扱いです。そのため、組織の鍵を持つノードが署名するまで登録を待ちます。`,
 }

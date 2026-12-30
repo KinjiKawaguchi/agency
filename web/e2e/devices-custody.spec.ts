@@ -64,7 +64,7 @@ for (const view of VIEWS) {
     await page.reload()
     const phone = page.getByLabel('Pairing code of Phone').locator('xpath=ancestor::li')
     await expect(phone.getByText('It also needs the signature of the root key’s node.')).toBeVisible()
-    await behindInfo(page, 'Why the root key’s node has to sign too', phone.getByText(/Approving it here waits for the root key’s node to sign it/))
+    await behindInfo(page, 'Why the root key’s node has to sign too', phone.getByText('This browser’s key counts as “browser”, which ranks below the requesting device’s “hardware”. Registration waits for the node holding the organization’s key to sign.'))
     await behindInfo(page, 'About the request of Phone', phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.'))
     // How a request reached the node is weighed before it is approved, so it is not behind the ⓘ.
     await expect(phone.getByText('How this request reached the node was not recorded.')).toBeVisible()

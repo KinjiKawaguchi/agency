@@ -58,8 +58,8 @@ export const settingsScreen: Messages['settingsScreen'] = {
   },
   voice: {
     unavailable: 'このブラウザは、話した言葉を文字にできません。',
-    use: '声で入力',
-    language: '話す言語',
+    use: '音声入力',
+    language: '音声入力で識別する言語',
     languages: { 'ja-JP': '日本語', 'en-US': 'English' },
     onDevice: 'このブラウザは、話した言葉を、外へ送らず、ブラウザの中で文字にします。',
     note: 'このブラウザは、話した言葉を文字にするため、ブラウザの提供元のサービスへ送ります。音声が Agency に届くことはなく、メッセージを送るまで何も送られません。',

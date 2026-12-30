@@ -122,10 +122,11 @@ const orgRoute = createRoute({
     const { tab, person, seat, assignee, task, heldBy, via, page, org: orgOfPage } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
     // On a phone a unit, a person or a seat is a screen of its own, with its own way back.
-    const isAlone = useMediaQuery(PHONE) && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined)
+    const isPhone = useMediaQuery(PHONE)
+    const isAlone = isPhone && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined)
     const head = isAlone ? null : (
       <Suspense fallback={null}>
-        <OrgHead />
+        <OrgHead account={isPhone ? <AccountFace /> : null} />
       </Suspense>
     )
     const chart = <OrgPage head={head} org={org} unit={unit} tab={tab} person={person} seat={seat} assignee={assignee} task={task} heldBy={heldBy} via={via} />

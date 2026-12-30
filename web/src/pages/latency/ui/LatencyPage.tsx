@@ -50,16 +50,19 @@ export function LatencyPage() {
   if (metrics.status === 'loading' && !isAskedAgain) return <Waiting />
   if (failure instanceof ApiError && failure.status === 403) return <NotHere />
   const kinds = metrics.status === 'complete' ? kindsOf(metrics.value) : undefined
+  const canChoosePeriod = failure === undefined && metrics.status !== 'loading'
   return (
     <div className="latency">
       <h1 className="page-title">
         <Icon name="latency" />
         {t.nav.latency}
       </h1>
-      <div className="latency-top">
-        <Choice label={text.period} options={PERIODS.map((value) => ({ value, word: text.periods[value] }))} value={period} onChange={setPeriod} />
-        {kinds === undefined || kinds.length === 0 ? null : <Overall kinds={kinds} />}
-      </div>
+      {canChoosePeriod ? (
+        <div className="latency-top">
+          <Choice label={text.period} options={PERIODS.map((value) => ({ value, word: text.periods[value] }))} value={period} onChange={setPeriod} />
+          {kinds === undefined || kinds.length === 0 ? null : <Overall kinds={kinds} />}
+        </div>
+      ) : null}
       {failure !== undefined ? <Failed failure={failure} onRetry={askAgain} /> : metrics.status === 'complete' && kinds !== undefined ? <Report metrics={metrics.value} kinds={kinds} opened={opened} onOpen={setOpened} /> : <Waiting />}
     </div>
   )
@@ -121,7 +124,7 @@ function Report({ metrics, kinds, opened, onOpen }: ReportProps) {
 function Failed({ failure, onRetry }: { failure: Error; onRetry: () => void }) {
   const { t } = useI18n()
   if (failure instanceof ApiError && failure.status === 404) return <Nothing word={t.latency.notMeasured} />
-  return <ReadFailed error={failure} onRetry={onRetry} />
+  return <ReadFailed error={failure} onRetry={onRetry} refused={t.latency.readRefused} />
 }
 
 const Nothing = ({ word }: { word: string }) => (

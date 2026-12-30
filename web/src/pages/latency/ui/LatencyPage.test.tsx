@@ -39,12 +39,21 @@ describe('what stands in place of the numbers', () => {
   it('says that the node does not measure, which is no alert', async () => {
     open({ metrics: 'absent' })
     expect(await screen.findByText('This home node does not measure its latency.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Period' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('alerts when the node could not answer', async () => {
     open({ metricsFailWith: 503 })
     expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+  })
+
+  it('says the measurements could not be read and offers a retry instead of period choices', async () => {
+    open({ metricsFailWith: 422 })
+    const failure = await screen.findByRole('alert')
+    expect(failure).toHaveTextContent('Could not read the latency measurements.')
+    expect(within(failure).getByRole('button', { name: 'Load again' })).toBeEnabled()
+    expect(screen.queryByRole('group', { name: 'Period' })).not.toBeInTheDocument()
   })
 
   it('reads again at a press: lines stand under the name of the page until the node answers', async () => {
@@ -72,6 +81,7 @@ describe('what stands in place of the numbers', () => {
   it('says that nothing was measured, which is not 0 ms and is not within any limit', async () => {
     open({ metrics: 'empty' })
     expect(await screen.findByText('Nothing was measured in this period yet.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Period' })).toBeInTheDocument()
     expect(screen.queryByText(/0 ms|limit/i)).not.toBeInTheDocument()
   })
 
