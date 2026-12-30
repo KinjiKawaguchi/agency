@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { loadOutbox } from '@/outbox/storage'
-import { handled, openComments, openDecide } from '@/test/inboxMenus'
+import { openComments, openDecide, openFailedAnswer } from '@/test/inboxMenus'
 import { pile } from '@/test/pile'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -46,9 +46,9 @@ describe('what the browser keeps of a request until the node has it', () => {
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     await user.click(await pile.findByText(PROPOSAL))
     await user.type((await openComments()).getByRole('textbox', { name: 'Comment' }), 'What I wrote since.')
-    const recent = await handled()
-    expect(recent).toHaveTextContent('Discarding it gives back what you wrote.')
-    await user.click(within(recent).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    const failed = await openFailedAnswer(PROPOSAL)
+    expect(failed).toHaveTextContent('Discarding it gives back what you wrote.')
+    await user.click(within(failed).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(loadOutbox()).toEqual([]))
     expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('The first comment.\n\nWhat I wrote since.')
   })

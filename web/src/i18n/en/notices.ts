@@ -34,8 +34,8 @@ export const notices = {
   devicesUnread: 'The browsers and apps waiting to be approved cannot be read yet.',
   joinsMark: (count: number) => `${count} waiting to join`,
   joinsUnread: 'The people waiting to join cannot be read yet.',
-  requestsMark: (count: number) => `${count} waiting for your answer`,
-  requestsUnread: 'The requests waiting for your answer cannot be read yet.',
+  requestsMark: (count: number) => `${count} waiting for you`,
+  requestsUnread: 'The inbox count cannot be read yet.',
   /** The name of the talk entry with a number is its word and `desk.inbox.card.newReplies`; this is the sentence for a number that cannot be read, and what joins it to the word. */
   newRepliesUnread: 'The number of new replies cannot be read yet.',
   newRepliesJoin: ', ',

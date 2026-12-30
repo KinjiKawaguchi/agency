@@ -8,6 +8,8 @@ import { desk } from './desk.ts'
 const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
   yesterday: '昨日',
   others: 'ほかのメンバーの返信待ち',
+  failedReply: '送れませんでした',
+  newReply: '返信があります',
   filters: {
     places: '組織・チーム（いくつでも）',
     withCount: (word, count) => `${word}（${count}）`,
@@ -21,7 +23,7 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
     withChoice: (word, choice) => `${word}：${choice}`,
     tree: 'チームと起案者',
     withOthers: 'ほかのメンバーの返信待ちも表示',
-    seek: '名前、チームで検索',
+    seek: '名前、チーム',
     nothingFound: '見つかりません',
     notLoaded: 'この部分を読み込めませんでした。',
   },

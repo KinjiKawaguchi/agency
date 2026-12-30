@@ -4,6 +4,7 @@ import { Icon } from '@/icons/Icon'
 import type { RequestEntry } from '../../model/entries'
 import { GroupBody, GroupHead } from './GroupHead'
 import '@/i18n/areas/putOff'
+import '@/i18n/areas/inboxPage'
 export { default as RequestStatus } from './RequestStatus'
 
 interface GroupProps {
@@ -22,7 +23,7 @@ export function RequestGroup({ kind, entries, isLoading, isFolded, onToggle, row
   return (
     <section>
       <GroupHead mark={<Icon name={kind === 'talk' ? 'chat' : 'clock'} />} label={label} count={isLoading ? undefined : entries.length} isFolded={isFolded} onToggle={onToggle}>
-        {unread ? <span className="inbox-replied"><span className="sr-only">{t.putOff.unread}</span></span> : null}
+        {unread ? <span className="inbox-replied"><span className="sr-only">{t.inboxPage.newReply}</span></span> : null}
       </GroupHead>
       <GroupBody folded={isFolded}>{rows(entries, label)}</GroupBody>
     </section>
