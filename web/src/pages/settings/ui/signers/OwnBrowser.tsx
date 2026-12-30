@@ -90,7 +90,7 @@ function AskToBeAdded({ deviceKey, onAsk, children, word }: { deviceKey: DeviceK
 }
 
 /** Whether this browser will keep its key. */
-export function KeepingWords({ keeping }: { keeping: Keeping }) {
+function KeepingWords({ keeping }: { keeping: Keeping }) {
   const { t } = useI18n()
   return <span>{keeping === 'kept' ? t.devicesPage.keyKeeping.kept : t.devicesPage.keyKeeping.atRisk}</span>
 }

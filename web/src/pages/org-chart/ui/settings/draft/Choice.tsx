@@ -54,7 +54,7 @@ function Choices({ options, choose, selected, create, add, taken, search, units,
   const [query, setQuery] = useState('') // stand-in-ok(device): the picker's search or the name being added
   const name = query.trim()
   const team = create === 'team'
-  const placeholder = team ? text.teamName : text.search
+  const placeholder = team ? text.teamName : create ? text.searchOrName : text.search
   const shown = options.filter((one) => [one.label, one.place, one.id].some((value) => value?.toLowerCase().includes(name.toLowerCase())))
   const duplicate = taken?.(name)
   const invalid = name !== '' && !validName(name)

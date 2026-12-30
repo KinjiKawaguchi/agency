@@ -186,6 +186,18 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   letListThrough()
   await expect(page.locator('.talk-head')).toBeVisible()
   await expect(page.locator('.talk-thread')).toHaveCount(0)
+  const bubbles = page.locator('.talk-shape .skeleton')
+  await expect(bubbles).toHaveCount(5)
+  expect(await bubbles.evaluateAll((rows) => rows.map((row) => {
+    const bubble = row.getBoundingClientRect()
+    const lines = row.parentElement!.getBoundingClientRect()
+    if (Math.abs(bubble.left - lines.left) < 1) return 'left'
+    if (Math.abs(bubble.right - lines.right) < 1) return 'right'
+    return 'middle'
+  }))).toEqual(['right', 'left', 'left', 'right', 'left'])
+  const loadingComposer = page.locator('.talk-dock[inert]')
+  await expect(loadingComposer.locator('button')).toHaveCount(2)
+  for (const button of await loadingComposer.locator('button').all()) await expect(button).toBeDisabled()
   expect(await place()).toEqual(before)
   letThrough()
   await expect(page.locator('.talk-thread')).toBeVisible()
