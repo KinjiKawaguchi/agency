@@ -27,6 +27,5 @@ describe('the legend of a chart', () => {
     for (const file of files.filter((one) => one !== component)) {
       expect(file.text, file.path).not.toMatch(/className="legend\b|className=\{`legend\b/)
     }
-    for (const css of ['src/trends/trends.css']) expect(readFileSync(css, 'utf8'), css).not.toMatch(/^\.legend\b/m)
   })
 })

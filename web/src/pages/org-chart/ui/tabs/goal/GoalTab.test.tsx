@@ -93,6 +93,21 @@ it('draws the course of a KPI’s numbers beside its target for the owner, and a
   expect(await leadTime.findByText('No number has been entered yet.')).toBeInTheDocument()
 })
 
+it('draws the target across the course on the org’s top unit, whose numbers these are', async () => {
+  open('product', { outcomes: true })
+  const activation = await card('Activation')
+  expect(await activation.findByText('Target 50%')).toBeInTheDocument()
+  expect((await card('Monthly revenue')).getByText('Target ¥5,000,000')).toBeInTheDocument()
+})
+
+it('does not set the target of a unit further down across the numbers of the whole org', async () => {
+  open('app', { outcomes: true })
+  const activation = await card('Activation')
+  expect(await activation.findByRole('group', { name: 'Activation, over the period' })).toBeInTheDocument()
+  expect(activation.queryByText(/^Target 41\.5%$/)).not.toBeInTheDocument()
+  expect(document.querySelector('.kpi-trend-target')).toBeNull()
+})
+
 it.each([
   [{ unread: true }, 'Plugin: Cannot be read'],
   [{ uncounted: 'nothingToCount' }, 'Plugin: Nothing to count'],

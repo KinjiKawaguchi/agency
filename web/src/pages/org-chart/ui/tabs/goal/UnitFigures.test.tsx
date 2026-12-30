@@ -56,6 +56,8 @@ describe('the owner of a node that says where each unit stands', () => {
     const activation = await card('Activation')
     expect(await within(activation).findByRole('img', { name: /% of the way to the target/ })).toBeInTheDocument()
     expect(activation.querySelector('.unit-goal-values strong')).toHaveTextContent(/^47\.2%$/)
+    // The course is the unit's own too, with its target across it.
+    expect(activation.querySelector('.kpi-trend-target')).not.toBeNull()
     expect(within(activation).getByText(/By Jun 30, 2027/)).toBeInTheDocument()
     expect(within(activation).queryByText('Whole org')).not.toBeInTheDocument()
   })

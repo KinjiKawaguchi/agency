@@ -56,9 +56,10 @@ export interface CardUnit {
  * A KPI of the unit: its target, the one of the unit above, and the course of its numbers. For the owner, whose numbers these are, the head line also opens the
  * numbers entered and enters one; for anyone else neither is there. `edit`, when given, is the owner's button that changes the unit's own target.
  * Where the node says where the unit stands by numbers of its own, a card of the unit's own target shows those and nothing of the whole org's. Elsewhere the numbers are
- * the whole org's, so how far the unit has come toward its target is not worked out from them.
+ * the whole org's, so how far the unit has come toward its target is not worked out from them. Only the org's one top unit (`isWholeOrg`) has those numbers for its own, and
+ * there its target is a line across their course.
  */
-export function GoalCard({ org, goal, numbers, of, edit }: { org: string; goal: Goal; numbers: Numbers; of: CardUnit; edit?: CardEdit | undefined }) {
+export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: string; goal: Goal; numbers: Numbers; of: CardUnit; isWholeOrg: boolean; edit?: CardEdit | undefined }) {
   const { t, fmt } = useI18n()
   const show = useShownTarget(goal.kpi)
   const { own, above } = goal
@@ -81,7 +82,7 @@ export function GoalCard({ org, goal, numbers, of, edit }: { org: string; goal: 
         {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTarget} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
       </div>
       {own !== undefined && figure !== undefined && owned !== undefined ? (
-        <UnitCourse goal={goal} own={own} figure={figure} today={owned.today} days={owned.days} />
+        <UnitCourse goal={goal} own={own} figure={figure} today={owned.today} />
       ) : (
         <>
           <div className="unit-goal-now">
@@ -95,7 +96,7 @@ export function GoalCard({ org, goal, numbers, of, edit }: { org: string; goal: 
               </div>
             )}
           </div>
-          {orgs === undefined || orgs.series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={orgs.series} until={orgs.today} days={orgs.days} /></div>}
+          {orgs === undefined || orgs.series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={orgs.series} target={isWholeOrg && own !== undefined ? Number(own.value) : undefined} /></div>}
         </>
       )}
       {owned !== undefined && isEntering ? (
@@ -117,7 +118,7 @@ export function GoalCard({ org, goal, numbers, of, edit }: { org: string; goal: 
  * Where the unit's target stands by the unit's own numbers: the latest against the target, how far that is, how it moved since the first, its course, and why its
  * plugin gives none now. The day of the latest number is behind the mark beside it; with no number in the period to draw, the card writes it out.
  */
-function UnitCourse({ goal, own, figure, today, days }: { goal: Goal; own: NonNullable<Goal['own']>; figure: TargetFigure; today: string; days: number }) {
+function UnitCourse({ goal, own, figure, today }: { goal: Goal; own: NonNullable<Goal['own']>; figure: TargetFigure; today: string }) {
   const { t, fmt } = useI18n()
   const show = useShownTarget(goal.kpi)
   const { first, latest, points } = figure
@@ -135,13 +136,13 @@ function UnitCourse({ goal, own, figure, today, days }: { goal: Goal; own: NonNu
         {latest === undefined || points.length > 0 ? null : <p className="muted">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>}
         <KpiGap series={figure} words={t.unitPlugins.panel} />
       </div>
-      {points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={{ kpi: goal.kpi, points }} until={today} days={days} mark={{ value: Number(own.value), label: t.unitFigures.targetLine(show(own.value)) }} isJoined /></div>}
+      {points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={{ kpi: goal.kpi, points }} target={Number(own.value)} /></div>}
     </>
   )
 }
 
 /** The owner's numbers of this KPI, when they have answered with it: what is entered is checked and shown in its unit, on the node's today unless changed. */
-function ownedOf(outcomes: Outcomes, kpi: string): { series: KpiSeries; today: string; days: number } | undefined {
+function ownedOf(outcomes: Outcomes, kpi: string): { series: KpiSeries; today: string } | undefined {
   const series = outcomes.series.find((one) => one.kpi.id === kpi)
-  return series === undefined ? undefined : { series, today: outcomes.until, days: outcomes.days }
+  return series === undefined ? undefined : { series, today: outcomes.until }
 }

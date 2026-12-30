@@ -68,6 +68,8 @@ describe('the ticks of an axis', () => {
   it('are short where room is short, and the same as the values elsewhere', () => {
     expect(formatKpiAxis(2000000, kpi('money', { currency: 'JPY' }), 'en', UNITS)).toBe('¥2M')
     expect(formatKpiAxis(1200, kpi('count'), 'en', UNITS)).toBe('1.2K')
+    // Two ticks that are close together are not written as the same number.
+    expect([1340000, 1360000].map((tick) => formatKpiAxis(tick, kpi('money', { currency: 'JPY' }), 'en', UNITS))).toEqual(['¥1.34M', '¥1.36M'])
     expect(formatKpiAxis(50, kpi('percent'), 'en', UNITS)).toBe('50%')
     expect(formatKpiAxis(5, kpi('money', { currency: 'NOT-A-CODE' }), 'en', UNITS)).toBe('5 NOT-A-CODE')
   })
