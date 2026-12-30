@@ -48,6 +48,7 @@
 /* The bar of the page goes from edge to edge on a phone too, and the page has the room beside it. */
 @media (max-width: 719px) {
   .units-list > .org-head { padding-inline: 8px; }
+  .org-head > .account-face { flex: none; margin-left: auto; }
   .units-split:not([data-open]) { margin-inline: calc(4px - var(--gutter)); }
   .units-page:first-child { --chart-head-shift: -24px; }
   .units-page:first-child .org-head { margin-top: var(--chart-head-shift); }

@@ -170,6 +170,35 @@ describe('the person’s face on a phone', () => {
     expect(menu.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('keeps the open menu and sign-out link while limits are read again', async () => {
+    const node = createTestNode({ signOut: '/sign-out' })
+    let release: () => void = () => undefined
+    const reply = new Promise<void>((resolve) => (release = resolve))
+    let isDown = true
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname === '/api/me') {
+        if (isDown) return new Response(null, { status: 422 })
+        await reply
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    const trigger = await screen.findByRole('button', { name: 'Account' })
+    await userEvent.click(trigger)
+    const menu = await screen.findByRole('dialog', { name: 'Account' })
+    isDown = false
+    try {
+      await userEvent.click(within(menu).getByRole('button', { name: 'Load again' }))
+      expect(screen.getByRole('dialog', { name: 'Account' })).toBe(menu)
+      expect(screen.getByRole('button', { name: 'Account' })).toBe(trigger)
+      expect(menu.querySelectorAll('.account-waiting .skeleton')).toHaveLength(3)
+      expect(within(menu).getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/sign-out')
+    } finally {
+      release()
+    }
+    expect(await screen.findByRole('dialog', { name: 'Alice' })).toBe(menu)
+  })
+
   it('keeps the way out where the viewer could not be read, under a name that is not theirs and with no face', async () => {
     const node = createTestNode()
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 400, headers: { 'content-type': 'application/json' } }) : node.handle(request)))

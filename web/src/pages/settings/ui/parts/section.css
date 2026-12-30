@@ -15,7 +15,7 @@
 /* The narrowest phones: a choice goes under its words where both do not fit. */
 @media (max-width: 719px) {
   .settings-section [data-slot='item']:has([data-slot='toggle-group']) { flex-wrap: wrap; }
-  .settings-section [data-slot='item']:has([data-slot='toggle-group']) > [data-slot='item-content'] { flex-basis: 5em; }
+  .settings-section [data-slot='item']:has([data-slot='toggle-group']) > [data-slot='item-content'] { flex-basis: max-content; }
 }
 
 /* The lines of a list on a page stand apart by space. */
