@@ -76,11 +76,12 @@
 .ut-none { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
 .ut-projects { display: flex; flex-direction: column; }
-.ut-project { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(8em, 2fr); align-items: center; gap: 12px; }
-.ut-project-head { padding: var(--space-4) var(--space-12); font-size: var(--text-note); color: var(--ink-3); }
-.ut-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ut-progress { align-items: stretch; }
-.ut-progress .gauge-box { width: 100%; }
+.ut-project-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding-inline-end: 8px; border-bottom: 1px solid var(--border); }
+.ut-project.ut-row { min-width: 0; min-height: 36px; flex-wrap: nowrap; padding-inline: 8px; font-weight: var(--weight-strong); }
+.ut-project > .icon { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+.ut-project > .ut-title { order: 0; flex-basis: auto; white-space: nowrap; }
+.ut-project-ring { min-width: 44px; min-height: 44px; padding-inline: 4px; border-radius: var(--radius-control); }
+.ut-project-ring:hover, .ut-project-ring[aria-expanded='true'] { background: var(--hover); }
 
 .ut-skeleton-row { padding: var(--space-12); }
 
@@ -93,10 +94,6 @@
 @container (max-width: 480px) {
   .ut-row { flex-wrap: wrap; }
   .ut-title { flex-basis: 100%; white-space: normal; order: 5; }
-}
-@media (max-width: 719px) {
-  .ut-project { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .ut-project-head { display: none; }
 }
 
 /* The board: a column for each state side by side, the head of each stuck to the top, and in it a card for each task. */

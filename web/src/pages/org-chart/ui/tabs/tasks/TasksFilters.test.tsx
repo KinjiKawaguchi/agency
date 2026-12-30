@@ -222,17 +222,21 @@ describe('a group of many tasks', () => {
 })
 
 describe('the projects', () => {
-  it('are a list with the state, the priority, the lead and how many of the tasks are done, as a gauge that shows its whole', async () => {
+  it('show the priority, lead and completion ring in the group and the state in the project details', async () => {
     const user = userEvent.setup()
     show(oneTeam, 'top')
     await user.click(screen.getByRole('button', { name: 'Projects' }))
-    const row = within(screen.getByRole('button', { name: /Sign in with a passkey/ }))
-    expect(row.getByRole('img', { name: 'In progress' })).toBeInTheDocument()
+    const heading = screen.getByRole('button', { name: /Sign in with a passkey/ })
+    const row = within(heading)
     expect(row.getByRole('img', { name: 'Priority High' })).toBeInTheDocument()
     expect(row.getByText('lead')).toBeInTheDocument()
-    expect(row.getByRole('meter', { name: 'Tasks done in Sign in with a passkey' })).toHaveAttribute('aria-valuenow', '1')
-    expect(row.getByRole('meter')).toHaveAttribute('aria-valuemax', '3')
-    expect(row.getByText('1 of 3')).toBeInTheDocument()
+    const ring = within(heading.parentElement!).getByRole('img', { name: '1 of 3' })
+    expect(ring).toHaveTextContent('1/3')
+    expect(ring.querySelectorAll('circle')).toHaveLength(2)
+    await user.click(heading)
+    const detail = await screen.findByRole('region', { name: 'Sign in with a passkey' })
+    const state = await within(detail).findByText('State', { selector: 'dt' })
+    expect(state.nextElementSibling).toHaveTextContent('In progress')
   })
 })
 
