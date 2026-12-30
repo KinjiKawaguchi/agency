@@ -8,13 +8,8 @@ import { Limits } from './Limits'
 import '@/i18n/areas/orgPermissions'
 
 function GroupIcon({ group }: { group: PermissionGroup['id'] }) {
-  if (group === 'see') return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M3 12c2-3.9 5.2-6 9-6s7 2.1 9 6c-2 3.9-5.2 6-9 6s-7-2.1-9-6z" />
-      <circle cx="12" cy="12" r="2.7" />
-    </svg>
-  )
-  return <Icon name={group === 'work' ? 'inbox' : group === 'change' ? 'edit' : 'key'} />
+  const name = group === 'see' ? 'org-chart' : group === 'work' ? 'inbox' : group === 'change' ? 'edit' : 'key'
+  return <Icon name={name} />
 }
 
 function Mark({ level }: Pick<PermissionLine, 'level'>) {
