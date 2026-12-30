@@ -69,6 +69,11 @@ export const SURFACES: readonly Surface[] = [
   { name: 'decisions', path: '/api/decisions', fixtures: [read('client/decision-log.json'), read('client/decision-log-member.json')], run: (api) => api.decisions(50) },
   { name: 'decision', path: '/api/decisions/01010101010101010101010101010101', fixtures: [read('client/decision-entry.json')], run: (api) => api.decision('01010101010101010101010101010101') },
   { name: 'devices', path: '/api/devices', fixtures: [read('client/device-list.json'), read('client/device-list-p256.json')], run: (api) => api.devices() },
+  {
+    name: 'draftAsked', path: `/api/orgs/${ORG}/draft/asked/${'a'.repeat(32)}`,
+    fixtures: [{ org: ORG, once: 'a'.repeat(32), state: 'waiting', code: '0000-0000-0000', machine: 'Studio' }],
+    run: (api) => api.calls(draftCalls).draftAsked(ORG, 'a'.repeat(32), new AbortController().signal),
+  },
   { name: 'draftBase', path: `/api/orgs/${ORG}/draft`, fixtures: [{ definition: read('client/org-in-units.json'), digest: 'a'.repeat(64) }], run: (api) => api.calls(draftCalls).draftBase(ORG, new AbortController().signal) },
   { name: 'orgChart', path: `/api/orgs/${ORG}/chart`, fixtures: [read('client/org-chart.json'), read('client/org-chart-in-units.json'), read('orgchart.sample.json')], run: (api) => api.calls(chartCalls).orgChart(ORG) },
   { name: 'budget', path: `/api/orgs/${ORG}/teams/${TEAM}/budget`, fixtures: [read('budget.sample.json')], run: (api) => api.calls(budgetCalls).budget(ORG, TEAM) },

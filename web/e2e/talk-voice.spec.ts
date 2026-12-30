@@ -81,10 +81,91 @@ test('opens the settings’ page of input when the microphone is pressed with vo
   await resetNode(request, { conversations: true })
   await withTalkableAgent(page)
   await withStandInRecognition(page)
-  await page.addInitScript(() => window.localStorage.setItem('agency.voice', JSON.stringify({ isOff: true, agreedToSend: [] })))
+  await page.addInitScript(() => window.localStorage.setItem('agency.voice', JSON.stringify({ isOff: true, maySend: false })))
   await enrolBrowser(page, request)
   await page.goto('/talk/acme/app/lead')
   await page.getByRole('button', { name: 'Voice input is off. This opens its settings.' }).click()
   await expect(page).toHaveURL(/\/settings\?item=look$/)
   await expect(page.getByRole('switch', { name: 'Voice input' })).not.toBeChecked()
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`asks over the conversation before the speech is sent away, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+      await resetNode(request, { conversations: true })
+      await withTalkableAgent(page)
+      await withStandInRecognition(page, false)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await enrolBrowser(page, request)
+      await page.goto(`/talk/acme/app/lead?theme=${theme}`)
+      const mic = page.getByRole('button', { name: 'Voice input' })
+      await mic.click()
+      const question = page.getByRole('alertdialog', { name: /^Send your speech to / })
+      await expect(question).toBeInViewport({ ratio: 1 })
+      await expect(question.getByRole('img')).toBeVisible()
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await screenshot(page, { path: `${DIRECTORY}/voice-question-${theme}-${viewport.name}.png`, animations: 'disabled' })
+      await question.getByRole('button', { name: 'Cancel' }).click()
+      await expect(question).toHaveCount(0)
+      await expect(mic).toHaveAttribute('aria-pressed', 'false')
+      await expect(mic).toBeFocused()
+      await mic.click()
+      await question.getByRole('button', { name: 'Agree and turn on' }).click()
+      await expect(mic).toHaveAttribute('aria-pressed', 'true')
+      await hearInPage(page, 'check the build', true)
+      await expect(page.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('check the build')
+    })
+  }
+}
+
+test('asks at the switch of the settings, and once more after voice was turned off', async ({ page, request }) => {
+  await resetNode(request, {})
+  await withStandInRecognition(page, false)
+  await page.goto('/settings?item=look')
+  const voice = page.getByRole('switch', { name: 'Voice input' })
+  const question = page.getByRole('alertdialog', { name: /^Send your speech to / })
+  await expect(voice).not.toBeChecked()
+  for (const _time of [1, 2]) {
+    await voice.click()
+    await question.getByRole('button', { name: 'Agree and turn on' }).click()
+    await expect(voice).toBeChecked()
+    await expect(page.getByRole('group', { name: 'Language you speak in' })).toBeVisible()
+    await expect(question).toHaveCount(0)
+    await voice.click()
+    await expect(voice).not.toBeChecked()
+  }
+})
+
+test.describe('while the files of the microphone are on their way', () => {
+  test.use({ serviceWorkers: 'block' })
+  for (const viewport of VIEWPORTS) {
+    test(`keeps its place, so that the field does not move when it comes, at ${viewport.name} width`, async ({ page, request }) => {
+      await resetNode(request, { conversations: true })
+      await withTalkableAgent(page)
+      await withStandInRecognition(page)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await enrolBrowser(page, request)
+      let letCome = (): void => undefined
+      const isLetCome = new Promise<void>((resolve) => {
+        letCome = resolve
+      })
+      await page.route('**/assets/voice-field-*.js', async (route) => {
+        await isLetCome
+        await route.continue()
+      })
+      const asked = page.waitForRequest('**/assets/voice-field-*.js')
+      await page.goto('/talk/acme/app/lead')
+      const field = page.getByRole('textbox', { name: 'Message to Lead' })
+      await field.fill('Please check the build')
+      await asked
+      const mic = page.getByRole('button', { name: 'Voice input' })
+      await expect(mic).toHaveCount(0)
+      const before = await field.boundingBox()
+      letCome()
+      await expect(mic).toBeVisible()
+      expect(await field.boundingBox()).toEqual(before)
+      await expect(field).toHaveValue('Please check the build')
+    })
+  }
 })

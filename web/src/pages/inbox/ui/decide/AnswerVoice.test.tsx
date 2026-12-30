@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { openComments, openDecide } from '@/test/inboxMenus'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
@@ -89,5 +89,56 @@ describe('speaking into the words of a request', () => {
     await user.keyboard('{Control>}{Enter}{/Control}')
     await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     expect(listening.isAborted).toBe(true)
+  })
+
+  describe('where the browser sends the audio away', () => {
+    const question = () => screen.findByRole('alertdialog', { name: 'Send your speech to Apple?' })
+
+    it.each([
+      ['the box to decide', async (user: ReturnType<typeof userEvent.setup>) => user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))],
+      ['the comments', async () => void (await openComments())],
+    ])('asks in %s before it listens, keeps the box open, and listens once that is agreed to', async (_where, openBox) => {
+      uninstall = installRecognition({})
+      const user = userEvent.setup()
+      renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })
+      await openBox(user)
+      await user.click(await mic())
+      const asked = await question()
+      expect(FakeRecognition.all).toHaveLength(0)
+      await user.click(within(asked).getByRole('button', { name: 'Agree and turn on' }))
+      await waitFor(() => expect(last().isStarted).toBe(true))
+      expect(await field()).toBeInTheDocument()
+    })
+
+    it('keeps the keys and the presses of the question from the request under it', async () => {
+      uninstall = installRecognition({})
+      const user = userEvent.setup()
+      const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: false })
+      const approve = (await openDecide()).getByRole('checkbox', { name: /Approve/ })
+      await user.click(approve)
+      await user.click(await mic())
+      const asked = await question()
+      await waitFor(() => expect(within(asked).getByRole('button', { name: 'Cancel' })).toHaveFocus())
+      const pressAll = (): void => {
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: '1' })
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter', ctrlKey: true })
+      }
+      pressAll()
+      // Also with the focus on nothing, as after a press beside the question.
+      act(() => (document.activeElement as HTMLElement).blur())
+      fireEvent.keyDown(document.body, { key: '1' })
+      fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+      fireEvent.pointerDown(document.querySelector('[data-slot="alert-dialog-overlay"]') as HTMLElement)
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(node.envelopes()).toHaveLength(0)
+      expect(screen.getByRole('alertdialog', { name: /^Send your speech/ })).toBeInTheDocument()
+      expect(approve).toBeChecked()
+      // Escape leaves the question alone: the box stays, with what is in it.
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(document.querySelector('.inbox-decide-menu')).not.toBeNull()
+      expect(approve).toBeChecked()
+      expect(FakeRecognition.all).toHaveLength(0)
+    })
   })
 })

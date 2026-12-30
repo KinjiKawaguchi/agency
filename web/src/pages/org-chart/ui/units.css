@@ -49,7 +49,8 @@
 @media (max-width: 719px) {
   .units-list > .org-head { padding-inline: 8px; }
   .units-split:not([data-open]) { margin-inline: calc(4px - var(--gutter)); }
-  .units-page:first-child .org-head { margin-top: -24px; }
+  .units-page:first-child { --chart-head-shift: -24px; }
+  .units-page:first-child .org-head { margin-top: var(--chart-head-shift); }
   main.page:has(.units-split[data-open]) { padding: 0; }
   main.page:has(.units-split[data-open]) > :not(.units-page) { margin-inline: var(--gutter); }
 }

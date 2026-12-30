@@ -38,11 +38,6 @@ export const chatState = {
   speak: 'Speak now',
   speakAgain: 'Speak again',
   changeLanguage: 'Change the language',
-  languages: { 'ja-JP': '日本語', 'en-US': 'English' },
-  ask: 'Use voice input?',
-  speech: 'This browser sends your audio to its provider for speech recognition. Agency receives no audio. You can edit the text before sending.',
-  agree: 'Allow and speak',
-  cancel: 'Cancel',
   problems: {
     blocked: 'Microphone access is blocked',
     network: 'Could not connect to speech recognition',

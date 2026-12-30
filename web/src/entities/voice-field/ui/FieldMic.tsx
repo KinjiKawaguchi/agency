@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
 import { useToast } from '@/shared/Toasts'
+import { VoiceQuestion } from '@/shared/voice-consent'
 import type { VoiceLanguage } from '@/shared/voice-recognition'
 import { useComposerVoice } from '../model/useComposerVoice'
 import './voiceField.css'
@@ -23,8 +24,8 @@ interface FieldMicProps {
 export default function FieldMic({ place, onWords, onInterim }: FieldMicProps) {
   const { t } = useI18n()
   const toast = useToast()
-  const { recognition, choices, voice, press } = useComposerVoice(onWords)
-  useEffect(() => voice.abort, [place, voice.abort])
+  const { recognition, choices, voice, press, question, stop } = useComposerVoice(onWords)
+  useEffect(() => stop, [place, stop])
   useEffect(() => onInterim(voice.interim), [voice.interim, onInterim])
   // Why voice did not work is told as a notice, not under the field: typing goes on as it was.
   useEffect(() => {
@@ -32,6 +33,9 @@ export default function FieldMic({ place, onWords, onInterim }: FieldMicProps) {
   }, [voice.problem, toast, t])
   if (recognition === undefined) return null
   return (
-    <IconButton icon="mic" {...(choices.settings.isOff ? { label: t.talk.voice.offTitle } : {})} className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />
+    <>
+      <IconButton icon="mic" {...(choices.settings.isOff ? { label: t.talk.voice.offTitle } : {})} className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />
+      <VoiceQuestion {...question} />
+    </>
   )
 }
