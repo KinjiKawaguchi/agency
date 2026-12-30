@@ -2,12 +2,15 @@ import { useRouterState } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { lazyPage } from '@/shared/lib/lazyPage'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { MenuPages, OpenPage, type MenuPagesProps } from '@/widgets/page-rows'
 import { useEndOfApprovals, WhoWaited } from './approvals/useEndOfApprovals'
 import { useOrgPages } from './useOrgPages'
 import { usePageSwitch } from './usePageSwitch'
 import '@/i18n/areas/core'
+
+const MembersPending = lazyPage(() => import('./members/MembersLoading').then(({ MembersPending }) => ({ default: MembersPending })))
 
 interface OrgPagesProps {
   /** The page the address names. */
@@ -28,7 +31,9 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
   return (
     <section className="org-page" aria-label={t.nav.organization}>
       <h1 className="sr-only">{t.nav.organization}</h1>
-      {open === 'loading' ? (
+      {open === 'loading' ? page === 'members' ? (
+        <MembersPending key={org} />
+      ) : (
         <Loading>
           <Skeleton kind="title" />
           <Skeleton />

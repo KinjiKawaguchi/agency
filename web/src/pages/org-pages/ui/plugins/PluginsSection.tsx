@@ -7,14 +7,13 @@ import { PluginRow } from './PluginRow'
 import '@/i18n/areas/pluginsPage'
 import './plugins.css'
 
-/** While the list is read: rows in the shape a plugin has, a mark and a bar for its name. */
+/** While the list is read, leave room for its rows. */
 const Waiting = ({ words }: { words: string }) => (
-  <div role="status" aria-busy="true">
+  <div className="plugin-loading" role="status" aria-busy="true">
     <span className="sr-only">{words}</span>
     {[0, 1, 2, 3].map((row) => (
-      <div key={row} className="plugin-head">
-        <span className="plugin-face" />
-        <Skeleton kind="short" />
+      <div key={row}>
+        <Skeleton />
       </div>
     ))}
   </div>
@@ -26,14 +25,13 @@ const Waiting = ({ words }: { words: string }) => (
  */
 export function PluginsSection({ plugins, listKey, loading }: { plugins: readonly ShownPlugin[] | undefined; listKey: readonly string[]; loading: string }) {
   const text = useI18n().t.pluginsPage
+  if (plugins === undefined) return <Waiting words={loading} />
   // A team's org is named only where the teams are in more than one org.
-  const isManyOrgs = new Set(plugins?.flatMap((plugin) => plugin.attachedTo.map((unit) => unit.org))).size > 1
+  const isManyOrgs = new Set(plugins.flatMap((plugin) => plugin.attachedTo.map((unit) => unit.org))).size > 1
   return (
     <div className="org-parts">
       <Part title={text.title} icon="home" beside={<Info label={text.aboutOne(text.title)}>{text.about}</Info>}>
-        {plugins === undefined ? (
-          <Waiting words={loading} />
-        ) : plugins.length === 0 ? (
+        {plugins.length === 0 ? (
           <Nothing icon="plug">{text.none}</Nothing>
         ) : (
           <ul className="plugins">

@@ -46,11 +46,9 @@ export const recoveryPage = {
       other: (org: string) => `A recovery of ${org} was started`,
     },
     used: 'The recovery key was used.',
-    /** The same, with when it can be finished and what that does. */
-    usedUntil: {
-      moving: (time: string) => `The recovery key was used. From ${time} it can be finished, and then this machine no longer manages the organization.`,
-      replacing: (time: string) => `The recovery key was used. From ${time} it can be finished, and then the words you have now no longer hold.`,
-      other: (time: string) => `The recovery key was used. From ${time} it can be finished.`,
+    finished: {
+      moving: 'Once finished, this machine no longer manages the organization.',
+      replacing: 'Once finished, the words you have now no longer hold.',
     },
     cancel: 'If nobody you know did this, cancel it with this command on the machine that runs this node.',
     details: 'What was started',

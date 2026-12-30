@@ -31,8 +31,6 @@ function counted(node: MockNode, answer: (path: string, request: Request) => Res
 /** The switch of a plugin, which has the plugin's name, and the plugin's own row. */
 const switchOf = (name: string): HTMLElement => screen.getByRole('switch', { name })
 const rowOf = (name: string): HTMLElement => switchOf(name).closest('.plugin') as HTMLElement
-/** The one list there is, once the node has answered. */
-const page = () => screen.findByRole('region', { name: 'Plugins of this node' })
 /** What the ⓘ of a name says. */
 const behind = (label: string): HTMLElement => document.getElementById(screen.getByRole('button', { name: label }).getAttribute('aria-controls') ?? '') as HTMLElement
 
@@ -71,12 +69,13 @@ describe('the plugins page of the organization', () => {
     expect(screen.queryByRole('link', { name: 'Plugins' })).not.toBeInTheDocument()
   })
 
-  it('shows the heading over the shape of a list, and no plugin, until the node has answered', async () => {
+  it('shows four loading rows until the node has answered', async () => {
     const node = createTestNode({ plugins: 'sample' })
     const { client, release } = heldNode(node, ['/api/plugins'])
     renderApp({ path: '/org?page=plugins', node, client, enrolled: true })
-    const waiting = within(await page())
-    expect(waiting.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    await waitFor(() => expect(document.querySelectorAll('.plugin-loading .skeleton')).toHaveLength(4))
+    expect(document.querySelector('.plugin-loading')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('heading', { name: 'Plugins of this node' })).not.toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(screen.queryByText('There are no plugins')).not.toBeInTheDocument()
     release()
@@ -89,7 +88,7 @@ describe('the plugins page of the organization', () => {
     expect(screen.getAllByRole('switch').map((one) => one.closest('.plugin')?.querySelector('b')?.textContent)).toEqual(['Uptime', 'Dependency alerts', 'Release date'])
     expect(screen.getAllByRole('switch').map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
     expect(behind('About Uptime')).toHaveTextContent('Whether an address answers, and how fast')
-    expect(behind('About Plugins of this node')).toHaveTextContent('Turning it off keeps its teams and settings.')
+    expect(behind('About Plugins of this node')).toHaveTextContent('While a plugin is on, a team can take the numbers it reads as targets.')
   })
 
   it('has the teams that use a plugin under it, and each opens the team', async () => {
