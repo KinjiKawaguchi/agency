@@ -77,6 +77,17 @@
   padding-left: calc(var(--space-32) + var(--space-4));
 }
 
+.inbox-tools {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.inbox-tools > .inbox-kinds {
+  flex: 1;
+}
+
 /* The kinds stand on one line at any width: where they do not fit, the line scrolls sideways. */
 .inbox .inbox-kinds {
   display: flex;
@@ -167,6 +178,17 @@
 
   .inbox-search-shape {
     font-size: var(--text-title);
+  }
+
+  .inbox-tools {
+    display: grid;
+    gap: var(--space-4);
+    align-items: stretch;
+  }
+
+  /* Keep room below the kinds while the run control is loading. */
+  .inbox-tools[data-reserve-run] {
+    grid-template-rows: auto var(--height-large);
   }
 }
 

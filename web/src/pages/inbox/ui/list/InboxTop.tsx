@@ -98,8 +98,7 @@ export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter,
       {SearchAndKinds === undefined ? (
         <>
           {failures > 0 ? <NotLoaded failures={failures} onTryAgain={onTryAgain} /> : <SearchShape />}
-          <KindsShape />
-          {onStart === undefined ? null : <span className="run-start-shape" aria-hidden="true" />}
+          <KindsShape reserveRun={onStart !== undefined} />
         </>
       ) : (
         <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} onStart={onStart} />

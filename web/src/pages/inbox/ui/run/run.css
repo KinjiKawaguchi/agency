@@ -201,26 +201,26 @@
   }
 }
 
+@property --run-time-elapsed {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
 .run-ring {
   flex: none;
   width: 20px;
   height: 20px;
-  fill: none;
-  stroke: var(--border-strong);
-  stroke-width: 3;
-  rotate: -90deg;
-}
-
-.run-ring circle + circle {
-  stroke: var(--ok);
-  stroke-dasharray: 1;
-  stroke-linecap: round;
-  animation: run-count linear forwards;
+  background: conic-gradient(var(--border-strong) var(--run-time-elapsed, 0%), var(--ok) 0);
+  mask-image: radial-gradient(circle, transparent 6px, #000 6.5px 8.5px, transparent 9px);
+  animation-name: run-count;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
 @keyframes run-count {
   to {
-    stroke-dashoffset: 1;
+    --run-time-elapsed: 100%;
   }
 }
 
@@ -234,28 +234,17 @@
   text-align: center;
 }
 
-.run-end > svg {
+.run-end > .icon {
   width: 72px;
   height: 72px;
-  fill: none;
-  stroke: var(--ok);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2.5;
+  color: var(--ok);
+  animation: run-complete 700ms var(--ease-move) backwards;
 }
 
-.run-end > svg > * {
-  stroke-dasharray: 1;
-  animation: run-draw 700ms var(--ease-move) backwards;
-}
-
-.run-end > svg path {
-  animation-delay: 350ms;
-}
-
-@keyframes run-draw {
+@keyframes run-complete {
   from {
-    stroke-dashoffset: 1;
+    opacity: 0;
+    scale: 0.85;
   }
 }
 
@@ -330,8 +319,12 @@
 @media (prefers-reduced-motion: reduce) {
   .run-one,
   .run-last,
-  .run-end > svg > * {
+  .run-end > .icon {
     animation: none;
+  }
+
+  .run-ring {
+    animation-timing-function: steps(5, end);
   }
 
   .run-way i::after {

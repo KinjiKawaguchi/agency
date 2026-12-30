@@ -11,12 +11,7 @@ import type { Run, Said } from './useRun'
 /** The time that is left to take the last answer back, as a ring that runs out. */
 function Ring({ since }: { since: number }) {
   const style: CSSProperties = { animationDuration: `${HELD_MS}ms`, animationDelay: `${Math.min(0, since - Date.now())}ms` }
-  return (
-    <svg className="run-ring" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="9" pathLength="1" style={style} />
-    </svg>
-  )
+  return <span className="run-ring" aria-hidden="true" style={style} />
 }
 
 function Undo({ onPress }: { onPress: () => void }) {
