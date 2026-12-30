@@ -1,15 +1,16 @@
+import { useOutbox } from '@/outbox/OutboxProvider'
 import { useDecision } from './decide/useDecision'
 import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'
 import { useMediaQuery } from '@/shared/useMediaQuery'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeams } from '@/teams/useTeams'
 import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { choiceAfterPress, DraftStorageProvider } from '@/entities/draft'
-import { canDecide, isWaiting, openItems, stepKey, stepSelection } from '@/entities/request'
+import { canDecide, isWaiting, openItems, stepKey, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
-import { decidedDetail, openRequest, signDetail } from './request/parts'
+import { decidedDetail, openRequest, receipt, signDetail } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { useRequestAhead } from './request/useRequestAhead'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
@@ -18,7 +19,7 @@ import { signEntryOf, type SignEntry } from '../model/entries'
 import { rootChangesOf } from '@/rootchange/changes'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
 import { MissingRequest } from './request/MissingRequest'
-import { decidedIdOf } from '../model/decided'
+import { decidedIdOf, decidedKeyOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useWhole } from '@/shared/whole'
@@ -83,16 +84,13 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // A recent decision may be the open one: it is opened by its key, which no request has.
   const decidedId = decidedIdOf(requested)
   // The key of a change to sign or of a recent decision is no request's, so none is current then.
-  const current = items.find((item) => item.key === requested)
-  const { draftStorage, draft, change, confirm, requestSend, watching, signing } = useDecision(current, (item) => {
-    // On a phone the list is where a decision goes back to; wider, the next request opens at once.
-    if (isPhone) onSelect(undefined)
-    else {
-      const after = stepSelection(offered, item.key, 1)
-      const next = after !== item.key ? after : stepSelection(offered, item.key, -1)
-      // After the last one nothing is named any more: the key of what was just decided would be said not to be there.
-      onSelect(next === item.key ? undefined : next)
-    }
+  const outbox = useOutbox()
+  const [answer, setAnswer] = useState<{ item: DeskItem; id: string; choice: string | undefined; note: string }>()
+  if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
+  useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
+  const current = answer === undefined ? items.find((item) => item.key === requested) : undefined
+  const { draftStorage, draft, change, confirm, requestSend, watching, signing } = useDecision(current, (item, _draft, kept, asComment) => {
+    if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text })
   })
 
   // What the open request has in view of what the key would send: only a key pressed reads it.
@@ -129,13 +127,13 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   })
 
   // What is open can have the whole window, which it keeps as the next one opens in its place.
-  const whole = useWhole(current !== undefined || selectedSign !== undefined || decidedId !== undefined)
+  const whole = useWhole(current !== undefined || answer !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
   // Read only where no request, change or decision is drawn.
-  const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} />
+  const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={() => onSelect(undefined)} />
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
   if (me === undefined) {
@@ -150,15 +148,19 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     )
   }
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
+  const listVisible = !isListHidden && (!isPhone || isListAlone)
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={requested} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      <div className="inbox-stage">
+        {listVisible ? <RecoveryNotice me={me} /> : null}
+        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={answer === undefined ? requested : decidedKeyOf(answer.id)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      </div>
     </div>
   )
 
   return (
     <DraftStorageProvider value={draftStorage}>
-      <RecoveryNotice me={me} />
+      {listVisible ? null : <RecoveryNotice me={me} />}
       <div className="desk" data-screen={isPhone ? (isListAlone ? 'list' : 'detail') : isListAlone ? 'alone' : undefined} data-list={isListHidden ? 'hidden' : undefined} data-still={openedWith === undefined ? undefined : ''}>
         <Sidebar sidebar={isListAlone ? { ...list, isHidden: false } : list} id="desk-list" folded={pile} hasOwnHide>
           {pile}
@@ -170,6 +172,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         ) : decidedId !== undefined ? (
           <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
             {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
+          </OnDemandPart>
+        ) : answer !== undefined ? (
+          <OnDemandPart key="receipt" source={receipt} shape={<InboxItemSkeleton />}>
+            {(Receipt) => <Receipt {...answer} me={me} whole={whole} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
           </OnDemandPart>
         ) : current === undefined ? (
           openPlace

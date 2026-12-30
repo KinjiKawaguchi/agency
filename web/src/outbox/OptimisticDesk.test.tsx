@@ -14,7 +14,6 @@ import { PROPOSAL_OPEN } from '@/test/views'
 beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
-const QUESTION = 'Which database should the app use in production?'
 const PENDING = 'Drop support for the old export format?'
 const ENVELOPES = /\/envelopes$/
 
@@ -52,7 +51,7 @@ async function approve(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('deciding without waiting for the node', () => {
-  it('opens the next request at once, and tells the decision among the recent ones with nothing of how far it has got', async () => {
+  it('allows the next request immediately and tells the decision among the recent ones with nothing of how far it has got', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     let release: () => void = () => undefined
@@ -65,7 +64,9 @@ describe('deciding without waiting for the node', () => {
     })
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    // The node has not answered: the next request is open, the decided one is not on the pile, and the decision is in the recent ones, as any other is.
+    const next = await screen.findByRole('button', { name: 'Next request' })
+    noStateWords()
+    await user.click(next)
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
     await waitFor(() => expect(rowOf(PROPOSAL)).toBeDefined())
@@ -279,7 +280,7 @@ describe('deciding without waiting for the node', () => {
     expect(failedRow()).toBeDefined()
   })
 
-  it('opens the request after the one decided, not the first of the pile: deciding the second opens the third', async () => {
+  it('offers the first request still waiting when the second was decided', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ node, enrolled: true })
@@ -288,7 +289,8 @@ describe('deciding without waiting for the node', () => {
     const box = await openDecide(PENDING)
     await user.type(box.getByRole('textbox', { name: 'Your answer' }), 'Drop it.')
     await user.click(box.getByRole('button', { name: 'Decide' }))
-    expect(await screen.findByRole('heading', { level: 2, name: QUESTION })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Next request' }))
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
   })
 
   it('keeps the request off the pile while the node holds its decision queued and the team’s view still lists it', async () => {

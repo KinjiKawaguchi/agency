@@ -29,6 +29,7 @@ const INBOX_CONTROLS = import.meta.glob<{ controls: { load: () => Promise<unknow
 
 type Part = { load: () => Promise<unknown> }
 const HANDLED = import.meta.glob<{ decisionRows: Part }>('../pages/inbox/ui/list/RecentDecisions.tsx')
+const SIGN_WORDS = import.meta.glob<{ signWords: Part }>('../pages/inbox/ui/list/InboxList.tsx')
 const OPEN_REQUEST = import.meta.glob<{ openRequest: Part; decidedDetail: Part; signDetail: Part }>('../pages/inbox/ui/request/parts.ts')
 
 /** The inbox, with the controls over its list and what opens beside it: a request, a decision made, a change to sign. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
@@ -37,6 +38,7 @@ export async function warmInbox(): Promise<void> {
   await Promise.all([
     ...Object.values(INBOX_CONTROLS).map(async (open) => (await open()).controls.load()),
     ...Object.values(HANDLED).map(async (open) => (await open()).decisionRows.load()),
+    ...Object.values(SIGN_WORDS).map(async (open) => (await open()).signWords.load()),
     ...Object.values(OPEN_REQUEST).map(async (open) => {
       const { openRequest, decidedDetail, signDetail } = await open()
       await Promise.all([openRequest.load(), decidedDetail.load(), signDetail.load()])

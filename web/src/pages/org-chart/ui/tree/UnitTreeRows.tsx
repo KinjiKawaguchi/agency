@@ -13,7 +13,6 @@ import type { AgentStates } from '@/entities/presence'
 import '@/shared/ui/theme.css'
 import '../units.css'
 import '@/i18n/areas/orgUnits'
-import '@/i18n/areas/talk'
 
 /** From this level on, a row says its level, since the steps no longer say it (the tree slides left as it is read). */
 const SAYS_LEVEL_FROM = 4

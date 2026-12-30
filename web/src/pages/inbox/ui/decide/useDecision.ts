@@ -59,7 +59,7 @@ function keptAnswer(item: DeskItem, kept: Draft, draft: Draft, signed: SignedDec
   }
 }
 
-function useSend(onMade: (item: DeskItem, draft: Draft) => void) {
+function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
   const sign = useSignDecision()
   const outbox = useOutbox()
@@ -87,9 +87,10 @@ function useSend(onMade: (item: DeskItem, draft: Draft) => void) {
       try {
         const chosen = chosenOf(item, draft)
         const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen })
-        outbox.enqueue(keptAnswer(item, kept, draft, signed))
+        const decision = keptAnswer(item, kept, draft, signed)
+        outbox.enqueue(decision)
         setDrafts((current) => withoutDraft(current, item.key))
-        onMade(item, draft)
+        onMade(item, draft, decision, asComment)
       } catch (failure) {
         toast(sendFailureText(t, failure), 'error')
       } finally {
@@ -111,7 +112,7 @@ function useShownExplanation(current: DeskItem | undefined) {
 }
 
 /** One draft and one confirmation for the request on screen, whether it stands in the inbox or beside another page. */
-export function useDecision(current: DeskItem | undefined, onMade: (item: DeskItem, draft: Draft) => void) {
+export function useDecision(current: DeskItem | undefined, onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { drafts, setDrafts, draftStorage, send } = useSend(onMade)
   const draft = current === undefined ? EMPTY_DRAFT : draftOf(drafts, current.key)
   const isConfirmBefore = useConfirmBefore()

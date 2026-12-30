@@ -5,7 +5,7 @@
 /* The heading of a group: a button with an arrow that turns as the group folds, the group's picture, its name and its count. */
 .inbox-group-head {
   display: flex;
-  margin: var(--space-8) var(--space-4) var(--space-2);
+  margin: var(--space-8) var(--space-4) 0;
   font-size: var(--text-support);
 }
 
@@ -13,11 +13,11 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: 6px;
   min-height: var(--height-small);
   padding: var(--space-4) var(--space-8);
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -31,8 +31,8 @@
 }
 
 .inbox-group-head .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   color: var(--ink-2);
 }
 
@@ -41,6 +41,8 @@
 }
 
 .inbox-group-arrow .icon {
+  width: 14px;
+  height: 14px;
   transition: rotate var(--time-change) var(--ease-move);
 }
 
@@ -51,7 +53,7 @@
 .inbox-group-head .count {
   color: var(--ink-3);
   font-size: var(--text-note);
-  font-weight: var(--weight-normal);
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
@@ -281,11 +283,11 @@ button.inbox-card.is-selected {
   }
 
   .inbox-group-head {
-    margin-inline: var(--space-8);
+    margin-inline: var(--space-4);
   }
 
   .inbox-group-head button {
-    min-height: var(--height-large);
+    min-height: var(--height-small);
   }
 }
 

@@ -110,7 +110,7 @@ describe('what the desk sends of a decision', () => {
     }
   })
 
-  it('opens the request before the one sent when it was the last of the pile', async () => {
+  it('offers the first waiting request after replying to the last one', async () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN })
     await screen.findByRole('article')
@@ -119,7 +119,9 @@ describe('what the desk sends of a decision', () => {
     const box = await openDecide(QUESTION)
     await user.type(box.getByRole('textbox', { name: /^Reply \(/ }), 'Postgres.')
     await user.click(box.getByRole('button', { name: 'Reply' }))
-    expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
+    expect(await screen.findByText('Replied')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Next request' }))
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
   })
 
   it('opens the next request when the one sent was not the last', async () => {
@@ -127,6 +129,7 @@ describe('what the desk sends of a decision', () => {
     renderApp({ path: PROPOSAL_OPEN })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    await user.click(await screen.findByRole('button', { name: 'Next request' }))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     expect(pile.queryByText(PROPOSAL)).toBeNull()
   })
@@ -254,6 +257,7 @@ describe('a phone', () => {
     await user.click((await openDecide(PROPOSAL)).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    await user.click(await screen.findByRole('button', { name: 'Inbox' }))
     expect(await screen.findByRole('option', { name: new RegExp(QUESTION) })).toBeInTheDocument()
     expect(screen.queryByRole('article')).toBeNull()
   })

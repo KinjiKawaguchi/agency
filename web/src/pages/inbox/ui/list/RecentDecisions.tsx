@@ -14,7 +14,7 @@ import type { KeptDecision } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { pauseSaid } from '@/outbox/signInPause'
 import { isCovered, needleOf, type Conditions } from '../../model/conditions'
-import { GroupHead } from './GroupHead'
+import { GroupBody, GroupHead } from './GroupHead'
 import { decidedKeyOf, teamLabelOf } from '../../model/decided'
 
 // Only an open group needs its rows. Keep the count and warnings with the group in case those files do not arrive.
@@ -85,7 +85,7 @@ export function RecentDecisions({ me, conditions, isFolded, onFold, selected, on
       <GroupHead mark={<Icon name="handled" />} label={t.inboxPage.decided.title} count={count} isFolded={isShut} onToggle={() => onFold(!isShut)}>
         {isShut && hasFailed ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
       </GroupHead>
-      {isShut ? null : (
+      <GroupBody folded={isShut}>
         <OnDemandPart source={decisionRows} shape={<Loading quiet><Skeleton kind="box" /></Loading>} around={(standing) => (
           <>
             {hasFailed ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
@@ -95,7 +95,7 @@ export function RecentDecisions({ me, conditions, isFolded, onFold, selected, on
         )}>
           {(Rows) => <Rows me={me} kept={kept} entries={entries} selected={selected} onOpen={onOpen} pause={pause} isExpanded={isExpanded} onExpand={() => setIsExpanded(true)} />}
         </OnDemandPart>
-      )}
+      </GroupBody>
     </section>
   )
 }
