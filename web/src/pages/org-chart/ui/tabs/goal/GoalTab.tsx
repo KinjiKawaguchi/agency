@@ -89,6 +89,7 @@ export default function GoalTab(props: TabProps) {
   const isTop = roots.length === 1 && roots[0] === unit
   // A unit with no target that has rules keeps to those: the targets' own words wait for a target to be set.
   const isKeptByRules = goals.length === 0 && rules.length > 0
+  const isPluginStart = goals.length === 0 && plugins.status === 'available' && plugins.value.panels.length === 0
   // It has a key, as each of the targets' parts has, so that the plugins keep what is open in them when a rule is broken and they come first.
   const plugged = <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} chart={chart} hasTargets={goals.length > 0} /></Suspense>
   // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
@@ -117,7 +118,7 @@ export default function GoalTab(props: TabProps) {
   return (
     <div className="unit-goal">
       <TargetNotices held={changes.held} chart={chart} unit={unit} findKpi={changes.findKpi} />
-      {rules.some((one) => one.standing === 'broken') ? [plugged, ...targets] : [...targets, plugged]}
+      {isPluginStart || rules.some((one) => one.standing === 'broken') ? [plugged, ...targets] : [...targets, plugged]}
       {openSheet === undefined ? null : (
         <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
           <TargetSheet org={org} unit={unit} unitLabel={openSheet.unitLabel} mode={openSheet.mode} onClose={() => setSheet(undefined)} onComplete={(answer, request) => { changes.completed(answer, request); setSheet(undefined) }} />

@@ -98,7 +98,7 @@ function StateLine({ head, isAgent, isStateAwaited, isTeamFailed }: StateProps) 
     return (
       <>
         <span className="sr-only">{kind}</span>
-        {isStateAwaited ? <Skeleton kind="short" /> : <Info label={unknown} said={unknown}>{reason}</Info>}
+        {isStateAwaited ? <Skeleton kind="short" /> : isAgent || isTeamFailed ? <Info label={unknown} said={unknown}>{reason}</Info> : <Info label={reason}>{reason}</Info>}
       </>
     )
   }
@@ -128,7 +128,11 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
   const head = headStateOf(urgent, reading)
   // A person in no team who is not the viewer has no state to wait for: the node gives none for them.
   const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined || chart.viewer === member.id)
-  const said = <StateLine head={head} isAgent={isAgent} isStateAwaited={isStateAwaited} isTeamFailed={isTeamFailed} />
+  const activity = isAgent && urgent !== undefined && reading?.state !== 'unknown' ? reading?.state : undefined
+  const said = <>
+    <StateLine head={head} isAgent={isAgent} isStateAwaited={isStateAwaited} isTeamFailed={isTeamFailed} />
+    {activity === undefined ? null : <span className="person-state" data-state={activity}>{t.talk.states[activity]}</span>}
+  </>
   const mark = reading === undefined || reading.state === 'unknown' ? undefined : reading.state
   return (
     <>
@@ -174,7 +178,7 @@ function PlanLoading() {
 function HeldLoading() {
   const { t } = useI18n()
   return (
-    <Part title={t.unitPerson.held.title} icon="tasks">
+    <Part title={t.unitPerson.held.assignedTitle} icon="tasks">
       <Loading quiet>
         <Skeleton kind="line" />
       </Loading>

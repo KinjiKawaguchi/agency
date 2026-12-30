@@ -297,7 +297,7 @@ describe('the state of the agents under the units', () => {
     renderApp({ path: '/org', node, client, enrolled: true })
     const row = await rowOf('App lead')
     await waitFor(() => expect(row.querySelector('.is-loading')).toBeNull())
-    expect(within(row).queryByRole('img')).not.toBeInTheDocument()
+    expect(row.querySelector('.participant-state')).toBeNull()
   })
 })
 

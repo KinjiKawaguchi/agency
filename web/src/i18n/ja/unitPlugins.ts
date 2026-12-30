@@ -2,10 +2,15 @@ import type { Messages } from '../en'
 export const unitPlugins: Messages['unitPlugins'] = {
   title: 'プラグイン',
   about: '目標にする数字を、自動で読みます。',
+  catalog: {
+    title: '目標を使うには、プラグインが必要です',
+    detail: 'プラグインが読む数字に、目標と期限を決められます。',
+  },
   from: (unit) => `${unit} に付いています`,
   attach: {
     add: '＋ プラグインを足す',
     title: 'プラグインを足す',
+    choose: (name) => `${name}を足す`,
     scope: (unit) => `${unit} に付けます。下のチームにも出ます。`,
     taken: (name) => `${name}（付いています）`,
     notAvailable: 'このノードにまだないプラグインは、ここでは足せません。ノードのマシンで config.json の「plugins」に書き足し、ノードを起動し直すと、設定の「入れられるもの」に出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても足されません。',

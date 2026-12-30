@@ -1,4 +1,4 @@
-/* A tree of tasks (Lineage.tsx). The path of the one that is pressed is drawn in ink, up to the top. */
+/* A tree of tasks. The path of the selected task is drawn in ink, up to the top. */
 .lineage, .lineage ul { margin: 0; padding: 0; list-style: none; }
 .lineage { margin-inline: -6px; }
 .lineage > li + li { margin-top: var(--space-8); }

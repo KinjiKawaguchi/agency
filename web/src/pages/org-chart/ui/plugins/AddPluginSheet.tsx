@@ -14,17 +14,19 @@ interface Props {
   unit: string
   unitLabel: string
   plugins: readonly PluginSpec[]
+  initial?: string | undefined
   onClose: () => void
 }
 
 /** The sheet "＋ プラグインを足す" opens: the plugins that can be attached, one chosen (one that is attached already cannot be), what it does for a plugin the node does not have yet (nothing: that one is added on the node's machine), and the add. The attachment takes the plugin's own defaults. */
-export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose }: Props) {
+export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose, initial }: Props) {
   const { t } = useI18n()
   const api = useApi()
   const client = useQueryClient()
   const name = useId()
   const text = t.unitPlugins.attach
-  const [chosen, setChosen] = useState<string>()
+  const listed = attachableSpecs(plugins)
+  const [chosen, setChosen] = useState(() => listed.find((plugin) => plugin.id === initial && !isAttachedTo(plugin, org, unit))?.id)
   const mutation = useMutation({
     mutationFn: (plugin: string) => api.calls(unitPluginsCalls).attachPlugin(org, unit, plugin, {}),
     onSuccess: async () => {
@@ -33,7 +35,6 @@ export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose }: Props
     },
     retry: false,
   })
-  const listed = attachableSpecs(plugins)
   return (
     <PluginSheet title={text.title} onClose={onClose} onSubmit={(event) => { event.preventDefault(); if (chosen !== undefined && !mutation.isPending) mutation.mutate(chosen) }}>
       <p className="muted">{text.scope(unitLabel)}</p>

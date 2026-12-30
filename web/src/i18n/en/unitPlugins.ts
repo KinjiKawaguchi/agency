@@ -5,12 +5,17 @@ export const unitPlugins = {
   title: 'Plugins',
   /** What the plugins of a unit are for, behind the ⓘ of the part. */
   about: 'They read the numbers that targets are set for.',
+  catalog: {
+    title: 'A plugin is needed to set targets',
+    detail: 'Set a target and a deadline for the numbers a plugin reads.',
+  },
   /** Beside a plugin of an upper unit, on the units below it: where it is attached. */
   from: (unit: string) => `Attached to ${unit}`,
   /** Attaching a plugin to a unit, and detaching it: the plugins of the unit's page. */
   attach: {
     add: 'Add a plugin',
     title: 'Add a plugin',
+    choose: (name: string) => `Add ${name}`,
     scope: (unit: string) => `It is attached to ${unit}. It shows on the units below too.`,
     /** A plugin in the add sheet that is attached to the unit already, and so cannot be chosen. */
     taken: (name: string) => `${name} (attached)`,

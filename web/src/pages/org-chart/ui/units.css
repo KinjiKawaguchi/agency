@@ -161,6 +161,7 @@
 .unit-node > .unit-name { flex: 1; font-weight: 700; }
 /* After a unit's name: the faces of who is in it while it is folded, and the mark of a rule that is not kept. */
 .unit-marks { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); }
+.unit-waiting-count { flex: none; display: inline-grid; min-width: 18px; min-height: 18px; place-items: center; padding-inline: 4px; border-radius: 999px; background: var(--seal); color: white; font-size: 11px; font-weight: var(--weight-strong); }
 .unit-mates { display: inline-flex; align-items: center; gap: var(--space-2); }
 .unit-mates > .face { width: 18px; height: 18px; font-size: 8px; }
 .unit-mates > small { color: var(--ink-2); font-size: 11px; }

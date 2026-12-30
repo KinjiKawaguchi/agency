@@ -1,5 +1,5 @@
 import type { KpiInfo } from '@/api/outcomesApi'
-import { formatKpiAxis, formatKpiChange, formatKpiValue } from './format'
+import { formatKpiAxis, formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 
 const UNITS = { minute: 'm', hour: 'h', day: 'd' }
@@ -35,6 +35,15 @@ describe('a KPI’s number in its own unit', () => {
 
   it('shows a unit it does not know as a plain number', () => {
     expect(formatKpiValue(1234.5, kpi('unknown'), 'en', UNITS)).toBe('1,234.5')
+  })
+
+  it('writes durations and changes under a minute in seconds', () => {
+    const duration = kpi('seconds')
+    expect(formatKpiValue(1.3, duration, 'ja', UNITS)).toBe('1.3秒')
+    expect(formatKpiValue(1.2, duration, 'en', UNITS)).toBe('1.2s')
+    expect(formatKpiValue(60, duration, 'en', UNITS)).toBe('1m')
+    expect(formatKpiChange(1.4 - 1.7, duration, 'ja', UNITS)).toBe('−0.3秒')
+    expect(isWrittenAsZero(1.4 - 1.7, duration, 'ja', UNITS)).toBe(false)
   })
 
   it('writes a change with its sign, in the unit', () => {

@@ -1,6 +1,13 @@
 import { formatDuration, type DurationUnits } from '@/trends/duration'
 import type { KpiInfo } from '@/api/outcomesApi'
 import type { Locale } from '@/i18n/locale'
+import { MINUTE_SECONDS } from '@/trends/time'
+
+/** Seconds on the card or the axis, with up to the six decimal places the node stores. */
+export function formatKpiSeconds(value: number, locale: Locale): string {
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(Math.abs(value))
+  return `${value < 0 ? '−' : ''}${number}${locale === 'ja' ? '秒' : 's'}`
+}
 
 /**
  * A KPI's number in its own unit, as the node has it: money in its own ISO 4217 currency with that currency's decimals (and
@@ -25,6 +32,7 @@ export function formatKpiValue(value: number, kpi: KpiInfo, locale: Locale, unit
       return `${plain(2)}×`
     case 'seconds':
       // A duration is read as a span: its sign is kept, its unit chosen by its size.
+      if (Math.abs(value) < MINUTE_SECONDS) return formatKpiSeconds(value, locale)
       return value < 0 ? `−${formatDuration(-value, units)}` : formatDuration(value, units)
     case 'count':
     case 'unknown':

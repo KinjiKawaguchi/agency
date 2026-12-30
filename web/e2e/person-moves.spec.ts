@@ -17,7 +17,8 @@ for (const lang of ['en', 'ja'] as const) {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`/org/acme/product?person=alice&lang=${lang}`)
     const bar = page.locator('.unit-head')
-    await expect(bar.getByRole('button', { name: lang === 'ja' ? '状態不明' : 'State unknown' })).toBeVisible()
+    const stateReason = lang === 'ja' ? 'メンバーの状態は、チームのランタイムが返すときだけ出ます。' : 'A member’s state is shown only when the team’s runtime gives it.'
+    await expect(bar.getByRole('button', { name: stateReason })).toBeVisible()
     await expect(page.locator('.person-body .who-place')).toBeVisible()
     const single = bar.locator('.place-end')
     expect(await single.evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true)

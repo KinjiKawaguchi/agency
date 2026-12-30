@@ -39,7 +39,7 @@ describe('the page of a person or an agent', () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     renderApp({ path: '/org/acme/app?person=app-lead', node, client: createApiClient(node.handle), enrolled: true })
     const titles = (): string[] => screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent ?? '')
-    await waitFor(() => expect(titles()).toEqual(['Tasks they hold', 'Where they are', 'Permissions']))
+    await waitFor(() => expect(titles()).toEqual(['Assigned tasks', 'Where they are', 'Permissions']))
     for (const title of titles()) expect(screen.getByRole('region', { name: title }).querySelector('.part-head > .icon'), title).not.toBeNull()
   })
 
@@ -96,7 +96,7 @@ describe('the page of a person or an agent', () => {
       // The held tasks' code is loaded when the page needs it, which takes longer than a default wait in a full run.
       // The bar that stands in while the code loads is the same region, so the section is taken once what it holds is drawn.
       await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
-      const section = screen.getByRole('region', { name: 'Tasks they hold' })
+      const section = screen.getByRole('region', { name: 'Assigned tasks' })
       expect(within(section).getByText('Ask for a passkey on the sign-in page')).toBeInTheDocument()
       expect(within(section).getByText('Fix the date on the invoice page')).toBeInTheDocument()
       // The one done and the two in the backlog are not listed; the backlog is counted.
@@ -124,13 +124,13 @@ describe('the page of a person or an agent', () => {
       await user.click(detail)
       await waitFor(() => expect(history.location.search).toContain('person=app-lead'))
       expect(history.location.search).not.toContain('task=')
-      expect(await screen.findByRole('region', { name: 'Tasks they hold' }, { timeout: 5000 })).toBeInTheDocument()
+      expect(await screen.findByRole('region', { name: 'Assigned tasks' }, { timeout: 5000 })).toBeInTheDocument()
     })
 
     it('says what the link of the backlog is for, in Japanese too, with no sentence around it', async () => {
       openWith(ok(held), { tickets: true }, 'ja')
       await screen.findByText('プロジェクトなし', undefined, { timeout: 5000 })
-      const section = screen.getByRole('region', { name: '抱えているタスク' })
+      const section = screen.getByRole('region', { name: '担当タスク' })
       const backlog = within(section).getByRole('link', { name: 'App のバックログで 2 件を見る' })
       expect(backlog.parentElement?.textContent).toBe('App のバックログで 2 件を見る')
     })
@@ -141,7 +141,7 @@ describe('the page of a person or an agent', () => {
         team.withoutEpic.filter((one) => one.status === 'backlog').map((one) => ({ ...one, ref: 'app#22', prioritizeWith: 'app#22', title: 'Rename the export endpoint' }))
       openWith(ok({ ...held, teams: held.teams.map((team) => ({ ...team, withoutEpic: [...team.withoutEpic, ...more(team)] })) }))
       await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
-      const section = screen.getByRole('region', { name: 'Tasks they hold' })
+      const section = screen.getByRole('region', { name: 'Assigned tasks' })
       expect(section.querySelector('.count')?.textContent?.trim()).toBe('2')
       expect(within(section).getByRole('link', { name: 'See 3 tasks in the backlog of App' })).toBeInTheDocument()
     })
@@ -150,7 +150,7 @@ describe('the page of a person or an agent', () => {
       // The one free task in the backlog is left out: one is left there, the one in the epic.
       openWith(ok({ ...held, teams: held.teams.map((team) => ({ ...team, withoutEpic: team.withoutEpic.filter((one) => one.status !== 'backlog') })) }))
       await screen.findByText('Sign in with a passkey', undefined, { timeout: 5000 })
-      const section = screen.getByRole('region', { name: 'Tasks they hold' })
+      const section = screen.getByRole('region', { name: 'Assigned tasks' })
       expect(within(section).getByRole('link', { name: 'See 1 task in the backlog of App' })).toBeInTheDocument()
       expect(within(section).queryByRole('link', { name: /1 tasks/ })).not.toBeInTheDocument()
     })
@@ -160,8 +160,8 @@ describe('the page of a person or an agent', () => {
       const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/acme/tickets' ? ok({ ...held, teams: [{ ...held.teams[0], epics: [], withoutEpic: [] }] })() : node.handle(request)))
       renderApp({ path: '/org/acme/app?person=app-lead', locale: 'ja', node, client, enrolled: true })
       // The first region of that name may be the stand-in for code still loading, which another element takes the place of.
-      await waitFor(() => expect(screen.getByRole('region', { name: '抱えているタスク' }).querySelector('[aria-busy="true"]')).toBeNull())
-      expect(screen.getByText('抱えているタスク')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('region', { name: '担当タスク' }).querySelector('[aria-busy="true"]')).toBeNull())
+      expect(screen.getByText('担当タスク')).toBeInTheDocument()
     })
 
     it('says in English that an agent holding none in progress, waiting for release or next holds nothing to list, while it is named by a team', async () => {
@@ -169,7 +169,7 @@ describe('the page of a person or an agent', () => {
       openWith(ok(sampleTickets))
       expect(await screen.findByText('No tasks in progress, waiting for release or next.', undefined, { timeout: 5000 })).toBeInTheDocument()
       // With every team read, none held is said as 0 beside the heading.
-      expect(screen.getByRole('region', { name: 'Tasks they hold' }).querySelector('.count')?.textContent?.trim()).toBe('0')
+      expect(screen.getByRole('region', { name: 'Assigned tasks' }).querySelector('.count')?.textContent?.trim()).toBe('0')
     })
 
     it('says it in Japanese with the states joined by 、, as the owner reads them', async () => {
@@ -188,7 +188,7 @@ describe('the page of a person or an agent', () => {
       openWith(ok(held), {})
       await screen.findByRole('region', { name: 'Where they are' })
       await new Promise((resolve) => setTimeout(resolve, 300))
-      expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Assigned tasks' })).not.toBeInTheDocument()
       expect(screen.queryByText('No tasks in progress, waiting for release or next.')).not.toBeInTheDocument()
     })
 
@@ -201,7 +201,7 @@ describe('the page of a person or an agent', () => {
 
     it('says it could not read them when the tickets fail, with the way to try again', async () => {
       openWith(() => new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 503, headers: { 'content-type': 'application/json' } }))
-      const section = await waitFor(() => within(screen.getByRole('region', { name: 'Tasks they hold' })).getByRole('alert').closest('section') as HTMLElement, { timeout: 5000 })
+      const section = await waitFor(() => within(screen.getByRole('region', { name: 'Assigned tasks' })).getByRole('alert').closest('section') as HTMLElement, { timeout: 5000 })
       expect(within(section).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     })
   })
@@ -285,8 +285,8 @@ describe('the page of a person or an agent', () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient((request) => (/\/teams\/[^/]+\/view$/.test(new URL(request.url, 'http://mock.local').pathname) ? new Promise<Response>(() => undefined) : node.handle(request)))
     renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
-    await screen.findByRole('region', { name: 'Tasks they hold' })
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' }).querySelector('.skeleton')).not.toBeNull())
+    await screen.findByRole('region', { name: 'Assigned tasks' })
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Assigned tasks' }).querySelector('.skeleton')).not.toBeNull())
     expect(screen.queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
   })
 

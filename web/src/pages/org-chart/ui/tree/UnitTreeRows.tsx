@@ -5,9 +5,10 @@ import { IconButton } from '@/icons/IconButton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { HeadBadge, SeatBadge } from '../badges'
 import { OnlyButton } from './only'
-import { RowFace, UnitMarks } from './rowParts'
+import { RowFace, UnitMarks, WaitingMark } from './rowParts'
 import { SeatCircle } from '../SeatCircle'
 import { PAGE, type Row, type UnitTree } from '../../model/unitModel'
+import { waitingInUnit } from '../../model/waitingInUnit'
 import { memberNamed, WhoCard } from '@/entities/participant'
 import type { AgentStates } from '@/entities/presence'
 import '@/shared/ui/theme.css'
@@ -82,6 +83,8 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
   const unit = actions.tree.units.get(row.id)
   if (unit === undefined) return null
   const isOpen = row.isOpen && actions.closing !== row.id
+  const isOnLead = isOpen && actions.tree.peopleOf(row.id).some((card) => card.role === 'team' && !card.isCopy)
+  const waiting = !isOpen ? unit.waiting : isOnLead ? undefined : waitingInUnit(actions.tree, row.id)
   return (
     <RowFrame depth={row.depth} underOrg={actions.root === undefined} lines={lines} unit={row.id} motion={actions.motionOf(row)}>
       {row.hasChildren ? (
@@ -94,6 +97,7 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
       <PlainButton look="bare" className="unit-node" aria-current={actions.selected === row.id && actions.openedPerson === undefined && actions.openedSeat === undefined ? 'true' : undefined} title={unit.label} onClick={() => actions.onSelect(row.id)}>
         <span className="unit-name">{unit.label}</span>
         <UnitMarks tree={actions.tree} unit={row.id} isFolded={!isOpen} isBroken={actions.marked?.has(row.id) === true} />
+        <WaitingMark count={waiting} />
         {row.depth >= SAYS_LEVEL_FROM ? <span className="unit-level">{text.level(row.depth + 1)}</span> : null}
       </PlainButton>
       {!actions.edit && row.hasChildren && row.id !== actions.root ? <OnlyButton name={unit.label} onPress={() => actions.onOnly(row.id)} /> : null}
@@ -122,6 +126,7 @@ function PersonRow({ row, lines, actions }: { row: RowOf<'person'>; lines: reado
             {member.label}
           </PlainButton>
           {role === undefined || replaced ? null : <HeadBadge isAlso={place ? place.isAlso : isCopy} sitsIn={place ? place.sitsIn : sitsIn?.label} />}
+          {role === 'team' && !isCopy && row.unit !== undefined && !replaced ? <WaitingMark count={waitingInUnit(actions.tree, row.unit)} /> : null}
         </WhoCard>
       </span>
       {isAgent ? actions.talkTo(member.id) : null}

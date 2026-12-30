@@ -1,11 +1,13 @@
 import { lazy, Suspense, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
+import type { PluginSpec } from '@/api/calls/unitPlugins'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
 import { askAgain } from '@/shared/lib/loading'
+import { Info } from '@/shared/ui/info'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { attachableSpecs } from './attachable'
+import { attachableSpecs, isAttachedTo } from './attachable'
 import { PluginRow } from './PluginRow'
 import { usePluginSpecs, useUnitPlugins } from './useUnitPlugins'
 import './plugins.css'
@@ -29,16 +31,19 @@ export function PluginsPart({ org, unit, chart, hasTargets }: Props) {
   const { t } = useI18n()
   const read = useUnitPlugins(org, unit)
   const specs = usePluginSpecs()
-  const [isAdding, setIsAdding] = useState(false)
+  const [adding, setAdding] = useState<{ initial?: string }>()
   if (read.status === 'unknown') return <Part title={t.unitPlugins.title} icon="plug"><p className="muted unit-plugin-unread" role="status">{t.unitPlugins.panel.unread}</p></Part>
   if (read.status !== 'available') return null
-  const canAdd = specs.status === 'available' && attachableSpecs(specs.value).length > 0
+  const attachable = specs.status === 'available' ? attachableSpecs(specs.value) : []
+  const canAdd = attachable.length > 0
   const unitLabel = chart.units.find((one) => one.id === unit)?.label ?? unit
   const { panels } = read.value
   if (panels.length === 0 && !canAdd) return null
+  const catalog = !hasTargets && panels.length === 0 ? attachable.filter((plugin) => !isAttachedTo(plugin, org, unit)) : []
   const isKeptByRules = !hasTargets && panels.some((panel) => panel.rules.length > 0)
   return (
-    <Part title={t.unitPlugins.title} icon="plug" about={<>{t.unitPlugins.about}{isKeptByRules ? <> <span>{t.unitPlugins.rules.scope}</span></> : null}</>} end={canAdd ? <PlainButton look="outline" onClick={() => setIsAdding(true)}><Icon name="add" />{t.unitPlugins.attach.title}</PlainButton> : null}>
+    <Part title={t.unitPlugins.title} icon="plug" about={<>{t.unitPlugins.about}{isKeptByRules ? <> <span>{t.unitPlugins.rules.scope}</span></> : null}</>} end={canAdd ? <PlainButton look="outline" onClick={() => setAdding({})}><Icon name="add" />{t.unitPlugins.attach.title}</PlainButton> : null}>
+      {catalog.length === 0 ? null : <PluginCatalog plugins={catalog} onChoose={(initial) => setAdding({ initial })} />}
       {panels.length === 0 ? null : (
         <ul className="unit-plugin-list">
           {panels.map((panel) => (
@@ -46,11 +51,41 @@ export function PluginsPart({ org, unit, chart, hasTargets }: Props) {
           ))}
         </ul>
       )}
-      {isAdding && specs.status === 'available' ? (
+      {adding !== undefined && specs.status === 'available' ? (
         <Suspense fallback={null}>
-          <AddPluginSheet org={org} unit={unit} unitLabel={unitLabel} plugins={specs.value} onClose={() => setIsAdding(false)} />
+          <AddPluginSheet org={org} unit={unit} unitLabel={unitLabel} plugins={specs.value} initial={adding.initial} onClose={() => setAdding(undefined)} />
         </Suspense>
       ) : null}
     </Part>
+  )
+}
+
+function PluginCatalog({ plugins, onChoose }: { plugins: readonly PluginSpec[]; onChoose: (id: string) => void }) {
+  const { t } = useI18n()
+  return (
+    <>
+      <div className="unit-goal-empty">
+        <Icon name="target" />
+        <h4>{t.unitPlugins.catalog.title}</h4>
+        <p className="muted">{t.unitPlugins.catalog.detail}</p>
+      </div>
+      <ul className="unit-plugin-list unit-plugin-catalog">
+        {plugins.map((plugin) => (
+          <li key={plugin.id}>
+            <div className="unit-plugin-line">
+              <span className="unit-plugin-kind"><Icon name="plug" /></span>
+              <b>{plugin.label}</b>
+              <Info label={plugin.reads}>{plugin.reads}</Info>
+              <PlainButton look="outline" aria-label={t.unitPlugins.attach.choose(plugin.label)} onClick={() => onChoose(plugin.id)}>
+                <Icon name="add" />{t.unitPlugins.attach.submit}
+              </PlainButton>
+            </div>
+            {plugin.outputLabels === undefined ? null : <div className="unit-plugin-output">
+              {plugin.outputLabels.map((label, index) => <span key={index}>{label}</span>)}
+            </div>}
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }

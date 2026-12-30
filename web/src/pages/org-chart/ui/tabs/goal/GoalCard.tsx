@@ -70,17 +70,18 @@ export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: st
   const orgs = isByUnit ? undefined : owned?.series
   const course = isWholeOrg && orgs !== undefined ? recorded(orgs) : figure
   const loading = numbers.state === 'loading' || (isByUnit && of.standing.state === 'loading')
+  const historyLabel = (isOpen ? t.outcomes.history.hideFor : t.outcomes.history.showFor)(goal.kpi.label)
   return (
     <article className="unit-goal-kpi" aria-label={goal.kpi.label}>
       <div className="unit-goal-head">
         <h4>{goal.kpi.label}</h4>
         {owned === undefined ? null : (
           <>
-            <IconButton icon="clock" label={isOpen ? t.outcomes.history.hide : t.outcomes.history.show} aria-expanded={isOpen} onPointerEnter={warm} onFocus={warm} onClick={() => setIsOpen(!isOpen)} />
+            <IconButton icon="clock" label={historyLabel} aria-expanded={isOpen} onPointerEnter={warm} onFocus={warm} onClick={() => setIsOpen(!isOpen)} />
             <IconButton icon="add" label={t.outcomes.enter.open} aria-expanded={isEntering} onPointerEnter={warm} onFocus={warm} onClick={() => setIsEntering(true)} />
           </>
         )}
-        {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTarget} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
+        {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTargetFor(goal.kpi.label)} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
       </div>
       {own !== undefined && course !== undefined && owned !== undefined ? (
         <TargetCourse showDateInfo={figure !== undefined} goal={goal} own={own} figure={course} today={owned.today} />

@@ -1,6 +1,7 @@
 export const unitTargetEditor = {
   setTarget: 'Set a target',
   editTarget: 'Edit',
+  editTargetFor: (name: string) => `Edit target for ${name}`,
   sheetTitle: (unit: string) => `${unit}: target`,
   kpiInput: 'KPI',
   valueInput: 'Value',

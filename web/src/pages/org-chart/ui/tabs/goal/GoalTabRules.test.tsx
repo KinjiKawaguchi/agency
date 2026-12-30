@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import sample from '../../../../../../../testdata/plugins.sample.json' with { type: 'json' }
 import { createApiClient } from '@/api/client'
 import { partInfo } from '@/shared/partInfo'
@@ -8,6 +9,16 @@ import { createTestNode } from '@/test/testDevice'
 const NOW = new Date('2026-11-24T12:00:00Z')
 // What stands behind the ⓘ of a heading is here from the first draw.
 beforeAll(() => partInfo.load())
+
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', '') } })
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open') } })
+})
+afterEach(() => {
+  cleanup()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
+})
 
 const SCOPE = 'This unit’s goal is not to raise a number but to keep the rules of its plugins.'
 const open = (options: Parameters<typeof createTestNode>[0] = {}) => {
@@ -35,6 +46,21 @@ describe('the rules of a unit’s plugins on its 目標 tab', () => {
     const line = within(section.getByText('Answers within').closest('.unit-plugin-broken') as HTMLElement)
     expect(line.getByText(/Now 2\.4 s/)).toBeInTheDocument()
     expect(line.getByText(/Limit 2 s/)).toBeInTheDocument()
+  })
+
+  it('marks the Goals tab when a rule is broken and chart marking is off', async () => {
+    open({ orgAttachments: [{ unit: 'app', plugin: 'uptime', state: 'ok', broken: 1, unknown: 0, marked: false }] })
+    const goal = await screen.findByRole('link', { name: /^Targets/ })
+    expect(await within(goal).findByRole('img', { name: 'A rule is not kept' })).toBeInTheDocument()
+  })
+
+  it('lists plugins in the empty unit and opens the checked add form with the chosen plugin', async () => {
+    open({ unitPanels: [], plugins: [{ id: 'uptime', label: 'Uptime', reads: 'Reads response time.', isOn: true, attachedTo: [], settings: [], rules: [], outputs: [{ id: 'delay', label: 'Response time', unit: 'seconds' }] }] })
+    const catalog = await plugins()
+    expect(catalog.getByText('Response time', { exact: true })).toBeInTheDocument()
+    await userEvent.click(catalog.getByRole('button', { name: 'Add Uptime' }))
+    const sheet = within(await screen.findByRole('dialog', { name: 'Add a plugin' }))
+    expect(sheet.getByRole('radio', { name: /Uptime/ })).toBeChecked()
   })
 
   it('draw nothing of them for a node that does not list the capability, and keep the empty tab’s words', async () => {

@@ -12,7 +12,7 @@ import { BrokenMark, HeadBadge } from './badges'
 import { PageBar } from './bar/PageBar'
 import { PlaceLine } from './place/PlaceLine'
 import { HEAD_ACTIONS, TAB_VIEWS, type TabAccess, type TabProps } from './tabs'
-import { useMarkedUnits } from './plugins/useUnitPlugins'
+import { useHasBrokenRule } from './plugins/useUnitPlugins'
 import { treeOf } from '../model/unitModel'
 import { UNIT_TABS, type UnitTab } from '../model/unitTabs'
 import './units.css'
@@ -76,8 +76,8 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
   const text = t.orgUnits.page
   const [gearSlot, setGearSlot] = useState<HTMLElement | null>(null)
   const { shown: tabs, isReading } = useTabs({ org, chart, unit })
-  // The tree has asked for these: the mark of a rule that is not kept stands on the tab that says which.
-  const marked = useMarkedUnits(org)
+  const path = treeOf(chart).pathOf(unit)
+  const hasBrokenRule = useHasBrokenRule(org, path.map((one) => one.id))
   // The address names a tab the viewer may not have, now that every answer is in: the first they may have is shown instead, and the address says so.
   const first = tabs[0]
   const isHidden = !isReading && !tabs.includes(tab) && first !== undefined
@@ -109,10 +109,10 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
         org={org}
         back={{ label: text.back }}
         title={shown.label}
-        place={<PlaceLine org={chart.label} way={treeOf(chart).pathOf(unit).slice(0, -1).map((one) => one.label)} name={shown.label} />}
+        place={<PlaceLine org={chart.label} way={path.slice(0, -1).map((one) => one.label)} name={shown.label} />}
         beside={
           <>
-            {shown.team === undefined ? null : <span className="unit-gear" ref={setGearSlot} />}
+            <span className="unit-gear" ref={setGearSlot} />
             {/* The blocked work stands over the tab the page opens on, so that it is still being read is said there. */}
             {isReading || tab === first ? (
               <Suspense fallback={null}>
@@ -137,7 +137,7 @@ export function UnitPage({ org, chart, unit, tab, assignee, asked }: Props) {
                 <Link key={one} to="/org/{-$org}/{-$unit}" params={{ org, unit }} search={{ tab: one }} replace aria-current={one === tab ? 'page' : undefined}>
                   <Icon name={TAB_ICONS[one]} />
                   {text.tabs[one]}
-                  {one === 'goal' && marked.has(unit) ? <BrokenMark /> : null}
+                  {one === 'goal' && hasBrokenRule ? <BrokenMark /> : null}
                 </Link>
               ))}
             </nav>

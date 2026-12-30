@@ -133,17 +133,40 @@ describe('the budget tab', () => {
     expect(screen.getByText('調査ノード')).toBeInTheDocument()
     expect(screen.getByText('Readable (usage and reset only)')).toBeInTheDocument()
   })
-  it('draws the line to watch and the time left to the reset for the home node only, and the weekly window alone', async () => {
+  it('draws both windows and keeps the threshold weekly and the reset countdown local', async () => {
     // The fixture's windows reset on fixed days: the clock stands before both, so that the resets are still to come however late the test runs.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-05T12:00:00Z') })
-    show({ locale: 'en' })
+    const funding: BudgetFunding = { ...budgetFunding, funding: { nodes: budgetFunding.funding.nodes.map((node) =>
+      node.state !== 'read' || !node.isHome ? node : { ...node, sources: node.sources.map((plan) => ({
+        ...plan, windows: [...plan.windows, { name: 'fiveHour', lengthHours: 5, utilization: 74, resetsAt: '2026-12-05T17:00:00Z' }],
+      })) },
+    ) } }
+    show({ locale: 'en', funding })
     const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('.sub-card') as HTMLElement
     const remote = screen.getByRole('heading', { name: '調査チームの契約' }).closest('.sub-card') as HTMLElement
-    expect(within(home).getByText(/Resets .* \(.* left\)/)).toBeInTheDocument()
-    expect(within(remote).getByText(/^Resets /)).toBeInTheDocument()
+    expect(within(home).getAllByText(/Resets .* \(.* left\)/)).toHaveLength(2)
+    expect(remote.querySelector('.sub-reset')).toHaveAttribute('title', expect.stringMatching(/^Resets /))
     expect(within(remote).queryByText(/left\)/)).toBeNull()
-    expect(home.querySelectorAll('.gauge, [role="meter"]')).toHaveLength(1)
-    expect(within(home).queryByText(/5 hours|five/i)).toBeNull()
+    expect(within(home).getAllByRole('meter')).toHaveLength(2)
+    expect(within(home).getByRole('meter', { name: '74% of the allowance used' })).toBeInTheDocument()
+    expect(within(home).getByRole('meter', { name: '86% of the allowance used, threshold 80%' })).toBeInTheDocument()
+  })
+
+  it('folds later plans behind a button and keeps the warning on a later plan visible', async () => {
+    const funding: BudgetFunding = { ...budgetFunding, funding: { nodes: budgetFunding.funding.nodes.map((node) =>
+      node.state !== 'read' || !node.isHome ? node : { ...node, sources: Array.from({ length: 8 }, (_, index) => ({
+        id: index === 7 ? 'plan' : `plan-${index}`, label: `Plan ${index + 1}`, kind: 'subscription', sameAs: [],
+        windows: [{ name: 'sevenDay', lengthHours: 168, utilization: index === 7 ? 86 : 35, resetsAt: '2026-12-07T00:00:00Z' }],
+      })) },
+    ) } }
+    show({ locale: 'en', funding })
+    expect(await screen.findByText('Over 80%')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plan 8' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Plan 7' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '2 more' }))
+    expect(screen.getByRole('heading', { name: 'Plan 7' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Fold subscriptions' }))
+    expect(screen.queryByRole('heading', { name: 'Plan 7' })).toBeNull()
   })
   it('offers a real retry after every budget read fails', async () => {
     let fail = true
