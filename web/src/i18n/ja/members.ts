@@ -49,6 +49,7 @@ export const members: Messages['members'] = {
     reject: '断る',
     failed: '送れませんでした',
     unread: '承認待ちを読み込めませんでした。',
+    onMac: 'Mac で確認してください',
     checkPrompt: '承認の確認画面を見てください',
     thenJoins: '承認できるマシンの名前は、ノードから分かりません。組織の鍵で承認すると、参加できます。',
     answered: { confirmed: '参加を承認しました', rejected: '断りました', gone: 'もう待っていません' },
