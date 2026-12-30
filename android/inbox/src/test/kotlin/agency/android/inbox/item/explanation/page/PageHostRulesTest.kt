@@ -107,6 +107,14 @@ class PageHostRulesTest {
         PageNewsWord.entries.forEach { assertTrue(it.text, relay.contains("'${it.text}'")) }
     }
 
+    @Test fun anUnsupportedSelectionIsDroppedEvenFromTheRelay() {
+        val runMarker = "0123456789abcdef0123456789abcdef"
+        val selected = """agency-page-selection {"placeId":"cost","text":"Cost per month","left":20,"bottom":60}"""
+        assertNull(readWord("$runMarker $selected", runMarker))
+        assertNull(readNews("$runMarker $selected", runMarker))
+        assertEquals(PageNews(PageNewsWord.PLACES, "[]"), readNews("$runMarker agency-page-places []", runMarker))
+    }
+
     @Test fun aMessageCountsOnlyFromTheMainFrameAtTheRelaysOrigin() {
         assertTrue(isFromRelay(Uri.parse(RELAY_ORIGIN), true, RELAY_ORIGIN))
         assertFalse(isFromRelay(Uri.parse(RELAY_ORIGIN), false, RELAY_ORIGIN))

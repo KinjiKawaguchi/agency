@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
 import type { Draft } from '@/entities/draft'
@@ -34,9 +34,10 @@ interface RequestDecideProps {
 /** To decide the open request, from its head: the button and its menu, which holds the box to decide. It closes as it sends, and when the explanation is replaced under it. */
 export function RequestDecide({ id, item, draft, signing, isHeld, isOpen, onOpenChange, links, onChange, onSend }: RequestDecideProps) {
   const { t } = useI18n()
+  const closeHeldMenu = useEffectEvent(() => onOpenChange(false))
   useEffect(() => {
-    if (isHeld) onOpenChange(false)
-  }, [isHeld, onOpenChange])
+    if (isHeld) closeHeldMenu()
+  }, [isHeld])
   // What is decided here is asked back before it is signed: that question's files come while the box is read.
   useEffect(() => {
     if (isOpen) warm(confirmSend)

@@ -9,6 +9,7 @@ export interface SendPlaces {
 interface Places {
   menuId: string
   drawerId: string
+  isQuoteOnly: boolean
   openMenu: () => void
   openComments: () => void
 }
@@ -20,11 +21,11 @@ const shows = (id: string, box: string): boolean => {
 }
 
 /** Tells the page's keys what the open request has in view, and opens what it has not. */
-export function useSendPlaces(places: Ref<SendPlaces>, { menuId, drawerId, openMenu, openComments }: Places): void {
+export function useSendPlaces(places: Ref<SendPlaces>, { menuId, drawerId, isQuoteOnly, openMenu, openComments }: Places): void {
   useImperativeHandle(places, () => ({
     bringIntoView: (asComment) => {
       const isInView = asComment ? shows(drawerId, '.page-composer') : shows(menuId, '.inbox-box')
-      if (isInView) return true
+      if (isInView) return !asComment || !isQuoteOnly
       if (asComment) openComments()
       else openMenu()
       return false

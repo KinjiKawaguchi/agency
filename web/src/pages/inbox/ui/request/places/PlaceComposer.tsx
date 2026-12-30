@@ -6,6 +6,7 @@ import { IconButton } from '@/icons/IconButton'
 import { printable } from '@/shared/printable'
 import { Info } from '@/shared/ui/info'
 import type { PlaceBox } from '@/entities/explanation'
+import { embeddedQuoteOf } from '../../../model/placedComment'
 import { CannotSign } from '../../decide/CannotSign'
 import { CommentComposer } from '../../decide/CommentComposer'
 import './placeComposer.css'
@@ -19,9 +20,10 @@ interface PlaceComposerProps extends Omit<ComponentProps<typeof CommentComposer>
 export function PlaceComposer({ box, onClose, ...props }: PlaceComposerProps) {
   const { t } = useI18n()
   const heading = props.draft.place === undefined ? undefined : printable(props.draft.place.heading)
+  const quote = embeddedQuoteOf(props.draft.text, props.quotePrefix)
   const { signing } = props
   const position = box === undefined ? undefined : {
-    '--section-right': `${box.left + box.width - 24}px`,
+    '--section-inline': `${quote === undefined ? box.left + box.width - 24 : box.left + 8}px`,
     '--section-top': `${box.top + 32}px`,
   } as CSSProperties
 
@@ -41,7 +43,7 @@ export function PlaceComposer({ box, onClose, ...props }: PlaceComposerProps) {
         }}
       >
         <header className="place-composer-head">
-          <span title={heading}>{heading}</span>
+          <span className={quote === undefined ? undefined : 'place-composer-quote'} title={heading}>{quote?.prefix.trimEnd() ?? heading}</span>
           <Info label={t.pagePlaces.commentCustody}>
             {t.requestText.box.wordsCustody}
             {signing === 'not-added' || signing === 'unsupported' ? <CannotSign signing={signing} org={props.item.view.org} /> : null}
