@@ -105,6 +105,13 @@ for (const width of widths) for (const kind of ['team', 'agent']) {
     await field.fill(team ? 'Mobile' : 'Review')
     if (!team) await field.press('Enter')
     if (team) await exerciseTeamFooter(page, width, contentHeight)
+    else {
+      const draft = page.locator('.agent-slot .chart-draft')
+      const chat = page.locator('.tw-pill')
+      const [bar, pill] = await Promise.all([draft.boundingBox(), chat.boundingBox()])
+      expect(bar!.x + bar!.width).toBeLessThan(pill!.x)
+      expect(Math.abs(bar!.y + bar!.height / 2 - pill!.y - pill!.height / 2)).toBeLessThan(5)
+    }
     await pressTarget(button('Check'))
     const dialog = page.getByRole('dialog', { name: 'Check the changes' })
     await expect(dialog).toContainText(team ? 'Rename the team App (app) to Mobile.' : 'The new job takes effect the next time App lead starts.')

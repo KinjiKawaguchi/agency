@@ -1,6 +1,8 @@
 import type { Messages } from '../en'
 export const unitGoal: Messages['unitGoal'] = {
   title: '目標',
+  recordNumber: (name) => `${name}を記録`,
+  number: '数字',
   scope: '目標は、KPI が届くべき値と期限を、チームごとに決めたものです。',
   empty: {
     title: 'このチームの目標は、まだありません',

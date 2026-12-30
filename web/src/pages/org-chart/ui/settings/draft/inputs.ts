@@ -5,9 +5,9 @@ export function validName(value: string): boolean {
   return value.trim().length > 0 && [...value].length <= 80 && printable(value) === value && !/\p{Cs}/u.test(value)
 }
 
-export function pickerPosition(box: DOMRect): CSSProperties {
+export function pickerPosition(box: DOMRect, wideOnPhone = false): CSSProperties {
   const { clientWidth: width, clientHeight: height } = document.documentElement
-  const left = Math.max(8, Math.min(box.left, width - 288))
+  const left = wideOnPhone && width < 720 ? 8 : Math.max(8, Math.min(box.left, width - 288))
   const up = height - box.bottom < 280 && box.top > height - box.bottom
   const room = up ? box.top : height - box.bottom
   return { left, top: up ? 'auto' : box.bottom + 5, bottom: up ? height - box.top + 5 : 'auto', maxHeight: Math.min(400, room - 12) }

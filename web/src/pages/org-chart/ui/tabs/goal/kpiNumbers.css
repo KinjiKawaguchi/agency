@@ -1,5 +1,11 @@
-/* The owner's controls of a KPI on the Goal tab: the one line that enters a number, and the numbers entered. */
-.unit-goal-enter { min-width: 0; }
+/* The owner's controls for entering and reading a KPI's numbers. */
+.unit-goal-number-popover { position: fixed; width: 280px; max-height: calc(100dvh - 16px); overflow: auto; padding: var(--space-16); }
+.unit-goal-number-popover > header { display: flex; justify-content: space-between; align-items: center; gap: var(--space-8); }
+.unit-goal-number-popover h5 { margin: 0; font-size: var(--text-body); }
+.unit-goal-enter { display: grid; min-width: 0; gap: var(--space-8); }
+.unit-goal-enter label { display: grid; gap: var(--space-4); font-weight: var(--weight-strong); }
+.unit-goal-enter [data-slot='input'] { font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
+.unit-goal-enter > button { justify-self: end; min-width: 100px; }
 .unit-goal-enter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .unit-goal-enter-line [data-slot='input'] { width: auto; min-width: 0; font-variant-numeric: tabular-nums; }
 .unit-goal-enter-line [data-slot='input'][inputmode='decimal'] { flex: 1 1 8em; }
@@ -11,6 +17,9 @@
   .unit-goal-enter-shape { min-height: var(--height-large); padding-right: 104px; }
 }
 .unit-goal-problem { color: var(--seal); }
-.unit-goal-history { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
-.unit-goal-history li { padding: 6px 0; border-top: 1px solid var(--border); }
-.unit-goal-history li.is-replaced { color: var(--ink-3); }
+.unit-goal-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: start; }
+.unit-goal-history th, .unit-goal-history td { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.unit-goal-history th { font-weight: var(--weight-strong); }
+.unit-goal-history thead { color: var(--ink-2); font-size: var(--text-note); }
+.unit-goal-history :is(th, td):last-child { text-align: end; }
+.unit-goal-history .is-replaced { color: var(--ink-3); }

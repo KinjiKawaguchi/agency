@@ -35,12 +35,13 @@
   /* At its end a tree hands the wheel to the list, which holds the trees of the other organizations. */
   .units-list .unit-tree { overscroll-behavior: auto; }
   /* The tree of the only org fills the list under the search, to the window's end: the two read as one list, with the search at its top. */
-  .units-list { display: flex; flex-direction: column; }
+  .units-list { display: flex; flex-direction: column; container-type: size; }
   .units-list > * { flex: none; }
   .units-list > .units-of-org:only-of-type { display: flex; flex-direction: column; flex: 1 0 auto; }
   .units-of-org:only-of-type > * { flex: none; }
   /* It keeps a height to read in: where what stands under it is long, or the window low, the list scrolls instead. */
   .units-of-org:only-of-type > .unit-tree { flex: 1 1 0; max-height: none; min-height: 320px; }
+  .units-of-org:only-of-type:has(> .cv) > .unit-tree { min-height: max(320px, calc(100cqh - 44px)); }
   .units-split[data-open] > .units-main { border-left: 1px solid var(--border); }
   /* The strip of a hidden list has that line. */
   .units-split > .is-hidden + .units-main { border-left: 0; }
@@ -191,6 +192,14 @@
 /* Over the name's press, so that the pointer can rest on what the badge says. */
 .unit-badge[title] { position: relative; z-index: 1; }
 .unit-talk { flex: none; margin-right: var(--space-4); }
+@media (min-width: 720px) {
+  @container (width < 400px) {
+    .units-split[data-open] .unit-talk { display: none; }
+    .units-split[data-open] .unit-row[data-agent] .unit-person { gap: var(--space-4); }
+    .units-split[data-open] .unit-row[data-agent] .unit-person-name { min-width: 6ch; }
+    .units-split[data-open] .unit-row[data-agent] .unit-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+  }
+}
 
 /* Wide, the rows are as low as a pointer needs. */
 @media (min-width: 720px) {

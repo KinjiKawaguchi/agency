@@ -52,7 +52,7 @@ function previewLabel(draft: ReturnType<typeof useDraft>, change: OrgChange) {
   return definition.people.find((person) => person.id === id)?.label ?? definition.agents?.find((agent) => agent.id === id)?.label
 }
 
-function Preview({ row, depth }: { row: DraftRow; depth: number }) {
+function Preview({ row, depth, isReadOnly }: { row: DraftRow; depth: number; isReadOnly: boolean }) {
   const draft = useDraft()
   const { t, locale } = useI18n()
   const w = t.chartEdit
@@ -65,23 +65,23 @@ function Preview({ row, depth }: { row: DraftRow; depth: number }) {
     <div className="chart-future" style={{ '--d': depth } as CSSProperties}>
       <Icon name={icon} /><b title={row[locale]}>{name}</b><small>{tag}</small>{row.needsHardware && <Hardware />}
     </div>
-    {change.kind === 'addTeam' && <Add unit={change.id} name={name} />}
+    {change.kind === 'addTeam' && !isReadOnly && <Add unit={change.id} name={name} />}
     <Undo change={change} label={mark === 'added' ? w.undoAdd(name) : w.undo(name)} />
   </>
-  return change.kind === 'addTeam' ? <>
-    <Target unit={change.id}>{content}</Target>
-    <Coming unit={change.id} depth={depth + 1} />
-  </> : <div className="chart-tools">{content}</div>
+  return <>
+    {change.kind === 'addTeam' && !isReadOnly ? <Target unit={change.id}>{content}</Target> : <div className="chart-tools">{content}</div>}
+    {change.kind === 'addTeam' && <Coming unit={change.id} depth={depth + 1} isReadOnly={isReadOnly} />}
+  </>
 }
 
 /** Only additions nest here. A moved team keeps its own subtree, crossed out at its original position. */
-function Coming({ unit, depth }: { unit?: string; depth: number }) {
+function Coming({ unit, depth, isReadOnly = false }: { unit?: string; depth: number; isReadOnly?: boolean }) {
   const { rows } = useDraft()
   return rows.map((row) => {
     const change = row.change
     const shown = 'parent' in change || change.kind === 'addTeam' || change.kind === 'moveTeam' ? change.parent === unit
       : 'unit' in change ? change.unit === unit : change.kind === 'setHead' && change.id === unit
-    return shown ? <Preview key={change.kind + change.id} row={row} depth={depth} /> : null
+    return shown ? <Preview key={change.kind + change.id} row={row} depth={depth} isReadOnly={isReadOnly} /> : null
   })
 }
 
@@ -150,22 +150,42 @@ export function newPlace(draft: ReturnType<typeof useDraft>, id: string, unit: s
 }
 
 // Each open unit gets its additions after the last descendant, before its next sibling.
-const ordered: RowEditor['ordered'] = (rows, views) => {
+const orderRows = (rows: readonly Row[], views: readonly ReactNode[], isReadOnly: boolean) => {
   let open: readonly { depth: number; unit: string }[] = []
   return rows.flatMap((row, index) => {
     if (row.kind === 'unit' && (row.isOpen || !row.hasChildren)) open = [{ depth: row.depth, unit: row.id }, ...open]
     const next = rows[index + 1]
     const tail = open.filter(({ depth }) => !next || depth >= next.depth)
-      .map(({ depth, unit }) => <Coming key={'end-' + unit} unit={unit} depth={depth + 2} />)
+      .map(({ depth, unit }) => <Coming key={'end-' + unit} unit={unit} depth={depth + 2} isReadOnly={isReadOnly} />)
     open = open.slice(tail.length)
     return [views[index], ...tail]
   })
 }
 
 export const editRows: RowEditor = {
-  ordered,
+  ordered: (rows, views) => orderRows(rows, views, false),
   end: () => <Coming depth={1} />,
   grip: (row) => <Handle row={row} />,
   wrap: (row, children) => <EditedRow row={row}>{children}</EditedRow>,
   root: (children) => <Root>{children}</Root>,
+}
+
+function PreviewOriginal({ row, children }: { row: Row; children: ReactNode }) {
+  const { changes } = useDraft()
+  const { t } = useI18n()
+  const original = row.kind === 'person' && !row.card.isCopy && row.card.member.kind === 'agent' ? row.card.member : undefined
+  const moved = original && changes.find((one) => one.id === original.id && (one.kind === 'moveAgent' || one.kind === 'takeOut'))
+  return !original || !moved ? children : <div className="chart-tools" data-gone="">
+    {children}
+    <Undo change={moved} label={t.chartEdit.restore(original.label)} />
+  </div>
+}
+
+/** The adjacent chart is inert while a team settings panel is open. Its draft shows where the settings' edits go. */
+export const previewRows: RowEditor = {
+  ordered: (rows, views) => orderRows(rows, views, true),
+  end: () => <Coming depth={1} isReadOnly />,
+  grip: () => null,
+  wrap: (row, children) => <PreviewOriginal row={row}>{children}</PreviewOriginal>,
+  root: (children) => children,
 }

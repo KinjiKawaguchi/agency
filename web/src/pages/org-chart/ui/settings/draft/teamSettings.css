@@ -100,12 +100,12 @@
 .team-settings button:disabled { opacity: .5; }
 .team-settings [role=alert] { color: var(--destructive-text); }
 .team-picker { position: fixed; width: 280px; right: auto; overflow: auto; overscroll-behavior: contain; }
+@media (max-width: 719px) {
+  .team-picker { width: calc(100dvw - 16px); }
+}
 .team-picker input { margin-bottom: var(--space-8); }
 .team-picker [aria-current] { justify-content: space-between; }
 .team-picker li { overflow-wrap: anywhere; }
-.team-picker-tree ul { margin-inline-start: var(--space-12); padding-inline-start: var(--space-8); border-inline-start: 1px solid var(--border); }
-.team-picker-branch { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; padding-inline: var(--space-8); color: var(--ink-2); }
-.team-picker-branch .icon { width: 16px; height: 16px; }
 .team-settings > .chart-draft {
   position: absolute;
   right: calc(var(--space-16) + var(--team-draft-chat-room, 0px));
