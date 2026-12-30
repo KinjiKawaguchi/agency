@@ -13,6 +13,28 @@ const DEEP = {
   members: [],
 }
 
+test('rounds the corners of the chart placeholders while its read is pending', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  let release: () => void = () => undefined
+  const chart = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/orgs/acme/chart', async (route) => {
+    await chart
+    await route.continue()
+  })
+  const faces = page.locator('.units-wait > .skeleton.box')
+  try {
+    await page.goto('/org/acme')
+    await expect(faces).toHaveCount(7)
+    await expect(faces.first()).toHaveCSS('width', '28px')
+    await expect(faces.first()).toHaveCSS('height', '28px')
+    await expect(faces.first()).toHaveCSS('border-radius', '28%')
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
+  await expect(faces).toHaveCount(0)
+})
+
 async function openDeepTree(page: Page, request: Parameters<typeof resetNode>[0]): Promise<void> {
   await resetNode(request, { chart: 'sample' })
   await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: DEEP }))
