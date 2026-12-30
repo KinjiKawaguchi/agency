@@ -1,13 +1,11 @@
 import type { KeptDecision } from '@/outbox/entry'
+import { useSendAnswer, sendFailureText } from './useSendAnswer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n'
 import { EMPTY_DRAFT, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, useStoredDrafts } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
-import { writeFailureText } from '@/api/writeFailure'
-import { CannotSignError, type SignedDecision, useSignDecision, useSigningState } from '@/device/useDecide'
-import type { Messages } from '@/i18n/en'
-import { requestKey } from '@/api/teams'
+import { useSigningState } from '@/device/useDecide'
 import { behaviorOf } from '@/outbox/kinds'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { useToast } from '@/shared/Toasts'
@@ -15,53 +13,11 @@ import type { ConfirmSendProps } from './ConfirmSend'
 import { explanationKey } from '../request/explanation/explanationKey'
 import { useExplanationWatch } from '../request/explanation/useExplanationWatch'
 import { useRichRequests } from '../request/explanation/useRichRequests'
-import { sentTextOf } from '../../model/placedComment'
-import { asGiven } from '@/shared/printable'
 import { stopListening } from '@/shared/voice'
-
-/** The option the draft picked, with its label as the node gave it (what is sent back is never the shown form). */
-function chosenOf(item: DeskItem, draft: Draft): { choice?: string; choiceLabel?: string } {
-  if (draft.choice === null) return {}
-  const option = item.request.options.find((one) => one.key === draft.choice)
-  // Stryker disable next-line ConditionalExpression: a draft holds a key of the request's own options (the box offers no other), so the option is always found
-  const label = option === undefined ? undefined : asGiven(option, 'text')
-  // Stryker disable next-line ConditionalExpression: an `undefined` label and an absent one are the same to what signs it
-  return { choice: draft.choice, ...(label === undefined ? {} : { choiceLabel: label }) }
-}
-
-function sendFailureText(t: Messages, failure: unknown): string {
-  if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
-  return writeFailureText(t, t.desk.paper.sendFailed, failure)
-}
-
-function keptAnswer(item: DeskItem, kept: Draft, draft: Draft, signed: SignedDecision): KeptDecision {
-  // Stryker disable next-line ConditionalExpression,OptionalChaining: a key that is not an option's finds none, as an absent key does, and a chosen key is always an option's
-  const chosenLabel = draft.choice === null ? undefined : item.request.options.find((one) => one.key === draft.choice)?.text
-  // The decision is signed and kept: the request leaves the pile at once, and the answer goes in the background.
-  return {
-    kind: 'answer',
-    id: signed.envelope.body.id,
-    org: item.view.org,
-    team: item.view.team,
-    itemKey: requestKey(item.view, item.request),
-    itemTitle: item.request.title,
-    // Stryker disable next-line ConditionalExpression: a key with no value and no key read the same, as the entry is kept as JSON
-    ...(chosenLabel === undefined ? {} : { chosenLabel }),
-    text: sentTextOf(draft),
-    draft: kept,
-    envelope: signed.envelope,
-    title: signed.title,
-    // Stryker disable next-line ConditionalExpression: a key with no value and no key read the same, as the entry is kept as JSON
-    ...(signed.choiceLabel === undefined ? {} : { choiceLabel: signed.choiceLabel }),
-    createdAt: new Date().toISOString(),
-    attempts: 0,
-    phase: 'sending',
-  }
-}
 
 function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
-  const sign = useSignDecision()
+  const sendAnswer = useSendAnswer()
   const outbox = useOutbox()
   const toast = useToast()
   const [drafts, setDrafts, draftStorage] = useStoredDrafts()
@@ -85,10 +41,7 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
       if (signingNow.current.has(item.key)) return
       signingNow.current.add(item.key)
       try {
-        const chosen = chosenOf(item, draft)
-        const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen })
-        const decision = keptAnswer(item, kept, draft, signed)
-        outbox.enqueue(decision)
+        const decision = await sendAnswer(item, draft, kept)
         setDrafts((current) => withoutDraft(current, item.key))
         onMade(item, draft, decision, asComment)
       } catch (failure) {
@@ -97,7 +50,7 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
         signingNow.current.delete(item.key)
       }
     },
-    [drafts, onMade, outbox, sign, t, toast],
+    [drafts, onMade, sendAnswer, t, toast],
   )
 
   return { drafts, setDrafts, draftStorage, send }
@@ -153,5 +106,5 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const change = (patch: Partial<Draft>) => {
     if (current !== undefined) setDrafts((now) => withDraft(now, current.key, patch))
   }
-  return { draftStorage, draft, change, confirm, requestSend, watching, signing }
+  return { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching, signing }
 }

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeams } from '@/teams/useTeams'
 import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
-import { choiceAfterPress, DraftStorageProvider } from '@/entities/draft'
+import { choiceAfterPress, DraftStorageProvider, draftOf, withDraft, withoutDraft } from '@/entities/draft'
 import { canDecide, isWaiting, openItems, stepKey, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { decidedDetail, openRequest, receipt, signDetail } from './request/parts'
@@ -16,6 +16,8 @@ import { useRequestAhead } from './request/useRequestAhead'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from '../model/entries'
+import type { RunPlace } from './run/RunPlace'
+import { takeUnsent, unsentNotice } from './run/unsent'
 import { rootChangesOf } from '@/rootchange/changes'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
 import { MissingRequest } from './request/MissingRequest'
@@ -89,9 +91,22 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
   const current = answer === undefined ? items.find((item) => item.key === requested) : undefined
-  const { draftStorage, draft, change, confirm, requestSend, watching, signing } = useDecision(current, (item, _draft, kept, asComment) => {
+  const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching, signing } = useDecision(current, (item, _draft, kept, asComment) => {
     if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text })
   })
+
+  // Going through the requests one after another, over the whole window: which ones, as the list showed them, and the one that is open there.
+  const [running, setRunning] = useState<{ Place: typeof RunPlace; keys: readonly string[] }>()
+  const [openInRun, setOpenInRun] = useState<string>()
+  // A page that was reloaded or left while answers were held back did not send them.
+  const [unsent, setUnsent] = useState<readonly string[]>()
+  useEffect(() => setUnsent(takeUnsent()), [])
+  const endRun = (settled: readonly string[]): void => {
+    setRunning(undefined)
+    setOpenInRun(undefined)
+    // The request that is open behind may have been answered there: it is no longer here to be read.
+    if (requested !== undefined && settled.includes(requested)) onSelect(undefined)
+  }
 
   // What the open request has in view of what the key would send: only a key pressed reads it.
   const sendPlaces = useRef<SendPlaces>(null)
@@ -124,7 +139,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       if (!watching.isHeld && sendPlaces.current?.bringIntoView(asComment) !== true) return
       requestSend(asComment)
     },
-  })
+  }, running !== undefined)
 
   // What is open can have the whole window, which it keeps as the next one opens in its place.
   const whole = useWhole(current !== undefined || answer !== undefined || selectedSign !== undefined || decidedId !== undefined)
@@ -153,7 +168,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     <div className="desk-pile">
       <div className="inbox-stage">
         {listVisible ? <RecoveryNotice me={me} /> : null}
-        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={answer === undefined ? requested : decidedKeyOf(answer.id)} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={openInRun ?? (answer === undefined ? requested : decidedKeyOf(answer.id))} onStart={setRunning} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
       </div>
     </div>
   )
@@ -197,6 +212,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 onReadExplanation={watching.read}
                 whole={whole}
                 sendPlaces={sendPlaces}
+                isCovered={running !== undefined}
                 onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)}
                 onBack={isPhone ? () => onSelect(undefined) : undefined}
               />
@@ -204,6 +220,25 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           </OnDemandPart>
         )}
       </div>
+      {unsent === undefined || unsent.length === 0 ? null : (
+        <OnDemandPart source={unsentNotice} shape={null}>
+          {(UnsentNotice) => <UnsentNotice titles={unsent} />}
+        </OnDemandPart>
+      )}
+      {running === undefined ? null : (
+        <running.Place
+          me={me}
+          conditions={conditions}
+          keys={running.keys}
+          items={items}
+          signs={signs}
+          draftOf={(key) => draftOf(drafts, key)}
+          onDraft={(key, change) => setDrafts((now) => withDraft(now, key, change))}
+          onSent={(key) => setDrafts((now) => withoutDraft(now, key))}
+          onOpen={setOpenInRun}
+          onClose={endRun}
+        />
+      )}
     </DraftStorageProvider>
   )
 }

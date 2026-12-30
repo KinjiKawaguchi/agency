@@ -5,7 +5,7 @@ import type { Message, Signed } from '../api/clientApi'
 import { devicesQuery, meQuery } from '../api/queries'
 import { deviceIdIn } from './enrollment'
 import { buildMessage, newMessageId, signMessage } from './message'
-import { CannotSignError } from './useDecide'
+import { CannotSignError } from './signingState'
 import { useSettledDeviceKey } from './useDeviceKey'
 
 /** How long a list of devices is trusted before a message asks the node again. */

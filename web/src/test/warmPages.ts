@@ -29,6 +29,7 @@ const INBOX_CONTROLS = import.meta.glob<{ controls: { load: () => Promise<unknow
 
 type Part = { load: () => Promise<unknown> }
 const HANDLED = import.meta.glob<{ decisionRows: Part }>('../pages/inbox/ui/list/RecentDecisions.tsx')
+const RUN = import.meta.glob<{ runScreen: Part }>('../pages/inbox/ui/run/parts.ts')
 const SIGN_WORDS = import.meta.glob<{ signWords: Part }>('../pages/inbox/ui/list/InboxList.tsx')
 const OPEN_REQUEST = import.meta.glob<{ openRequest: Part; decidedDetail: Part; signDetail: Part }>('../pages/inbox/ui/request/parts.ts')
 
@@ -38,6 +39,7 @@ export async function warmInbox(): Promise<void> {
   await Promise.all([
     ...Object.values(INBOX_CONTROLS).map(async (open) => (await open()).controls.load()),
     ...Object.values(HANDLED).map(async (open) => (await open()).decisionRows.load()),
+    ...Object.values(RUN).map(async (open) => (await open()).runScreen.load()),
     ...Object.values(SIGN_WORDS).map(async (open) => (await open()).signWords.load()),
     ...Object.values(OPEN_REQUEST).map(async (open) => {
       const { openRequest, decidedDetail, signDetail } = await open()

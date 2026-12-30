@@ -1,0 +1,17 @@
+.run-start[data-slot='button'] {
+  flex: none;
+  height: var(--height-small);
+  padding-inline: var(--space-12);
+  font-size: var(--text-support);
+}
+
+.run-start .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 719px) {
+  .run-start[data-slot='button'] {
+    height: var(--height-large);
+  }
+}
