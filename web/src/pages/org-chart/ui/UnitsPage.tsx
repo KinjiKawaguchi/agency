@@ -24,7 +24,7 @@ import { ConvergenceShape } from './convergence/ConvergenceShape'
 import { PersonPageShape } from './person/PersonPageShape'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
-import { Editing, SettingsSlot, useEditing } from './tree/Editable'
+import { EditButton, Editing, SettingsSlot, useEditing } from './tree/Editable'
 import { UnitTree } from './tree/UnitTree'
 import { tabOf, type UnitTab } from '../model/unitTabs'
 import { useAgentStates } from '@/entities/presence'
@@ -157,7 +157,8 @@ const stay = (): void => undefined
 /** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
 function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
   const { t } = useI18n()
-  const team = useContext(Editing)?.team
+  const editing = useContext(Editing)
+  const team = editing?.team
   const isOpen = team !== undefined || named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined)
   const { whole, toggle, leave } = useWhole(isOpen)
   const request = useRouterState({ select: (state) => state.location.search.request })
@@ -177,7 +178,10 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
           {orgs.map((one) => (
             <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
               {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
-              <Region what={t.orgUnits.what} skeleton={<UnitsSkeleton />} isPictured>
+              <Region what={t.orgUnits.what} skeleton={<>
+                {editing?.roots.includes(one.id) && (!editing.org || editing.org === one.id) && <EditButton pending />}
+                <UnitsSkeleton />
+              </>} isPictured>
                 <OrgTree org={one.id} open={named === one.id ? open : undefined} tab={tab} onOpened={whole === 'list' ? leave : stay} />
               </Region>
               {hasConvergence ? (

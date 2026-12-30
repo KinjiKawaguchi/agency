@@ -1,13 +1,15 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { IconButton } from '@/icons/IconButton'
 import { draftOrg, type OrgChange } from '@/rootchange/draft'
 import { Part } from '@/shared/Part'
 import { PartAbout } from '@/shared/PartAbout'
 import { printable, printableText } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
-import { useGuard, validName } from './inputs'
+import { PlainPopover } from '@/shared/ui/plain-popover'
+import { pickerPosition, useGuard, validName } from './inputs'
 import type { TeamSettingsProps } from './useTeamDraft'
 import '@/i18n/areas/teamSettings'
 import './agentSettings.css'
@@ -35,16 +37,22 @@ interface JobProps {
 function Job({ current, changed, save, undo }: JobProps) {
   const { t: { teamSettings: words } } = useI18n()
   const [input, setInput] = useState<string>()
+  const [style, position] = useState<CSSProperties>()
   const trigger = useRef<HTMLButtonElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
   const restore = useRef(false)
   const error = useId()
   const invalid = input !== undefined && input !== '' && !validName(input)
   const initial = current ?? '' // stand-in-ok(optional): a blank input removes the optional job from the definition
   useGuard(input !== undefined && input !== initial)
+  const isOpen = input !== undefined
   useLayoutEffect(() => {
-    if (input === undefined && restore.current) trigger.current?.focus()
+    if (isOpen) {
+      popup.current?.showPopover()
+      popup.current?.querySelector('input')?.focus()
+    } else if (restore.current) trigger.current?.focus()
     restore.current = false
-  }, [input])
+  }, [isOpen])
   const finish = (cancel: boolean, keyboard: boolean) => {
     if (input === undefined || (!cancel && invalid)) return
     const job = input === '' ? undefined : input.trim()
@@ -52,16 +60,16 @@ function Job({ current, changed, save, undo }: JobProps) {
     restore.current = keyboard
     setInput(undefined)
   }
-  return (
-    <div>
+  return <div>
       <dt>{words.agent.job}</dt>
       <dd>
-        {input === undefined ? (
-          <PlainButton ref={trigger} look="bare" className="agent-job" aria-label={words.agent.edit} onClick={() => setInput(initial)}>
-            <span>{current === undefined ? words.local : printable(current)}</span><Icon name="edit" />
-          </PlainButton>
-        ) : (
-          <PlainInput autoFocus aria-label={words.agent.job} value={input} onChange={(event) => setInput(event.target.value)}
+        <PlainButton ref={trigger} look="bare" className="agent-job" aria-label={words.agent.edit}
+          aria-haspopup="dialog" aria-expanded={isOpen}
+          onClick={(event) => { position(pickerPosition(event.currentTarget.getBoundingClientRect())); setInput(initial) }}>
+          <span>{current === undefined ? words.local : printable(current)}</span><Icon name="edit" />
+        </PlainButton>
+        {isOpen && <PlainPopover ref={popup} popover="manual" className="agent-job-editor" style={style} aria-label={words.agent.job}>
+          <PlainInput aria-label={words.agent.job} value={input} onChange={(event) => setInput(event.target.value)}
             aria-invalid={invalid} aria-describedby={invalid ? error : undefined} onBlur={() => finish(false, false)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || (event.key !== 'Escape' && event.key !== 'Enter')) return
@@ -69,12 +77,11 @@ function Job({ current, changed, save, undo }: JobProps) {
               event.stopPropagation()
               finish(event.key === 'Escape', true)
             }} />
-        )}
-        {invalid && <span id={error} role="alert">{words.invalid}</span>}
-        {changed && input === undefined && <><small>{words.changed}</small><PlainButton look="ghost" onClick={undo}>{words.undo}</PlainButton></>}
+          {invalid && <span id={error} role="alert">{words.invalid}</span>}
+        </PlainPopover>}
+        {changed && !isOpen && <><small>{words.changed}</small><IconButton icon="undo" label={words.undo} onClick={undo} /></>}
       </dd>
     </div>
-  )
 }
 
 /** Replace just this agent's job. A job given when adding an agent is also a value to return to. */

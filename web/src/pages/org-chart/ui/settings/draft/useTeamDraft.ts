@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/teamSettings'
 import { draftOrg, newOrgId, undoChange, type DraftFacts, type OrgChange } from '@/rootchange/draft'
-import { useGuard } from './inputs'
+import { useGuard, validName } from './inputs'
 
 export interface TeamSettingsProps {
   base: Parameters<typeof draftOrg>[0]
@@ -12,13 +12,15 @@ export interface TeamSettingsProps {
   changes: readonly OrgChange[]
   onChange: (changes: readonly OrgChange[]) => void
   onClose: () => void
+  onCheck?: () => void
+  onMember?: (member: string, unit: string | undefined) => void
 }
 
 export type Editor = ReturnType<typeof useTeamDraft>
 export type Unit = NonNullable<Editor['org']['units']>[number]
 
 /** The chart owns the ordered changes. Replacing a field never drops a later edit without replaying it. */
-export function useTeamDraft({ base, at, facts, changes, onChange, unit, onClose }: TeamSettingsProps) {
+export function useTeamDraft({ base, at, facts, changes, onChange, unit, onClose, onMember }: TeamSettingsProps) {
   const { t: { teamSettings: words } } = useI18n()
   const [error, setError] = useState<string>()
   const [asking, ask] = useState(false)
@@ -57,10 +59,10 @@ export function useTeamDraft({ base, at, facts, changes, onChange, unit, onClose
     return save(index < 0 ? [...changes, edit] : changes.map((one, i) => i === index ? edit : one))
   }
   const idFor = (kind: 'team' | 'agent', label: string) => newOrgId(base.definition, changes, kind, label, Math.floor(Math.random() * 36 ** 4), facts?.pastIds)
-  const leave = () => dirty ? ask(true) : onClose()
+  const leave = () => name !== undefined && !validName(name) ? ask(true) : onClose()
   const discard = () => {
     onChange(incoming)
     onClose()
   }
-  return { base, changes, org, rows: draft.rows, current, previous, error, put, undo, idFor, words, name, setName, leave, asking, ask, discard }
+  return { base, changes, org, rows: draft.rows, current, previous, error, put, undo, idFor, words, name, setName, leave, asking, ask, discard, canDiscard: dirty, onMember }
 }
