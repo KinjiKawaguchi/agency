@@ -128,6 +128,10 @@ export const desk = {
     noteLabelOpen: 'Your answer',
     needAnswer: 'Pick an option or write an answer first.',
     needDecision: 'Write your decision first.',
+    answerCheck: {
+      changed: 'The request has changed. Read it again before sending.',
+      gone: 'The request no longer waits for you.',
+    },
     sendFailed: 'Could not send.',
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
     cannotSign: {

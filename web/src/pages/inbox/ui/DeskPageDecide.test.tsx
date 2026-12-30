@@ -51,6 +51,16 @@ function listenForErrors() {
 }
 
 describe('what the desk sends of a decision', () => {
+  it('treats a stored option that is no longer offered as no choice', async () => {
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[`acme:app:${PROPOSAL_TARGET}`, { text: '', choice: 'former-option' }]]))
+    const { node } = renderApp({ path: PROPOSAL_OPEN })
+    const box = await openDecide()
+    expect(box.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
+    expect(box.getByRole('button', { name: 'Decide' })).toBeDisabled()
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    expect(node.decisions()).toEqual([])
+  })
+
   it('signs the option picked with its own label, not the first option’s', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
@@ -63,11 +73,18 @@ describe('what the desk sends of a decision', () => {
   it('keeps the label of the option picked with a decision the node did not take', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
-    renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
+    const other = createApiClient((request) => node.handle(request))
+    const client = createApiClient(async (request) => {
+      if (request.method === 'POST' && request.url.endsWith('/envelopes')) {
+        await decideAsTestDevice(other, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: PROPOSAL_TARGET }, title: PROPOSAL, text: 'x' })
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
-    await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    expect(await screen.findByText('Choice: “Reject”')).toBeInTheDocument()
+    const receipt = await screen.findByRole('alert')
+    expect(within(receipt).getByText('Choice: “Reject”')).toBeInTheDocument()
     await refreshQueries(['team'])
     expect(await openFailedAnswer(PROPOSAL)).toHaveTextContent('Chose “Reject”.')
   })
@@ -275,7 +292,7 @@ describe('what a decision given up comes back as', () => {
       itemTitle: 'Task seven',
       text: '',
       draft: { text: 'A note.', choice: null },
-      envelope: { body: { id: 'p1', kind: 'prioritize' }, signer: 'laptop', signature: 'sig' },
+      envelope: { body: { id: 'p1', account: 'alice', kind: 'prioritize' }, signer: 'laptop', signature: 'sig' },
       createdAt: '2026-11-27T01:00:00Z',
       attempts: 1,
       phase: 'failed',

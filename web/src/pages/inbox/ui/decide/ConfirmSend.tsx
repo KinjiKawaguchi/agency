@@ -7,7 +7,7 @@ import { Info } from '@/shared/ui/info'
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { sentTextOf } from '../../model/placedComment'
-import { actionsOf } from './actions'
+import { actionsOf, optionOf } from './actions'
 import './confirmSend.css'
 
 export interface ConfirmSendProps {
@@ -23,7 +23,7 @@ function useQuestion(item: DeskItem, draft: Draft): { title: string; act: string
   const { t } = useI18n()
   const text = t.requestParts
   const { box } = t.desk.inbox
-  const chosen = item.request.options.find((option) => option.key === draft.choice)
+  const chosen = optionOf(item, draft)
   const isReply = actionsOf(item, draft).primary === 'reply'
   if (chosen === undefined) return { title: text.askSend, act: isReply ? box.reply : item.request.options.length === 0 ? box.decide : box.comment }
   return isReply ? { title: text.askReplyWith(chosen.text), act: box.reply } : { title: text.askDecide(chosen.text), act: box.decide }

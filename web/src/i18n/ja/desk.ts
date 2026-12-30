@@ -119,6 +119,10 @@ export const desk: Messages['desk'] = {
     noteLabelOpen: '答え',
     needAnswer: '選択肢を選ぶか、答えを書いてください。',
     needDecision: '判断を書いてください。',
+    answerCheck: {
+      changed: 'リクエストが変わりました。確認してから送ってください。',
+      gone: 'このリクエストは、もうあなたの回答を待っていません。',
+    },
     sendFailed: '送れませんでした。',
     refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
     cannotSign: {

@@ -15,10 +15,14 @@ const AWAY = { hostname: () => 'agency.example.test', isOnline: () => true }
 /** A client whose calls fail the way a redirect to another origin does, while `state.isExpired` is set. */
 function clientWithSignIn(page = AWAY) {
   const node = createTestNode()
-  const state = { isExpired: false }
+  const state = { isExpired: false, expireOnAnswer: false }
   // A call that follows the redirect to another origin fails as a network error; the one that asks without following it gets the redirect.
   const client = createApiClient(
     (request) => {
+      if (state.expireOnAnswer && request.method === 'POST' && request.url.endsWith('/envelopes')) {
+        state.expireOnAnswer = false
+        state.isExpired = true
+      }
       if (!state.isExpired) return node.handle(request)
       return request.redirect === 'manual' ? Promise.resolve(new Response(null, { status: 302, headers: { location: 'https://login.example.test/' } })) : Promise.reject(new TypeError('Failed to fetch'))
     },
@@ -82,7 +86,7 @@ describe('an expired sign-in', () => {
     renderApp({ path: PROPOSAL_OPEN, client, node, enrolled: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
-    state.isExpired = true
+    state.expireOnAnswer = true
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     expect(await screen.findAllByText(EXPIRED)).not.toHaveLength(0)
     // Nothing is lost: it is among what was handled as made, and nothing says it could not be sent.

@@ -7,6 +7,12 @@ import type { Place } from '@/entities/explanation'
 import type { PageLinks } from '../../model/pageLinks'
 import './placePicker.css'
 
+/** Read back the section of a draft in a composer that has no section picker. */
+export function DraftPlace({ place }: { place: Place }) {
+  const { t } = useI18n()
+  return <p className="hint">{t.pagePlaces.placeLabel} <b>{printable(place.heading)}</b></p>
+}
+
 interface PlacePickerProps {
   links: PageLinks
   place: Place | undefined

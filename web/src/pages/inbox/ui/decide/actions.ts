@@ -4,6 +4,7 @@ import { charactersOver } from '@/device/messageText'
 import { isRepliedTo } from '../../model/kinds'
 import { sentTextOf } from '../../model/placedComment'
 
+export const optionOf = (item: DeskItem, draft: Draft) => item.request.options.find((option) => option.key === draft.choice)
 /** A send control can supply the words shown at the press, including a dictation preview. */
 export type SendRequest = (asComment: boolean, shownText?: string) => void
 
@@ -12,7 +13,7 @@ export const sendButtonOf = (composer: ParentNode): HTMLButtonElement | null =>
 
 /** Where a draft that is not sent waits: the place of the button that would send it. Nothing written and nothing picked is no draft. */
 export function draftPlaceOf(item: DeskItem, draft: Draft): 'menu' | 'comments' | undefined {
-  if (draft.text.trim() === '' && draft.choice === null) return undefined
+  if (draft.text.trim() === '' && optionOf(item, draft) === undefined) return undefined
   return actionsOf(item, draft).keySends === 'comment' ? 'comments' : 'menu'
 }
 
@@ -23,7 +24,7 @@ export function actionsOf(item: DeskItem, draft: Draft): { primary: 'decide' | '
   // What is written goes to the node as one text, with a decision or alone, the line of its place included: past the node's limit it cannot be sent either way.
   const over = charactersOver(sentTextOf(draft))
   const hasText = draft.text.trim() !== '' && over === 0
-  const hasChoice = draft.choice !== null
+  const hasChoice = optionOf(item, draft) !== undefined
   return {
     primary: isQuestion ? 'reply' : 'decide',
     // A decision on a request with options needs one picked; a reply is a pick or words; a request with no options is answered with words.

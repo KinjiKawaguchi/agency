@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { TeamView } from '@/api/teamview'
+import type { RecoverAnswer } from './ReceiptCard'
 import type { DeskItem } from '@/entities/request'
 import { printable } from '@/shared/printable'
 import { OnDemandPart } from '@/shared/lib/loading'
@@ -33,11 +34,12 @@ interface DeskDocumentProps {
   requestRead: ReturnType<typeof useRequestRead>
   onNext: (() => void) | undefined
   onBack: () => void
+  onRecover: RecoverAnswer
   isPhone: boolean
 }
 
 /** The open document is drawn beside the list or on its own screen. The desk holds decision state and keyboard guards. */
-export function DeskDocument({ me, selectedSign, decidedId, teams, answer, current, decision, conditions, onConditionsChange, whole, sendPlaces, isCovered, isLoading, requestRead, onNext, onBack, isPhone }: DeskDocumentProps) {
+export function DeskDocument({ me, selectedSign, decidedId, teams, answer, current, decision, conditions, onConditionsChange, whole, sendPlaces, isCovered, isLoading, requestRead, onNext, onBack, onRecover, isPhone }: DeskDocumentProps) {
   const phoneBack = isPhone ? onBack : undefined
   const skeleton = <InboxItemSkeleton />
   if (selectedSign !== undefined) return (
@@ -47,12 +49,12 @@ export function DeskDocument({ me, selectedSign, decidedId, teams, answer, curre
   )
   if (decidedId !== undefined) return (
     <OnDemandPart key="decided" source={decidedDetail} shape={skeleton}>
-      {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={phoneBack} />}
+      {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={phoneBack} onRecover={onRecover} />}
     </OnDemandPart>
   )
   if (answer !== undefined) return (
     <OnDemandPart key="receipt" source={receipt} shape={skeleton}>
-      {(Receipt) => <Receipt key={answer.id} {...answer} me={me} whole={whole} onNext={onNext} onBack={phoneBack} />}
+      {(Receipt) => <Receipt key={answer.id} {...answer} me={me} whole={whole} onNext={onNext} onBack={phoneBack} onRecover={onRecover} />}
     </OnDemandPart>
   )
   if (current === undefined) {

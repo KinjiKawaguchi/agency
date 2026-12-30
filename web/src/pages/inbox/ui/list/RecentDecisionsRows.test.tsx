@@ -69,7 +69,7 @@ const kept = (id: string, change: Partial<KeptDecision> = {}): KeptDecision => {
     itemTitle: `Kept ${id}`,
     text: '',
     draft: { text: '', choice: null },
-    envelope: { body: { id, kind: ENVELOPE_KINDS[kind] }, signer: 'laptop', signature: 'sig' } as unknown as Signed<Envelope>,
+    envelope: { body: { id, account: 'alice', kind: ENVELOPE_KINDS[kind] }, signer: 'laptop', signature: 'sig' } as unknown as Signed<Envelope>,
     createdAt: '2026-11-27T01:00:00Z',
     attempts: 1,
     phase: 'retrying',
@@ -418,7 +418,7 @@ describe('the group of the recent decisions', () => {
   })
 
   it('is open as given while a decision is being sent and the sign-in is gone, and folded while it is only being sent', async () => {
-    const body = { id: 's', kind: 'answer', payload: {} }
+    const body = { id: 's', account: 'alice', kind: 'answer', payload: {} }
     const sending = kept('s', { phase: 'sending', envelope: { body, signer: 'laptop', signature: 'sig' } as unknown as Signed<Envelope> })
     await show({ kept: [sending], isFolded: undefined, isSignInGone: true })
     // It is still being sent: what opens the group is the sign-in alone.
@@ -443,7 +443,7 @@ describe('the group of the recent decisions', () => {
   })
 
   it('keeps refusal and sign-in warnings in sight if the rows cannot load', async () => {
-    const body = { id: 's', kind: 'answer', payload: {} }
+    const body = { id: 's', account: 'alice', kind: 'answer', payload: {} }
     const sending = kept('s', { phase: 'sending', envelope: { body, signer: 'laptop', signature: 'sig' } as unknown as Signed<Envelope> })
     const rowsHere = vi.spyOn(decisionRows, 'now').mockReturnValue(undefined)
     const load = vi.spyOn(decisionRows, 'load').mockRejectedValue(new Error('Missing file'))

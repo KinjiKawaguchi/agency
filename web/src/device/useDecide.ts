@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useApi } from '../api/context'
-import type { DecisionAnswer, DecisionResult, Envelope, Signed } from '../api/clientApi'
+import type { DecisionAnswer, DecisionResult, Envelope, Me, Signed } from '../api/clientApi'
 import { devicesQuery, meQuery } from '../api/queries'
 import { rememberSent } from '../notifications/sent'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
@@ -26,18 +26,19 @@ export interface SignedDecision {
  * device of the org. A device that has no key, or is not added to the team's org, cannot decide; it says why, and the caller keeps
  * the draft. The envelope is made once, with its id, so that sending it again is the same decision.
  */
-export function useSignDecision(): (answer: DecisionAnswer) => Promise<SignedDecision> {
+export function useSignDecision(): (answer: DecisionAnswer, checkCurrent?: (me: Me) => Promise<void>) => Promise<SignedDecision> {
   const api = useApi()
   const queryClient = useQueryClient()
   const settledKey = useSettledDeviceKey()
   return useCallback(
-    async (answer) => {
+    async (answer, checkCurrent) => {
       const held = await settledKey()
       if (held.status !== 'ready') throw new CannotSignError('unsupported')
       const devices = await queryClient.fetchQuery({ ...devicesQuery(api), staleTime: DEVICES_FRESH_MS })
       const deviceId = deviceIdIn(devices, held.key.publicKey, answer.org)
       if (deviceId === undefined) throw new CannotSignError('not-added')
       const me = await queryClient.fetchQuery({ ...meQuery(api), staleTime: DEVICES_FRESH_MS })
+      if (checkCurrent !== undefined) await checkCurrent(me)
       const envelope = buildEnvelope({ answer, account: me.account.id, id: newEnvelopeId(), at: new Date() })
       rememberSent(envelope.id)
       return { envelope: await signEnvelope(held.key, deviceId, envelope), title: answer.title, ...(answer.choiceLabel === undefined ? {} : { choiceLabel: answer.choiceLabel }) }

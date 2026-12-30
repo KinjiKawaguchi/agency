@@ -1,7 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createApiClient } from '@/api/client'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
 import { PROPOSAL_OPEN, withRequestFor } from '@/test/views'
 
@@ -22,6 +24,71 @@ async function confirm() {
 }
 
 describe('one request beside a page', () => {
+  it.each([409, 503])('reopens the kept receipt beside the request after response %s', async (status) => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => {
+      if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+      const error = status === 409 ? "the team's node refused: the request does not offer this choice" : 'Try again soon.'
+      return Response.json({ error }, { status, headers: { 'Retry-After': '120' } })
+    })
+    const { history } = renderApp({ path: address(proposal), node, client, enrolled: true })
+    const user = userEvent.setup()
+    const side = within(await panel())
+    const action = status === 409 ? 'Decide again' : 'Retry'
+    await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(side.getByRole('button', { name: 'Decide with “Approve”' }))
+    await side.findByRole('button', { name: action })
+    await user.click(side.getByRole('button', { name: 'Close the request' }))
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: title })).not.toBeInTheDocument())
+    await act(async () => history.replace(address(proposal)))
+    const opened = within(await panel())
+    expect(await opened.findByRole('button', { name: action })).toBeVisible()
+    expect(opened.getByRole('link', { name: 'Open in inbox' })).toHaveAttribute('href', PROPOSAL_OPEN)
+  })
+
+  it('shows the section heading beside its drafted comment before sending', async () => {
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[proposal, { text: 'Add the budget.', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
+    renderApp({ path: address(proposal) })
+    expect(await within(await panel()).findByText('Cost breakdown')).toBeVisible()
+  })
+
+  it('shows the saved section beside the words being dictated', async () => {
+    const uninstall = installRecognition({ onDevice: 'available' })
+    try {
+      window.sessionStorage.setItem('agency.drafts', JSON.stringify([[proposal, { text: '', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
+      renderApp({ path: address(proposal) })
+      const side = within(await panel())
+      const note = await side.findByRole('textbox', { name: /^Comment/ })
+      expect(note).toHaveValue('')
+      expect(side.queryByText('Cost breakdown')).not.toBeInTheDocument()
+      await userEvent.click(await side.findByRole('button', { name: 'Voice input' }))
+      await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
+      act(() => FakeRecognition.all.at(-1)?.say({ text: 'Show the budget.', isFinal: false }))
+      expect(note).toHaveValue('Show the budget.')
+      expect(side.getByText('Cost breakdown')).toBeVisible()
+    } finally {
+      uninstall()
+    }
+  })
+
+  it('shows the receipt when the team refuses an answer and offers to read the current request', async () => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => {
+      if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+      const { envelope: { body } } = await request.json() as { envelope: { body: { target: string; account: string } } }
+      return Response.json({ error: `the team's node refused: no request ${body.target} waits for a decision from ${body.account}` }, { status: 409 })
+    })
+    renderApp({ path: address(proposal), node, client, enrolled: true })
+    const user = userEvent.setup()
+    const side = within(await panel())
+    await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(side.getByRole('button', { name: 'Decide with “Approve”' }))
+    expect(await side.findByText('The decision was not accepted')).toBeVisible()
+    expect(side.queryByText('Decided on “Approve”')).not.toBeInTheDocument()
+    await user.click(side.getByRole('button', { name: 'See the current request' }))
+    expect(await side.findByRole('checkbox', { name: /Approve/ })).toBeChecked()
+  })
+
   it('closes a direct link in place, preserving the rest of the address', async () => {
     const { history } = renderApp({ path: address(proposal) + '&lang=en' })
     const side = within(await panel())

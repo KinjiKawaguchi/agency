@@ -4,27 +4,30 @@ import { createApiClient } from '../api/client'
 import type { Envelope, Message, Signed } from '../api/clientApi'
 import { ApiProvider } from '../api/context'
 import { createQueryClient } from '../api/queryClient'
+import { createMockNode } from '../mock/node'
 import type { KeptDecision, KeptMessage } from './entry'
 import { OutboxProvider, useOutbox, type Outbox } from './OutboxProvider'
 
 // The messages the node has taken are kept in memory until the conversation that holds them is read: a message stays where it was written, and what the node took of a decision is not kept this way.
 
-const signedMessage = { body: { id: 'm-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Message>
 const message = (id: string, overrides: Partial<KeptMessage> = {}): KeptMessage => ({
-  kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: `Hello ${id}`, draft: { text: `Hello ${id}`, choice: null }, signed: signedMessage, talkWith: 'lead', agentLabel: 'Lead', createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
+  kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: `Hello ${id}`, draft: { text: `Hello ${id}`, choice: null },
+  signed: { body: { id, org: 'acme', team: 'app', to: 'lead', text: overrides.text ?? `Hello ${id}`, account: 'alice', at: new Date().toISOString() }, signer: 'alice', signature: 'sig' } as Signed<Message>,
+  talkWith: 'lead', agentLabel: 'Lead', createdAt: new Date().toISOString(), attempts: 0, phase: 'sending', ...overrides,
 })
 const decision = (id: string): KeptDecision => ({
-  kind: 'answer', id, org: 'acme', team: 'app', itemKey: `acme:app:${id}`, itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope: { body: { id, at: new Date().toISOString(), payload: {} }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending',
+  kind: 'answer', id, org: 'acme', team: 'app', itemKey: `acme:app:${id}`, itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope: { body: { id, account: 'alice', at: new Date().toISOString(), payload: {} }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending',
 })
 
 const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
 
-/** The outbox alone, over a node that takes every message and decision and answers no read. */
+/** The outbox alone, over a node that takes every message and decision. */
 function overATakingNode() {
+  const node = createMockNode()
   const current: { outbox: Outbox | undefined } = { outbox: undefined }
   const sent: string[] = []
   const client = createApiClient(async (request) => {
-    if (request.method !== 'POST') return new Promise<Response>(() => undefined)
+    if (request.method !== 'POST') return node.handle(request)
     sent.push(new URL(request.url, 'http://mock.local').pathname)
     return json({})
   })

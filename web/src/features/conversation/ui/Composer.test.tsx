@@ -514,14 +514,18 @@ describe('writing to an agent', () => {
     }
     afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
 
-    it('says the message was not taken within an hour and offers to resend or discard it', async () => {
+    it('gives the words of an unsent message back to the composer after an hour', async () => {
       keep(hours(2))
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true })
       const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
-      await expectStopped(row, 'The home node could not take the message within an hour.')
+      await expectStopped(row, 'The message’s one-hour sending window has ended.')
       expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
       expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'failed', isUnreachable: true })
+      expect(within(row).queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument()
+      await userEvent.click(within(row).getByRole('button', { name: 'Write again' }))
+      expect(screen.getByRole('textbox')).toHaveValue('Please pause the deploy.')
+      expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull()
     })
 
     it('says it in Japanese as the owner words it', async () => {
@@ -529,7 +533,7 @@ describe('writing to an agent', () => {
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
       const row = (await within(await screen.findByRole('list', { name: 'Leadとのチャット' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
-      await expectStopped(row, 'ホームノードが1時間以内にメッセージを受け取りませんでした。', '送れませんでした')
+      await expectStopped(row, 'メッセージの送信期限の1時間を過ぎました。', '送れませんでした')
     })
 
     it('does not say the home node cannot be reached of a message that is still in its hour', async () => {
@@ -538,7 +542,7 @@ describe('writing to an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
       await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying', attempts: 6 }))
-      expect(row).not.toHaveTextContent(/could not take the message/)
+      expect(row).not.toHaveTextContent(/sending window has ended/)
     })
   })
 

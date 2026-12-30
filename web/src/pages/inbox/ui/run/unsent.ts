@@ -18,11 +18,22 @@ export function keepHeld(titles: readonly string[]): void {
   }
 }
 
+export function forgetHeld(title: string): void {
+  const titles = readHeld()
+  const index = titles.indexOf(title)
+  if (index !== -1) keepHeld(titles.filter((_, position) => position !== index))
+}
+
 /** The titles that an earlier page of this tab held back when it went away, once: they are not kept after this. */
 export function takeUnsent(): readonly string[] {
+  const titles = readHeld()
+  keepHeld([])
+  return titles
+}
+
+function readHeld(): readonly string[] {
   try {
     const kept: unknown = JSON.parse(window.sessionStorage.getItem(KEY) ?? '[]')
-    window.sessionStorage.removeItem(KEY)
     return isTitles(kept) ? kept : []
   } catch {
     return []

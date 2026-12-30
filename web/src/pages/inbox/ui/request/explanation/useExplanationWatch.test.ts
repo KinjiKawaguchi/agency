@@ -31,4 +31,16 @@ describe('the watch of the open request', () => {
     act(() => result.current.read())
     expect(result.current.isConfirmationForced).toBe(false)
   })
+
+  it('remembers each request’s explanation after opening another request', () => {
+    const { result, rerender } = renderHook(({ id, key }) => useExplanationWatch(id, key), { initialProps: { id: 'r-1|true', key: 'first' } })
+    rerender({ id: 'r-2|true', key: 'another request' })
+    rerender({ id: 'r-1|true', key: 'first revised' })
+    expect(result.current.isHeld).toBe(true)
+    act(() => result.current.read())
+    rerender({ id: 'r-2|true', key: 'another request' })
+    rerender({ id: 'r-1|true', key: 'first revised' })
+    expect(result.current.isHeld).toBe(false)
+    expect(result.current.isConfirmationForced).toBe(true)
+  })
 })

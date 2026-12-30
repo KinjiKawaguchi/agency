@@ -129,7 +129,7 @@ describe('deciding without waiting for the node', () => {
     expect(row).toHaveTextContent('Could not be sent')
     const receipt = within(screen.getByRole('article', { name: PROPOSAL }))
     expect(receipt.getByText(/the team’s node refused: That request is not open\./)).toBeInTheDocument()
-    expect(receipt.getByText(/No decision has been made yet\./)).toBeInTheDocument()
+    expect(receipt.queryByText(/No decision has been made yet\./)).not.toBeInTheDocument()
     expect(receipt.queryByText(/does not reach the home node/)).not.toBeInTheDocument()
     expect(receipt.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
     expect(receipt.queryByRole('button', { name: 'Decide' })).not.toBeInTheDocument()
@@ -150,7 +150,7 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => json(409, { error: '' }))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    expect(await screen.findByText('The node did not accept it. No decision has been made yet.')).toBeInTheDocument()
+    expect(await screen.findByText('The node did not accept it.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Decide again' })).toBeInTheDocument()
   })
 

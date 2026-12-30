@@ -113,13 +113,18 @@ export function classify(failure: { status?: number; code?: string; message: str
 /** How long a message is tried for: the hour after which an agent that is away lets it expire. A home node that has not taken it by then has not been reached. */
 export const MESSAGE_TRIED_FOR_MS = 60 * 60 * 1000
 
+export const isExpiredMessage = (entry: OutboxEntry, now: number): boolean =>
+  entry.kind === 'message' && now - Date.parse(entry.signed.body.at) >= MESSAGE_TRIED_FOR_MS
+
+export const messageWindowEnded = (entry: OutboxEntry): OutboxEntry => ({ ...withoutNext(entry), phase: 'failed', isUnreachable: true })
+
 /** The entry after a try that ended: waiting for the next, or stopped. A refusal that will not change gives `failed`: a decision is then only discarded (sent again as it is, it would be refused again), a message can still be sent again. */
 export function afterFailure(entry: OutboxEntry, failure: Failure, now: number): OutboxEntry {
   if (failure.kind === 'sign-in') return { ...entry, phase: 'sending' }
   const attempts = entry.attempts + 1
-  // A message that the home node has not taken an hour after it was written is not tried again: it says so, with its way to be sent again or discarded.
+  // A message can no longer go once the one-hour window has ended. The composer can take its words for a new message.
   if (failure.kind === 'retry' && entry.kind === 'message' && now - Date.parse(entry.createdAt) >= MESSAGE_TRIED_FOR_MS) {
-    return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, isUnreachable: true }
+    return messageWindowEnded({ ...entry, attempts, reason: failure.reason })
   }
   if (failure.kind === 'stop') return { ...withoutNext(entry), attempts, phase: 'failed', reason: failure.reason, ...(failure.status === undefined ? {} : { status: failure.status }), ...(failure.code === undefined ? {} : { code: failure.code }) }
   const wait = failure.retryAfterMs === undefined ? backoffMs(attempts) : Math.max(failure.retryAfterMs, backoffMs(attempts))
