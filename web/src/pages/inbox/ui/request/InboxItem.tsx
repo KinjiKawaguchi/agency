@@ -3,6 +3,7 @@ import '@/i18n/areas/openRequest'
 import { lazy, Suspense, type ReactNode, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { SigningState } from '@/device/useDecide'
+import { charactersOver } from '@/device/messageText'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { askAgain, onDemand, OnDemandPart } from '@/shared/lib/loading'
@@ -19,9 +20,11 @@ import { PutOff } from '../put-off/Offer'
 import { useMarkSeen } from '../put-off/useMarkSeen'
 import { HeldCard } from './HeldCard'
 import type { Conditions } from '../../model/conditions'
+import { sentTextOf } from '../../model/placedComment'
 import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
 import { placedPostsOf } from './places/posts'
+import type { PrepareQuote } from './places/PageQuote'
 import { withQuote } from './quotes'
 import { ConfirmPlace } from '../decide/ConfirmPlace'
 import type { ConfirmSendProps } from '../decide/ConfirmSend'
@@ -134,7 +137,7 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   const drawerId = `item-drawer-${item.key}`
   const composerId = `item-compose-${item.key}`
   const bodyId = `item-text-${item.key}`
-  const open = useOpenRequest(onChange, draft.place?.id)
+  const open = useOpenRequest(onChange, draft)
   const { pageLinks, isDrawn, setDrawn } = open
   useMarkSeen(item, isDrawn && !isCovered)
   const isAtPlace = !isCovered && hasPage && pageLinks.canPickInPage && open.commentPlace !== undefined && open.commentPlace === draft.place?.id
@@ -144,7 +147,7 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
     open.setDeciding(false)
     setDrawn(true)
   }
-  useSendPlaces(sendPlaces, { menuId, drawerId: isAtPlace ? composerId : drawerId, openMenu: () => open.setDeciding(true), openComments })
+  useSendPlaces(sendPlaces, { menuId, drawerId: isAtPlace ? composerId : drawerId, isQuoteOnly: open.isQuoteOnly, openMenu: () => open.setDeciding(true), openComments })
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment
@@ -175,10 +178,21 @@ function InboxDocument(props: InboxItemProps) {
   const { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk } = useDocument(props)
   const { open, links, drawerId, canComment } = talk
   const { pageLinks, isDrawn, setDrawn, marked, setMarked } = open
+  const prepareQuote: PrepareQuote | undefined = canComment && dock === undefined && !props.isCovered && !isAtPlace && !isDrawn && !open.isDeciding && !open.isCommentMode
+    ? (place, words) => {
+        const quotePrefix = withQuote(t.openRequest.quoted(words), '')
+        const text = quotePrefix + draft.text
+        if (charactersOver(sentTextOf({ place, text })) > 0) return undefined
+        return () => {
+          onChange({ place, text })
+          open.startQuoteAt(place.id, quotePrefix)
+        }
+      }
+    : undefined
   const composer = canComment && isAtPlace ? (
     <OnDemandPart source={placeComposer} shape={null}>
       {(Composer) => (
-        <Composer id={composerId} item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} onClose={open.closeCommentAt} box={pageLinks.boxes?.find((one) => one.id === open.commentPlace)} />
+        <Composer id={composerId} item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} onClose={open.closeCommentAt} box={pageLinks.boxes?.find((one) => one.id === open.commentPlace)} quotePrefix={open.quotePrefix} />
       )}
     </OnDemandPart>
   ) : null
@@ -194,7 +208,7 @@ function InboxDocument(props: InboxItemProps) {
           <div className="page-pane">
             {over}
             <Suspense fallback={<p className="muted page-drawing">{t.requestText.explanation.pageDrawing}</p>}>
-              <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} composer={composer} />
+              <PageMain request={request} author={author} binding={pageLinks.binding} places={pageLinks.places} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} composer={composer} prepareQuote={prepareQuote} />
             </Suspense>
           </div>
         ) : (

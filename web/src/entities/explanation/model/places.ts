@@ -1,6 +1,7 @@
 import { printable } from '@/shared/printable'
 import { FROM_RELAY, FROM_RELAY_ABOUT } from '../ui/page/relayWords'
 import { PLACE_ID, type Place } from '../../../shared/lib/placeId'
+import { selectionFrom, type PageSelection } from './selection'
 
 // The places of a request's page (docs/glossary.md, "Place"; docs/request-page-guide.md, "Named places") as the relay lists them, and what else the relay tells of the page once it is drawn. Everything
 // here comes from the author's page through the relay, so it is read as untrusted text: an id of the place form, a heading made printable, an option that is only a key to look up.
@@ -24,7 +25,7 @@ export interface PlaceBox {
 }
 
 /** What the relay tells of the page once it is drawn. */
-export type PageNews = { kind: 'places'; places: readonly Place[] } | { kind: 'picked'; id: string } | { kind: 'pickEnded' } | { kind: 'recommends'; option: string } | { kind: 'boxes'; boxes: readonly PlaceBox[] }
+export type PageNews = { kind: 'places'; places: readonly Place[] } | { kind: 'picked'; id: string } | { kind: 'pickEnded' } | { kind: 'recommends'; option: string } | { kind: 'boxes'; boxes: readonly PlaceBox[] } | ({ kind: 'selection' } & PageSelection)
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -82,6 +83,10 @@ const after = (data: string, word: string): string | undefined => (data.startsWi
 /** What a message of the relay tells, when it is one of the words about the page; anything else is none. A pick and a recommendation are checked against the page by who takes them. */
 export function newsOf(data: string): PageNews | undefined {
   if (data === FROM_RELAY.pickEnded) return { kind: 'pickEnded' }
+  if (data.startsWith(FROM_RELAY_ABOUT.selection)) {
+    const selected = selectionFrom(data.slice(FROM_RELAY_ABOUT.selection.length))
+    return selected === undefined ? undefined : { kind: 'selection', ...selected }
+  }
   const places = after(data, FROM_RELAY_ABOUT.places)
   if (places !== undefined) {
     const list = placesFrom(places)

@@ -1,5 +1,5 @@
 // A comment on words chosen in a request's text begins with a line of those words in quotes, as the owner's box shows it before it is sent. Read back, the line leads to the words, where the
-// request still has them. A comment on a place of a page has the place's own line instead (places/placedComment.ts).
+// request still has them. A comment on a place also has the place's line (model/placedComment.ts).
 
 const QUOTE = /^(?:“([^\n]+)”|「([^\n]+)」)(?:\n|$)/
 

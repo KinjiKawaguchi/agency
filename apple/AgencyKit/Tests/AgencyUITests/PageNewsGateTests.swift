@@ -48,6 +48,16 @@ struct PageNewsGateTests {
         #expect(gate.taking("agency-page-recommends ship").flatMap(PageNews.init(message:)) == .recommends("ship"))
     }
 
+    @Test("an unsupported selection from a drawn relay is dropped")
+    func selectionIsDropped() {
+        var gate = PageNewsGate()
+        gate.hear(.drawn)
+        let selected = #"agency-page-selection {"placeId":"cost","text":"Cost per month","left":20,"bottom":60}"#
+        #expect(gate.taking(selected) == nil)
+        #expect(PageNews(message: selected) == nil)
+        #expect(gate.taking("agency-page-places []") == "agency-page-places []")
+    }
+
     @Test("the script that forwards them is given the same two words")
     func scriptJSON() throws {
         let data = try #require(PageNewsGate.json.data(using: .utf8))

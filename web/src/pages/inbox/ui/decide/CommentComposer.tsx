@@ -14,7 +14,7 @@ import { type Draft, DraftStorageNote } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'
 import { CannotSign } from './CannotSign'
-import { sentTextOf } from '../../model/placedComment'
+import { embeddedQuoteOf, sentTextOf } from '../../model/placedComment'
 import { useInboxVoice } from './useInboxVoice'
 import './commentComposer.css'
 
@@ -28,6 +28,8 @@ interface CommentComposerProps {
   id: string
   /** How many times it was asked for by what a comment is about (a place picked in the page, words chosen in the text); each takes the focus to it. */
   focusAsked?: number
+  /** The quote and its trailing newline, as stored at the start of the draft. */
+  quotePrefix?: string | undefined
   /** A section composer has the place and its information in its own first line. */
   isAtPlace?: boolean
 }
@@ -42,12 +44,15 @@ export function CommentComposer(props: CommentComposerProps) {
   return actionsOf(props.item, props.draft).hasComment ? <Composer {...props} /> : null
 }
 
-function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, isAtPlace = false }: CommentComposerProps) {
+function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix, isAtPlace = false }: CommentComposerProps) {
   const { t, fmt } = useI18n()
   const words = t.pagePlaces
   const box = t.requestText.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
-  const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
+  const quote = embeddedQuoteOf(draft.text, quotePrefix)
+  const text = quote?.note ?? draft.text
+  const write = (words: string): void => onChange({ text: quote === undefined ? words : quote.prefix + words })
+  const voice = useInboxVoice(text, item.key, write)
   const field = voice.ref
   useEffect(() => {
     const box = field.current
@@ -62,7 +67,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   const reachesId = `${id}-reaches`
   const author = item.drafter?.label ?? printable(item.request.from)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
-  const canSend = canSign && !isHeld && actions.isCommentReady
+  const canSend = canSign && !isHeld && actions.isCommentReady && text.trim() !== ''
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (!isSendKey(event.nativeEvent)) return
     // The key is this box's, sent or not: the desk's keys must not read it as the box to decide's.
@@ -90,13 +95,13 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           className="inbox-note"
           rows={1}
           aria-label={words.commentLabel}
-          placeholder={t.requestParts.commentTo(author)}
-          value={draft.text}
+          placeholder={isAtPlace ? words.commentLabel : t.requestParts.commentTo(author)}
+          value={text}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? `${reachesId} ${overId}` : reachesId}
           onChange={(event) => {
             voice.onTyped(event.target.selectionStart)
-            onChange({ text: event.target.value })
+            write(event.target.value)
           }}
           onSelect={voice.onSelect}
           onKeyDown={onKeyDown}

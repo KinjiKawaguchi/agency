@@ -18,7 +18,7 @@
   --composer-top: clamp(8px, var(--section-top, 8px), max(8px, calc(100% - 172px)));
   position: absolute;
   top: var(--composer-top);
-  left: clamp(8px, var(--section-right, 8px), calc(100% - var(--composer-width) - 8px));
+  left: clamp(8px, var(--section-inline, 8px), calc(100% - var(--composer-width) - 8px));
   box-sizing: border-box;
   width: var(--composer-width);
   max-height: calc(100% - var(--composer-top) - 8px);
@@ -45,6 +45,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.place-composer-head > span.place-composer-quote {
+  max-height: 6em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .place-composer .place-composer-close {
