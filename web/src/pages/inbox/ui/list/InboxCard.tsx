@@ -2,8 +2,6 @@ import { useI18n } from '@/i18n'
 import { since } from '@/i18n/since'
 import { Icon } from '@/icons/Icon'
 import { personOf } from '@/people/viewer'
-import { titleOfChange } from '@/rootchange/describe'
-import { useHeldNames } from '@/rootchange/useHeldNames'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace, WhoName } from '@/entities/participant'
@@ -15,7 +13,6 @@ import { PutOff } from '../put-off/Offer'
 import type { ReactNode } from 'react'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
-import '@/i18n/areas/rootChanges'
 import '@/i18n/areas/inboxPage'
 
 interface RequestCardProps {
@@ -100,9 +97,8 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
 }
 
 /** The row names the change. Its detail gives the full terms and the available ways to sign. */
-export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
+export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry & { title: string }; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
   const { t, fmt, locale } = useI18n()
-  const title = titleOfChange(entry.change, t.rootChanges, useHeldNames([entry.change]))
   return (
     <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
       <span className="inbox-sign-mark">
@@ -110,7 +106,7 @@ export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { e
       </span>
       <span className="inbox-card-words">
         <span className="inbox-title">
-          <Marked text={title} query={query} />
+          <Marked text={entry.title} query={query} />
         </span>
         <span className="inbox-sub">
           {isManyOrgs ? <span>{entry.orgLabel}</span> : null}

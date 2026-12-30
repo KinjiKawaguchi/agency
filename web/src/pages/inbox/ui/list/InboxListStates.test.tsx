@@ -11,14 +11,14 @@ import { createQueryClient } from '@/api/queryClient'
 import { I18nProvider } from '@/i18n'
 import { OutboxProvider } from '@/outbox/OutboxProvider'
 import { NO_CONDITIONS, type Conditions } from '../../model/conditions'
-import { InboxList, InboxUnread } from './InboxList'
+import { InboxList, InboxUnread, signWords } from './InboxList'
 import { openItems, type DeskItem } from '@/entities/request'
 import { openMenu } from '@/test/inboxMenus'
 import { controls } from './controls/controls'
 import { filterTree } from './narrow/menus'
 import type { TroubledTeam } from '@/shared/TeamsUnread'
 
-beforeAll(() => Promise.all([controls.load(), filterTree.load()]))
+beforeAll(() => Promise.all([controls.load(), filterTree.load(), signWords.load()]))
 
 // The list of the inbox drawn on its own: the items, the viewer, the conditions and the state of the reads are what each test gives it, so that every line it decides by is read.
 

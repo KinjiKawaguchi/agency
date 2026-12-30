@@ -7,16 +7,15 @@ import type { UnreadTeam } from '@/teams/useTeams'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
 import { rootChangesOf } from '@/rootchange/changes'
-import { describeChange, titleOfChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { LoadNotice, LoadFailed, useOnDemand, whenIdle } from '@/shared/lib/loading'
+import { LoadNotice, LoadFailed, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import { isWaiting, type DeskItem } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
-import { requestEntryOf, signEntryOf, type InboxEntry } from '../../model/entries'
+import { requestEntryOf, signEntryOf, type RequestEntry, type SignEntry } from '../../model/entries'
 import { GroupBody, GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
@@ -28,8 +27,15 @@ import { useSaysHere } from '@/shared/saidByPage'
 import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
-import '@/i18n/areas/rootChanges'
 import { groups } from './groups'
+
+type InboxEntry = RequestEntry | (SignEntry & { title: string })
+
+/** The wording of root changes is only needed when one waits for a signature. */
+export const signWords = onDemand(async () => {
+  const [words] = await Promise.all([import('@/rootchange/describe'), import('@/i18n/areas/rootChanges')])
+  return words
+})
 
 interface InboxListProps {
   me: Me
@@ -165,7 +171,16 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const seen = useSeen(requests, selected, !isLoading)
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
-  const visibleSigns = signs.filter((entry) => matchesSign(entry, `${titleOfChange(entry.change, t.rootChanges, names)}\n${describeChange(entry.change, t.rootChanges, names)}`, conditions))
+  const { part: words, ask: askWords, failures: wordFailures } = useOnDemand(signWords)
+  const needsWords = signs.length > 0 && words === undefined
+  useEffect(() => {
+    if (needsWords) askWords()
+  }, [needsWords, askWords])
+  const visibleSigns = words === undefined ? [] : signs.flatMap((entry) => {
+    const title = words.titleOfChange(entry.change, t.rootChanges, names)
+    const detail = words.describeChange(entry.change, t.rootChanges, names)
+    return matchesSign(entry, `${title}\n${detail}`, conditions) ? [{ ...entry, title }] : []
+  })
   const visibleMine = visible.filter(({ item }) => isWaiting(item))
   const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
   const held = visible.filter(({ item }) => item.held !== undefined)
@@ -205,7 +220,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   if (fold?.isFolded === true) {
     const numbered = [...waiting, ...inTalk, ...held, ...others].map((entry) =>
       entry.type === 'sign'
-        ? { key: entry.key, title: titleOfChange(entry.change, t.rootChanges, names), isUnread: false }
+        ? { key: entry.key, title: entry.title, isUnread: false }
         : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? ((seen[entry.key] === undefined && isWaiting(entry.item)) || unreadOf(entry, seen) > 0) },
     )
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />
@@ -227,8 +242,9 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
       )}
+      {needsWords && (wordFailures ? <LoadFailed isPart failures={wordFailures} onTryAgain={askWords} waiting={<Skeleton kind="line" />} /> : <Loading quiet><Skeleton kind="line" /></Loading>)}
       {waiting.length === 0 ? null : <section>{rows(waiting, text.title)}</section>}
-      {ownCount === 0 && !isLoading && error === null ? (
+      {ownCount === 0 && !needsWords && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
           shownCount > 0 ? null : <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
         ) : isSomeUnknown ? null : (
