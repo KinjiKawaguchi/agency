@@ -159,6 +159,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
   const { t } = useI18n()
   const isOpen = named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined)
   const { whole, toggle, leave } = useWhole(isOpen)
+  const request = useRouterState({ select: (state) => state.location.search.request })
   const step = useRouterState({ select: (state) => state.location.state.__TSR_index })
   const detail = useStartAtTop(isOpen ? JSON.stringify([named, open.unit, open.person, open.seat, tab]) : undefined, step)
   const words = t.orgUnits.whole
@@ -186,7 +187,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
           ))}
         </div>
       </Sidebar>
-      <WithSide>
+      <WithSide isCovered={typeof request === 'string' && request !== ''}>
         <div ref={detail} className="units-detail">
           {named === undefined || !isOpen ? null : (
             <>
