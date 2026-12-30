@@ -7,7 +7,7 @@ import { resetNode } from './helpers'
 test.use({ serviceWorkers: 'block' })
 
 const INBOX_FILES = '**/assets/DeskPage-*.js'
-const SIGN_WORDS = '**/assets/rootChanges-*.js'
+const SIGN_WORDS = '**/assets/signatureRows-*.js'
 const READS = ['/api/me', '/api/orgs/acme/teams/app/view', '/api/decisions', '/api/devices']
 const VIEWPORTS = [
   { width: 1280, height: 800 },

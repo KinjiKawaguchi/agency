@@ -13,7 +13,7 @@ import { LoadNotice, LoadFailed, onDemand, useOnDemand, whenIdle } from '@/share
 import { isWaiting, type DeskItem } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
-import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
+import { isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
 import { requestEntryOf, signEntryOf, type RequestEntry, type SignEntry } from '../../model/entries'
 import { GroupBody, GroupHead } from './GroupHead'
@@ -32,10 +32,7 @@ import { groups } from './groups'
 type InboxEntry = RequestEntry | (SignEntry & { title: string })
 
 /** The wording of root changes is only needed when one waits for a signature. */
-export const signWords = onDemand(async () => {
-  const [words] = await Promise.all([import('@/rootchange/describe'), import('@/i18n/areas/rootChanges')])
-  return words
-})
+export const signWords = onDemand(() => import('./signatureRows'))
 
 interface InboxListProps {
   me: Me
@@ -176,11 +173,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   useEffect(() => {
     if (needsWords) askWords()
   }, [needsWords, askWords])
-  const visibleSigns = words === undefined ? [] : signs.flatMap((entry) => {
-    const title = words.titleOfChange(entry.change, t.rootChanges, names)
-    const detail = words.describeChange(entry.change, t.rootChanges, names)
-    return matchesSign(entry, `${title}\n${detail}`, conditions) ? [{ ...entry, title }] : []
-  })
+  const visibleSigns = words?.signatureRows(signs, t, names, conditions) ?? []
   const visibleMine = visible.filter(({ item }) => isWaiting(item))
   const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
   const held = visible.filter(({ item }) => item.held !== undefined)
