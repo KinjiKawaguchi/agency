@@ -1,3 +1,8 @@
+import type { DraftApproval } from '../../../../bindings/DraftApproval'
+import type { DraftApprovalTerms } from '../../../../bindings/DraftApprovalTerms'
+import type { DraftApproved } from '../../../../bindings/DraftApproved'
+import type { DraftAsked } from '../../../../bindings/DraftAsked'
+import type { DraftPresence } from '../../../../bindings/DraftPresence'
 import type { DraftBase } from '../../../../bindings/DraftBase'
 import type { OrgDefinition } from '../clientApi'
 import { at } from '../routes'
@@ -19,7 +24,8 @@ const unit = partOf<Unit, 'id' | 'label' | 'parent' | 'head' | 'plan' | 'weeklyB
   ...named, parent: maybe(text), head: maybe(text), team: maybe(team), weeklyBudgetUsd: maybe(count),
   plan: maybe(partOf<NonNullable<Unit['plan']>, 'weeklyBudgetUsd'>({ weeklyBudgetUsd: count })),
 })
-const root = partOf<Root, 'delegations' | 'agentDelegations'>({
+const root = partOf<Root, 'account' | 'publicKey' | 'delegations' | 'agentDelegations'>({
+  account: text, publicKey: text,
   delegations: maybe(list(partOf<NonNullable<Root['delegations']>[number], 'unit'>({ unit: text }))),
   agentDelegations: maybe(list(partOf<NonNullable<Root['agentDelegations']>[number], 'unit' | 'agent'>({ unit: text, agent: text }))),
 })
@@ -36,9 +42,27 @@ const definition = partOf<OrgDefinition, 'org' | 'label' | 'version' | 'shape' |
   seats: maybe(list(partOf<Item<'seats'>, 'id' | 'label' | 'unit'>(placed))),
   externals: maybe(list(partOf<Item<'externals'>, 'id' | 'label'>(named))),
 })
-const read = checked(reading<DraftBase>(obj<Pick<DraftBase, 'definition' | 'digest'>>({ definition, digest: text }), 'draft base'))
 
-export const draftCalls = ({ get }: Transport) => ({
-  draftBase: async (org: string, signal: AbortSignal): Promise<DraftBase> =>
-    read(await get<unknown>(at('GET /api/orgs/{org}/draft', { org }), signal)),
+const presence = maybe(obj<DraftPresence>({ machine: text, prompt: maybe(word()), askAgainAt: maybe(text) }))
+const read = checked(reading<DraftBase>(obj<DraftBase>({ definition, digest: text, presence }), 'draft base'))
+const terms = checked(reading<DraftApprovalTerms>(obj<DraftApprovalTerms>({
+  org: text, root: text, account: text, after: count, afterDigest: text, draft: text, words: list(text), custody: word(), presence,
+}), 'draft terms'))
+const asked = checked(reading<DraftAsked>(obj<DraftAsked>({
+  org: text, once: text, state: word(), code: text, machine: text, version: maybe(count), message: maybe(text), askAgainAt: maybe(text),
+}), 'draft prompt'))
+const approved = checked(reading<DraftApproved>(obj<DraftApproved>({ org: text, version: count }), 'approved draft'))
+const screen = (canWait: boolean) => ({ presence: canWait ? 'screen' : undefined })
+
+export const draftCalls = ({ get, post }: Transport) => ({
+  draftBase: async (org: string, signal: AbortSignal, canWait = false): Promise<DraftBase> =>
+    read(await get<unknown>(at('GET /api/orgs/{org}/draft', { org }, screen(canWait)), signal)),
+  draftTerms: async (org: string, body: OrgDefinition, canWait: boolean): Promise<DraftApprovalTerms> =>
+    terms(await post<unknown>(at('POST /api/orgs/{org}/draft', { org }, screen(canWait)), body)),
+  approveDraft: async (org: string, body: DraftApproval, canWait: boolean): Promise<DraftApproved | DraftAsked> => {
+    const result = await post<unknown>(at('POST /api/orgs/{org}/draft/approve', { org }, screen(canWait)), body)
+    return result && typeof result === 'object' && 'state' in result ? asked(result) : approved(result)
+  },
+  draftAsked: async (org: string, once: string, signal: AbortSignal): Promise<DraftAsked> =>
+    asked(await get<unknown>(at('GET /api/orgs/{org}/draft/asked/{once}', { org, once }), signal)),
 })

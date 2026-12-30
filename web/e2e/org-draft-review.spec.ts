@@ -1,0 +1,75 @@
+import { createHash } from 'node:crypto'
+import { expect, test, type Page } from '@playwright/test'
+import type { DraftApproval } from '../../bindings/DraftApproval'
+import type { OrgDefinition } from '../../bindings/OrgDefinition'
+import { canonicalJson, type Json } from '../src/device/canonical'
+import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
+
+const canonical = (value: unknown) => canonicalJson(value as Json)
+const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
+
+async function prompt(page: Page) {
+  const sent: DraftApproval[] = []
+  await page.route('**/api/about', async (route) => {
+    const about = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...about, capabilities: [...about.capabilities, 'draftPresence'] } })
+  })
+  await page.route('**/api/orgs/acme/draft**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const presence = { machine: 'Studio Mac', prompt: 'ready' }
+    if (url.pathname.endsWith('/draft') && request.method() === 'GET') {
+      const base = await (await route.fetch()).json()
+      return route.fulfill({ json: { ...base, presence } })
+    }
+    if (url.pathname.endsWith('/draft')) {
+      const body: OrgDefinition = request.postDataJSON()
+      const line = `units[mobile]: add ${canonical(body.units!.at(-1))}`
+      return route.fulfill({ json: {
+        org: body.org, account: body.root.account, root: body.root.publicKey, after: body.version - 1, afterDigest: body.prev,
+        draft: digest(body), words: [line], custody: 'browser', presence,
+      } })
+    }
+    if (url.pathname.endsWith('/approve')) sent.push(request.postDataJSON())
+    const { body } = sent[0]!.approval
+    const code = body.draft.slice(0, 12).match(/.{4}/g)!.join('-')
+    await route.fulfill({ status: request.method() === 'POST' ? 202 : 200, json: { org: body.org, once: body.once, code, machine: presence.machine, state: 'waiting' } })
+  })
+  return sent
+}
+
+for (const width of [390, 1280]) {
+  test(`keep the approved draft and its code visible at ${width}px`, async ({ page, request }) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width, height: 900 })
+    await resetNode(request, { chart: 'sample' })
+    await enrolBrowser(page, request)
+    const sent = await prompt(page)
+    await page.goto('/org?lang=en')
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('Change the organization').click()
+    await button('Add to Development').click()
+    await button('Subteam').click()
+    await page.getByLabel('Team name').fill('Mobile')
+    const heading = await page.locator('.org-head').boundingBox()
+    const finish = await button('Finish editing').boundingBox()
+    const search = await page.locator('.unit-search').boundingBox()
+    expect(finish!.y).toBeGreaterThanOrEqual(heading!.y)
+    expect(finish!.y + finish!.height).toBeLessThanOrEqual(search!.y)
+    await button('Add').click()
+    await button('Check').click()
+    const dialog = page.getByRole('dialog', { name: 'Check the changes' })
+    await expect(dialog.getByText(/After approving, allow/)).toBeVisible()
+    await expect(button('Approve 1 change')).toBeInViewport()
+    expect(sent).toHaveLength(0)
+    await button('Approve 1 change').click()
+    await expect(dialog.getByText(/Compare the code on Studio Mac/)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog.getByText(/^units\[mobile\]/)).toBeInViewport()
+    await expect(dialog.getByText(digest(sent[0]!.draft).slice(0, 12).match(/.{4}/g)!.join('-'))).toBeInViewport()
+    await expect(dialog.getByRole('button')).toHaveCount(0)
+    expect(sent).toHaveLength(1)
+    expect(await pageScrollsSideways(page)).toBe(false)
+    expect(errors()).toEqual([])
+  })
+}

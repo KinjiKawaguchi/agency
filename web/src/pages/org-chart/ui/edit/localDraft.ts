@@ -43,7 +43,7 @@ export function useLocalDraft(base: DraftBase) {
     warn(conflict === undefined ? t.chartEdit.failed : t.chartEdit.conflict(conflict[locale]))
     return false
   }
-  return { ...draft, changes, idFor, error, held, put, undo, marked: markedUnits(base, changes) }
+  return { ...draft, base, changes, idFor, error, held, put, undo, marked: markedUnits(base, changes) }
 }
 
 /** The old parent must still show that a team or an agent is leaving it, even with that branch folded. */
