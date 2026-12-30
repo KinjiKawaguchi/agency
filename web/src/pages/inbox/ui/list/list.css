@@ -91,6 +91,10 @@
 }
 
 @media (max-width: 719px) {
+  .inbox-applied {
+    padding-inline: 0;
+  }
+
   .inbox-achip {
     min-height: var(--height-normal);
   }

@@ -12,6 +12,18 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
 ]
 
+test('an applied filter starts at the same edge as the kinds on a phone', async ({ page, request }) => {
+  await resetNode(request)
+  await page.setViewportSize(VIEWPORTS[1]!)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/desk')
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill('frontend')
+  const firstChip = page.locator('.inbox-applied .inbox-achip').first()
+  await expect(firstChip).toBeVisible()
+  const [chip, kind] = await Promise.all([firstChip.boundingBox(), page.locator('.inbox-kinds button').first().boundingBox()])
+  expect(chip!.x).toBe(kind!.x)
+})
+
 type Shift = { value: number; at: number; moved: string[] }
 type Watched = Window & { shifts: Shift[] }
 

@@ -16,6 +16,34 @@ test.afterEach(() => {
   expect(errors()).toEqual([])
 })
 
+for (const [lang, label] of [['en', 'Agent key (revoked)'], ['ja', 'エージェントの鍵（取り消し済み）']] as const) {
+  test(`a revoked key mark leaves room for the author and time on a phone in ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.route('**/api/orgs/acme/teams/app/view', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json() as { view: { requests: { title: string }[] } }
+      const requests = body.view.requests.map((request) => request.title === PROPOSAL ? { ...request, via: 'revoked-agent-key' } : request)
+      await route.fulfill({ response, json: { ...body, view: { ...body.view, requests } } })
+    })
+    await page.goto(`${PROPOSAL_AT}&lang=${lang}`)
+    const head = page.locator('.request-head')
+    const mark = head.getByRole('img', { name: label })
+    const who = head.getByRole('button', { name: 'Lead' })
+    await expect(mark).toBeVisible()
+    await expect(who).toBeVisible()
+    expect(await who.locator('.request-from').evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true)
+    const [badge, author, time, tools] = await Promise.all([
+      mark.boundingBox(),
+      who.boundingBox(),
+      head.locator('.request-when').boundingBox(),
+      head.locator('.request-head-act').boundingBox(),
+    ])
+    expect(author!.x + author!.width).toBeLessThanOrEqual(time!.x)
+    expect(time!.x + time!.width).toBeLessThanOrEqual(badge!.x)
+    expect(badge!.x + badge!.width).toBeLessThanOrEqual(tools!.x)
+  })
+}
+
 /** A title as long as one may be: 200 characters. */
 const LONG = `${'A title that its author wrote as long as a title may be, so that no head has the room for it. '.repeat(3).slice(0, 190).trimEnd()} the end`.padEnd(200, '.')
 

@@ -70,7 +70,7 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     expect(await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })).toBeInTheDocument()
     const receipt = within(screen.getByRole('article', { name: PROPOSAL }))
-    expect(receipt.getByText('This decision was signed more than seven days ago. Discard it and decide again.')).toBeInTheDocument()
+    expect(receipt.getByText('It did not arrive within seven days of signing.')).toBeInTheDocument()
     expect(receipt.queryByText(/refused/i)).not.toBeInTheDocument()
     // No reason is kept or told: no node refused it, and the lost connection it waited with is not its end.
     expect(receipt.queryByText('Failed to fetch')).not.toBeInTheDocument()
@@ -88,12 +88,12 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     expect(loadOutbox()[0]?.isExpired).toBeUndefined()
     await screen.findByRole('button', { name: 'Decide again' })
-    expect(screen.getByRole('article', { name: PROPOSAL })).not.toHaveTextContent('signed more than seven days ago')
+    expect(screen.getByRole('article', { name: PROPOSAL })).not.toHaveTextContent('It did not arrive within seven days of signing.')
   })
 
   it('says it in Japanese', async () => {
     await keptFor(8, 0, 'ja')
-    expect(await screen.findByText('署名から 7 日を過ぎています。破棄して、もう一度決めてください。')).toBeInTheDocument()
+    expect(await screen.findByText('署名してから7日のあいだに届きませんでした。')).toBeInTheDocument()
   })
 })
 

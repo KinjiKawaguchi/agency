@@ -98,7 +98,7 @@ function failedApproval(reason: string, onRead: (() => void) | undefined, text: 
   const isUnconfirmed = reason === text.notKnown
   const title = isUnconfirmed ? text.unconfirmed : text.cannotApproveHere
   const actions = onRead === undefined ? undefined : <PlainButton look="outline" onClick={onRead}>{isUnconfirmed ? text.readAgain : text.retry}</PlainButton>
-  return <FramedNotice className="held-approval-failed" title={title} reason={reason} actions={actions} />
+  return <FramedNotice title={title} reason={reason} actions={actions} />
 }
 
 function useApprovalMenu(isSheetOpen: boolean) {

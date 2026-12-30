@@ -12,6 +12,7 @@ export const nativeInbox = {
   box: {
     commentLabel: (from: string) => `Comment (optional). A question goes here too. Sent without a decision, it reaches ${from} and waits for a reply. Written with a decision, it is a note.`,
     needOption: 'To decide, choose an option.',
+    overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
   },
   /** The setting that says whether a confirmation comes before deciding, as the Android app says it (`android/tools/settings-words.mjs`). The web's own words are in `settingsLook.confirm`. */
   settings: {

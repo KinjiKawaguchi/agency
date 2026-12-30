@@ -34,6 +34,7 @@ export const requestParts: Messages['requestParts'] = {
     failed: '決定を送れませんでした',
     noDecision: 'この回答では決まっていません。',
     expired: '署名の期限が切れました',
+    expiryReason: '署名してから7日のあいだに届きませんでした。',
     choice: (choice) => `選んだ項目: 「${choice}」`,
     wordsRefused: 'チームへの文章は、登録済みのアプリから送ってください',
     wordsWhy: 'このブラウザの鍵の保管方法では、このチームへ文章を送れません。文章を取り除き、選択肢だけ残せます。',

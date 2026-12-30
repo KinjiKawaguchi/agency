@@ -39,6 +39,7 @@ export const requestParts = {
     failed: 'The decision could not be sent',
     noDecision: 'This answer did not decide the request.',
     expired: 'The signature expired',
+    expiryReason: 'It did not arrive within seven days of signing.',
     choice: (choice: string) => `Choice: “${choice}”`,
     wordsRefused: 'Send words to the team from a registered app',
     wordsWhy: 'The team does not take words for its agents from a key kept as this browser keeps it. You can take out the words and keep the choice.',

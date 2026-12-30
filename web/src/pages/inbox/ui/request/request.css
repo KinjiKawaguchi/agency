@@ -99,8 +99,8 @@
   min-height: 0;
 }
 
-.page-pane > .page-drawing {
-  margin: var(--space-16) var(--space-16);
+.page-pane > :is(.page-drawing, .framed-notice) {
+  margin: var(--space-16);
 }
 
 /* A phone: the request is a screen of its own above the bar of the entries. */

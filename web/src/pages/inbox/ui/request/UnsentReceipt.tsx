@@ -31,7 +31,7 @@ export function UnsentReceipt({ entry, choice, note, isPaused, recordedRefusal, 
   const next = nextTryIn(entry, t, fmt.relative)
   const waiting = isPaused ? text.signInEnded : next === null ? text.retryingNow : text.retryingAt(next)
   const title = !failed ? words.sending : isExpired ? words.expired : choiceOnly ? words.wordsRefused : needsCurrent ? words.notAccepted : words.failed
-  const stopped = isExpired ? text.expired : `${writeTail(t, entry.status, entry.reason, entry.code)} ${words.noDecision}`
+  const stopped = isExpired ? words.expiryReason : `${writeTail(t, entry.status, entry.reason, entry.code)} ${words.noDecision}`
   const reason = failed ? choiceOnly ? words.wordsWhy : needsCurrent ? words.currentWhy : stopped : waiting
   const loggedReason = recordedRefusal === undefined || recordedRefusal === entry.reason ? '' : ` ${writeTail(t, 409, recordedRefusal)}`
   const redo = choiceOnly ? words.chooseOnly : needsCurrent ? words.viewCurrent : t.requestParts.decideAgain
