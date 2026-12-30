@@ -17,8 +17,8 @@
   .unit-goal-enter-shape { min-height: var(--height-large); padding-right: 104px; }
 }
 .unit-goal-problem { color: var(--seal); }
-.unit-goal-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: start; }
-.unit-goal-history th, .unit-goal-history td { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.unit-goal-history { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.unit-goal-history th, .unit-goal-history td { padding: 6px 0; border-bottom: 1px solid var(--border); text-align: start; }
 .unit-goal-history th { font-weight: var(--weight-strong); }
 .unit-goal-history thead { color: var(--ink-2); font-size: var(--text-note); }
 .unit-goal-history :is(th, td):last-child { text-align: end; }

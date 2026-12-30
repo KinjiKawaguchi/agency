@@ -198,6 +198,7 @@
     .units-split[data-open] .unit-row[data-agent] .unit-person { gap: var(--space-4); }
     .units-split[data-open] .unit-row[data-agent] .unit-person-name { min-width: 6ch; }
     .units-split[data-open] .unit-row[data-agent] .unit-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+    .units-split[data-open] .chart-tools .unit-row[data-agent] .unit-badge { display: none; }
   }
 }
 

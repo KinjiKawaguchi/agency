@@ -60,6 +60,22 @@ test('the narrow chart gives the name room and leaves chat in the open page', as
   await expect(page.locator('.unit-talk').first()).toBeVisible()
 })
 
+test('the lead badge gives way to the agent name and tools in the narrow editor', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await enrolBrowser(page, request)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/org/acme/app?lang=en')
+  const row = page.locator('.unit-row[data-unit="app"][data-person="app-lead"]')
+  const badge = row.locator('.unit-badge')
+  await expect(badge).toBeVisible()
+  await page.getByRole('button', { name: 'Change the organization' }).click()
+  await expect(row.getByRole('button', { name: 'Move App lead' })).toBeVisible()
+  await expect(row.getByRole('button', { name: 'App lead', exact: true })).toBeVisible()
+  await expect(badge).toBeHidden()
+  await page.getByRole('button', { name: 'Finish editing' }).click()
+  await expect(badge).toBeVisible()
+})
+
 test('the phone settings pickers open 8 pixels from either side', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample' })
   await enrolBrowser(page, request)
@@ -136,5 +152,7 @@ test('number entry opens above the card and its history has two aligned columns'
   await card.getByRole('button', { name: 'Activationの履歴を見る' }).click()
   const history = card.getByRole('table', { name: '履歴: Activation' })
   await expect(history.getByRole('columnheader')).toHaveText(['日付', '数字'])
+  await expect(history.getByRole('columnheader', { name: '日付' })).toHaveCSS('text-align', 'start')
+  await expect(history.getByRole('rowheader').first()).toHaveCSS('text-align', 'start')
   await expect(history.getByRole('cell').first()).toHaveCSS('text-align', 'end')
 })
