@@ -60,7 +60,7 @@ export const app: Messages['app'] = {
     promptPaused: '組織の鍵のマシンは、しばらく確認を出しません。時間をおいてやり直してください。',
   },
   writeFailure: (head: string, tail: string) => `${head}${tail}`,
-  signInExpired: { title: 'サインインできていません', signIn: 'サインイン', message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
+  signInExpired: { title: 'サインインできていません', signIn: 'サインイン', resume: 'サインインすると、書いた内容のまま続けられます。', message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',
     partFailed: 'この部分を読み込めませんでした。',

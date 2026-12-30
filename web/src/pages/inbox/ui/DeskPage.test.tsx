@@ -65,7 +65,7 @@ describe('a link to a request that is not on the desk', () => {
     expect(await screen.findByText('This request is not in the inbox', { selector: '.framed-notice strong' })).toBeInTheDocument()
     const pane = screen.getByRole('article')
     expect(within(pane).queryByRole('heading')).toBeNull()
-    expect(within(pane).getByText('It was decided elsewhere or the sender withdrew it.')).toBeVisible()
+    expect(within(pane).getByText('It may have been decided elsewhere, withdrawn, or no longer be waiting for you.')).toBeVisible()
     expect(within(pane).getAllByRole('button')).toEqual([
       within(pane).getByRole('button', { name: 'Back to the Inbox' }),
     ])
@@ -92,8 +92,12 @@ describe('a link to a request that is not on the desk', () => {
     }
   })
 
-  it('says it may be in a team that could not be read, when one could not', async () => {
-    renderApp({ path: GONE, moreOrgs: true })
+  it('says the request may be there when its team could not be read', async () => {
+    const node = createTestNode({})
+    const client = createApiClient((request) => new URL(request.url).pathname.endsWith('/teams/app/view')
+      ? Promise.resolve(Response.json({ error: 'The team cannot be read.' }, { status: 403 }))
+      : node.handle(request))
+    renderApp({ path: GONE, node, client })
     expect(await screen.findByText('This request was not found. It may be in a team that could not be read.')).toBeInTheDocument()
     expect(screen.queryByText('This request is not in the inbox')).toBeNull()
   })

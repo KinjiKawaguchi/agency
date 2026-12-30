@@ -20,7 +20,7 @@ for (const one of CASES) {
     await page.goto(`/desk?item=acme%3Aapp%3Ar-gone&lang=${one.locale}&theme=${one.theme}`)
     const notice = page.locator('article.inbox-item .framed-notice')
     await expect(notice.getByText(one.says)).toBeVisible()
-    await expect(notice.getByText(one.locale === 'ja' ? 'ほかの場所で決めたか、送った人が取り下げました。' : 'It was decided elsewhere or the sender withdrew it.')).toBeVisible()
+    await expect(notice.getByText(one.locale === 'ja' ? 'ほかの場所で決めたか、送った人が取り下げたか、あなたの返信を待たなくなった可能性があります。' : 'It may have been decided elsewhere, withdrawn, or no longer be waiting for you.')).toBeVisible()
     await expect(page.locator('article.inbox-item').getByRole('heading')).toHaveCount(0)
     expect(await pageScrollsSideways(page)).toBe(false)
     await screenshot(page, { path: `${DIRECTORY}/inbox-missing-request-${one.locale}-${one.viewport.name}-${one.theme}.png`, animations: 'disabled' })

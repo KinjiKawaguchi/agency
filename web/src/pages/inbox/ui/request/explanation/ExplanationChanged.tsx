@@ -11,6 +11,6 @@ export function ExplanationChanged({ onRead }: { onRead: () => void }) {
   const { t } = useI18n()
   const text = t.requestText.explanation
   return (
-    <FramedNotice title={text.changedTitle} reason={text.changed} isWaiting actions={<PlainButton look="outline" onClick={onRead}>{text.changedRead}</PlainButton>} />
+    <FramedNotice title={text.changedTitle} reason={text.changedBeforeDecision} isWaiting actions={<PlainButton look="outline" onClick={onRead}>{text.changedRead}</PlainButton>} />
   )
 }

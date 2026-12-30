@@ -265,6 +265,15 @@ export async function withLongText(page: Page): Promise<void> {
 /** Waits until what opening a request set in motion on the desk has come to rest, so that a position measured after it holds. */
 export async function settled(page: Page): Promise<void> {
   await page.locator('.desk').evaluate(async (desk) => {
-    await Promise.all(desk.getAnimations({ subtree: true }).filter((one) => one.effect?.getComputedTiming().iterations !== Infinity).map((one) => one.finished))
+    // Opening a request can remove a notice that was animating. Its cancelled animation no longer moves the desk.
+    for (;;) {
+      const animations = desk.getAnimations({ subtree: true }).filter((one) =>
+        one.effect?.getComputedTiming().iterations !== Infinity && (one.pending || one.playState === 'running'),
+      )
+      if (animations.length === 0) return
+      await Promise.all(animations.map((one) => one.finished.catch((error: unknown) => {
+        if (!(error instanceof DOMException) || error.name !== 'AbortError') throw error
+      })))
+    }
   })
 }

@@ -85,7 +85,7 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     await expect(page.locator(KEPT_FAILED)).toHaveCount(0)
     await row.click()
     await expect(paper).toContainText('the team’s node refused: That request is not open.')
-    await expect(paper).toContainText('This answer did not decide the request.')
+    await expect(paper).toContainText('No decision has been made yet.')
     await expect(paper.getByRole('button', { name: 'Retry' })).toHaveCount(0)
     await expect(paper.getByRole('button', { name: 'Decide again' })).toBeVisible()
     await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)

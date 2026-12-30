@@ -65,7 +65,7 @@ const inboxDetails = {
   },
   detail: {
     gone: 'This request is not in the inbox',
-    goneWhy: 'It was decided elsewhere or the sender withdrew it.',
+    goneWhy: 'It may have been decided elsewhere, withdrawn, or no longer be waiting for you.',
     notFound: 'This request was not found',
     backToList: 'Back to the Inbox',
     back: 'Inbox',

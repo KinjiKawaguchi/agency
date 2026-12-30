@@ -13,7 +13,7 @@ beforeAll(() => warmInbox())
 // setting says. The iPhone does the same, with the same words.
 const PROPOSAL = 'Add a second frontend agent'
 const PROPOSAL_ID = 'r-20261124-113000-c3d4'
-const CHANGED = 'The explanation was rewritten. Read it again before you decide.'
+const CHANGED = 'The contents differ from what you read. Read them again to be able to decide.'
 
 /** A node whose view of the proposal's explanation can be replaced after the page has read it. */
 function nodeWithReplaceableExplanation() {

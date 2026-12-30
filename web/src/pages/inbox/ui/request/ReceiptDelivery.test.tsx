@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import type { DecisionEntry } from '@/api/clientApi'
+import type { DecisionEntry, TeamSnapshot } from '@/api/clientApi'
 import { DECISIONS_KEY } from '@/api/queries'
 import { loadOutbox } from '@/outbox/storage'
 import { openDecide } from '@/test/inboxMenus'
@@ -107,6 +107,8 @@ it('gives back only the choice when the team refuses the browser’s custody for
   await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Keep this with the approval.')
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
   const chooseOnly = await screen.findByRole('button', { name: 'Keep only the choice' })
+  expect(within(chooseOnly.closest('article')!).getByText('Send words to App from a registered app')).toBeVisible()
+  expect(within(chooseOnly.closest('article')!).getByText(/key kept as this browser/)).toBeVisible()
   await user.click(chooseOnly)
   await waitFor(() => expect(loadOutbox()).toEqual([]))
   expect((await openDecide()).getByRole('checkbox', { name: /Approve/ })).toBeChecked()
@@ -115,25 +117,67 @@ it('gives back only the choice when the team refuses the browser’s custody for
   expect(node.decisions()).toHaveLength(0)
 })
 
-it('shows the current request when the node says it does not wait for this answer', async () => {
+it.each(['present', 'gone', 'unreadable'] as const)('reads the team before giving up an answer when the request is %s', async (result) => {
   const node = createTestNode()
   const user = userEvent.setup()
   let posts = 0
+  let reads = 0
+  let inspect = false
+  const id = 'r-20261124-113000-c3d4'
   const client = createApiClient(async (request) => {
-    if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
-    posts += 1
-    const { envelope } = await request.json() as { envelope: { body: { target: string; account: string } } }
-    const { target, account } = envelope.body
-    return Response.json({ error: `no request ${target} waits for a decision from ${account}` }, { status: 403 })
+    if (request.method === 'POST' && request.url.endsWith('/envelopes')) {
+      posts += 1
+      const { envelope } = await request.json() as { envelope: { body: { target: string; account: string } } }
+      const { target, account } = envelope.body
+      return Response.json({ error: `no request ${target} waits for a decision from ${account}` }, { status: 403 })
+    }
+    if (!inspect || !new URL(request.url).pathname.endsWith('/teams/app/view')) return node.handle(request)
+    reads += 1
+    if (result === 'unreadable') return Response.json({ error: 'The team is unavailable.' }, { status: 503 })
+    const answer = await (await node.handle(request)).json() as TeamSnapshot
+    const requests = answer.view.requests.flatMap((item) => item.id !== id ? [item] : result === 'gone' ? [] : [{ ...item, title: 'The current request' }])
+    return Response.json({ ...answer, view: { ...answer.view, requests }, mine: result === 'gone' ? answer.mine.filter((key) => key !== id) : answer.mine })
   })
   renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
   await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-
   const see = await screen.findByRole('button', { name: 'See the current request' })
-  expect(within(see.closest('article')!).queryByRole('button', { name: 'Keep only the choice' })).not.toBeInTheDocument()
+  inspect = true
   await user.click(see)
-  await waitFor(() => expect(loadOutbox()).toEqual([]))
-  expect((await openDecide()).getByRole('checkbox', { name: /Approve/ })).toBeChecked()
+
+  if (result === 'unreadable') {
+    expect(await screen.findByText('The team’s requests could not be read. The answer is still kept.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'See the current request' })).toBeEnabled()
+    expect(loadOutbox()).toHaveLength(1)
+  } else {
+    if (result === 'gone') {
+      await waitFor(() => expect(screen.getByText('This request is not in the inbox')).toBeVisible())
+      expect(screen.getByRole('button', { name: 'Back to the Inbox' })).toBeVisible()
+    }
+    else expect(await screen.findByRole('heading', { name: 'The current request' })).toBeVisible()
+    expect(loadOutbox()).toEqual([])
+  }
+  expect(reads).toBe(1)
   expect(posts).toBe(1)
+})
+
+it('reopens the request beside its kept answer when sending still needs sign-in after a reload', async () => {
+  const node = createTestNode()
+  const user = userEvent.setup()
+  const client = createApiClient((request) => request.method === 'POST' && request.url.endsWith('/envelopes')
+    ? Promise.resolve(Response.json({ error: 'sign in again: this sign-in was made with a key the provider does not publish' }, { status: 401 }))
+    : node.handle(request))
+  const { unmount } = renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+  await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Keep this answer.')
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+  await screen.findByRole('button', { name: 'Sign in' })
+  unmount()
+
+  renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+  const request = await screen.findByRole('article', { name: 'Add a second frontend agent' })
+  expect(within(request).getByText('Keep this answer.')).toBeVisible()
+  expect(screen.queryByText('This request is not in the inbox')).not.toBeInTheDocument()
+  expect(loadOutbox()).toHaveLength(1)
+  expect(node.decisions()).toHaveLength(0)
 })

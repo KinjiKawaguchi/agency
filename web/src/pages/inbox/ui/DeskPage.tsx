@@ -1,4 +1,5 @@
 import { useOutbox } from '@/outbox/OutboxProvider'
+import { keptKey } from '@/outbox/hiddenKeys'
 import { useDecision } from './decide/useDecision'
 import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'
@@ -13,6 +14,7 @@ import { actionsOf } from './decide/actions'
 import { deskDocument } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { useRequestAhead } from './request/useRequestAhead'
+import { useRequestRead } from './request/useRequestRead'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from '../model/entries'
@@ -93,8 +95,15 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const [answer, setAnswer] = useState<{ item: DeskItem; id: string; choice: string | undefined; note: string }>()
   if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
-  const shownAnswer = failure !== undefined && failedItem !== undefined ? { item: failedItem, id: failure.id, choice: failure.chosenLabel, note: failure.text } : answer
-  const current = shownAnswer === undefined ? items.find((item) => item.key === requested) : undefined
+  const listed = items.find((item) => item.key === requested)
+  const requestRead = useRequestRead(requested, read, listed)
+  const kept = listed === undefined && requested !== undefined ? outbox.entries.find((entry) => entry.kind === 'answer' && entry.phase !== 'failed' && entry.itemKey === requested) : undefined
+  const reported = requestRead.reported
+  const restored = kept?.kind === 'answer' && reported !== undefined && (keptKey(kept) === reported.key || reported.request.options.length === 0)
+    ? { item: reported, id: kept.id, choice: kept.chosenLabel, note: kept.text }
+    : undefined
+  const shownAnswer = failure !== undefined && failedItem !== undefined ? { item: failedItem, id: failure.id, choice: failure.chosenLabel, note: failure.text } : (answer ?? restored)
+  const current = shownAnswer === undefined ? listed : undefined
   const decision = useDecision(current, (item, _draft, kept, asComment) => {
     if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text })
   })
@@ -153,6 +162,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const unread = error ?? failing
   if (me === undefined) {
     if (unread === null) return <InboxPageSkeleton selected={requested} />
+    if (requested !== undefined && requestRead.waitingForSignIn) return null
     // With no viewer known there is nothing to open: the failure has the page, as the list would.
     return (
       <div className="desk" data-screen={isPhone ? 'list' : 'alone'}>
@@ -182,7 +192,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         </Sidebar>
         {isListAlone ? null : (
           <OnDemandPart source={deskDocument} shape={<InboxItemSkeleton />}>
-            {(DeskDocument) => <DeskDocument me={me} current={current} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} hasUnreadTeams={unreadTeams.length > 0} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} isPhone={isPhone} />}
+            {(DeskDocument) => <DeskDocument me={me} current={current} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} requestRead={requestRead} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} isPhone={isPhone} />}
           </OnDemandPart>
         )}
       </div>

@@ -77,6 +77,31 @@ test('works from the keyboard: j and k move, a number picks, Control+Enter sends
   expect(snapshot.view.requests.map((one) => one.id)).not.toContain(PROPOSAL_ID)
 })
 
+test('keeps handled times on one line beside a long title in the split inbox', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.clock.setFixedTime(new Date('2026-11-25T12:30:00Z'))
+  const title = '日本語の長いタイトルを持つリクエストへの対応を確認する'.repeat(3)
+  await page.route('**/api/decisions?*', (route) => route.fulfill({
+    json: {
+      entries: [{
+        id: 'handled-with-long-title', org: 'acme', team: 'app', kind: 'answer', target: 'earlier-request',
+        title, text: '', decidedAt: '2026-11-25T12:10:00Z', state: { kind: 'applied' },
+      }],
+    },
+  }))
+  await page.goto(PROPOSAL_AT + '&lang=ja')
+  await expect(page.getByRole('article')).toBeVisible()
+  const row = (await openHandled(page, '対応済み')).getByRole('listitem').filter({ hasText: title })
+  const time = row.locator('time')
+  await expect(time).toHaveText(/20\s*分前/)
+  const lines = await time.evaluate((element) => {
+    const text = document.createRange()
+    text.selectNodeContents(element)
+    return text.getClientRects().length
+  })
+  expect(lines).toBe(1)
+})
+
 test('asks for an answer before sending anything', async ({ page, request }) => {
   await enrolBrowser(page, request)
   await page.goto(PROPOSAL_AT)

@@ -83,6 +83,8 @@ interface EntryProps {
   to: PagePath
   isCurrent: boolean
   counts: EntryCounts
+  isOffline: boolean
+  showsSubmenu: boolean
 }
 
 /** Reserve the last known height even before the code that reads the rows arrives. */
@@ -96,14 +98,14 @@ function Waiting({ entry, label, status, onNamed }: { entry: 'desk' | 'talk'; la
 }
 
 /** One entry: its link, its count, and at the side what stands under it. */
-function Entry({ group, to, isCurrent, counts }: EntryProps) {
+function Entry({ group, to, isCurrent, counts, isOffline, showsSubmenu }: EntryProps) {
   const { t } = useI18n()
-  const isPhone = useMediaQuery(PHONE)
   const isOpen = useSidebar().state === 'expanded'
   // Whether one of the pages under it names the page on screen.
   const [isNamed, setNamed] = useState(false)
   const label = group.label(t)
   const count = countOf(group, counts)
+  const showsBadge = count !== undefined && (!isOffline || count.status === 'known')
   const name = nameOf(group, count, t)
   // The open page is named once: by its row where that is shown, and otherwise by its entry.
   const current = isOpen && isNamed ? 'true' : 'page'
@@ -113,11 +115,11 @@ function Entry({ group, to, isCurrent, counts }: EntryProps) {
         <Icon name={group.icon} />
         <SidebarMenuWord>{label}</SidebarMenuWord>
       </SidebarMenuButton>
-      {count === undefined ? null : <NavBadge count={count} />}
+      {showsBadge ? <NavBadge count={count} /> : null}
       <Suspense fallback={null}>
-        {isCurrent && !isPhone ? <PagesOf group={group} label={label} onNamed={setNamed} /> : null}
+        {isCurrent && showsSubmenu ? <PagesOf group={group} label={label} onNamed={setNamed} /> : null}
       </Suspense>
-      {isPhone || (group.key !== 'desk' && group.key !== 'talk') ? null : <Waiting entry={group.key} label={name ?? label} onNamed={setNamed} status={count?.status} />}
+      {showsSubmenu && (group.key === 'desk' || group.key === 'talk') ? <Waiting entry={group.key} label={name ?? label} onNamed={setNamed} status={count?.status} /> : null}
     </SidebarMenuItem>
   )
 }
@@ -134,7 +136,7 @@ export function MainNav({ isOffline }: { isOffline: boolean }) {
   const waiting = useWaiting()
   const counts = useCountsOfEntries()
   const isPhone = useMediaQuery(PHONE)
-  const { groups, current, pagesOf } = useMainMenu(isPhone && isOffline)
+  const { groups, linksOnly, current, pagesOf } = useMainMenu(isOffline)
 
   useEffect(() => {
     document.title = waiting.status === 'known' && waiting.count > 0 ? `(${waiting.count}) ${t.app.name}` : t.app.name
@@ -153,7 +155,7 @@ export function MainNav({ isOffline }: { isOffline: boolean }) {
         <nav aria-label={t.nav.label}>
           <SidebarMenu>
             {groups.map((group) => (
-              <Entry key={group.key} group={group} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} isCurrent={group === current} counts={counts} />
+              <Entry key={group.key} group={group} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} isCurrent={group === current} counts={counts} isOffline={isOffline} showsSubmenu={!isPhone && !linksOnly} />
             ))}
           </SidebarMenu>
         </nav>

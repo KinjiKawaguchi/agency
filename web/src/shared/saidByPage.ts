@@ -1,9 +1,9 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 
 /** What a part of the page on screen says by itself, so that the line at the top of the pane does not say it a second time. */
-export type Said = 'teams' | 'node'
+export type Said = 'teams' | 'node' | 'registration'
 
-let said: Readonly<Record<Said, number>> = { teams: 0, node: 0 }
+let said: Readonly<Record<Said, number>> = { teams: 0, node: 0, registration: 0 }
 const listeners = new Set<() => void>()
 
 const change = (kind: Said, by: 1 | -1): void => {

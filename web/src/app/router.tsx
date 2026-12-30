@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
 import { DeskPage, RequestSide } from '@/pages/inbox'
@@ -13,6 +14,8 @@ import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { TalkWindowProvider } from '@/widgets/talk-window'
 import { SidebarProvider } from '../shared/ui/sidebar'
+import { ReadFailed } from '../shared/ui/read-failed'
+import { useSaysHere } from '../shared/saidByPage'
 import { useI18n } from '../i18n'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { AccountFace } from './AccountEntry'
@@ -51,12 +54,14 @@ function AppShell({ path }: { path: string }) {
   if (standing.status === 'guest' && !isGuestPage(path)) return <Navigate to="/desk" replace />
   // The desk and the devices are the guest's own, so they open at once; the owner's pages wait to learn who is asking.
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
+  const noViewer = standing.status === 'loading' || standing.status === 'unknown'
+  const canShowOfflinePage = noViewer && shown !== '/desk' && shown !== '/desk/'
   return (
     <TalkWindowProvider>
       <NativeBadge />
       <EntryCountsProvider>
         <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
-          <ShellPage isWaiting={isWaiting} />
+          <ShellPage isWaiting={isWaiting} canShowOfflinePage={canShowOfflinePage} />
           {isWaiting || shown === '/desk' || shown === '/desk/' || typeof request !== 'string' || request === '' ? null : <RequestSide key={request} selected={request} />}
         </SidebarProvider>
       </EntryCountsProvider>
@@ -64,8 +69,11 @@ function AppShell({ path }: { path: string }) {
   )
 }
 
-function ShellPage({ isWaiting }: { isWaiting: boolean }) {
+function ShellPage({ isWaiting, canShowOfflinePage }: { isWaiting: boolean; canShowOfflinePage: boolean }) {
   const notice = useNodeNotice()
+  const queryClient = useQueryClient()
+  const showsOfflinePage = canShowOfflinePage && notice?.kind === 'offline'
+  useSaysHere('node', showsOfflinePage)
   return (
     <>
       <MainNav isOffline={notice?.kind === 'offline'} />
@@ -73,7 +81,7 @@ function ShellPage({ isWaiting }: { isWaiting: boolean }) {
         <NodeNoticeLine notice={notice} />
         <ShellTop />
         <Notices />
-        <main className="page">
+        <main className="page" data-cold-offline={showsOfflinePage || undefined}>
           <SignInExpiredBanner />
           <AddDeviceNotice />
           {isWaiting ? (
@@ -84,6 +92,7 @@ function ShellPage({ isWaiting }: { isWaiting: boolean }) {
           ) : (
             <Outlet />
           )}
+          {showsOfflinePage ? <ReadFailed className="shell-offline" onRetry={() => void queryClient.refetchQueries({ type: 'active' })} /> : null}
         </main>
       </div>
     </>

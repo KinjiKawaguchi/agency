@@ -3,6 +3,7 @@ import { useApi } from '../api/context'
 import { devicesPoll, devicesQuery } from '../api/queries'
 import { useRead } from '../reading/useRead'
 import { useI18n } from '../i18n'
+import { useSaidByPage } from '../shared/saidByPage'
 import { enrollmentOf } from './enrollment'
 import { noticePollMs } from './noticePoll'
 import { useDeviceKey } from './useDeviceKey'
@@ -17,13 +18,14 @@ export function AddDeviceNotice() {
   const { t } = useI18n()
   const api = useApi()
   const key = useDeviceKey()
+  const { registration } = useSaidByPage()
   // While this device is not added, the list is read often, so the notice changes when it asks and goes when it is approved.
   const devices = useRead({ ...devicesQuery(api), refetchInterval: (query) => devicesPoll(query, noticePollMs(key, query.state.data)) })
   const path = useRouterState({ select: (state) => state.location.pathname })
   // Stryker disable next-line ConditionalExpression,StringLiteral: `/devices` only redirects to `/settings` (checked next), so this is the one render before the redirect, which no test can stop at.
   if (key.status !== 'ready' || devices.status !== 'complete' || path === '/devices' || path === '/settings') return null
   const { status } = enrollmentOf(key.key.publicKey, devices.value)
-  if (status === 'enrolled') return null
+  if (status === 'enrolled' || (status !== 'pending' && registration > 0)) return null
   return (
     <div className="device-notice" role="status">
       <p>{status === 'pending' ? t.devices.promptPending : t.devices.promptNone}</p>
