@@ -514,12 +514,12 @@ describe('writing to an agent', () => {
     }
     afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
 
-    it('says that the home node cannot be reached, with the way to send it again and to discard it, in the conversation', async () => {
+    it('says the message was not taken within an hour and offers to resend or discard it', async () => {
       keep(hours(2))
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true })
       const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
-      await expectStopped(row, 'The home node cannot be reached.')
+      await expectStopped(row, 'The home node could not take the message within an hour.')
       expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
       expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'failed', isUnreachable: true })
     })
@@ -529,7 +529,7 @@ describe('writing to an agent', () => {
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
       const row = (await within(await screen.findByRole('list', { name: 'Leadとのチャット' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
-      await expectStopped(row, 'ホームノードに届きません。', '送れませんでした')
+      await expectStopped(row, 'ホームノードが1時間以内にメッセージを受け取りませんでした。', '送れませんでした')
     })
 
     it('does not say the home node cannot be reached of a message that is still in its hour', async () => {
@@ -538,7 +538,7 @@ describe('writing to an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
       await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying', attempts: 6 }))
-      expect(row).not.toHaveTextContent(/cannot be reached/)
+      expect(row).not.toHaveTextContent(/could not take the message/)
     })
   })
 

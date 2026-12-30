@@ -16,7 +16,7 @@ import type { ShownAgent } from '@/api/conversationAnswers'
 export interface EntryRow {
   key: string
   name: string
-  /** The team of an agent, where another row has an agent of the same name. */
+  /** The team of an agent whose name is shared by another agent in the list. */
   team?: string
   /** What the pointer reads: the name in full, with the team where two rows may have the same one. */
   title: string
@@ -120,14 +120,14 @@ function useTalkRows({ pathname }: Place): readonly EntryRow[] | undefined {
   if (access.status === 'loading' || (access.status === 'available' && marks.status === 'loading')) return undefined
   if (access.status !== 'available') return []
   const canCount = marks.status === 'complete' && marks.value
-  const rows = access.list.agents.flatMap((agent) => {
+  const { agents } = access.list
+  return agents.flatMap((agent) => {
     const { org, team, teamLabel, talkWith, label, unread } = agent
     const isOpen = pathname === `/talk/${[org, team, talkWith].map(encodeURIComponent).join('/')}`
     const hasUnread = canCount && unread !== undefined && unread > 0
     if (!hasUndelivered(agent) && !hasUnread && !(canCount && isOpen)) return []
     const link = <Link to="/talk/$org/$team/$talkWith" params={{ org, team, talkWith }} />
-    return [{ teamLabel, row: { key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, agent, ...(hasUnread ? { unread } : {}) } }]
+    const sharesName = agents.some((other) => other !== agent && other.label === label)
+    return [{ key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, agent, ...(sharesName ? { team: teamLabel } : {}), ...(hasUnread ? { unread } : {}) }]
   })
-  // Two teams may each have an agent of one name: those rows say the team too.
-  return rows.map(({ teamLabel, row }) => (rows.some((other) => other.row !== row && other.row.name === row.name) ? { ...row, team: teamLabel } : row))
 }

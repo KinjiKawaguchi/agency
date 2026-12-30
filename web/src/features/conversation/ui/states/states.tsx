@@ -33,8 +33,7 @@ export function HeldLine() {
   const { t } = useI18n()
   return (
     <p className="talk-held">
-      <strong>{t.chatState.notShown}</strong>
-      <Info label={t.talk.more(t.chatState.notShown)}>{t.chatState.notShownWhy}</Info>
+      <Info said={t.chatState.notShown} label={t.talk.more(t.chatState.notShown)}>{t.chatState.notShownWhy}</Info>
     </p>
   )
 }
