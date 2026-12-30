@@ -173,6 +173,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   useEffect(() => {
     if (needsWords) askWords()
   }, [needsWords, askWords])
+  // stand-in-ok(routing): delay drawing signature rows until their words arrive. A loading or retry notice takes their place.
   const visibleSigns = words?.signatureRows(signs, t, names, conditions) ?? []
   const visibleMine = visible.filter(({ item }) => isWaiting(item))
   const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
@@ -182,7 +183,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   // With nothing read there is nothing to search or narrow: the failure has the list.
   const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
-  const shownCount = ownCount + inTalk.length + held.length + others.length
+  const shownCount = needsWords && conditions.kind !== 'request' ? undefined : ownCount + inTalk.length + held.length + others.length
   const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers).length + signs.length
   // Whoever raised only requests that are not listed would leave the list empty when chosen.
   const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers)), [requests, conditions.hasOthers])
@@ -239,7 +240,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       {waiting.length === 0 ? null : <section>{rows(waiting, text.title)}</section>}
       {ownCount === 0 && !needsWords && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
-          shownCount > 0 ? null : <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
+          shownCount === 0 ? <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} /> : null
         ) : isSomeUnknown ? null : (
           // Nothing waits only when every team was read: a team that could not be read is said above, and may hold requests.
           <NothingWaits />

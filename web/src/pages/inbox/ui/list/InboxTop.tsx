@@ -18,7 +18,7 @@ interface AppliedProps {
   conditions: Conditions
   onChange: (next: Conditions) => void
   /** How many requests meet the conditions, and how many there are in all (not known while some team could not be read). */
-  shownCount: number
+  shownCount: number | undefined
   allCount: number | undefined
 }
 
@@ -67,7 +67,7 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
         </PlainButton>
       ) : null}
       {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
-      {isLess ? (
+      {isLess && shownCount !== undefined ? (
         <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
           {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
         </span>
