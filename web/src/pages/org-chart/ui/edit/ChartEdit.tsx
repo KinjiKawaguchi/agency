@@ -16,7 +16,8 @@ import { DecideSheet } from '@/shared/sheet'
 import { EditButton, Editing, type DrawTree } from '../tree/Editable'
 import { BaseNotice, SettingsPort } from './SettingsPort'
 import { Context, useLocalDraft } from './localDraft'
-import { editRows, DraftBar, newPlace } from './Rows'
+import { editRows, newPlace } from './Rows'
+import { DraftBar } from './DraftBar'
 import '@/i18n/areas/chartEdit'
 import './chartEdit.css'
 
@@ -30,7 +31,9 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   const [base, replace] = useState(initial)
   const [checking, check] = useState(false)
   const draft = useLocalDraft(base)
-  const panel = useContext(Editing)?.panel
+  const editor = useContext(Editing)
+  const panel = editor?.panel
+  const [isEditing, edit] = useState(editor?.team === undefined)
   const [leaving, setLeaving] = useState(false)
   const dirty = draft.changes.length > 0
   const stale = chart.org !== org || chart.version !== base.definition.version || (initial.definition.version >= base.definition.version && initial.digest !== base.digest) || chart.shape !== 2
@@ -45,16 +48,19 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
     if (blocker.status === 'blocked') blocker.proceed()
     leave()
   }
+  const mark = (unit: string) => draft.marked.has(unit) ? words.changed : undefined
   return (
     <Context value={draft}>
-      <EditButton finish={() => dirty ? setLeaving(true) : leave()} />
+      {isEditing ? <EditButton finish={() => dirty ? edit(false) : leave()} />
+        : <EditButton start={() => edit(true)} />}
       {stale || draft.error ? <p role="alert" className="chart-issue">{stale ? words.stale : draft.error}</p> : null}
-      {children(stale ? undefined : {
+      {children(stale || !isEditing ? undefined : {
         ...editRows,
         newPlace: (agent, unit) => newPlace(draft, agent, unit),
         replacedHead: (unit) => draft.changes.some((change) => change.kind === 'setHead' && change.id === unit),
-      })}
-      {panel ? <SettingsPort stale={stale} check={() => check(true)} /> : <DraftBar check={() => check(true)} />}
+      }, stale || isEditing ? undefined : mark)}
+      {panel ? <SettingsPort stale={stale} check={() => check(true)} />
+        : <DraftBar count={draft.rows.length} check={() => check(true)} discard={isEditing ? undefined : () => setLeaving(true)} />}
       {checking && <OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}
         around={(notice) => <>{notice}<PlainButton look="ghost" onClick={() => check(false)}>{words.keep}</PlainButton></>}>
         {({ Review }) => <Review canWait={canWait} stale={stale} close={() => check(false)} done={leave} replace={replace} />}

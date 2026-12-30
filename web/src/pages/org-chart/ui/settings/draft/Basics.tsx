@@ -30,11 +30,13 @@ function Name({ editor, unit }: Panel) {
   }
   return <div>
     <dt><label htmlFor={id}>{words.name}</label></dt>
-    <dd>
-      <PlainInput id={id} value={name ?? printable(unit.label)} onChange={(event) => change(event.target.value)}
-        aria-invalid={invalid} onBlur={() => { if (!invalid) setName(undefined) }} />
+    <dd className="team-name">
+      <div className="team-name-field">
+        <PlainInput id={id} value={name ?? printable(unit.label)} onChange={(event) => change(event.target.value)}
+          aria-invalid={invalid} onBlur={() => { if (!invalid) setName(undefined) }} />
+        {previous && previous.label !== unit.label && <Changed />}
+      </div>
       {invalid && <span role="alert">{words.invalid}</span>}
-      {previous && previous.label !== unit.label && <Changed />}
     </dd>
   </div>
 }
@@ -75,7 +77,8 @@ export function Basics({ editor, unit }: Panel) {
   const parents = [top, ...units.filter((one) => !above(org, one.id).some((ancestor) => ancestor.id === id))
     .map((one): Choice => ({ id: one.id, kind: 'team', label: one.label }))]
   const person = (one: { id: string; label: string; unit?: string }, kind: Choice['kind']): Choice => ({
-    id: one.id, label: one.label, kind, place: units.find((team) => team.id === one.unit)?.label ?? org.label,
+    id: one.id, label: one.label, kind, unit: one.unit,
+    place: editor.base.definition.units?.find((team) => team.id === one.unit)?.label ?? units.find((team) => team.id === one.unit)?.label ?? org.label,
   })
   const people = [
     ...org.people.filter((one) => one.kind !== 'node').map((one) => person(one, 'human')),
@@ -86,14 +89,14 @@ export function Basics({ editor, unit }: Panel) {
     <dl className="team-fields">
       <Name editor={editor} unit={unit} />
       <Field title={words.lead}>
-        <Pick title={words.lead} options={people} search selected={head}
+        <Pick title={words.lead} options={people} units={units} search selected={head}
           choose={(one) => put({ kind: 'setHead', id, head: one.id }, previous?.head === one.id)}>
           {lead ? <Value one={lead} /> : words.unset}
         </Pick>
         {head !== previous?.head && <Changed />}
       </Field>
       <Field title={words.parent} about={words.parentAbout}>
-        <Pick title={words.parent} options={parents} search selected={parent ?? top.id}
+        <Pick title={words.parent} options={parents} units={units} search selected={parent ?? top.id}
           choose={(one) => put({ kind: 'moveTeam', id, ...(one.id ? { parent: one.id } : {}) }, (previous?.parent ?? top.id) === one.id)}>
           <Value one={parents.find((one) => one.id === parent) ?? top} />
         </Pick>

@@ -9,6 +9,7 @@ import { completeOf, errorOf, type Reading } from '@/reading/reading'
 import { useCapability } from '@/reading/useCapability'
 import { useRead } from '@/reading/useRead'
 import { Skeleton } from '@/shared/Skeleton'
+import { Info } from '@/shared/ui/info'
 import '@/i18n/areas/members'
 
 /** Where someone is in the org, and what they head there, as its chart says. */
@@ -75,7 +76,7 @@ export function useChartOf(org: string, members: OrgMembers | undefined): { char
 
 /** Where someone is, under their name: the way to their unit, and what they head. */
 export function PlaceLine({ place }: { place: Place }) {
-  const text = useI18n().t.members.heads
+  const text = useI18n().t.members
   if (place.isReading === true)
     return (
       <span className="mb-place" aria-busy="true">
@@ -83,13 +84,19 @@ export function PlaceLine({ place }: { place: Place }) {
       </span>
     )
   const { way, isHead, alsoHeads } = place
-  const also = alsoHeads?.[0] === undefined ? undefined : { words: alsoHeads.length === 1 ? text.also(alsoHeads[0]) : text.alsoMany(alsoHeads.length), all: alsoHeads.join(', ') }
+  const also = alsoHeads?.[0] === undefined ? undefined : { words: alsoHeads.length === 1 ? text.heads.also(alsoHeads[0]) : text.heads.alsoMany(alsoHeads.length), all: alsoHeads.join(', ') }
   if (way === undefined && isHead !== true && also === undefined) return null
   return (
     <span className="mb-place">
-      {way === undefined ? null : <Way way={way} />}
+      {way === undefined ? null : (
+        <Way way={way} more={
+          <span className="mb-way-more">
+            <Info label={text.fullWay} ellipsis>{way.join(' › ')}</Info>
+          </span>
+        } />
+      )}
       {also === undefined ? null : <span title={also.all}>{also.words}</span>}
-      {isHead === true ? <span>{text.own}</span> : null}
+      {isHead === true ? <span>{text.heads.own}</span> : null}
     </span>
   )
 }

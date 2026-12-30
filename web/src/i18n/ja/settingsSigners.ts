@@ -31,6 +31,7 @@ export const settingsSigners: Messages['settingsSigners'] = {
   asks: (label) => `${label}が登録を待っています`,
   aboutRequest: (label) => `${label}のリクエストについて`,
   cannotApprove: 'この画面からは承認できません。',
+  unknownCustody: (label) => `${label}が知らせた鍵の保管場所を、この画面は知りません。`,
   rootToo: '承認のあと、組織の署名も必要です。',
   whyRootToo: '組織の署名も必要な理由',
   unsent: (count) => `未送信の決定が${count}件あるため、解除できません。`,

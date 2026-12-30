@@ -55,8 +55,8 @@ class DeviceRemovalWordsTest {
 
     @Test fun theDecisionsTheNodeHoldsAreSaidAsTheWebSaysThem() {
         assertTrue(queuedLines(QueuedCount(0, 0, 0, false), "PC", ja).isEmpty())
-        assertEquals(listOf("ノードが預かっていて、まだチームに渡っていない決定が 3 件あります。PCで署名した決定は、登録を解除すると拒否されます。"), queuedLines(QueuedCount(0, 3, 0, false), "PC", ja))
-        assertEquals(listOf("ノードが預かっていて、まだチームに渡っていない決定が 3 件以上あります。PCで署名した決定は、登録を解除すると拒否されます。"), queuedLines(QueuedCount(0, 3, 0, true), "PC", ja))
+        assertEquals(listOf("ノードが預かっている未配信の決定が3件あります。PCで署名した決定は、登録を解除すると拒否されます。"), queuedLines(QueuedCount(0, 3, 0, false), "PC", ja))
+        assertEquals(listOf("ノードが預かっている未配信の決定が3件以上あります。PCで署名した決定は、登録を解除すると拒否されます。"), queuedLines(QueuedCount(0, 3, 0, true), "PC", ja))
         assertEquals(1, queuedLines(QueuedCount(1, 0, 4, false), "PC", ja).size)
         assertTrue(queuedLines(QueuedCount(1, 0, 4, true), "PC", ja).single().contains("1 件以上"))
         assertTrue(queuedLines(QueuedCount(0, 0, 2, false), "PC", ja).isEmpty())

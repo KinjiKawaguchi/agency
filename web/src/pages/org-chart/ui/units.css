@@ -7,7 +7,7 @@
 .org-head > h2.org-page-word { margin: 0; font-size: 20px; line-height: 1.4; }
 /* While the tree is read: a face and a bar for a name on each row. */
 .units-wait { display: flex; align-items: center; gap: 12px; min-height: 40px; }
-.units-wait > .skeleton.box { flex: none; width: 28px; height: 28px; border-radius: 50%; }
+.units-wait > .skeleton.box { flex: none; width: 28px; height: 28px; border-radius: var(--radius-control); }
 .units-wait > .skeleton.short { width: 40%; }
 .seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
 .units-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -48,6 +48,7 @@
 /* The bar of the page goes from edge to edge on a phone too, and the page has the room beside it. */
 @media (max-width: 719px) {
   .units-list > .org-head { padding-inline: 8px; }
+  .org-head > .account-face { flex: none; margin-left: auto; }
   .units-split:not([data-open]) { margin-inline: calc(4px - var(--gutter)); }
   .units-page:first-child { --chart-head-shift: -24px; }
   .units-page:first-child .org-head { margin-top: var(--chart-head-shift); }

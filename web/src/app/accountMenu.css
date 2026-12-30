@@ -61,9 +61,8 @@
   font-size: var(--text-support);
 }
 
-/* Keep the longer English period labels on one line and the bars aligned. */
-.account-window:lang(en) {
-  grid-template-columns: 4em minmax(0, 1fr) 3em;
+.account-window > :first-child {
+  white-space: nowrap;
 }
 
 .account-meter {
@@ -164,10 +163,11 @@
   }
 }
 
-/* Under the face it was opened from, at the right edge of a phone. */
+/* On a phone, the account menu reaches the window edge, including the reserved scrollbar space. */
 .account-menu[data-under] {
   position: absolute;
-  inset: auto 16px auto auto;
+  inset: auto auto auto max(8px, calc(var(--account-viewport, 100vw) - 20rem - 8px));
   max-height: calc(100dvh - var(--under, 0px) - var(--tabbar-h) - 12px);
+  box-shadow: 0 0 0 1px var(--border), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   transform-origin: top right;
 }
