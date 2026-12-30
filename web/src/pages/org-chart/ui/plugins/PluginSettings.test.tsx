@@ -220,7 +220,7 @@ describe('the settings of a plugin on a unit', () => {
     expect(intervals.getByRole('button', { name: '1時間ごと' })).toHaveAttribute('aria-pressed', 'true')
     expect(intervals.getByRole('button', { name: '1日ごと' })).toBeInTheDocument()
     expect(screen.getByText('秒以下')).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: '組織図に印を付ける' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: '組織図でチームに印を付ける' })).toBeChecked()
     expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
   })
 

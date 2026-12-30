@@ -77,7 +77,7 @@ extension Ja {
         public static func settingsTitle(_ name: String) -> String { "\(name)の設定" }
         public static let intervalLabel = "読む間隔"
         public static let onBrokenLabel = "決まりを守れないとき"
-        public static let markOption = "組織図に印を付ける"
+        public static let markOption = "組織図でチームに印を付ける"
         public static let notifyOption = "通知する"
         public static let requestOption = "インボックスにリクエストを出す"
         /// Under the switches, where the request is offered: who sees it and what they see.

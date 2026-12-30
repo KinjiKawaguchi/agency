@@ -124,6 +124,11 @@ export function TasksView({ requests, chart, unit, answer, assignee, onAssignee,
   // State choices, counts and rows must agree on which tasks the source can place.
   const periods = useMemo(() => view === 'milestones' || view === 'iterations' ? periodsOf(unitTasks.teams, view, allTasks) : undefined, [unitTasks.teams, view, allTasks])
   const eligible = useMemo(() => periods === undefined ? allTasks : periods.flatMap((group) => group.tasks), [periods, allTasks])
+  const missingGrouping = useMemo(() => {
+    if (periods === undefined) return []
+    const groupedKeys = new Set(eligible.map((task) => task.key))
+    return [...new Set(tasks.filter((task) => !groupedKeys.has(task.key)).flatMap((task) => task.teams))]
+  }, [periods, eligible, tasks])
   const shownTasks = useMemo(() => tasksMatching(eligible, filters), [eligible, filters])
   // The projects the tab lists: a project whose tasks are all done is in no list.
   const listedProjects = useMemo(() => projectRows(projects), [projects])
@@ -197,6 +202,9 @@ export function TasksView({ requests, chart, unit, answer, assignee, onAssignee,
             </ul>
           </div>
         )}
+        {missingGrouping.length === 0 ? null : (
+          <p className="ut-missing" role="status">{t.unitTasks.groupingUnavailable(names(missingGrouping))}</p>
+        )}
         {!unitTasks.hasTeam ? (
           <div className="empty">
             <strong>{t.unitTasks.noTeam.title}</strong>
@@ -230,7 +238,7 @@ export function TasksView({ requests, chart, unit, answer, assignee, onAssignee,
                   {t.unitTasks.noMatch.remove}
                 </PlainButton>
               </div>
-            ) : usesTree && shown === 0 ? (
+            ) : usesTree && shown === 0 ? missingGrouping.length > 0 ? null : (
               // Projects with no task yet make a tree with no row.
               <div className="empty ut-none">{noTasks}</div>
             ) : isTree ? (

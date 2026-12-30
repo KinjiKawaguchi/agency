@@ -17,6 +17,34 @@ test.beforeEach(async ({ request }) => {
   await resetNode(request)
 })
 
+test.describe('with the notice files coming directly from the node', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('keeps focus on the sign-in action when the notice styles arrive', async ({ page, request }) => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.route('**/assets/framed-notice-*', async (route) => {
+      await held
+      await route.continue()
+    })
+    try {
+      expect((await request.post('/__mock/sign-in?expired=1')).status()).toBe(204)
+      await page.goto(`${PAGE}/desk`, { waitUntil: 'commit' })
+      const notice = page.locator('.signin-notice')
+      const signIn = notice.getByRole('button', { name: 'Sign in' })
+      await expect(signIn).toBeVisible()
+      await expect(notice).not.toHaveClass(/framed-notice/)
+      await signIn.focus()
+      await expect(signIn).toBeFocused()
+      release()
+      await expect(notice).toHaveClass(/framed-notice/)
+      await expect(signIn).toBeFocused()
+    } finally {
+      release()
+    }
+  })
+})
+
 test('says the sign-in expired when the session ends, keeps the decision, and sends it after a reload', async ({ page, request }) => {
   await enrolBrowser(page, request, PAGE)
   await page.goto(`${PAGE}/desk`)

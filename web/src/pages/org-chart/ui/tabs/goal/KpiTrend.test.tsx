@@ -25,6 +25,17 @@ it('has no line across where no target is given', () => {
   expect(document.querySelector('.kpi-trend-target')).toBeNull()
 })
 
+it('draws distinct points for nearby large currency readings', () => {
+  const points = [{ date: '2026-12-01', value: 1_000_000_000_001 }, { date: '2026-12-02', value: 1_000_000_000_002 }]
+  const revenue: KpiSeries = { kpi: { id: 'revenue', label: 'Monthly revenue', kind: 'product', unit: 'money', currency: 'JPY' }, points }
+  render(<I18nProvider initial="en"><KpiTrend series={revenue} /></I18nProvider>)
+  expect(screen.getByRole('img', { name: 'Dec 2: ¥1,000,000,000,002' })).toBeInTheDocument()
+  const line = document.querySelector('.kpi-trend-line')?.getAttribute('d')
+  const positions = /^M0\.00 (\d+\.\d+)L100\.00 (\d+\.\d+)$/.exec(line ?? '')
+  expect(positions).not.toBeNull()
+  expect(Number(positions?.[1])).toBeGreaterThan(Number(positions?.[2]))
+})
+
 it('tells the number of the day that is nearest to the pointer, and nothing once it has left', () => {
   show()
   vi.spyOn(plot(), 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 200, 100))

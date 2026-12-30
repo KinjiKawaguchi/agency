@@ -10,6 +10,18 @@ const STEPS = 4
 /** Takes away what adding binary fractions leaves behind (0.30000000000000004). */
 const rounded = (value: number): number => Number(value.toPrecision(12))
 
+function withoutNoise(value: number, step: number): number {
+  const clean = rounded(value)
+  return Math.abs(value - clean) < step * 1e-8 ? clean : value
+}
+
+/** Use the actual bounds when the scale cannot express distinct round ticks. */
+function dataBounds(smallest: number, largest: number): number[] {
+  if (smallest !== largest) return [smallest, largest]
+  if (largest === 0) return [0, 1]
+  return largest > 0 ? [largest / 2, largest] : [smallest, smallest / 2]
+}
+
 /**
  * Round numbers (1, 2 or 5 times a power of ten apart) from at or under the smallest to at or over the largest, so that a course that moves little is not drawn as a flat
  * line far above 0. There are always two at least: one number alone has a step above it, and one below where it is not 0. No step is smaller than `least`.
@@ -18,11 +30,14 @@ export function ticksOf(smallest: number, largest: number, least = 1e-6): number
   const span = largest - smallest || Math.abs(largest) || 1
   const power = 10 ** Math.floor(Math.log10(span / STEPS))
   const step = Math.max([1, 2, 5, 10].map((one) => one * power).find((one) => span / one <= STEPS) ?? 10 * power, least)
-  const from = Math.floor(rounded(smallest / step))
-  const to = Math.ceil(rounded(largest / step))
+  const from = Math.floor(withoutNoise(smallest / step, 1))
+  const to = Math.ceil(withoutNoise(largest / step, 1))
   const first = from === to && from !== 0 ? from - 1 : from
   const last = from === to ? to + 1 : to
-  return Array.from({ length: last - first + 1 }, (_, index) => rounded((first + index) * step))
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) return dataBounds(smallest, largest)
+  const ticks = Array.from({ length: last - first + 1 }, (_, index) => withoutNoise((first + index) * step, step))
+  const distinct = ticks.length >= 2 && ticks.every((tick, index) => Number.isFinite(tick) && (index === 0 || tick > ticks[index - 1]!))
+  return distinct ? ticks : dataBounds(smallest, largest)
 }
 
 export interface Axis {
