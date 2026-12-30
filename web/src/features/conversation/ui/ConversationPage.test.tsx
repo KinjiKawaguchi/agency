@@ -58,7 +58,7 @@ describe('a conversation with an agent', () => {
     const expected = sample.entries.map((entry) => {
       if (entry.kind === 'held') return 'This reply is not shown'
       if (entry.kind === 'reply') return 'The sign-in page is in review (app#12).'
-      return { delivered: 'You', queued: 'Waiting for Lead', expired: 'Not delivered. It expired before the agent took it.', refused: 'Not delivered. The team’s node did not take it.' }[entry.state as 'delivered']
+      return { delivered: 'You', queued: 'Delivery has not been confirmed yet.', expired: 'Not delivered. It expired before the agent took it.', refused: 'Not delivered. The team’s node did not take it.' }[entry.state as 'delivered']
     })
     items.forEach((item, index) => expect(item).toHaveTextContent(expected[index] ?? ''))
     const textOf = (index: number) => sample.entries[index]?.text

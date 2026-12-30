@@ -244,7 +244,7 @@ describe('a conversation read as a chat', () => {
     const running = answering(() => ({ ...sample, state: 'working', entries: [queued] }))
     renderApp({ path: PATH, node: running.node, client: running.client, enrolled: true })
     const line = (await screen.findByText('Waiting one')).closest('li')
-    expect(line).toHaveTextContent('Waiting for Lead')
+    expect(line).not.toHaveTextContent('Waiting for Lead')
     expect(line).toHaveTextContent('Delivery has not been confirmed yet.')
     expect(line).not.toHaveTextContent('expires')
   })

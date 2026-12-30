@@ -44,6 +44,18 @@ test('is in the menu once a developer asked for it', async ({ page, request }) =
   await expect(page.getByRole('heading', { level: 1, name: 'Latency' })).toBeVisible()
 })
 
+test.describe('in a time zone offset by half an hour', () => {
+  test.use({ timezoneId: 'Asia/Kolkata' })
+
+  test('keeps the local minute on the hourly plot and in the slider value', async ({ page, request }) => {
+    await resetNode(request, { metrics: 'usual' })
+    await page.goto('/latency?lang=en')
+    const hours = page.getByRole('slider', { name: /95% of each hour/ }).first()
+    await expect(hours).toHaveAttribute('aria-valuetext', /:30 [AP]M/)
+    await expect(page.locator('.latency-times').first()).toContainText(/:30 [AP]M/)
+  })
+})
+
 for (const variant of ['usual', 'slow', 'clients'] as const) {
   for (const [theme, width, height] of SIZES) {
     test(`draws the times against their limits (${variant}), in ${theme} at ${width}px, with no sideways scroll`, async ({ page, request }) => {

@@ -110,13 +110,13 @@ function Troubles({ entry }: { entry: HistoryEntry }) {
 }
 
 /** Changes the node does not have, in their place, so that a gap is never silent. */
-export function GapRow({ first, last, summedUpAt }: Gap) {
+export function GapRow({ first, last, comparison }: Gap) {
   const text = useI18n().t.history
   const what = text.notKept.what(first, last)
   return (
     <li className="hs-gap">
       <Info label={text.more(what)} said={what}>
-        <span>{text.notKept.why}</span> {summedUpAt === undefined ? null : <span>{text.notKept.summedUp(summedUpAt)}</span>}
+        <span>{text.notKept.why}</span> {comparison === undefined ? null : <span>{text.compared(comparison.priorVersion, comparison.version)}</span>}
       </Info>
     </li>
   )

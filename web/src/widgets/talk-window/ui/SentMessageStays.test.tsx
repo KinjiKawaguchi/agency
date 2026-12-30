@@ -116,7 +116,7 @@ describe.each(places)('a message sent from $name', ({ open }) => {
     expect(scope.getAllByText(WORDS)).toHaveLength(1)
     // The node's copy comes and takes its place: the same words once, the mark of sending gone, and where the node says it stands in its place.
     held.answerReads()
-    await waitFor(() => expect(row(scope)).toHaveTextContent('Waiting for Lead'))
+    await waitFor(() => expect(row(scope)).toHaveTextContent('Delivery has not been confirmed yet.'))
     expect(row(scope)).not.toHaveTextContent('Sending…')
     expect(scope.getAllByText(WORDS)).toHaveLength(1)
     watch.stop()

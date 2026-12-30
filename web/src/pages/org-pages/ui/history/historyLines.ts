@@ -7,8 +7,8 @@ import { signerOf } from './signer'
 export interface Gap {
   first: number
   last: number
-  /** The number of the entry that lists what they changed, where the node counted one from before them. */
-  summedUpAt?: number | undefined
+  /** The comparison the node gives on the entry immediately above the gap. */
+  comparison?: { priorVersion: number; version: number }
 }
 export type HistoryLine = { entry: HistoryEntry } | { gap: Gap }
 
@@ -37,6 +37,8 @@ export interface Looked {
 export interface OwnWords {
   /** A change by its fields; nothing for one that only the node's sentence says. */
   sayingOf: (fields: HistoryChange) => Saying | undefined
+  /** The localized category, whether or not the row uses it as its aside. */
+  subjectOf: (about: HistoryChange['about']) => string | undefined
   /** That the recovery key signed it. */
   recovery: string
 }
@@ -89,7 +91,8 @@ export function fittingOf(entry: HistoryEntry, { words, kind }: Looked, own: Own
   return changesOf(entry, ({ said, fields }) => {
     if (kind !== 'all' && fields?.kind !== kind) return false
     const saying = fields === undefined ? undefined : own.sayingOf(fields)
-    return isWhole || [said, fields?.name, fields?.id, fields?.member, saying && `${saying.name}${saying.rest}`, saying?.aside].some((text) => text !== undefined && contains(text, words))
+    const subject = fields === undefined ? undefined : own.subjectOf(fields.about)
+    return isWhole || [said, fields?.name, fields?.id, fields?.member, saying && `${saying.name}${saying.rest}`, saying?.aside, subject].some((text) => text !== undefined && contains(text, words))
   })
 }
 
@@ -103,8 +106,10 @@ export const linesOf = (newestFirst: readonly HistoryEntry[]): readonly HistoryL
     if (entry.isKept) return [...lines, { entry }]
     const above = lines.at(-1)
     if (above !== undefined && 'gap' in above && above.gap.first === entry.version + 1) return [...lines.slice(0, -1), { gap: { ...above.gap, first: entry.version } }]
-    const isSummedUp = above !== undefined && 'entry' in above && above.entry.version === entry.version + 1 && above.entry.comparedWith !== undefined
-    return [...lines, { gap: { first: entry.version, last: entry.version, ...(isSummedUp ? { summedUpAt: above.entry.version } : {}) } }]
+    const newer = above && 'entry' in above ? above.entry : undefined
+    const comparison = newer?.version === entry.version + 1 && newer.comparedWith !== undefined
+      ? { priorVersion: newer.comparedWith, version: newer.version } : undefined
+    return [...lines, { gap: { first: entry.version, last: entry.version, ...(comparison === undefined ? {} : { comparison }) } }]
   }, [])
 
 /** The lines under the day each was signed on; `dayOf` says the day of a moment as the viewer reads it. */

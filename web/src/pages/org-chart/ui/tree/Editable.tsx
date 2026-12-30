@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
@@ -66,13 +67,22 @@ export function EditButton({ finish, start, pending }: { finish?: () => void; st
 /** The normal tree keeps its search, scroll and folds. Only pressing the button asks for the editor. */
 export function Editable({ chart, org, children }: { org: string; chart: OrgChart; children: DrawTree }) {
   const editing = useContext(Editing)
+  const { t } = useI18n()
   if (!editing || (editing.org !== undefined && editing.org !== org)) return children()
   if (editing.org === undefined && (chart.org !== org || chart.shape !== 2)) return children()
   if (editing.org === undefined) return <><EditButton start={() => editing.choose(chart.org)} />{children()}</>
   const leave = () => editing.choose()
+  const teamPanel = editing.panel?.kind === 'team' ? editing.panel.element : undefined
+  const showNotice = (notice: ReactNode) => {
+    if (teamPanel === undefined) return notice
+    return createPortal(<div className="settings-notice">
+      <PlainButton look="outline" onClick={leave}>{t.icons.words.back}</PlainButton>
+      {notice}
+    </div>, teamPanel)
+  }
   return (
     <OnDemandPart source={source} shape={<Loading><Skeleton kind="short" /></Loading>}
-      around={(notice) => <><EditButton finish={leave} />{notice}{children()}</>}>
+      around={(notice) => <><EditButton finish={leave} />{showNotice(notice)}{children()}</>}>
       {({ ChartEdit }) => <ChartEdit canWait={editing.canWait} org={org} chart={chart} leave={leave}>{children}</ChartEdit>}
     </OnDemandPart>
   )

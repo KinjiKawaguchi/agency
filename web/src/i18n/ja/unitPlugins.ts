@@ -18,7 +18,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
     choose: (name) => `${name}を追加`,
     scope: (unit) => `${unit} に付けます。下のチームにも出ます。`,
     taken: (name) => `${name}（付いています）`,
-    notAvailable: 'このノードにまだないプラグインは、ここでは追加できません。ノードのマシンで config.json の「plugins」に追加し、ノードを起動し直すと、設定の「入れられるもの」に出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても追加されません。',
+    notAvailable: 'このノードにまだないプラグインは、ここでは追加できません。ノードのマシンで config.json の「plugins」に追加し、ノードを起動し直すと、組織の「プラグイン」ページに出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても追加されません。',
     submit: '足す',
     cancel: 'やめる',
     failed: 'プラグインを足せませんでした。',

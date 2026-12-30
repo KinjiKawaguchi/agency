@@ -15,6 +15,10 @@ export function useTimes(): { ms: (value: number) => string; time: (value: Bound
   return {
     ms,
     time: (value) => (value.kind === 'beyond' ? t.latency.slowerThan(fmt.integer(LAST_BOUND_MS / 1000)) : ms(value.ms)),
-    hour: (at) => t.latency.hourFrom(new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric' }).format(at)),
+    hour: (at) => {
+      const onTheHour = new Date(at).getMinutes() === 0
+      const time = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: onTheHour ? undefined : '2-digit' }).format(at)
+      return onTheHour ? t.latency.hourFrom(time) : time
+    },
   }
 }

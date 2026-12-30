@@ -12,9 +12,9 @@ import { Skeleton } from '@/shared/Skeleton'
 import { Info } from '@/shared/ui/info'
 import '@/i18n/areas/members'
 
-/** Where someone is in the org, and what they head there, as its chart says. */
+/** Where someone is in the org, and what they head there. */
 export interface Place {
-  /** The units from the top of the org down to theirs; the org itself for one in no unit. Left out where the chart does not say it. */
+  /** The named chart path, or the department a member's answer supplies when there is no named path. */
   way?: readonly string[]
   /** Whether the chart that says it is still being read. */
   isReading?: true
@@ -44,8 +44,7 @@ interface Placed {
 }
 
 /**
- * The place of one by what the members answer or the chart says of them. A department is a unit of the chart as well, by its id: the id alone is no name, and is never shown for one. A unit
- * the chart does not have gives no place: the members answer is the newer of the two then.
+ * The place of one by what the members answer or the chart says of them. A department is a unit of the chart as well, by its id. A unit the chart does not have gives no named place.
  */
 export function placeIn(chart: OrgChart, { member, unit, department }: Placed): Place {
   const at = unit ?? department
@@ -58,20 +57,22 @@ export function placeIn(chart: OrgChart, { member, unit, department }: Placed): 
   return { ...way, isHead, alsoHeads: heads.filter((id) => id !== at).map(nameOf).filter((name) => name !== undefined) }
 }
 
-/** The place of each. While the chart is read it is on its way, and a chart that could not be read gives none. */
-const placesOf = (chart: Reading<OrgChart>): ((one: Placed) => Place) => {
-  const read = completeOf(chart)
-  if (read !== undefined) return (one) => placeIn(read, one)
-  return () => (chart.status === 'unreadable' ? {} : { isReading: true })
-}
-
 /**
  * The place of each of an org's people (`members`, once they are read). The chart says it, and what they head: a node that has none is asked only for the names of the units its members are in.
  */
 export function useChartOf(org: string, members: OrgMembers | undefined): { chart: Reading<OrgChart>; placeOf: (one: Placed) => Place } {
-  const hasChart = completeOf(useCapability('orgChart')) === true || (members !== undefined && namesUnits(members))
+  const { t } = useI18n()
+  const capability = useCapability('orgChart')
+  const hasChart = completeOf(capability) === true || (members !== undefined && namesUnits(members))
   const chart = useChart(org, hasChart)
-  return { chart, placeOf: hasChart ? placesOf(chart) : () => ({}) }
+  const read = hasChart ? completeOf(chart) : undefined
+  const placeOf = (one: Placed): Place => {
+    if (hasChart && read === undefined && chart.status !== 'unreadable') return { isReading: true }
+    const place = read === undefined ? {} : placeIn(read, one)
+    if (one.member === undefined || one.department === undefined || place.way !== undefined || capability.status === 'loading') return place
+    return { ...place, way: [t.members.department(one.department)] }
+  }
+  return { chart, placeOf }
 }
 
 /** Where someone is, under their name: the way to their unit, and what they head. */
