@@ -31,24 +31,30 @@ export function unreadOf(entry: RequestEntry, seen: Seen): number {
   return read === undefined ? 0 : threadOf(entry).slice(read).filter((message) => message.by === undefined).length
 }
 
-/** The record after the viewer has met these requests (a first sight reads what is there) and opened one (it is read to its end). */
+/** Keep the reply count independent of the new-request dot. Existing local marks still count as read. */
 export function seenAfter(seen: Seen, entries: readonly RequestEntry[], opened: string | undefined): Seen {
-  const next = { ...seen }
-  for (const entry of entries) if (next[entry.key] === undefined || entry.key === opened) next[entry.key] = threadOf(entry).length
-  return Object.keys(next).length === Object.keys(seen).length && Object.entries(next).every(([key, count]) => seen[key] === count) ? seen : next
+  const current = entries.find((entry) => entry.key === opened)
+  if (!current) return seen
+  const count = threadOf(current).length
+  return seen[current.key] === count ? seen : { ...seen, [current.key]: count }
 }
 
-/** What the viewer has read, kept in the browser; the request that is open is read as it is shown. */
+/** A brief visit while moving through the list does not clear the dot on an unseen request. */
 export function useSeen(entries: readonly RequestEntry[], opened: string | undefined, isReady: boolean): Seen {
   const [seen, setSeen] = useState<Seen>(loadSeen)
-  // Before the teams have answered there is nothing to meet: a first sight of a request is the first time it is on the screen.
+  const entry = entries.find((one) => one.key === opened)
+  const key = isReady ? entry?.key : undefined
+  const count = entry && threadOf(entry).length
   useEffect(() => {
-    if (!isReady) return
-    setSeen((now) => {
-      const next = seenAfter(now, entries, opened)
-      if (next !== now) saveSeen(next)
-      return next
-    })
-  }, [entries, opened, isReady])
+    if (key === undefined || count === undefined || seen[key] === count) return
+    const mark = () => {
+      const next = seenAfter(seen, entries, key)
+      saveSeen(next)
+      setSeen(next)
+    }
+    if (seen[key] !== undefined) return mark()
+    const timer = window.setTimeout(mark, 1200)
+    return () => window.clearTimeout(timer)
+  }, [key, count, seen])
   return seen
 }

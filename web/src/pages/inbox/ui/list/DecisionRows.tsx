@@ -1,6 +1,8 @@
 import '@/i18n/areas/inboxPage'
 import type { DecisionEntry, DecisionState, Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
+import { since } from '@/i18n/since'
+import { Icon } from '@/icons/Icon'
 import { writeTail } from '@/api/writeFailure'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -39,8 +41,19 @@ function newTicketLine(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry)
 /** Whether a decision answered a request, which opens to be read: a priority and a new task answer none. */
 const answersRequest = (entry: DecisionEntry): boolean => entry.kind === 'answer' || entry.kind === 'judge'
 
+/** The log supplies the team and time, but the author is only available after opening the request. */
+function DecisionTime({ at }: { at: string }) {
+  const { fmt, locale, t } = useI18n()
+  return (
+    <>
+      <span className="inbox-sign-mark" aria-hidden="true"><Icon name="handled" /></span>
+      <time className="inbox-when" dateTime={at}>{since(at, { fmt, locale, justNow: t.time.justNow, yesterday: t.inboxPage.yesterday })}</time>
+    </>
+  )
+}
+
 function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry; teamLabel: string; isOpen: boolean; onOpen: (key: string) => void }) {
-  const { t, fmt } = useI18n()
+  const { t } = useI18n()
   const isRefused = entry.state.kind === 'refused'
   const title = entry.title ?? entry.target
   return (
@@ -53,8 +66,13 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
         ) : (
           <span className="decided-title">{title}</span>
         )}
-        {isRefused ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
+        <DecisionTime at={entry.decidedAt} />
       </div>
+      <p className="decided-meta">
+        <span>{teamLabel}</span>
+        {entry.relayedFor === undefined || entry.relayedFor.label.trim() === '' ? null : <span>{t.desk.recent.answeredFor(entry.relayedFor.label)}</span>}
+      </p>
+      {isRefused ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
       <p className="decided-answer">
         {entry.kind === 'prioritize' ? (
           <b>{priorityLine(t, entry)}</b>
@@ -69,11 +87,6 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
         )}
       </p>
       <StateDetail state={entry.state} />
-      <p className="decided-meta">
-        <span>{teamLabel}</span>
-        {entry.relayedFor === undefined || entry.relayedFor.label.trim() === '' ? null : <span>{t.desk.recent.answeredFor(entry.relayedFor.label)}</span>}
-        <time dateTime={entry.decidedAt}>{fmt.relative(entry.decidedAt, t.time.justNow)}</time>
-      </p>
     </li>
   )
 }
@@ -96,8 +109,10 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
     <li className={`decided is-kept${isFailed ? ' is-failed' : ''}`}>
       <div className="decided-top">
         <span className="decided-title">{title}</span>
-        {isFailed ? <span className="decided-tag tag-failed">{text.failed}</span> : null}
+        <DecisionTime at={entry.createdAt} />
       </div>
+      <p className="decided-meta"><span>{teamLabel}</span></p>
+      {isFailed ? <span className="decided-tag tag-failed">{text.failed}</span> : null}
       {isAnswer || entry.chosenLabel !== undefined ? (
         <p className="decided-answer">
           <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
@@ -118,10 +133,6 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
           </div>
         </>
       ) : null}
-      <p className="decided-meta">
-        <span>{teamLabel}</span>
-        <time dateTime={entry.createdAt}>{fmt.relative(entry.createdAt, t.time.justNow)}</time>
-      </p>
     </li>
   )
 }

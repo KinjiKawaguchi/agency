@@ -13,7 +13,6 @@ export const talk: Messages['talk'] = {
   groups: { recent: '最近のチャット', others: 'ほかのエージェント' },
   open: (label: string) => `${label}とのチャットを開く`,
   talkTo: '話しかける',
-  talkToNamed: (label: string) => `${label}に話しかける`,
   head: {
     searchHint: '名前とチーム',
     searchHintNode: '名前、チーム、メッセージ',

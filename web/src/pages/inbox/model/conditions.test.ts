@@ -114,6 +114,7 @@ describe('the order of the cards', () => {
   it('orders by the moment, as the menu does: a part of a second counts, and a time that cannot be read is last', () => {
     const [one] = entries()
     const times = ['x', '2026-11-25T00:00:00Z', '2026-11-25T00:00:00.5Z', '2026-11-26T00:00:00Z']
+    expect(sortedEntries(times.map((lastAt) => ({ ...(one as RequestEntry), lastAt })), 'oldest').map((entry) => entry.lastAt)).toEqual([...times.slice(1), 'x'])
     expect(sortedEntries(times.map((lastAt) => ({ ...(one as RequestEntry), lastAt })), 'recent').map((entry) => entry.lastAt)).toEqual(['2026-11-26T00:00:00Z', '2026-11-25T00:00:00.5Z', '2026-11-25T00:00:00Z', 'x'])
   })
 })
@@ -164,8 +165,9 @@ describe('what the viewer has read of a request', () => {
     expect(unreadOf(request, { [request.key]: 3 })).toBe(0)
   })
 
-  it('takes a request met for the first time as read, and the open one as read to its end, and is the same record when nothing changed', () => {
-    const met = seenAfter({}, [request], undefined)
+  it('only reads the opened request and returns the same record when nothing changed', () => {
+    expect(seenAfter({}, [request], undefined)).toEqual({})
+    const met = seenAfter({}, [request], request.key)
     expect(met).toEqual({ [request.key]: 3 })
     expect(seenAfter(met, [request], undefined)).toBe(met)
     expect(seenAfter({ [request.key]: 1 }, [request], undefined)).toEqual({ [request.key]: 1 })

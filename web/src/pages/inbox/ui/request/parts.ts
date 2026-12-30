@@ -6,3 +6,4 @@ export const openRequest = onDemand(async () => (await import('./InboxItem')).In
 export const commentDrawer = onDemand(async () => (await import('./besideParts')).CommentDrawer)
 export const signDetail = onDemand(async () => (await import('./SignDetail')).SignDetail)
 export const decidedDetail = onDemand(async () => (await import('./besideParts')).DecidedDetail)
+export const receipt = onDemand(async () => (await import('./besideParts')).Receipt)

@@ -12,7 +12,6 @@ export const talk = {
   groups: { recent: 'Recent', others: 'Other agents' },
   open: (label: string) => `Open the conversation with ${label}`,
   talkTo: 'Talk to',
-  talkToNamed: (label: string) => `Talk to ${label}`,
   // The head and the rows of the list: what is counted is an icon and a number, and the filter is a tree of units and agents.
   head: {
     searchHint: 'Names and teams',
