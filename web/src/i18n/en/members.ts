@@ -9,6 +9,7 @@ export const members = {
   /** The switch between the two, for a screen reader. */
   kind: 'Who is listed',
   through: 'Name or unit',
+  fullWay: 'Full team path',
   noMembers: 'This org has no members.',
   noAgents: 'This org has no agents.',
   /** The filter by how one stands in the org (docs/glossary.md, "Standing"). */

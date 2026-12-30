@@ -1,6 +1,7 @@
 import { failureText } from '@/api/failure'
-import { memberNamed, WhoCard, WhoFace } from '@/entities/participant'
+import { memberNamed, WhoCard } from '@/entities/participant'
 import { useI18n } from '@/i18n'
+import { Face } from '@/people/Face'
 import { errorOf } from '@/reading/reading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Fold } from '@/shared/ui/fold'
@@ -30,13 +31,19 @@ export function AgentsList({ org, words, filter }: { org: string; words: string;
         {agents.map((agent) => (
           <li key={agent.id} aria-hidden={!isShown(agent) || undefined}>
             <Fold isOpen={isShown(agent)}>
-              <WhoCard isPressed side="bottom" className="mb-row mb-agent" who={memberNamed(org, agent, agent.state)}>
-                <WhoFace who={{ name: agent.label, kind: 'agent' }} size="md" state={agent.state} />
+              <div className="mb-row" data-hover-card-name>
+                <span className="mb-agent-face" role={agent.state === undefined ? undefined : 'img'} aria-label={agent.state === undefined ? undefined : t.icons.states[agent.state]}>
+                  <Face label={agent.label} kind="agent" {...(agent.state === undefined ? {} : { state: agent.state })} />
+                </span>
                 <span className="mb-who">
-                  <b>{agent.label}</b>
+                  <b>
+                    <WhoCard isPressed side="bottom" className="mb-row-open" who={memberNamed(org, agent, agent.state)}>
+                      {agent.label}
+                    </WhoCard>
+                  </b>
                   <PlaceLine place={agent.place} />
                 </span>
-              </WhoCard>
+              </div>
             </Fold>
           </li>
         ))}

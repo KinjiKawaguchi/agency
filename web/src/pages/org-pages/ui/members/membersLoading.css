@@ -1,0 +1,7 @@
+.mb-loading { padding-inline: var(--space-12); }
+.mb-loading > .title { width: 6em; height: 14px; margin-block: var(--space-12); }
+.mb-loading-row { display: flex; align-items: center; gap: 14px; min-height: 52px; }
+.mb-loading-row > .box { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.mb-loading-row > .line { width: 34%; }
+.mb-loading-row:nth-child(3n) > .line { width: 27%; }
+.mb-loading-row:nth-child(3n + 1) > .line { width: 20%; }

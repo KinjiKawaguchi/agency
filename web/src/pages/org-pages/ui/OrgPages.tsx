@@ -5,6 +5,7 @@ import { Icon } from '@/icons/Icon'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { MenuPages, OpenPage, type MenuPagesProps } from '@/widgets/page-rows'
 import { useEndOfApprovals, WhoWaited } from './approvals/useEndOfApprovals'
+import { MembersPending } from './members/MembersLoading'
 import { useOrgPages } from './useOrgPages'
 import { usePageSwitch } from './usePageSwitch'
 import '@/i18n/areas/core'
@@ -28,7 +29,9 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
   return (
     <section className="org-page" aria-label={t.nav.organization}>
       <h1 className="sr-only">{t.nav.organization}</h1>
-      {open === 'loading' ? (
+      {open === 'loading' ? page === 'members' ? (
+        <MembersPending key={org} />
+      ) : (
         <Loading>
           <Skeleton kind="title" />
           <Skeleton />
