@@ -288,9 +288,10 @@ describe('a quote from a request page', () => {
     await user.type(within(composer).getByRole('textbox', { name: 'Comment' }), 'Please check.')
     await user.click(within(composer).getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\n“<b>Current cost</b>”\nPlease check.' }))
+    await waitFor(() => expect(composer).not.toBeInTheDocument())
   })
 
-  it('closes the quoted composer and keeps the draft in the comments drawer', async () => {
+  it.each(['the Close button', 'Escape'])('closes the quoted composer with %s and keeps the draft', async (action) => {
     const user = userEvent.setup()
     const { node } = await open()
     boxes()
@@ -298,7 +299,8 @@ describe('a quote from a request page', () => {
     await user.click(screen.getByRole('button', { name }))
     const composer = await screen.findByRole('region', { name: 'About “Cost per month”' })
     await user.type(within(composer).getByRole('textbox', { name: 'Comment' }), 'Please check.')
-    await user.click(within(composer).getByRole('button', { name: 'Close' }))
+    if (action === 'Escape') await user.keyboard('{Escape}')
+    else await user.click(within(composer).getByRole('button', { name: 'Close' }))
     expect(composer).not.toBeInTheDocument()
     const drawer = await openComments()
     expect(drawer.getByRole('textbox', { name: 'Comment' })).toHaveValue('“Current cost”\nPlease check.')

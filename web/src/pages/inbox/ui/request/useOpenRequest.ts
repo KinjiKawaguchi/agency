@@ -73,8 +73,8 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draftPlace:
   const { isPicking, pick, stopPicking } = pageLinks
   const closeCommentAt = useCallback(() => {
     if (isModeAsked) stopPicking()
-    else setComment(undefined)
-  }, [isModeAsked, stopPicking])
+    else endCommentMode()
+  }, [endCommentMode, isModeAsked, stopPicking])
   // Sending clears the saved draft only after the comment is kept. A failed send leaves the section and its words open.
   useEffect(() => {
     if (commentPlace !== undefined && draftPlace !== commentPlace) closeCommentAt()
