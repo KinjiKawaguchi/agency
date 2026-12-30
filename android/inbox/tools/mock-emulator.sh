@@ -110,18 +110,26 @@ device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.StallTimerTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/stall-timer-run.txt"
 grep -q 'OK (5 tests)' "$output/stall-timer-run.txt"
+root_reconnect_adb() {
+  local deadline="$1"
+  shift
+  local remaining=$(( deadline - SECONDS ))
+  (( remaining > 0 )) || return 1
+  timeout "$(( remaining < 3 ? remaining : 3 ))" "$sdk/platform-tools/adb" -P 4707 "$@"
+}
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
 # The test counts lookups at its resolver on UDP port 5301. The redirect needs a reconnected root adbd before we can verify the rule.
 prepare_name_sink_redirect() {
   local deadline uid
-  device root || return 1
   deadline=$(( SECONDS + 20 ))
   while (( SECONDS < deadline )); do
-    timeout 3 "$sdk/platform-tools/adb" -P 4707 connect "$serial" || true
-    uid="$(timeout 3 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell id -u)" || uid=
+    root_reconnect_adb "$deadline" connect "$serial" || true
+    root_reconnect_adb "$deadline" -s "$serial" root || true
+    uid="$(root_reconnect_adb "$deadline" -s "$serial" shell id -u)" || uid=
     if [[ "$uid" == 0 ]]; then break; fi
+    (( SECONDS < deadline )) || break
     sleep 1
   done
   [[ "${uid:-}" == 0 ]] || { echo 'Root adbd did not reconnect to the test emulator' >&2; return 1; }
