@@ -56,7 +56,7 @@ export interface Run {
   /** Nothing waits, and nothing that was done is still on its way or can be taken back. */
   isOver: boolean
   answer: (item: DeskItem, draft: Draft) => void
-  comment: (item: DeskItem) => void
+  comment: (item: DeskItem, shownText?: string) => void
   putOff: (item: DeskItem, until: Date | undefined, takeBack: () => void) => void
   approved: (entry: SignEntry) => void
   /** Leaves the open one for last; none where no other waits. */
@@ -148,14 +148,16 @@ function useAnswers({ items, onSent }: RunInput, { unsettle }: Order, sendAnswer
 }
 
 /** A comment starts a discussion immediately. */
-function useComment({ draftOf, onSent }: RunInput, { settle }: Order, say: (words: string) => void, sendAnswer: SendAnswer) {
+function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, say: (words: string) => void, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const toast = useToast()
   const commenting = useRef(new Set<string>())
-  return async (item: DeskItem): Promise<void> => {
+  return async (item: DeskItem, shownText?: string): Promise<void> => {
     if (commenting.current.has(item.key)) return
     commenting.current.add(item.key)
-    const kept = draftOf(item.key)
+    const saved = draftOf(item.key)
+    const kept = shownText === undefined ? saved : { ...saved, text: shownText }
+    if (shownText !== undefined) onDraft(item.key, { text: shownText })
     try {
       await sendAnswer(item, { ...kept, choice: null }, kept)
       onSent(item.key)
@@ -203,7 +205,7 @@ export function useRun(input: RunInput): Run {
       settle(item.key, { is: 'decided', freed: freedBy(item) })
       back.hold(choiceOf(item, draft))
     },
-    comment: (item) => void comment(item),
+    comment: (item, shownText) => void comment(item, shownText),
     putOff: (item, until, takeBack) => {
       settle(item.key, { is: 'putOff', freed: 0 })
       say(heldWords(t, fmt, until === undefined ? {} : { until: timestampOf(until) }, new Date()), () => {

@@ -13,7 +13,7 @@ import { withoutHidden } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
-import { useSpokenCursor } from '@/shared/voice'
+import { stopListening, useSpokenCursor, useTextAtPress } from '@/shared/voice'
 import { CannotSignNote } from './CannotSignNote'
 import { ComposerMic } from './ComposerMic'
 import type { VoicePreview } from './ComposerVoice'
@@ -39,7 +39,7 @@ function useDraft({ org, team, talkWith }: Props) {
   const cursor = useSpokenCursor(text, key)
   const field = cursor.ref
   const change = (value: string) => setDrafts((now) => withDraft(now, key, { text: value }))
-  const clearSent = () => setDrafts((now) => draftOf(now, key).text === text ? withoutDraft(now, key) : now)
+  const clearSent = (sent: string) => setDrafts((now) => draftOf(now, key).text === sent ? withoutDraft(now, key) : now)
   const putBack = useCallback(
     (words: string) => {
       setDrafts((now) => {
@@ -78,9 +78,10 @@ function DraftNotice({ text, storage }: { text: string; storage: DraftStorage })
   return null
 }
 
-function SigningNotice({ org, retry }: { org: string; retry: () => void }) {
+function SigningNotice({ org, shown, submit }: { org: string; shown: string; submit: (text: string) => Promise<void> }) {
   const { t } = useI18n()
-  const { signing, failed, isPaused, canSign } = useMessageSending()
+  const { signing, failed, isPaused, canSign, send } = useMessageSending()
+  const { textAtClick, ...press } = useTextAtPress(shown)
   if (isPaused || failed?.error instanceof SignInExpiredError) {
     return <DockNotice what={t.chatState.signedOut} why={t.app.signInExpired.message} isTrouble><SignIn /></DockNotice>
   }
@@ -91,23 +92,27 @@ function SigningNotice({ org, retry }: { org: string; retry: () => void }) {
   const why = writeFailureText(t, t.talk.composer.notSent, failed.error)
   return (
     <DockNotice what={t.chatState.signature} why={why} isTrouble>
-      <PlainButton look="outline" disabled={!canSign} onClick={retry}>{t.chatState.sendAgain}</PlainButton>
+      <PlainButton look="outline" disabled={!canSign} {...press} onClick={(event) => {
+        const text = textAtClick(event)
+        if (failed.attempt.fromDraft) void submit(text)
+        else void send(failed.attempt)
+      }}>{t.chatState.sendAgain}</PlainButton>
     </DockNotice>
   )
 }
 
-function TextNotice({ draft }: { draft: Draft }) {
+function TextNotice({ text, change }: Pick<Draft, 'text' | 'change'>) {
   const { t, fmt } = useI18n()
-  const problem = messageTextProblem(draft.text)
+  const problem = messageTextProblem(text)
   const words = t.talk.composer
   if (problem === 'tooLong') {
-    const over = [...draft.text.trim()].length - MAX_MESSAGE_CHARACTERS
+    const over = [...text.trim()].length - MAX_MESSAGE_CHARACTERS
     return <DockNotice what={t.chatState.shorter(fmt.integer(over))} why={words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))} isTrouble />
   }
   if (problem !== 'hidden') return null
   return (
     <DockNotice what={t.chatState.hidden} why={words.hidden} isTrouble>
-      <PlainButton look="outline" onClick={() => draft.change(withoutHidden(draft.text))}>{t.chatState.remove}</PlainButton>
+      <PlainButton look="outline" onClick={() => { stopListening(); change(withoutHidden(text)) }}>{t.chatState.remove}</PlainButton>
     </DockNotice>
   )
 }
@@ -126,26 +131,28 @@ export function Composer(props: Props) {
 function Writing({ org, label, draft }: Props & { draft: Draft }) {
   const { t, fmt } = useI18n()
   const { text, cursor, change, clearSent, storage } = draft
-  const { canSign, isSigning, failed, send } = useMessageSending()
+  const { canSign, isSigning, send } = useMessageSending()
   const [preview, setPreview] = useState<VoicePreview>()
   const [notice, setNotice] = useState<HTMLDivElement | null>(null)
   const words = t.talk.composer
-  const remaining = MAX_MESSAGE_CHARACTERS - [...text.trim()].length
-  const problem = messageTextProblem(text)
   const [editing, setEditing] = useState(false)
   // Only preview a guess while the keyboard is away. Focusing restores the editable draft before typing.
   const shown = editing || !preview ? text : cursor.preview(preview.interim, preview.language)
-  const submit = async () => {
-    if (await send({ text, fromDraft: true })) clearSent()
+  const remaining = MAX_MESSAGE_CHARACTERS - [...shown.trim()].length
+  const problem = messageTextProblem(shown)
+  const { textAtClick, ...press } = useTextAtPress(shown)
+  const submit = async (submitted = shown) => {
+    if (!canSign || messageTextProblem(submitted) !== null) return
+    if (submitted !== text) change(submitted)
+    if (await send({ text: submitted, fromDraft: true })) clearSent(submitted)
     cursor.ref.current?.focus()
   }
-  const retry = () => failed?.attempt.fromDraft === false ? void send(failed.attempt) : void submit()
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-      <SigningNotice org={org} retry={retry} />
+      <SigningNotice org={org} shown={shown} submit={submit} />
       <div ref={setNotice} className="talk-composer-note" />
       <DraftNotice text={text} storage={storage} />
-      <div id="talk-composer-note" className="talk-composer-note"><TextNotice draft={draft} /></div>
+      <div id="talk-composer-note" className="talk-composer-note"><TextNotice text={shown} change={change} /></div>
       <div className="talk-composer-row">
         <Textarea
           ref={cursor.ref}
@@ -163,7 +170,8 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
           aria-describedby="talk-composer-note"
         />
         <ComposerMic place={draft.key} onWords={(words, language) => change(cursor.put(words, language))} onInterim={setPreview} notice={notice} />
-        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning} />
+        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning}
+          {...press} onClick={(event) => { event.preventDefault(); void submit(textAtClick(event)) }} />
       </div>
       {remaining >= 0 && remaining <= 400 ? <span className="muted talk-count">{t.chatState.left(fmt.integer(remaining))}</span> : null}
     </form>

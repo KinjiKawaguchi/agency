@@ -6,7 +6,7 @@ import type { DeskItem } from '@/entities/request'
 import { OnDemandPart } from '@/shared/lib/loading'
 import { CannotSignMeanwhile } from './CannotSignLine'
 import { DecideMenu } from './DecideMenu'
-import { draftPlaceOf } from './actions'
+import { draftPlaceOf, type SendRequest } from './actions'
 import { confirmSend, decideBox } from './parts'
 import { isRepliedTo } from '../../model/kinds'
 import type { PageLinks } from '../../model/pageLinks'
@@ -28,7 +28,7 @@ interface RequestDecideProps {
   /** The request's page, when it has one: the words may be about a place of it, and it may recommend an option. */
   links: PageLinks | undefined
   onChange: (change: Partial<Draft>) => void
-  onSend: (asComment: boolean) => void
+  onSend: SendRequest
 }
 
 /** To decide the open request, from its head: the button and its menu, which holds the box to decide. It closes as it sends, and when the explanation is replaced under it. */
@@ -68,9 +68,10 @@ export function RequestDecide({ id, item, draft, signing, isHeld, isOpen, onOpen
             isHeld={isHeld}
             links={links}
             onChange={onChange}
-            onSend={(asComment) => {
+            onSend={(asComment, shownText) => {
               onOpenChange(false)
-              onSend(asComment)
+              if (shownText === undefined) onSend(asComment)
+              else onSend(asComment, shownText)
             }}
           />
         )}

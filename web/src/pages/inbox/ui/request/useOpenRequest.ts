@@ -67,10 +67,9 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draft: Draf
       onChange({ place })
       if (isModeAsked) {
         setComment({ id: place.id })
-        return true
+        return
       }
       if (!isDeciding) startComment()
-      return false
     },
     [onChange, isDeciding, isModeAsked, startComment],
   )
@@ -90,7 +89,7 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draft: Draf
     if (!isDrawn && !isDeciding && isPicking && !isModeAsked) stopPicking()
   }, [isDrawn, isDeciding, isPicking, isModeAsked, stopPicking])
   const toggleCommentMode = (): void => {
-    if (isModeAsked || isPicking) return stopPicking()
+    if (isPicking) return stopPicking()
     closeCommentAt()
     // Where the comments cover the page, they go, so that its parts can be pressed.
     if (isPhone) setDrawn(false)

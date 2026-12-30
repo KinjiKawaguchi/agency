@@ -23,15 +23,20 @@ interface Options {
   people?: () => Response
   invitation?: () => Response
   claims?: () => Response
+  viewer?: () => Response | undefined
+  nodeInfo?: () => Response | undefined
 }
 
-function open({ locale = 'en', guest = false, features = ['claimLinkMaking', 'claimLinkStatus'], people, invitation, claims }: Options = {}) {
+function open({ locale = 'en', guest = false, features = ['claimLinkMaking', 'claimLinkStatus'], people, invitation, claims, viewer, nodeInfo }: Options = {}) {
   const node = createTestNode({ chart: 'sample', members: true, ...(guest ? { guest: { member: 'one', label: 'ONE' } } : {}) })
   const calls: string[] = []
   const client = createApiClient(async (request) => {
     const url = new URL(request.url, 'http://mock.local')
     calls.push(url.pathname)
+    if (url.pathname === '/api/me') return viewer?.() ?? node.handle(request)
     if (url.pathname === '/api/about') {
+      const failure = nodeInfo?.()
+      if (failure) return failure
       const about = await (await node.handle(request)).json()
       return Response.json({ ...about, capabilities: [...about.capabilities, ...features] })
     }
@@ -126,6 +131,33 @@ describe('the invitation of an open seat', () => {
     expect(await screen.findByText('Waiting for them to open the link')).toBeVisible()
     expect(screen.queryByText(/#one-time/)).toBeNull()
     expect(field()).toHaveValue('')
+  })
+
+  it('keeps a newly made link available when the members read needs a retry', async () => {
+    const people = vi.fn(() => Response.json(members))
+    open({ people })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Their email address' }), ['seat', 'example.invalid'].join('@'))
+    await userEvent.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(await screen.findByText(/#one-time/)).toBeVisible()
+    people.mockImplementation(() => refused(503))
+    await refreshQueries(['members'])
+    expect(await screen.findByRole('button', { name: 'Load again' })).toBeVisible()
+    expect(screen.getByText(/#one-time/)).toBeVisible()
+    people.mockImplementation(() => refused(403))
+    await refreshQueries(['members'])
+    await waitFor(() => expect(screen.queryByText(/#one-time/)).toBeNull())
+  })
+
+  it.each(['me', 'about'] as const)('keeps the newly made link when the browser retries %s', async (query) => {
+    const answer = vi.fn<() => Response | undefined>(() => undefined)
+    open(query === 'me' ? { viewer: answer } : { nodeInfo: answer })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Their email address' }), ['seat', 'example.invalid'].join('@'))
+    await userEvent.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(await screen.findByText(/#one-time/)).toBeVisible()
+    answer.mockReturnValue(refused(503))
+    await refreshQueries([query])
+    expect(await screen.findByRole('button', { name: 'Load again' })).toBeVisible()
+    expect(screen.getByText(/#one-time/)).toBeVisible()
   })
 
   it.each(['waiting', 'used', 'ended'])('shows the deadline of a %s invitation, protecting a claim in progress', async (state) => {

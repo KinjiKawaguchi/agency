@@ -13,7 +13,7 @@ import { printable } from '@/shared/printable'
 import { isSendKey } from '@/shared/sendKey'
 import { useEscape } from '@/shared/whole'
 import { useTeams } from '@/teams/useTeams'
-import { actionsOf } from '../decide/actions'
+import { sendButtonOf } from '../decide/actions'
 import { ConfirmPlace } from '../decide/ConfirmPlace'
 import { decideBox } from '../decide/parts'
 import { useDecision } from '../decide/useDecision'
@@ -36,16 +36,15 @@ interface Answer {
 function AnswerHere({ item, decision }: { item: DeskItem; decision: ReturnType<typeof useDecision> }) {
   const { t } = useI18n()
   const { draft, change, watching, signing, requestSend } = decision
-  const send = () => requestSend(false)
   return (
     <OnDemandPart source={decideBox} shape={<p role="status">{t.app.loading}</p>}>
       {(DecideBox) => (
         <div onKeyDown={(event) => {
           if (event.defaultPrevented || !isSendKey(event.nativeEvent)) return
           event.preventDefault()
-          if (!event.repeat && signing !== 'not-added' && signing !== 'unsupported' && actionsOf(item, draft).isPrimaryReady) send()
+          if (!event.repeat) sendButtonOf(event.currentTarget)?.click()
         }}>
-          <DecideBox showNote item={item} draft={draft} signing={signing} isHeld={watching.isHeld} onChange={change} onSend={send} />
+          <DecideBox showNote item={item} draft={draft} signing={signing} isHeld={watching.isHeld} onChange={change} onSend={requestSend} />
         </div>
       )}
     </OnDemandPart>

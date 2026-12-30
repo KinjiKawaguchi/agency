@@ -25,14 +25,18 @@ export function SeatAccess({ org, id, chart }: { org: string; id: string; chart:
   const capabilities = completeOf(about.reading)?.capabilities
   const eligible = viewer !== undefined && viewer.guest === undefined && capabilities?.includes('members') === true
   const query = membersQuery(api, org)
-  const { reading, failure } = useReadDetail({ ...query, enabled: eligible && !me.failure && !about.failure })
+  const { reading, failure } = useReadDetail({ ...query, enabled: eligible && !isNotTheOwner(me.failure) && !isNotTheOwner(about.failure) })
   const fallback = <p className="muted">{t.orgUnits.seat.about}</p>
-  if (me.failure || about.failure || !eligible || isNotTheOwner(failure)) return fallback
+  if (!eligible || [me.failure, about.failure, failure].some(isNotTheOwner)) return fallback
   const members = completeOf(reading)
   const seat = members?.seats.find((one) => one.id === id)
   if (reading.status === 'loading') return <Loading quiet><Skeleton kind="short" /></Loading>
-  if (failure || members?.org !== org || seat === undefined || capabilities === undefined) {
+  if (members?.org !== org || seat === undefined || capabilities === undefined) {
     return <ReadFailure queryKey={query.queryKey} message={t.seatInvitation.detailsUnread} />
   }
-  return <SeatDetails members={members} seat={seat} chart={chart} capabilities={capabilities} />
+  const unread = me.failure ? meQuery(api).queryKey : about.failure ? aboutQuery(api).queryKey : failure ? query.queryKey : undefined
+  return <>
+    {unread === undefined ? null : <ReadFailure queryKey={unread} message={t.seatInvitation.detailsUnread} />}
+    <SeatDetails members={members} seat={seat} chart={chart} capabilities={capabilities} canMakeLink={unread === undefined} />
+  </>
 }

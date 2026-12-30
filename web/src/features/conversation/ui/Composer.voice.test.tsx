@@ -147,7 +147,7 @@ describe('speaking a message into the composer', () => {
       expect(screen.getByRole('button', { name: /^Send \(/ })).toBeEnabled()
     })
 
-    it('stops what it listens to and drops what it still guesses at when the owner sends, and sends only what is in the field', async () => {
+    it('sends the full displayed field and stops dictation when the owner presses Send', async () => {
       const user = userEvent.setup()
       const node = createTestNode({ conversations: true })
       renderApp({ path: PATH, node, enrolled: true })
@@ -155,7 +155,7 @@ describe('speaking a message into the composer', () => {
       hear(final('Where are we'), guess(' on the pull'))
       await user.click(screen.getByRole('button', { name: /^Send \(/ }))
       await waitFor(() => expect(node.messages()).toHaveLength(1))
-      expect(node.messages()[0]?.body.text).toBe('Where are we')
+      expect(node.messages()[0]?.body.text).toBe('Where are we on the pull')
       expect(recognition.isAborted).toBe(true)
       // What it hears after that is nobody’s: the field stays as the send left it.
       hear(final(' late words'))
@@ -174,6 +174,60 @@ describe('speaking a message into the composer', () => {
       hear(final('x'.repeat(MAX_MESSAGE_CHARACTERS + 1)))
       expect(await screen.findByText(/A message is at most/)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /^Send \(/ })).toBeDisabled()
+      expect(node.messages()).toHaveLength(0)
+    })
+
+    it('sends the words in focus when a pointer press begins on Send', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const box = await field()
+      await user.type(box, 'Please check.')
+      await listen(user)
+      hear(guess('the build'))
+      expect(box).toHaveValue('Please check. the build')
+      act(() => box.focus())
+      expect(box).toHaveValue('Please check.')
+      await user.click(screen.getByRole('button', { name: /^Send \(/ }))
+      await waitFor(() => expect(node.messages()).toHaveLength(1))
+      expect(node.messages()[0]?.body.text).toBe('Please check.')
+    })
+
+    it('retries the words in focus when a pointer press begins on Send again', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const box = await field()
+      await user.type(box, 'Please check.')
+      const send = screen.getByRole('button', { name: /^Send \(/ })
+      await waitFor(() => expect(send).toBeEnabled())
+      const sign = vi.spyOn(crypto.subtle, 'sign').mockRejectedValueOnce(new Error('Could not sign'))
+      try {
+        await user.click(send)
+        const retry = await within(document.querySelector('.talk-composer') as HTMLElement).findByRole('button', { name: 'Send again' })
+        await listen(user)
+        hear(guess('the build'))
+        expect(box).toHaveValue('Please check. the build')
+        act(() => box.focus())
+        expect(box).toHaveValue('Please check.')
+        await user.click(retry)
+        await waitFor(() => expect(node.messages()).toHaveLength(1))
+        expect(node.messages()[0]?.body.text).toBe('Please check.')
+      } finally {
+        sign.mockRestore()
+      }
+    })
+
+    it('stops listening when the viewer removes hidden characters from the preview', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const recognition = await listen(user)
+      hear(guess('Check \u2066the build'))
+      await user.click(screen.getByRole('button', { name: 'Remove them' }))
+      expect(recognition.isAborted).toBe(true)
+      hear(final('Check the build'))
+      expect(await field()).toHaveValue('Check the build')
       expect(node.messages()).toHaveLength(0)
     })
 

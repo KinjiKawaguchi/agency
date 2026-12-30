@@ -144,14 +144,16 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       change({ choice: choiceAfterPress(draft.choice, option.key) })
     },
     onSend: () => {
-      if (current === undefined || !canDecide(current) || confirm !== null) return
+      if (current === undefined || !canDecide(current) || confirm !== null || watching.isHeld) return
       // The key sends what the box's button that names it sends, and only when that button could.
       const actions = actionsOf(current, draft)
       const asComment = actions.keySends === 'comment'
+      const standing = sendPlaces.current?.sendIfVisible(asComment)
       if (!(asComment ? actions.isCommentReady : actions.isPrimaryReady)) return
-      // What is not in view is not sent: the press opens the place that holds it, and the next one sends. While the explanation is held nothing sends, and nothing opens over the note that says so.
-      if (!watching.isHeld && sendPlaces.current?.bringIntoView(asComment) !== true) return
-      requestSend(asComment)
+      // Keep the shortcut's signing notice where the visible composer has no send control.
+      if (standing === 'unavailable') requestSend(asComment)
+      // First bring a ready draft into view. The next press activates its own control.
+      if (standing === 'hidden') sendPlaces.current?.bringIntoView(asComment)
     },
   }, running !== undefined)
 

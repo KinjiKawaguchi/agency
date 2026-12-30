@@ -132,6 +132,38 @@ describe('a pick in the page', () => {
     expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
   })
 
+  it('spaces answers to consecutive section picks by 100 ms', async () => {
+    vi.useFakeTimers()
+    try {
+      const relay = drawn(TWO)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}cost`)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}option-keep`)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
+      await vi.advanceTimersByTimeAsync(100)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`, `${FROM_RELAY_ABOUT.picked}option-keep`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops a deferred section pick when the viewer cancels it', async () => {
+    vi.useFakeTimers()
+    try {
+      const relay = drawn(TWO)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}cost`)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}option-keep`)
+      relay.command({ kind: 'pick-end' })
+      await vi.advanceTimersByTimeAsync(100)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('is taken from the page’s frame only, and its end is said only while a pick was asked', () => {
     const relay = drawn(TWO)
     relay.command({ kind: 'pick' })

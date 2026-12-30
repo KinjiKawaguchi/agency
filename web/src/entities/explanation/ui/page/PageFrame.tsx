@@ -1,5 +1,5 @@
 import '@/i18n/areas/requestText'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
 import { pageLibraryCalls } from '@/api/calls/pageLibraries'
 import { useI18n } from '@/i18n'
@@ -121,6 +121,10 @@ function Relay({ author, html, fallback, binding, isMain = false, overlay }: Pag
 /** A request's page, in its relay. A page that is replaced is drawn by a new relay: the relay takes one page once. */
 export function PageFrame({ html, ...rest }: PageFrameProps) {
   const { t } = useI18n()
+  const onPhase = rest.binding?.onPhase
+  useLayoutEffect(() => {
+    if (html === undefined) onPhase?.({ name: 'refused' })
+  }, [html, onPhase])
   if (html === undefined) return <PageWords author={rest.author} fallback={rest.fallback} note={t.requestText.explanation.pageNotDrawn} isMain={rest.isMain} />
   return <Relay key={fingerprintOf(html + rest.fallback)} html={html} {...rest} />
 }

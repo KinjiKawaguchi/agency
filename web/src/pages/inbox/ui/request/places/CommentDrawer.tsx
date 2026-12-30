@@ -3,7 +3,7 @@ import type { SigningState } from '@/device/useDecide'
 import { useReserveBottom } from '@/shared/reservedBottom'
 import type { Draft } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
-import { actionsOf } from '../../decide/actions'
+import { actionsOf, type SendRequest } from '../../decide/actions'
 import { Feed } from '../Feed'
 import type { QuotedBody } from '../PostText'
 import { CommentComposer } from '../../decide/CommentComposer'
@@ -32,7 +32,7 @@ interface CommentDrawerProps {
   /** The request's own text, when it has no page: a comment may quote words of it. */
   quotedBody: QuotedBody | undefined
   onChange: (change: Partial<Draft>) => void
-  onSend: (asComment: boolean) => void
+  onSend: SendRequest
   onClose: () => void
   /** How many times the box to write was asked for by what a comment is about; each takes the focus to it. */
   focusAsked: number
