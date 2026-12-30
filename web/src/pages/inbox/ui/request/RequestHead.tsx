@@ -50,7 +50,7 @@ export function RequestHead({ me, item, titleId, titleRef, conditions, onConditi
 }
 
 /** Whom the viewer answers for, and whose answer a request waits for that is not the viewer's to decide. */
-function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
+export function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
   const { t } = useI18n()
   const text = t.openRequest
   const decider = deciderOf(item)

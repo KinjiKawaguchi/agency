@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n'
 import '@/i18n/areas/timeline'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { AgentPlanReading } from '../model/useAgentPlan'
+import type { PlanTeam } from './PlanRows'
 import { AgentPlan } from './AgentPlan'
 import { WarningMark } from './TimelineIcons'
 import './timeline.css'
@@ -20,7 +21,7 @@ function PlanFailed({ why, onRetry }: { why: string; onRetry: () => void }) {
   )
 }
 
-export function PlanBody({ reading }: { reading: AgentPlanReading }) {
+export function PlanBody({ reading, requests }: { reading: AgentPlanReading; requests?: PlanTeam['requests'] }) {
   const { t } = useI18n()
   if (reading.status === 'hidden') return null
   if (reading.status === 'loading') {
@@ -40,7 +41,7 @@ export function PlanBody({ reading }: { reading: AgentPlanReading }) {
       {reading.failed === undefined ? null : <PlanFailed why={reading.failed.why} onRetry={reading.failed.retry} />}
       {reading.plans.length === 0 && reading.isWhole ? <p className="tl-empty">{t.timeline.noPlan}</p> : null}
       {reading.plans.map(({ org, team, agent, generatedAt }) => (
-        <AgentPlan key={`${org}/${team}`} agent={agent} generatedAt={generatedAt} team={{ org, team }} />
+        <AgentPlan key={`${org}/${team}`} agent={agent} generatedAt={generatedAt} team={{ org, team, requests }} />
       ))}
     </>
   )
