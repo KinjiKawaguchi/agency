@@ -82,42 +82,7 @@ pub fn change(node: &Node, org: &Id, id: &Id, change: Change) -> Result<SignedOr
 /// names the teams or the units.
 pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        let aimed_by: Vec<String> = body
-            .teams()
-            .filter(|team| {
-                let aims = team.plan.iter().flat_map(|plan| &plan.aims);
-                aims.into_iter().any(|aim| &aim.kpi == id)
-            })
-            .map(|team| team.id.to_string())
-            .collect();
-        if !aimed_by.is_empty() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!(
-                    "KPI {id} is still aimed at by team {}; take the aim out first (plan-unaim)",
-                    aimed_by.join(", ")
-                ),
-            )
-            .with_code(RefusalCode::KpiStillAimed));
-        }
-        let targeted_by: Vec<String> = body
-            .units()
-            .filter(|unit| {
-                body.targets_of(&unit.id)
-                    .iter()
-                    .any(|target| &target.kpi == id)
-            })
-            .map(|unit| unit.id.to_string())
-            .collect();
-        if !targeted_by.is_empty() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!(
-                    "KPI {id} is still the target of unit {}; take the target out first (target-clear)",
-                    targeted_by.join(", ")
-                ),
-            ).with_code(RefusalCode::KpiStillTargeted));
-        }
+        check_removal(body, id)?;
         let before = body.kpis.len();
         body.kpis.retain(|kpi| &kpi.id != id);
         if body.kpis.len() == before {
@@ -125,6 +90,48 @@ pub fn remove(node: &Node, org: &Id, id: &Id) -> Result<SignedOrg> {
         }
         Ok(())
     })
+}
+
+/// A KPI referenced by a plan or a target stays until the reference is cleared.
+pub(crate) fn check_removal(body: &OrgDefinition, id: &Id) -> Result<()> {
+    let aimed_by: Vec<String> = body
+        .teams()
+        .filter(|team| {
+            let aims = team.plan.iter().flat_map(|plan| &plan.aims);
+            aims.into_iter().any(|aim| &aim.kpi == id)
+        })
+        .map(|team| team.id.to_string())
+        .collect();
+    if !aimed_by.is_empty() {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "KPI {id} is still aimed at by team {}; take the aim out first (plan-unaim)",
+                aimed_by.join(", ")
+            ),
+        )
+        .with_code(RefusalCode::KpiStillAimed));
+    }
+    let targeted_by: Vec<String> = body
+        .units()
+        .filter(|unit| {
+            body.targets_of(&unit.id)
+                .iter()
+                .any(|target| &target.kpi == id)
+        })
+        .map(|unit| unit.id.to_string())
+        .collect();
+    if !targeted_by.is_empty() {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "KPI {id} is still the target of unit {}; take the target out first (target-clear)",
+                targeted_by.join(", ")
+            ),
+        )
+        .with_code(RefusalCode::KpiStillTargeted));
+    }
+    Ok(())
 }
 
 /// Changes the plan of `team` through `change`, written back to the definition. A team with no plan has no aims.

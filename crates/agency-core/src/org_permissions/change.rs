@@ -6,7 +6,7 @@ mod removals;
 use super::Subject;
 use crate::node::Node;
 use crate::ports::UnitMark;
-use crate::{orgs, unit_delegations, unit_versions};
+use crate::{unit_delegations, unit_versions};
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::org::SignedOrg;
 use agency_proto::org_permissions::{
@@ -30,17 +30,15 @@ pub(super) fn group(
 ) -> PermissionGroup {
     let mut out = Changes::default();
     let body = &doc.body;
-    if let Subject::Person(person) = who {
-        if body.root.account == person.account && orgs::is_root(node, doc) {
-            out.lines.push(PermissionLine {
-                action: Action::InviteMember,
-                scope: Scope::Org {
-                    org: body.org.clone(),
-                },
-                rule: Rule::RootNode,
-                level: Level::Can,
-            });
-        }
+    if super::org::root_account(node, doc, who) {
+        out.lines.push(PermissionLine {
+            action: Action::InviteMember,
+            scope: Scope::Org {
+                org: body.org.clone(),
+            },
+            rule: Rule::RootNode,
+            level: Level::Can,
+        });
     }
     if body.is_in_units()
         && body.root.sequencer.as_ref().is_some_and(|key| {

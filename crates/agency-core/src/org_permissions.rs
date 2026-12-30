@@ -1,6 +1,7 @@
 //! Display of one org subject's authority. Only the writer ever takes a decision.
 mod agent;
 mod change;
+mod org;
 mod person;
 
 use crate::agent_keys::AgentKeyGrant;
@@ -93,6 +94,7 @@ pub async fn permissions(
         .collect::<Vec<_>>()
         .await;
     let change = change::group(node, &doc, &who, now);
+    let org_lines = org::lines(node, &doc, &who);
     if readable(node, org)? != doc {
         return Err(Error::new(
             ErrorKind::Conflict,
@@ -106,7 +108,7 @@ pub async fn permissions(
         id: id.clone(),
         as_of: Timestamp::parse(&clock::format(now))
             .map_err(|_| Error::internal("invalid time"))?,
-        groups: groups(answers, change),
+        groups: groups(answers, change, org_lines),
     })
 }
 
@@ -116,7 +118,11 @@ struct Lines {
     work: Vec<PermissionLine>,
 }
 
-fn groups(answers: Vec<Lines>, change: PermissionGroup) -> Vec<PermissionGroup> {
+fn groups(
+    answers: Vec<Lines>,
+    change: PermissionGroup,
+    org_lines: Vec<PermissionLine>,
+) -> Vec<PermissionGroup> {
     use PermissionGroupId::{Org, See, Work};
     let mut all = Lines::default();
     for answer in answers {
@@ -137,7 +143,7 @@ fn groups(answers: Vec<Lines>, change: PermissionGroup) -> Vec<PermissionGroup> 
         change,
         PermissionGroup {
             id: Org,
-            lines: vec![],
+            lines: org_lines,
             units: None,
         },
     ]

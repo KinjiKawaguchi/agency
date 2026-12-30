@@ -329,8 +329,8 @@ PermissionLine  { action, scope, rule, level: "can" | "cannot" | "needsApproval"
 
 `id` names the member or agent in the signed definition, `version` its
 version number, `asOf` the UTC time the read began. The four groups come
-in the order above. Only `change` has an approval path. The `org` group
-is empty. A missing line or empty group says nothing. Ignore unknown
+in the order above. Only `change` has an approval path.
+A missing line or empty group says nothing. Ignore unknown
 lines or levels. The node splits an action by scope. `can` and `cannot`
 say whether the corresponding authority check passes for a valid call
 in that scope. Possession of a key is never implied.
@@ -417,6 +417,31 @@ count for that signer and org, including expired entries, leaves room.
 It never releases an invite or removes a record. No line covers an
 unspecified mixed edit, removing a member, manipulating external parties
 or overriding a protected field. Never combine the lines to decide an edit.
+
+### Direct actions at the root
+
+Only the person whose account matches the root here has `org` lines.
+Leave the group empty while a recovery waits. The lines cover direct root
+commands on otherwise valid inputs. They do not claim that someone
+possesses the signing key, has answered a prompt or may approve a draft.
+A request from an app can have a different outcome. This read asks
+nothing of a signing key.
+
+| Action | Scope and rule |
+| --- | --- |
+| `setFirstRecoveryKey` | `{org}`. The root can name the first key. With an existing key, `recoveryKeyExists` refuses this operation. Replacement uses the words and is outside this read. |
+| `addKpi` | `{org}`. A new KPI with a fresh id. At the limit, `kpiLimit` refuses another. |
+| `changeKpi` | `{org, kpi}`. Change a listed KPI's label, unit, direction or sharing with teams. Its id and kind stay the same. |
+| `removeKpi` | `{org, kpi}`. A plan aiming at the KPI or a unit targeting it gives `kpiInUse`. |
+| `removeDelegation` | `{unit, alsoRemoves}`. Revoke this delegation and every delegation handed on from it. The array lists the other units in that chain, empty for a single key. |
+| `approveHeldUnit`, `approveHeldKpi` | `{org}`. Device approval of a held unit version or a new KPI. Both are always `cannot` by `terminalOnly`, regardless of the approving device's custody. |
+
+The rule for the permitted direct actions is `rootNode`. The two refusals
+about devices describe kinds of changes, without revealing whether any
+change waits. The node reports no general power to change another
+person's permissions, set a delegation, approve a draft or change private
+visibility. A concrete approval still depends on the exact signed
+version, digest, device, custody, presence and live state.
 
 ## Members, devices, and open seats
 
