@@ -6,12 +6,13 @@ interface SentCardProps {
   /** What was sent, or that it could not be. */
   title: string
   isFailed?: boolean
+  action?: ReactNode
   /** The words sent with it, or why it could not be sent. */
   children?: ReactNode
 }
 
 /** What came of what the viewer sent, over what it was about: a green check that draws itself, or the mark of what went wrong. */
-export function SentCard({ title, isFailed = false, children }: SentCardProps) {
+export function SentCard({ title, isFailed = false, children, action }: SentCardProps) {
   return (
     <div className={`sent-card${isFailed ? ' is-failed' : ''}`} role={isFailed ? undefined : 'status'}>
       {isFailed ? (
@@ -26,6 +27,7 @@ export function SentCard({ title, isFailed = false, children }: SentCardProps) {
         <b>{title}</b>
         {children}
       </span>
+      {action}
     </div>
   )
 }

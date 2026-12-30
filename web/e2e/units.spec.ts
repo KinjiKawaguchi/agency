@@ -90,6 +90,37 @@ test('draws the vacant seat icon and a state only on an agent identified by the 
   await expect(page.locator('.unit-seat .state-mark')).toHaveCount(0)
 })
 
+test.describe('the tree’s chat link', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('draws the chat link while the conversation words are held back', async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', isAwaitingReply: false, orgAgent: 'app-lead' }
+    await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [agent], unavailable: [] } }))
+    const bundle = /\/assets\/talk-[\w-]+\.js$/
+    // The conversation API has a file with the same prefix. Only the catalogue defines these words.
+    const isWords = (script: string) => /\bkeptState\s*:/.test(script)
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(bundle, async (route) => {
+      const response = await route.fetch()
+      if (isWords(await response.text())) await held
+      await route.fulfill({ response })
+    })
+    try {
+      await page.goto('/org/acme?lang=en', { waitUntil: 'commit' })
+      const link = page.getByRole('link', { name: 'Talk to App lead' })
+      await expect(link).toBeVisible()
+      const words = page.waitForResponse(async (response) => bundle.test(response.url()) && response.ok() && isWords(await response.text()))
+      await Promise.all([words, link.focus().then(release)])
+      await expect(link).toBeFocused()
+      await expect(link).toHaveAttribute('href', /\/talk\/acme\/app\/lead/)
+    } finally {
+      release()
+    }
+  })
+})
+
 test('the tree takes the whole window and gives it back at Escape, and keeps its place while the page has it', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample' })
   await page.setViewportSize({ width: 1280, height: 420 })

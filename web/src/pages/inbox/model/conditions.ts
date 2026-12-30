@@ -1,10 +1,10 @@
-import { compareNewestFirst } from '@/i18n/instant'
+import { instantOf } from '@/i18n/instant'
 import type { InboxEntry, RequestEntry, SignEntry } from './entries'
 import type { ListKind } from './kinds'
 
 export type KindFilter = 'all' | ListKind
 /** The orders the list can stand in, the one as given first. */
-export const SORTS = ['recent', 'waiting'] as const
+export const SORTS = ['recent', 'oldest', 'waiting'] as const
 export type Sort = (typeof SORTS)[number]
 
 /** Someone who raised requests, in one team: the same name in another team is another one. */
@@ -78,11 +78,16 @@ export function matchesSign(entry: SignEntry, description: string, conditions: C
 const heardAtOf = (entry: InboxEntry): string => (entry.type === 'request' ? entry.lastAt : entry.change.receivedAt)
 /** A change to sign stops no member that the node names. */
 const waitingOf = (entry: InboxEntry): number => (entry.type === 'request' ? entry.waiting : 0)
-const byRecent = (a: InboxEntry, b: InboxEntry): number => compareNewestFirst(heardAtOf(a), heardAtOf(b))
-
-/** The entries in the order asked: the newest first, or the ones that stop the most members first (and the newest among them). */
-export const sortedEntries = <Entry extends InboxEntry>(entries: readonly Entry[], sort: Sort): Entry[] =>
-  entries.toSorted(sort === 'waiting' ? (a, b) => waitingOf(b) - waitingOf(a) || byRecent(a, b) : byRecent)
+/** Keep unparseable times last in both directions and use recency to break ties in the waiting count. */
+export function sortedEntries<Entry extends InboxEntry>(entries: readonly Entry[], sort: Sort): Entry[] {
+  return entries.toSorted((a, b) => {
+    if (sort === 'waiting' && waitingOf(a) !== waitingOf(b)) return waitingOf(b) - waitingOf(a)
+    const first = instantOf(heardAtOf(a))
+    const second = instantOf(heardAtOf(b))
+    if (first === undefined || second === undefined) return first === second ? 0 : first === undefined ? 1 : -1
+    return sort === 'oldest' ? first - second : second - first
+  })
+}
 
 /** A text cut into the parts that match the words searched and the rest, for the screen to mark. */
 export interface Piece {

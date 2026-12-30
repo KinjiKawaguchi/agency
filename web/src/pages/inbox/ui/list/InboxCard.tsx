@@ -1,8 +1,7 @@
 import { useI18n } from '@/i18n'
+import { since } from '@/i18n/since'
 import { Icon } from '@/icons/Icon'
 import { personOf } from '@/people/viewer'
-import { titleOfChange } from '@/rootchange/describe'
-import { useHeldNames } from '@/rootchange/useHeldNames'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace, WhoName } from '@/entities/participant'
@@ -14,7 +13,6 @@ import { PutOff } from '../put-off/Offer'
 import type { ReactNode } from 'react'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
-import '@/i18n/areas/rootChanges'
 import '@/i18n/areas/inboxPage'
 
 interface RequestCardProps {
@@ -25,6 +23,7 @@ interface RequestCardProps {
   query: string
   /** How many replies of the team the viewer has not read. */
   unread: number
+  isNew?: boolean
   onSelect: () => void
 }
 
@@ -57,8 +56,8 @@ function Waits({ entry }: { entry: RequestEntry }) {
 }
 
 /** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
-export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, onSelect }: RequestCardProps) {
-  const { t, fmt } = useI18n()
+export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, isNew, onSelect }: RequestCardProps) {
+  const { t, fmt, locale } = useI18n()
   const text = t.desk.inbox.card
   const { request, relayedFor, drafter, held, inTalk } = entry.item
   const hasReply = inTalk === undefined && unread > 0
@@ -69,7 +68,7 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
         <WhoFace who={{ name: entry.raisedBy, kind: drafter?.kind }} size="md" />
         <span className="inbox-card-words">
           <span className="inbox-title">
-            {hasReply ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
+            {isNew || hasReply ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
             <Marked text={request.title} query={query} />
           </span>
           {hit === undefined ? null : <HitLine hit={hit} query={query} />}
@@ -90,7 +89,7 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
             <ViaMark request={request} />
           </span>
         </span>
-        <span className="inbox-when">{fmt.relative(entry.lastAt, t.time.justNow)}</span>
+        <span className="inbox-when">{since(entry.lastAt, { fmt, locale, justNow: t.time.justNow, yesterday: t.inboxPage.yesterday })}</span>
       </PlainButton>
       <PutOff item={entry.item} look="row" />
     </div>
@@ -98,9 +97,8 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
 }
 
 /** The row names the change. Its detail gives the full terms and the available ways to sign. */
-export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
-  const { t, fmt } = useI18n()
-  const title = titleOfChange(entry.change, t.rootChanges, useHeldNames([entry.change]))
+export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { entry: SignEntry & { title: string }; query: string; isManyOrgs: boolean; isSelected: boolean; onSelect: () => void }) {
+  const { t, fmt, locale } = useI18n()
   return (
     <PlainButton look="bare" className={`inbox-card inbox-sign${isSelected ? ' is-selected' : ''}`} role="option" aria-selected={isSelected} onClick={onSelect}>
       <span className="inbox-sign-mark">
@@ -108,14 +106,14 @@ export function SignCard({ entry, query, isManyOrgs, isSelected, onSelect }: { e
       </span>
       <span className="inbox-card-words">
         <span className="inbox-title">
-          <Marked text={title} query={query} />
+          <Marked text={entry.title} query={query} />
         </span>
         <span className="inbox-sub">
           {isManyOrgs ? <span>{entry.orgLabel}</span> : null}
           <span>{t.desk.inbox.card.signOnRoot}</span>
         </span>
       </span>
-      <span className="inbox-when">{fmt.relative(entry.change.receivedAt, t.time.justNow)}</span>
+      <span className="inbox-when">{since(entry.change.receivedAt, { fmt, locale, justNow: t.time.justNow, yesterday: t.inboxPage.yesterday })}</span>
     </PlainButton>
   )
 }

@@ -7,6 +7,7 @@ import { resetNode } from './helpers'
 test.use({ serviceWorkers: 'block' })
 
 const INBOX_FILES = '**/assets/DeskPage-*.js'
+const SIGN_WORDS = '**/assets/signatureRows-*.js'
 const READS = ['/api/me', '/api/orgs/acme/teams/app/view', '/api/decisions', '/api/devices']
 const VIEWPORTS = [
   { width: 1280, height: 800 },
@@ -67,6 +68,35 @@ for (const viewport of VIEWPORTS) {
     expect(moved.map((edge) => `${edge}: ${before[edge]} to ${after[edge]}`)).toEqual([])
   })
 }
+
+test('loads the words of signatures only when needed and keeps requests usable if those words fail', async ({ page, request }) => {
+  await resetNode(request)
+  let reads = 0
+  await page.route(SIGN_WORDS, (route) => {
+    reads += 1
+    return route.abort()
+  })
+  await page.goto('/desk')
+  const inbox = page.getByRole('region', { name: 'Inbox' })
+  await expect(inbox.getByRole('option').first()).toBeVisible()
+  expect(reads).toBe(0)
+
+  await resetNode(request, { rootApprovals: true })
+  await page.reload()
+  const failed = inbox.getByRole('alert').filter({ hasText: 'This part could not be loaded.' })
+  await expect(failed).toBeVisible()
+  expect(reads).toBeGreaterThan(0)
+  await expect(inbox.getByRole('option').first()).toBeEnabled()
+  await inbox.getByRole('button', { name: 'Needs a signature' }).click()
+  const conditions = inbox.getByRole('group', { name: 'Conditions applied' })
+  await expect(conditions).toBeAttached()
+  await expect(conditions.getByRole('status')).toHaveCount(0)
+  await page.unroute(SIGN_WORDS)
+  await failed.getByRole('button').click()
+  await expect(inbox.getByRole('option', { name: /iPhone/ })).toBeVisible()
+  await expect(conditions.getByRole('status')).toBeVisible()
+  await expect(failed).toHaveCount(0)
+})
 
 test('says that the page could not be loaded when its files are refused, and loading again brings the request that the address names', async ({ page, request }) => {
   await resetNode(request)

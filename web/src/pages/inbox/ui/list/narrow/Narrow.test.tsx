@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Me } from '@/api/clientApi'
 import { I18nProvider } from '@/i18n'
 import type { Locale } from '@/i18n/locale'
@@ -25,11 +26,13 @@ const RAISERS: readonly Raiser[] = [
 const BOB = { org: 'acme', team: 'app', name: 'Bob' }
 const LEAD = { org: 'acme', team: 'site', name: 'Lead' }
 
-function draw(conditions: Partial<Conditions> = {}, options: { me?: Me; locale?: Locale; raisers?: readonly Raiser[] } = {}) {
+function draw(conditions: Partial<Conditions> = {}, options: { me?: Me; locale?: Locale; raisers?: readonly Raiser[]; client?: QueryClient } = {}) {
   const changed: Conditions[] = []
   render(
     <I18nProvider initial={options.locale ?? 'en'}>
-      <Narrow me={options.me ?? meOf(acme, lab)} raisers={options.raisers ?? RAISERS} conditions={{ ...NO_CONDITIONS, ...conditions }} onChange={(next) => void changed.push(next)} />
+      <QueryClientProvider client={options.client ?? new QueryClient()}>
+        <Narrow me={options.me ?? meOf(acme, lab)} raisers={options.raisers ?? RAISERS} conditions={{ ...NO_CONDITIONS, ...conditions }} onChange={(next) => void changed.push(next)} />
+      </QueryClientProvider>
     </I18nProvider>,
   )
   return changed
@@ -96,14 +99,38 @@ describe('the tree of the filter', () => {
     expect(lines(openMenu('Filter'))).toEqual(['Kitchen', '-Bob', 'Garden', '-Lead'])
   })
 
-  it('chooses an org, a team or a person by its own line, and takes it off by the same line', () => {
+  it('includes nested teams from a chart already read, without fetching a chart for the filter', () => {
+    const client = new QueryClient()
+    client.setQueryData(['org-chart', 'acme'], { units: [{ id: 'app' }, { id: 'site', parent: 'app' }] })
+    const changed = draw({}, { me: meOf(acme), client })
+    const menu = openMenu('Filter')
+    expect(lines(menu)).toEqual(['Kitchen', '-Bob', '-Garden', '--Lead'])
+    fireEvent.click(menu.getByRole('checkbox', { name: 'Kitchen' }))
+    expect(changed).toEqual([{ ...NO_CONDITIONS, places: ['acme/app', 'acme/site'] }])
+    expect(client.isFetching()).toBe(0)
+  })
+
+  it('a chosen organization includes all its teams and people, and releasing one keeps its siblings', () => {
     const held = { places: ['acme'], froms: [LEAD] }
     const changed = draw(held)
     const menu = openMenu('Filter (2)')
-    expect(menu.getAllByRole('checkbox', { checked: true }).map((box) => box.closest('label')?.textContent)).toEqual([expect.stringContaining('Acme'), expect.stringContaining('Lead')])
+    for (const name of ['Acme', 'Kitchen', 'Bob', 'Garden', 'Lead']) expect(menu.getByRole('checkbox', { name })).toBeChecked()
+    expect(menu.getByRole('checkbox', { name: 'Notebook' })).not.toBeChecked()
     for (const name of ['Acme', 'Notebook', 'Lead', 'Bob']) fireEvent.click(menu.getByRole('checkbox', { name }))
-    const given = { ...NO_CONDITIONS, ...held }
-    expect(changed).toEqual([{ ...given, places: [] }, { ...given, places: ['acme', 'lab/app'] }, { ...given, froms: [] }, { ...given, froms: [LEAD, BOB] }])
+    expect(changed).toEqual([
+      NO_CONDITIONS, { ...NO_CONDITIONS, ...held, places: ['acme', 'lab/app'] },
+      { ...NO_CONDITIONS, places: ['acme/app'] }, { ...NO_CONDITIONS, places: ['acme/site'] },
+    ])
+  })
+
+  it('shows a partial team and replaces individual choices with the whole team on a click', () => {
+    const changed = draw({ froms: [BOB] }, { raisers: [...RAISERS, { ...BOB, name: 'Another', kind: 'human' }] })
+    const menu = openMenu('Filter (1)')
+    const team = menu.getByRole('checkbox', { name: 'Kitchen' })
+    expect(team).toBePartiallyChecked()
+    expect(menu.getByRole('checkbox', { name: 'Acme' })).toBePartiallyChecked()
+    fireEvent.click(team)
+    expect(changed).toEqual([{ ...NO_CONDITIONS, places: ['acme/app'] }])
   })
 
   it('chooses a person in one team alone, where another team has the name too', () => {
@@ -156,15 +183,21 @@ describe('whoever the filter offers', () => {
 })
 
 describe('the button of the order', () => {
-  it('has the two orders with an icon each, the one in force checked, and asks for the one pressed', () => {
+  it('has three orders with an icon each, the one in force checked, and asks for the one pressed', () => {
     const changed = draw()
     const menu = openMenu('Sort')
     expect(menu.getAllByRole('radio').map((one) => [one.getAttribute('aria-checked'), one.closest('label')?.textContent, one.closest('label')?.querySelector('use')?.getAttribute('href')])).toEqual([
-      ['true', 'Newest post first', '#i-newest'],
+      ['true', 'Newest first', '#i-newest'],
+      ['false', 'Oldest first', '#i-newest'],
       ['false', 'Most participants waiting first', '#i-people'],
     ])
     fireEvent.click(menu.getByRole('radio', { name: 'Most participants waiting first' }))
     expect(changed).toEqual([{ ...NO_CONDITIONS, sort: 'waiting' }])
+  })
+
+  it('names the oldest-first order on the sort button', () => {
+    draw({ sort: 'oldest' }, { locale: 'ja' })
+    expect(screen.getByRole('button', { name: '並べ替え：古い順' })).toHaveClass('is-on')
   })
 
   it('says the order in its name, and has a dot, once it is not the usual one', () => {

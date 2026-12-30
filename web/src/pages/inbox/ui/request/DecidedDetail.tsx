@@ -1,11 +1,16 @@
 import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
 import '@/i18n/areas/requestParts'
+import '@/i18n/areas/putOff'
+import type { ReactNode } from 'react'
+import type { DeskItem } from '@/entities/request'
+import { useOutbox } from '@/outbox/OutboxProvider'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { DecisionEntry, Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { failureText } from '@/api/failure'
-import { decisionQuery } from '@/api/queries'
+import { decisionQuery, decisionsQuery } from '@/api/queries'
 import type { TeamView } from '@/api/teamview'
 import { writeTail } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
@@ -65,7 +70,9 @@ export function DecidedDetail({ me, id, views, whole, onBack }: DecidedDetailPro
     )
   }
   if (reading.status !== 'complete') return <InboxItemSkeleton />
-  return <Decided me={me} entry={reading.value} views={views} whole={whole} onBack={onBack} />
+  const entry = reading.value
+  const item = answeredOf(entry, views)
+  return <Decided me={me} id={id} item={item} title={titleOf(entry)} whole={whole} onBack={onBack} meta={<DecidedMeta me={me} entry={entry} item={item} />} card={decidedCard(t, entry)} />
 }
 
 /** The request a decision answered, as the posts are drawn from it; none where the node did not keep it. */
@@ -76,20 +83,50 @@ function answeredOf(entry: DecisionEntry, views: readonly TeamView[]): FeedItem 
   return { key: decidedKeyOf(entry.id), request, view, drafter: view === undefined ? undefined : personOf(view, request.from /* shown-ok(lookup): the name whose person is looked for */) }
 }
 
-function Decided({ me, entry, views, whole, onBack }: Omit<DecidedDetailProps, 'id'> & { entry: DecisionEntry }) {
+type AnswerProps = Omit<DecidedDetailProps, 'views'>
+
+interface ReceiptProps extends AnswerProps {
+  item: DeskItem
+  choice: string | undefined
+  note: string
+  onNext: (() => void) | undefined
+}
+
+/** The signed answer stays beside its request while the outbox and the inbox's own log report where it stands. */
+export function Receipt({ item, me, id, choice, note, onNext, ...frame }: ReceiptProps) {
+  const { t } = useI18n()
+  const api = useApi()
+  const outbox = useOutbox()
+  const kept = outbox.entries.find((entry) => entry.id === id)
+  const log = useRead({ ...decisionsQuery(api), enabled: false })
+  const entry = log.status === 'complete' ? log.value.entries.find((one) => one.id === id) : undefined
+  const failed = kept?.phase === 'failed'
+  const action = onNext === undefined ? null : <PlainButton look="outline" onClick={onNext}>{t.putOff.next}</PlainButton>
+  const title = choice === undefined ? t.requestParts.replied : t.requestParts.decidedOn(choice)
+  const card = entry !== undefined ? decidedCard(t, entry, action) : (
+    <SentCard title={failed ? t.requestParts.notSent : title} isFailed={failed} action={failed ? <PlainButton look="primary" onClick={() => outbox.discard(id)}>{t.inboxPage.decided.discard}</PlainButton> : action}>
+      {note === '' ? null : <small>{note}</small>}
+      {failed ? <small>{kept.isExpired === true ? t.inboxPage.decided.expired : writeTail(t, kept.status, kept.reason, kept.code)}</small> : null}
+      {kept === undefined || failed || (!outbox.isPaused && kept.phase !== 'retrying') ? null : <small>{outbox.isPaused ? t.inboxPage.decided.signInEnded : t.desk.tray.notSent}</small>}
+    </SentCard>
+  )
+  const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />
+  return <Decided {...frame} id={id} me={me} item={item} title={item.request.title} meta={meta} card={card} />
+}
+
+function Decided({ me, id, item, title, meta, card, whole, onBack }: AnswerProps & { item: FeedItem | undefined; title: string; meta: ReactNode; card: ReactNode }) {
   const { t } = useI18n()
   const text = t.openRequest
-  const item = answeredOf(entry, views)
   const { isOpen, set, sidebar } = useDrawer()
-  const titleId = `decided-title-${entry.id}`
-  const wholeTitle = useWholeTitle(titleOf(entry))
-  const drawerId = `decided-drawer-${entry.id}`
+  const titleId = `decided-title-${id}`
+  const wholeTitle = useWholeTitle(title)
+  const drawerId = `decided-drawer-${id}`
   const count = item?.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */
   return (
     <article className="inbox-item is-request" aria-labelledby={titleId}>
       <div className="request-mid">
         <header className="request-head">
-          <HeadBar titleId={titleId} title={titleOf(entry)} titleRef={wholeTitle.heading} meta={<DecidedMeta me={me} entry={entry} item={item} />} onBack={onBack}>
+          <HeadBar titleId={titleId} title={title} titleRef={wholeTitle.heading} meta={meta} onBack={onBack}>
             <WholeButton isWhole={whole.whole === 'page'} words={{ enter: text.whole, leave: text.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} />
             {item === undefined ? null : <CommentsButton count={count} canComment={false} isDrawn={isOpen} hasDraft={false} drawerId={drawerId} onPress={() => set(!isOpen)} />}
           </HeadBar>
@@ -97,7 +134,7 @@ function Decided({ me, entry, views, whole, onBack }: Omit<DecidedDetailProps, '
         <div className="request-scroll pane-scroll">
           {wholeTitle.line}
           <div className="request-body has-card">
-            <DecidedCard entry={entry} />
+            {card}
             {item === undefined ? <p className="inbox-others">{t.inboxPage.decided.noRequest}</p> : <FirstPost request={item.request} author={authorOf(item)} />}
           </div>
         </div>
@@ -119,7 +156,7 @@ const titleOf = (entry: DecisionEntry): string => entry.request?.title ?? entry.
 const authorOf = (item: FeedItem): string => item.drafter?.label ?? printable(item.request.from)
 
 /** Who had asked, where the node kept the request; the team, and when it was decided. */
-function DecidedMeta({ me, entry, item }: { me: Me; entry: DecisionEntry; item: FeedItem | undefined }) {
+function DecidedMeta({ me, entry, item }: { me: Me; entry: Pick<DecisionEntry, 'org' | 'team' | 'decidedAt'>; item: FeedItem | undefined }) {
   const { t, fmt } = useI18n()
   return (
     <>
@@ -140,8 +177,7 @@ function DecidedMeta({ me, entry, item }: { me: Me; entry: DecisionEntry; item: 
 }
 
 /** What was decided, with the words sent with it and whom it was given for; or that the node refused it, and why. */
-function DecidedCard({ entry }: { entry: DecisionEntry }) {
-  const { t } = useI18n()
+function decidedCard(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry, action?: ReactNode) {
   const text = t.requestParts
   const option = entry.choice === undefined ? undefined : (entry.choiceLabel ?? entry.request?.options.find((one) => one.key === entry.choice)?.text ?? entry.choice)
   const { state } = entry
@@ -149,7 +185,7 @@ function DecidedCard({ entry }: { entry: DecisionEntry }) {
   const sent = option !== undefined ? text.decidedOn(option) : entry.kind === 'answer' ? text.replied : text.commented
   const refused = option !== undefined ? text.notDecidedOn(option) : text.notSent
   return (
-    <SentCard title={isRefused ? refused : sent} isFailed={isRefused}>
+    <SentCard title={isRefused ? refused : sent} isFailed={isRefused} action={action}>
       {isRefused ? <small>{writeTail(t, 409, state.message)}</small> : null}
       {entry.text === '' ? null : <small>{entry.text}</small>}
       {entry.relayedFor === undefined || entry.relayedFor.label.trim() === '' ? null : <small>{t.desk.recent.answeredFor(printable(entry.relayedFor.label))}</small>}
