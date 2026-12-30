@@ -5,13 +5,14 @@ import type { PageLinks } from '../../../model/pageLinks'
 // What the open request's header knows of its page and asks of it. The page's frame tells it (through `binding`) the places the relay listed, the option the page recommends, a place the owner
 // picked in the page, and whether the page runs its scripts; the header asks the frame to start or stop a pick and to show a place. Nothing here goes into the page but those commands.
 
-/** The links between the open request's header and its page. A pick is told to the app only for a listed place. Returning true keeps the mode ready to pick again. */
-export function usePageLinks(onPicked: (place: Place) => boolean | void, onPickEnded?: () => void): PageLinks {
+/** The links between the open request's header and its page. One requested pick can select one listed place. */
+export function usePageLinks(onPicked: (place: Place) => void, onPickEnded?: () => void): PageLinks {
   const [places, setPlaces] = useState<readonly Place[] | undefined>(undefined)
   const [recommended, setRecommended] = useState<string | undefined>(undefined)
   const [boxes, setBoxes] = useState<readonly PlaceBox[] | undefined>(undefined)
   const [canPickInPage, setCanPickInPage] = useState(false)
   const [isPicking, setIsPicking] = useState(false)
+  const picking = useRef(false)
   const control = useRef<((command: PageCommand) => void) | null>(null)
   const known = useRef<readonly Place[] | undefined>(undefined)
   const handlers = useRef({ onPicked, onPickEnded })
@@ -20,10 +21,12 @@ export function usePageLinks(onPicked: (place: Place) => boolean | void, onPickE
   }, [onPicked, onPickEnded])
   const pick = useCallback(() => {
     if (control.current === null) return
-    control.current({ kind: 'pick' })
+    picking.current = true
     setIsPicking(true)
+    control.current({ kind: 'pick' })
   }, [])
   const endPicking = useCallback(() => {
+    picking.current = false
     setIsPicking(false)
     handlers.current.onPickEnded?.()
   }, [])
@@ -35,19 +38,21 @@ export function usePageLinks(onPicked: (place: Place) => boolean | void, onPickE
     if (news.kind === 'recommends') return setRecommended(news.option)
     // Only the boxes of places the relay listed are kept: a pin is drawn on a place of the list or nowhere.
     if (news.kind === 'boxes') return setBoxes(news.boxes.filter((box) => known.current?.some((place) => place.id === box.id) === true))
-    if (news.kind === 'selection') return
+    if (news.kind === 'selection' || !picking.current) return
     if (news.kind !== 'picked') return endPicking()
     const place = known.current?.find((one) => one.id === news.id)
     if (place === undefined) return endPicking()
-    if (handlers.current.onPicked(place) === true) return pick()
+    picking.current = false
     setIsPicking(false)
-  }, [endPicking, pick])
+    handlers.current.onPicked(place)
+  }, [endPicking])
   const onPhase = useCallback((phase: PagePhase) => {
     const isRunning = phase.name === 'running' && phase.scripts
     setCanPickInPage(isRunning)
     if (isRunning) return
     endPicking()
     setBoxes(undefined)
+    setRecommended(undefined)
   }, [endPicking])
   const stopPicking = useCallback(() => {
     control.current?.({ kind: 'pick-end' })

@@ -54,6 +54,7 @@
   // The farthest a box's edge or size may be, in CSS pixels, and how often the boxes reach the app at most.
   var MOST_EDGE = 100000
   var BOXES_EVERY_MS = 100
+  var PICKS_EVERY_MS = 100
 
   // What the nested document may do: run its own inline scripts and styles, draw `data:` and `blob:` images, and nothing else. No host is listed: a library the page names is put in the page
   // by the app (it came through the home node), so the device asks no one. Meta can carry no frame-ancestors or sandbox: the sandbox is the iframe's.
@@ -867,10 +868,12 @@
     if (drawn === null || !drawn.scripts || drawn.frame.contentWindow === null) return
     var target = drawn.frame.contentWindow
     if (message.kind === 'pick') {
+      clearTimeout(drawn.pickTimer)
       drawn.isPicking = true
       return target.postMessage(PICK_WORD + JSON.stringify(drawn.ids), '*')
     }
     if (message.kind === 'pick-end') {
+      clearTimeout(drawn.pickTimer)
       drawn.isPicking = false
       return target.postMessage(PICK_END_WORD, '*')
     }
@@ -957,6 +960,20 @@
     }, BOXES_EVERY_MS)
   }
 
+  /** Pass one result for the current pick, at the relay's pace. */
+  function passPick(word) {
+    var active = drawn
+    active.isPicking = false
+    var wait = active.nextPickAt - performance.now()
+    function send() {
+      if (active !== drawn || !active.frame.isConnected) return
+      active.nextPickAt = performance.now() + PICKS_EVERY_MS
+      parent.postMessage(word, '*')
+    }
+    if (wait > 0) active.pickTimer = setTimeout(send, Math.ceil(wait))
+    else send()
+  }
+
   /** What the nested frame says besides its pong. */
   function heard(data) {
     if (drawn === null) return
@@ -964,14 +981,10 @@
       if (data.slice(0, BOXES_WORD.length) === BOXES_WORD) return passBoxes(data.slice(BOXES_WORD.length))
       if (data.slice(0, SELECTION_WORD.length) === SELECTION_WORD) return passSelection(data.slice(SELECTION_WORD.length))
       if (!drawn.isPicking) return
-      if (data === PICK_ENDED_WORD) {
-        drawn.isPicking = false
-        return parent.postMessage(PICK_ENDED_WORD, '*')
-      }
+      if (data === PICK_ENDED_WORD) return passPick(PICK_ENDED_WORD)
       var id = data.slice(PICKED_WORD.length)
       if (data.slice(0, PICKED_WORD.length) !== PICKED_WORD || drawn.ids.indexOf(id) < 0) return
-      drawn.isPicking = false
-      return parent.postMessage(PICKED_WORD + id, '*')
+      return passPick(PICKED_WORD + id)
     }
     var option = drawn.hasRecommended ? undefined : recommendedOf(data)
     if (option === undefined) return
@@ -1013,7 +1026,7 @@
       loads += 1
       if (loads === 1) {
         var places = placesOf(drawing)
-        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, hasRecommended: false, boxes: null, boxesTimer: null, selection: null, selectionTimer: null }
+        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, nextPickAt: 0, pickTimer: undefined, hasRecommended: false, boxes: null, boxesTimer: null, selection: null, selectionTimer: null }
         parent.postMessage(DRAWN_WORD, '*')
         parent.postMessage(PLACES_WORD + JSON.stringify(places), '*')
         if (!scripts) return

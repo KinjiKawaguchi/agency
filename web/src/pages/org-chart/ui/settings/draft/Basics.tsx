@@ -20,9 +20,8 @@ function Field({ title, about, children }: { title: string; about?: string; chil
 }
 
 function Name({ editor, unit }: Panel) {
-  const { name, setName, put, previous, words } = editor
+  const { name, invalidName: invalid, setName, put, previous, words } = editor
   const id = useId()
-  const invalid = name !== undefined && !validName(name)
   const change = (value: string) => {
     const label = value.trim()
     setName(value === previous?.label ? undefined : value)

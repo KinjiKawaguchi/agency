@@ -17,6 +17,7 @@ export function runRelay(parent: unknown, addEventListener: (type: string, liste
     document,
     DOMParser: parser,
     setTimeout: (...args: Parameters<typeof setTimeout>) => globalThis.setTimeout(...args),
+    clearTimeout: (...args: Parameters<typeof clearTimeout>) => globalThis.clearTimeout(...args),
     setInterval: (...args: Parameters<typeof setInterval>) => globalThis.setInterval(...args),
     get performance() {
       return globalThis.performance

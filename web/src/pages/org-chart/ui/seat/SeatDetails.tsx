@@ -18,11 +18,11 @@ interface Details {
   chart: OrgChart
 }
 
-export default function SeatDetails({ members, seat, chart, capabilities }: Details & { capabilities: readonly string[] }) {
+export default function SeatDetails({ members, seat, chart, capabilities, canMakeLink }: Details & { capabilities: readonly string[]; canMakeLink: boolean }) {
   const canInvite = members.canInvite === true && (capabilities.includes('claimLinkStatus') || capabilities.includes('claimLinkMaking'))
   return (
     <>
-      {canInvite ? <Invitation org={members.org} seat={seat} capabilities={capabilities} /> : null}
+      {canInvite ? <Invitation org={members.org} seat={seat} capabilities={capabilities} canMakeLink={canMakeLink} /> : null}
       <Answers seat={seat} members={members} chart={chart} />
     </>
   )

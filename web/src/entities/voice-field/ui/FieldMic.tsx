@@ -13,8 +13,8 @@ interface FieldMicProps {
   place: string
   /** Words the browser finished, with the language they were spoken in: for the field and nowhere else. */
   onWords: (spoken: string, language: VoiceLanguage) => void
-  /** What the browser still guesses at, for the field's owner to show apart from the field: never in the draft and never sent. */
-  onInterim: (interim: string) => void
+  /** What the browser still guesses at, for the owner to preview in the field. */
+  onInterim: (interim: string, language: VoiceLanguage) => void
 }
 
 /**
@@ -26,7 +26,7 @@ export default function FieldMic({ place, onWords, onInterim }: FieldMicProps) {
   const toast = useToast()
   const { recognition, choices, voice, press, question, stop } = useComposerVoice(onWords)
   useEffect(() => stop, [place, stop])
-  useEffect(() => onInterim(voice.interim), [voice.interim, onInterim])
+  useEffect(() => onInterim(voice.interim, choices.language), [voice.interim, choices.language, onInterim])
   // Why voice did not work is told as a notice, not under the field: typing goes on as it was.
   useEffect(() => {
     if (voice.problem !== undefined) toast(t.talk.voice.problems[voice.problem], 'error')

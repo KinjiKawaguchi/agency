@@ -15,6 +15,7 @@ export const chartReview = {
   busy: 'The machine cannot ask again yet. Check the changes again later.',
   ready: 'Check every change before approving them together with one signature.',
   approve: (n: number) => n === 1 ? 'Approve 1 change' : `Approve ${n} changes`,
+  clockBehind: 'This device’s clock is behind. Check its date and time, then try again.',
   sending: 'Approving…', signed: 'Changes approved.', failed: 'The changes could not be approved.',
   unknown: 'The node may have received your approval. Check the result before trying again.',
   before: (machine: string) => `After approving, allow the change on ${machine} only if the code matches.`,

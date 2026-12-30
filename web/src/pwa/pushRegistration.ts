@@ -8,6 +8,8 @@ export interface WebPushBrowser {
   requestPermission: () => Promise<NotificationPermission>
   /** The worker's registration; waits until the worker is ready. */
   registration: () => Promise<{ pushManager: PushManager }>
+  /** The existing registration, when viewing or removing the browser's current subscription. */
+  currentRegistration: () => Promise<{ pushManager: PushManager } | undefined>
   /** Calls `listener` when the worker says the browser renewed the subscription; returns the way to stop. */
   onSubscriptionChanged: (listener: () => void) => () => void
 }
@@ -24,6 +26,7 @@ export const realBrowser: WebPushBrowser = {
   permission: () => Notification.permission,
   requestPermission: () => Notification.requestPermission(),
   registration: () => navigator.serviceWorker.ready,
+  currentRegistration: () => navigator.serviceWorker.getRegistration('/'),
   onSubscriptionChanged: (listener) => {
     // A page that has a worker container which cannot be listened to (a stand-in, an old browser) has nothing to hear.
     if (typeof navigator.serviceWorker.addEventListener !== 'function') return () => undefined

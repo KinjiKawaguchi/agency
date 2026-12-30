@@ -115,3 +115,10 @@ it('checks the newest version on a missing prompt and never repeats an approval'
   expect(await where()).toEqual({ step: 'signed' })
   expect(calls.approveDraft).toHaveBeenCalledOnce()
 })
+
+it('asks to check the device clock if it reads earlier than the current definition', async () => {
+  const at = new Date(Date.now() + 60_000).toISOString()
+  const { input, channel, calls } = harness({ ...base, definition: { ...base.definition, at } })
+  expect(await review(input, channel)).toEqual({ step: 'clockBehind' })
+  expect(calls.draftTerms).not.toHaveBeenCalled()
+})

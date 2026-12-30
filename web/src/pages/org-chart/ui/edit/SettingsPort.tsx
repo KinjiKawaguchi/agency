@@ -45,27 +45,26 @@ export function SettingsPort({ check, stale }: { check: () => void; stale: boole
   const missing = !active?.some(item => item.id === panel.id)
   const close = () => editing.choose(definition.org)
   const common = { base, changes, onChange: update, at: base.definition.at }
-  const valid = (next: () => void) => {
-    const invalid = panel.element.querySelector<HTMLElement>('[aria-invalid="true"]')
-    if (invalid) invalid.focus()
-    else next()
-  }
-  const openMember = (member: string, unit: string | undefined) => valid(() => {
+  const openMember = (member: string, unit: string | undefined) => {
     close()
     void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: definition.org, unit }, search: { person: member } })
-  })
-  const checkSettings = () => valid(check)
+  }
+  const checkPanel = () => {
+    const invalid = panel.element.querySelector<HTMLElement>('[aria-invalid="true"]')
+    if (invalid) invalid.focus()
+    else check()
+  }
   const shown = !stale && !missing
   const notice = stale ? words.stale : missing ? words.unavailable : error
   return createPortal(<>
     {notice && <p className="chart-issue" role="alert">{notice}</p>}
     {shown && <Suspense fallback={<Loading><Skeleton kind="title" /></Loading>}>
-      {team ? <TeamSettings key={panel.id} {...common} unit={panel.id} onClose={close} onMember={openMember} onCheck={checkSettings} />
+      {team ? <TeamSettings key={panel.id} {...common} unit={panel.id} onClose={close} onMember={openMember} onCheck={check} />
         : <AgentSettings key={panel.id} {...common} agent={panel.id} />}
     </Suspense>}
     {(!team || !shown) && <div className="settings-actions">
       {team && <IconButton icon="close" label={words.doneSettings} onClick={close} />}
-      <DraftBar count={rows.length} check={checkSettings} />
+      <DraftBar count={rows.length} check={checkPanel} />
     </div>}
   </>, panel.element)
 }
