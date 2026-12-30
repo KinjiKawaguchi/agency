@@ -6,7 +6,7 @@ export const pagePlaces: Messages['pagePlaces'] = {
   noComments: 'まだコメントはありません',
   pin: (count, heading) => `「${heading}」へのコメント ${count}件`,
   commentLabel: 'コメント',
-  commentCustody: 'コメントを送れる端末について',
+  commentCustody: 'コメントを送れるブラウザやアプリについて',
   commentUnavailable: 'このブラウザではコメントを送れません。',
   commentReaches: (from) => `決めずに送ると、${from} に届き、返信を待ちます。`,
   commentAbout: (heading) => `「${heading}」について`,
