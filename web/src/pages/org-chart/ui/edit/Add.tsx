@@ -5,7 +5,9 @@ import { PartAbout } from '@/shared/PartAbout'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
 import { printable } from '@/shared/printable'
-import { Destination, Pick, Tool, type Close } from './Picker'
+import { entriesOf } from '@/rootchange/draft/change'
+import { Choices as HeadChoices, type Choice } from '../settings/draft/Choice'
+import { Destination, Tool, type Close } from './Picker'
 import { useSettings } from '../tree/Editable'
 import { useDraft } from './localDraft'
 import '@/i18n/areas/chartEdit'
@@ -17,10 +19,17 @@ type Seat = { id: string; label: string; unit?: string }
 
 function AddHead({ unit, close }: { unit: string; close: Close }) {
   const { definition, put } = useDraft()
-  const { t } = useI18n()
-  const people = definition.people.filter((person) => person.kind !== 'node')
-  const options = definition.agents ? [...people, ...definition.agents] : people
-  return <Pick options={options} title={t.chartEdit.head} choose={(head) => { if (put({ kind: 'setHead', id: unit, head })) close() }} />
+  const units = entriesOf(definition.units)
+  const person = (one: { id: string; label: string; unit?: string }, kind: 'human' | 'agent'): Choice => ({
+    ...one, kind, place: units.find((team) => team.id === one.unit)?.label,
+  })
+  const options = [
+    ...definition.people.filter((one) => one.kind !== 'node').map((one) => person(one, 'human')),
+    ...entriesOf(definition.agents).map((one) => person(one, 'agent')),
+  ]
+  const selected = units.find((one) => one.id === unit)?.head
+  return <HeadChoices options={options} units={units} selected={selected} search autoFocus
+    choose={(one) => { if (put({ kind: 'setHead', id: unit, head: one.id })) close() }} />
 }
 
 function Runtime() {

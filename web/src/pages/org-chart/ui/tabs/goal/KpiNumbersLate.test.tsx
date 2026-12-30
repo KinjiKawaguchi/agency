@@ -69,12 +69,12 @@ describe('what the owner opens on a KPI', () => {
     await user.click(kpi.getByRole('button', { name: 'Show history for Activation' }))
     expect(article.querySelector('[aria-busy="true"] .skeleton')).not.toBeNull()
     await act(async () => last().arrive())
-    expect(await kpi.findByRole('list', { name: 'History: Activation' })).toBeInTheDocument()
+    expect(await kpi.findByRole('table', { name: 'History: Activation' })).toBeInTheDocument()
   })
 
   it.each([
     ['Enter a number', 'form'],
-    ['Show history for Activation', 'list'],
+    ['Show history for Activation', 'table'],
   ] as const)('says after a press of "%s" that it did not come, and is asked for again at a press', async (name, role) => {
     const { kpi, user } = await open()
     await user.hover(kpi.getByRole('button', { name }))

@@ -2,7 +2,8 @@
 .settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-24); }
 .settings-actions:empty { display: none; }
 .settings-actions .chart-draft { position: static; margin: 0; }
-.agent-slot .settings-actions { position: sticky; z-index: 2; bottom: calc(var(--tabbar-h) + var(--org-draft-clearance, 0px)); padding-inline: 0; }
+.agent-slot .settings-actions { position: fixed; z-index: calc(var(--layer-header) + 1); right: var(--space-16); bottom: calc(var(--tabbar-h) + var(--space-12)); padding: 0; }
+body:has(.tw-pill) .agent-slot .settings-actions { right: 148px; }
 .team-slot > .chart-issue { padding: var(--space-16); }
 @media (max-width: 719px) {
   .team-slot .settings-actions { padding: var(--space-8) var(--space-16); }

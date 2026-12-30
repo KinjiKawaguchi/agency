@@ -57,7 +57,7 @@ interface RowFrameProps {
   lines: readonly number[]
   /** The unit the row is of or under, for the tree to read back from what is drawn. */
   unit: string
-  marks?: Readonly<Record<`data-${string}`, string>>
+  marks?: Readonly<Record<`data-${string}`, string | undefined>>
   motion: 'come' | 'go' | undefined
   children: ReactNode
 }
@@ -120,7 +120,7 @@ function PersonRow({ row, lines, actions }: { row: RowOf<'person'>; lines: reado
   const underUnit = row.unit ?? ''
   const state = isAgent ? actions.agentStates.states.get(member.id) : undefined
   return (
-    <RowFrame depth={row.depth} underOrg={actions.root === undefined} lines={lines} unit={underUnit} marks={{ 'data-person': member.id }} motion={actions.motionOf(row)}>
+    <RowFrame depth={row.depth} underOrg={actions.root === undefined} lines={lines} unit={underUnit} marks={{ 'data-person': member.id, 'data-agent': isAgent ? '' : undefined }} motion={actions.motionOf(row)}>
       {actions.edit?.grip(row)}
       {/* The button of the name is stretched over all of this, and the card stands beside it. */}
       <span className="unit-person" data-hover-card-name="">

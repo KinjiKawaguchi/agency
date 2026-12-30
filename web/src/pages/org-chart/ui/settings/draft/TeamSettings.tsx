@@ -24,7 +24,7 @@ function Changes({ editor, label }: { editor: Editor; label: string }) {
   const [open, setOpen] = useState(false)
   return <>
     <PlainButton look="bare" className="team-edit-count" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open}
-      onClick={(event) => setStyle(pickerPosition(event.currentTarget.getBoundingClientRect()))}>
+      onClick={(event) => setStyle(pickerPosition(event.currentTarget.getBoundingClientRect(), true))}>
       <span aria-live="polite">{label}</span>
     </PlainButton>
     <PlainPopover id={id} aria-label={label} className="team-picker team-edits" style={style}

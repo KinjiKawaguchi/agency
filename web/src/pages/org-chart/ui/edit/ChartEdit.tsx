@@ -16,7 +16,7 @@ import { DecideSheet } from '@/shared/sheet'
 import { EditButton, Editing, type DrawTree } from '../tree/Editable'
 import { BaseNotice, SettingsPort } from './SettingsPort'
 import { Context, useLocalDraft } from './localDraft'
-import { editRows, newPlace } from './Rows'
+import { editRows, newPlace, previewRows } from './Rows'
 import { DraftBar } from './DraftBar'
 import '@/i18n/areas/chartEdit'
 import './chartEdit.css'
@@ -54,11 +54,11 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
       {isEditing ? <EditButton finish={() => dirty ? edit(false) : leave()} />
         : <EditButton start={() => edit(true)} />}
       {stale || draft.error ? <p role="alert" className="chart-issue">{stale ? words.stale : draft.error}</p> : null}
-      {children(stale || !isEditing ? undefined : {
+      {children(stale ? undefined : editor?.team !== undefined ? previewRows : !isEditing ? undefined : {
         ...editRows,
         newPlace: (agent, unit) => newPlace(draft, agent, unit),
         replacedHead: (unit) => draft.changes.some((change) => change.kind === 'setHead' && change.id === unit),
-      }, stale || isEditing ? undefined : mark)}
+      }, stale || (isEditing && editor?.team === undefined) ? undefined : mark)}
       {panel ? <SettingsPort stale={stale} check={() => check(true)} />
         : <DraftBar count={draft.rows.length} check={() => check(true)} discard={isEditing ? undefined : () => setLeaving(true)} />}
       {checking && <OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}

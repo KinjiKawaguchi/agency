@@ -1,6 +1,7 @@
 /* The page of a person or an agent: the bar over it, as a unit's page has (bar/bar.css), then its parts one under the other (shared/part.css), told apart by space. */
 .person-body p { margin: 0; overflow-wrap: anywhere; }
 .person-body .agent-settings-button { max-width: 100%; height: auto; min-height: 2rem; padding-block: var(--space-4); white-space: normal; overflow-wrap: anywhere; }
+.unit-body.person-body:has(.agent-slot .chart-draft) { padding-bottom: 96px; }
 
 /* The head badge follows the wider of the two lines. A short name and path need none of the space a unit reserves beside its controls. */
 .unit-head:has(.person-where) { gap: 10px; }
@@ -19,7 +20,7 @@
 /* The path gives up width before the states. */
 @container (max-width: 480px) {
   .unit-head:has(.person-state + .person-state) { column-gap: var(--space-4); }
-  .person-where:has(.person-state + .person-state) { column-gap: var(--space-4); }
+  .person-where:has(.person-state + .person-state) { column-gap: 6px; }
   .unit-title:has(.person-state) > .unit-badge { grid-area: 1 / 2; }
   .unit-title:has(.person-state) > .person-where { grid-column: 1 / -1; }
   .person-where .place-above { flex: 0 0 auto; max-width: 100%; }
@@ -28,6 +29,16 @@
   .person-where .place-mark + .place-end { max-width: 45%; }
   .person-where:has(.person-state + .person-state) .place-above { flex-shrink: 1; }
   .person-where:has(.person-state + .person-state) .place-end { flex-shrink: 0; }
+}
+@media (max-width: 719px) {
+  .person-where > .place-line { margin-inline: 0; padding-inline: 0; }
+  .person-where:has(.person-state + .person-state) { flex-wrap: wrap; }
+  .person-where:has(.person-state + .person-state) > .place-line { flex: none; }
+  .person-where:has(.person-state + .person-state) .place-above { flex: none; }
+  .person-where:has(.person-state + .person-state) .place-above > span { display: none; }
+  .person-where:has(.person-state + .person-state) .place-above::before { content: '…'; }
+  .person-where:has(.person-state + .person-state) .place-end { max-width: 6em; }
+  body:has(.tw-pill) .unit-body.person-body { padding-bottom: 96px; }
 }
 @container (max-width: 340px) {
   .person-where:has(.person-state + .person-state) { flex-wrap: wrap; gap: 0 var(--space-4); padding-inline: var(--space-4) 0; }

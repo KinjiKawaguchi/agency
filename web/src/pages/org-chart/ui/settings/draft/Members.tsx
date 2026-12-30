@@ -39,7 +39,7 @@ export function Delegations({ editor, unit }: Panel) {
         return <li key={holder} data-removed={index >= 0 || undefined}>
           {who && onMember ? <PlainButton look="bare" className="team-holder" onClick={() => onMember(who.id, who.unit)}>{value}</PlainButton>
             : <div className="team-holder">{value}</div>}
-          {index >= 0 ? <><Changed /><IconButton icon="back" label={words.putBack(name)} onClick={() => undo(index)} /></>
+          {index >= 0 ? <><Changed /><IconButton icon="undo" label={words.putBack(name)} onClick={() => undo(index)} /></>
             : <IconButton icon="close" label={words.end(name)} onClick={end} />}
         </li>
       })}</ul>}
@@ -61,7 +61,7 @@ export function Subteams({ editor, unit }: Panel) {
           const name = printable(one.label)
           return <li key={one.id}>
             <span>{name}</span>
-            {index >= 0 && <><Changed /><IconButton icon="close" label={words.undoAdd(name)} onClick={() => undo(index)} /></>}
+            {index >= 0 && <><Changed /><IconButton icon="undo" label={words.undoAdd(name)} onClick={() => undo(index)} /></>}
           </li>
         })}</ul>}
     </Part>
@@ -96,7 +96,7 @@ export function Agents({ editor, unit }: Panel) {
         const place = source !== unit.id ? org.units?.find((team) => team.id === source)?.label : undefined
         return <li key={id} data-removed={removed || undefined}>
           <Value one={{ ...one, kind: 'agent', place }} />
-          {index >= 0 ? <><Changed /><IconButton icon="back" label={removed ? words.putBack(name) : words.undoAdd(name)} onClick={() => undo(index)} /></>
+          {index >= 0 ? <><Changed /><IconButton icon="undo" label={removed ? words.putBack(name) : words.undoAdd(name)} onClick={() => undo(index)} /></>
             : <IconButton icon="close" label={words.takeOut(name)} onClick={() => put({ kind: 'takeOut', id })} />}
         </li>
       })}</ul>}

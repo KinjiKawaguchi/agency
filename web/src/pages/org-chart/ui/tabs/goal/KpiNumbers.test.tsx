@@ -40,7 +40,7 @@ describe('the owner’s controls of a KPI on the Goal tab', () => {
     expect(add.textContent).toBe('')
     expect(kpi.getByRole('heading', { level: 4, name: 'Activation' })).toBeInTheDocument()
     expect(kpi.queryByRole('form')).not.toBeInTheDocument()
-    expect(kpi.queryByRole('list')).not.toBeInTheDocument()
+    expect(kpi.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('are not there, nor disabled, nor empty, for a viewer the node refuses the numbers to', async () => {
@@ -53,14 +53,15 @@ describe('the owner’s controls of a KPI on the Goal tab', () => {
 })
 
 describe('entering a number', () => {
-  it('opens one line with the number, the node’s today as the day, close and save, and sends the number for that day', async () => {
+  it('opens a named popover with the number, day, close and save, and sends the number for that day', async () => {
     const user = userEvent.setup()
     const sent = open()
     const kpi = await card()
     await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
-    const line = kpi.getByRole('form', { name: 'Enter a number: Activation' })
+    const popover = within(kpi.getByRole('dialog', { name: 'Record a number for Activation' }))
+    const line = popover.getByRole('form', { name: 'Enter a number: Activation' })
     expect(within(line).getByLabelText('Day')).toHaveValue('2026-11-24')
-    expect(within(line).getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(popover.getByRole('button', { name: 'Close' })).toBeInTheDocument()
     await user.type(within(line).getByLabelText('Number'), '45.5')
     await user.click(within(line).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -224,7 +225,7 @@ describe('entering a number', () => {
     const kpi = await card()
     await user.click(await kpi.findByRole('button', { name: 'Enter a number' }))
     await user.click(kpi.getByRole('button', { name: 'Show history for Activation' }))
-    await kpi.findByRole('list', { name: 'History: Activation' })
+    await kpi.findByRole('table', { name: 'History: Activation' })
     await act(async () => {
       currentQueryClient().setQueriesData<Outcomes>({ queryKey: ['outcomes', 'acme'] }, (old) => (old === undefined ? old : { ...old, series: old.series.filter((one) => one.kpi.id !== 'activation') }))
     })
@@ -252,12 +253,14 @@ describe('the numbers entered', () => {
     await user.click(await kpi.findByRole('button', { name: 'Show history for Activation' }))
     const fold = kpi.getByRole('button', { name: 'Hide history for Activation' })
     expect(fold).toHaveAttribute('aria-expanded', 'true')
-    const list = await kpi.findByRole('list', { name: 'History: Activation' })
-    const rows = within(list).getAllByRole('listitem').map((row) => row.textContent)
+    const table = within(await kpi.findByRole('table', { name: 'History: Activation' }))
+    expect(table.getAllByRole('columnheader').map((head) => head.textContent)).toEqual(['Day', 'Number'])
+    const rows = table.getAllByRole('row').slice(1)
     expect(rows.length).toBeGreaterThan(1)
-    expect(rows[0]).toMatch(/^Nov \d+ [\d.]+%/)
+    expect(within(rows[0]!).getByRole('rowheader')).toHaveTextContent(/^Nov \d+$/)
+    expect(within(rows[0]!).getByRole('cell')).toHaveTextContent(/^[\d.]+%$/)
     await user.click(fold)
-    expect(kpi.queryByRole('list', { name: 'History: Activation' })).not.toBeInTheDocument()
+    expect(kpi.queryByRole('table', { name: 'History: Activation' })).not.toBeInTheDocument()
   })
 
   it('are a bar while they are read, with nothing said', async () => {
@@ -276,7 +279,7 @@ describe('the numbers entered', () => {
     const kpi = await card()
     await user.click(await kpi.findByRole('button', { name: 'Show history for Activation' }))
     expect(await kpi.findByRole('alert')).toHaveTextContent('The node did not give the answer.')
-    expect(kpi.queryByRole('list', { name: 'History: Activation' })).not.toBeInTheDocument()
+    expect(kpi.queryByRole('table', { name: 'History: Activation' })).not.toBeInTheDocument()
   })
 
   it('say that none was entered when the node has none', async () => {
@@ -285,7 +288,7 @@ describe('the numbers entered', () => {
     const kpi = await card()
     await user.click(await kpi.findByRole('button', { name: 'Show history for Activation' }))
     expect(await kpi.findByText('No number has been entered yet.')).toBeInTheDocument()
-    expect(kpi.queryByRole('list', { name: 'History: Activation' })).not.toBeInTheDocument()
+    expect(kpi.queryByRole('table', { name: 'History: Activation' })).not.toBeInTheDocument()
   })
 
   it('show a number just entered, read again from the node', async () => {
@@ -293,13 +296,14 @@ describe('the numbers entered', () => {
     open()
     const kpi = await card()
     await user.click(await kpi.findByRole('button', { name: 'Show history for Activation' }))
-    await kpi.findByRole('list', { name: 'History: Activation' })
+    await kpi.findByRole('table', { name: 'History: Activation' })
     await user.click(kpi.getByRole('button', { name: 'Enter a number' }))
     await user.clear(kpi.getByLabelText('Day'))
     await user.type(kpi.getByLabelText('Day'), '2026-11-23')
     await user.type(kpi.getByLabelText('Number'), '47.25')
     await user.click(kpi.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(within(kpi.getByRole('list', { name: 'History: Activation' })).getAllByRole('listitem').map((row) => row.textContent)).toContain('Nov 23 47.25%'))
+    const table = within(kpi.getByRole('table', { name: 'History: Activation' }))
+    await waitFor(() => expect(within(table.getByRole('row', { name: /^Nov 23 47\.25%$/ })).getByRole('cell')).toHaveTextContent('47.25%'))
   })
 })
 
@@ -309,5 +313,6 @@ it('says its words in Japanese', async () => {
   const kpi = await card()
   await user.click(await kpi.findByRole('button', { name: '数値を入れる' }))
   expect(kpi.getByRole('button', { name: 'Activationの履歴を見る' })).toBeInTheDocument()
+  expect(kpi.getByLabelText('数字')).toBeInTheDocument()
   expect(kpi.getByLabelText('日付')).toHaveValue('2026-11-24')
 })
