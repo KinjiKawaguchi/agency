@@ -1,8 +1,8 @@
 import { keepPreviousData, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { ApiError } from '@/api/client'
 import { useApi } from '@/api/context'
+import { ApiError } from '@/api/errors'
 import { metricsQuery } from '@/api/lazyQueries/metrics'
 import type { Metrics } from '@/api/metricsApi'
 import { useI18n } from '@/i18n'
@@ -38,6 +38,7 @@ export function LatencyPage() {
   // The groups that are open, kept from one period to the next; until one is pressed it is the first of the page.
   const [opened, setOpened] = useState<readonly string[]>()
   const [isAskedAgain, setAskedAgain] = useState(false)
+  const [hasRead, setHasRead] = useState(false)
   const queries = useQueryClient()
   const askAgain = (): void => {
     setAskedAgain(true)
@@ -45,12 +46,13 @@ export function LatencyPage() {
   }
   // The numbers of the period before stay as `partial` while another period is asked: they are not this period's, and lines without numbers stand for them.
   const metrics = useRead({ ...metricsQuery(useApi(), Number(period)), placeholderData: keepPreviousData })
+  if (metrics.status === 'complete' && !hasRead) setHasRead(true)
   const failure = metrics.status === 'unreadable' ? errorOf(metrics.failures) : undefined
   // Nothing of the page is drawn before the node has answered: for who may not read it there is no page, and no hint of one.
-  if (metrics.status === 'loading' && !isAskedAgain) return <Waiting />
+  if (metrics.status === 'loading' && !isAskedAgain && !hasRead) return <Waiting />
   if (failure instanceof ApiError && failure.status === 403) return <NotHere />
   const kinds = metrics.status === 'complete' ? kindsOf(metrics.value) : undefined
-  const canChoosePeriod = failure === undefined && metrics.status !== 'loading'
+  const canChoosePeriod = hasRead || metrics.status === 'complete'
   return (
     <div className="latency">
       <h1 className="page-title">

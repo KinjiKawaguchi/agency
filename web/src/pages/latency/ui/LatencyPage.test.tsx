@@ -56,6 +56,22 @@ describe('what stands in place of the numbers', () => {
     expect(screen.queryByRole('group', { name: 'Period' })).not.toBeInTheDocument()
   })
 
+  it('can return to a working period after another period cannot be read', async () => {
+    const node = createMockNode({ metrics: 'usual' })
+    const client = createApiClient(async (request) => {
+      const url = new URL(request.url, 'http://mock.local')
+      if (url.pathname === '/api/metrics' && url.searchParams.get('days') === '7') return Response.json({}, { status: 503 })
+      return node.handle(request)
+    })
+    renderApp({ path: '/latency', node, client, enrolled: true, retryDelays: [0, 0] })
+    await kind(READS)
+    await userEvent.click(screen.getByRole('button', { name: '7 days' }))
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', { name: '1 day' }))
+    expect((await kind(READS)).getAllByText('Limit 100 ms')[0]).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('reads again at a press: lines stand under the name of the page until the node answers', async () => {
     const node = createMockNode({ metrics: 'usual' })
     let isDown = true

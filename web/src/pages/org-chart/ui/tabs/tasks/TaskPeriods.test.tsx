@@ -68,6 +68,20 @@ describe('tasks by milestone and iteration', () => {
     expect(views()).not.toHaveTextContent('Iterations')
   })
 
+  it.each(['Milestones', 'Iterations'])('says a team did not report grouping in %s when only that team has tasks', async (view) => {
+    const user = userEvent.setup()
+    const chart = chartOf(unit('top'), unit('app', 'top', true), unit('web', 'top', true))
+    const reporting = team({ milestones: [], iterations: [], withoutEpic: [] })
+    const other = team({ team: 'web', withoutEpic: [ticket('web#13', { title: 'An ungrouped task' })] })
+    show(chart, 'top', { ...answer, teams: [reporting, other] })
+    expect(screen.getByText('An ungrouped task')).toBeVisible()
+    await user.click(button(view))
+    expect(screen.queryByText('No tasks', { exact: true })).not.toBeInTheDocument()
+    expect(screen.getByText('Grouping information is unavailable for Unit web.')).toBeVisible()
+    await user.click(button('List'))
+    expect(screen.getByText('An ungrouped task')).toBeVisible()
+  })
+
   it('uses the tracker’s names in Japanese', () => {
     show(oneTeam, 'top', { ...answer, teams: [{ ...board, tracker: 'jira' }] }, 'ja')
     expect(button('バージョン')).toBeVisible()

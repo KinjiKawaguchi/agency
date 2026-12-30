@@ -1,21 +1,15 @@
 import { useEffect } from 'react'
 import { onDemand, useOnDemand } from '../lib/loading'
-import type { FramedNoticeProps } from './framed-notice'
+import { FramedNoticeContent, type FramedNoticeProps } from './framed-notice-content'
 
-const framedNotice = onDemand(async () => (await import('./framed-notice')).FramedNotice)
+const frameStyle = onDemand(async () => {
+  await import('./framed-notice.css')
+  return true
+})
 
 /** Existing words and controls stay available even if the notice's files cannot be loaded. */
 export function DeferredFramedNotice(props: FramedNoticeProps) {
-  const { part: Notice, ask } = useOnDemand(framedNotice)
+  const { part: isReady, ask } = useOnDemand(frameStyle)
   useEffect(() => ask(), [ask])
-  if (Notice !== undefined) return <Notice {...props} />
-  const { id, className, title, reason, children, actions, isWaiting, isPolite } = props
-  return (
-    <div id={id} className={className} role={isWaiting || isPolite ? 'status' : 'alert'}>
-      <strong>{title}</strong>
-      <div>{reason}</div>
-      {children}
-      {actions}
-    </div>
-  )
+  return <FramedNoticeContent {...props} isFramed={isReady === true} />
 }

@@ -20,7 +20,7 @@ interface FilterTreeProps {
 }
 
 interface Choice { key: string; raiser?: From; teams?: readonly string[] }
-interface Node extends Choice { name: string; who?: Raiser; under: readonly Node[] }
+interface Node extends Choice { name: string; who?: Raiser; isDirectTeam?: boolean; under: readonly Node[] }
 interface TeamNode extends Node { teams: readonly string[] }
 const { taking, leavingOut } = selectionFor<Choice, Node>((node) => node)
 const person = ({ org, team, name }: From): Choice => ({ key: JSON.stringify([org, team, name]), raiser: { org, team, name } })
@@ -38,7 +38,13 @@ function teamsOf(org: OrgRef, raisers: readonly Raiser[], client: QueryClient): 
     const children = below(team.id)
     const people = raisers.filter((one) => one.org === org.id && one.team === team.id)
       .map((who) => ({ ...person(who), name: who.name, who, under: [] }))
-    return { key, name: team.label, teams: [key, ...children.flatMap((one) => one.teams)], under: [...people, ...children] }
+    // A team's own requests are independent of the teams below it. Keep the direct
+    // choice in the selection tree without adding a second row for the same team.
+    const direct: Node = { key, name: team.label, isDirectTeam: true, under: people }
+    return {
+      key: JSON.stringify([org.id, team.id]), name: team.label, teams: [key, ...children.flatMap((one) => one.teams)],
+      under: [direct, ...children],
+    }
   })
   return below()
 }
@@ -54,12 +60,15 @@ function branches({ me, raisers, conditions, onChange }: FilterTreeProps, client
   })
   const line = (node: Node, covered: boolean): Branch => {
     const stand = covered ? 'all' : standOf(node, keys)
+    const coversChildren = covered || keys.has(node.key)
     return {
       id: node.key, name: node.name,
       mark: node.who ? <WhoFace who={node.who} size="xs" /> : <Icon name="org" />,
       isChosen: stand === 'all', isPartly: stand === 'some',
       toggle: () => change(stand === 'all' ? leavingOut(choices, roots, node) : taking(choices, node)),
-      under: node.under.map((child) => line(child, covered || keys.has(node.key))),
+      under: node.under.flatMap((child) => child.isDirectTeam
+        ? child.under.map((who) => line(who, coversChildren || keys.has(child.key)))
+        : [line(child, coversChildren)]),
     }
   }
   const all = roots.map((root) => line(root, false))

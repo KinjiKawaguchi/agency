@@ -13,7 +13,7 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { LoadFailed, OnDemandPart, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import { isWaiting, waitingForViewer, type DeskItem, type FailedAnswer, type StoppedRequests } from '@/entities/request'
 import { RecentDecisions } from './RecentDecisions'
-import { isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
+import { isCovered, isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
 import { requestEntryOf, signEntryOf, type RequestEntry, type SignEntry } from '../../model/entries'
 import { GroupBody, GroupHead } from './GroupHead'
@@ -155,6 +155,10 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
   const visibleSigns = words?.signatureRows(signs, t, names, conditions) ?? []
   // stand-in-ok(device): the outbox entries to disclose, independent of whether the teams have been read.
   const disclosures = stopped?.disclosures ?? []
+  // Keep failed answers within reach even when they do not match the search or filter.
+  const matchingDisclosures = conditions.kind === 'sign' ? 0 : disclosures.filter((entry) =>
+    isCovered(conditions, entry) && entry.itemTitle.toLowerCase().includes(needle),
+  ).length
   const waiting = sortedEntries<InboxEntry>(waitingForViewer(visible, visibleSigns, [], ({ item }) => item, failed), conditions.sort)
   const visibleMine = waiting.filter((entry) => entry.type === 'request')
   const ordinary = visible.filter(({ key }) => !failed.has(key))
@@ -166,8 +170,8 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
   // With nothing read there is nothing to search or narrow: the failure has the list.
   const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
-  const shownCount = needsWords && conditions.kind !== 'request' ? undefined : ownCount + inTalk.length + held.length + others.length
-  const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers || failed.has(entry.key)).length + signs.length
+  const shownCount = needsWords && conditions.kind !== 'request' ? undefined : ownCount + inTalk.length + held.length + others.length + matchingDisclosures
+  const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers || failed.has(entry.key)).length + signs.length + disclosures.length
   // Whoever raised only requests that are not listed would leave the list empty when chosen.
   const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers || failed.has(entry.key))), [requests, conditions.hasOthers, failed])
   const isFolded = (key: FoldKey) => folded[key] === true && needle === ''

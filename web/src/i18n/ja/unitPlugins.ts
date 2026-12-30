@@ -37,7 +37,7 @@ export const unitPlugins: Messages['unitPlugins'] = {
     title: 'プラグインの設定',
     openFor: (plugin) => `${plugin}の設定`,
     interval: '読む間隔',
-    mark: '組織図に印を付ける',
+    mark: '組織図でチームに印を付ける',
     save: '保存',
     saving: '保存しています…',
     saved: '保存しました',

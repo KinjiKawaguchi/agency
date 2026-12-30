@@ -53,6 +53,7 @@ export const unitTasks: Messages['unitTasks'] = {
   progressOf: (title) => `${title}の完了したタスク`,
   empty: { title: 'このチームには、タスクがありません', text: 'ボードにタスクができると、ここに並びます。' },
   noTasks: 'タスクはありません',
+  groupingUnavailable: (teams) => `${teams} の分類情報を取得できません。`,
   noTeam: { title: 'このチームには、エージェントのチームがありません', text: 'エージェントのチームができると、そのボードのタスクが、ここに並びます。' },
   view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード', projects: 'プロジェクト' },
   showDone: '完了の列も出す',

@@ -142,7 +142,7 @@
   "plugins.settings.open": "設定",
   "plugins.settings.title": "プラグインの設定",
   "plugins.settings.interval": "読む間隔",
-  "plugins.settings.mark": "組織図に印を付ける",
+  "plugins.settings.mark": "組織図でチームに印を付ける",
   "plugins.settings.save": "保存",
   "plugins.settings.failed": "設定を保存できませんでした。",
   "plugins.write.alreadyAttached": "このチームには、すでに付いています。",
