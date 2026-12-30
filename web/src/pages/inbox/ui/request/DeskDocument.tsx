@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { TeamView } from '@/api/teamview'
-import type { Draft } from '@/entities/draft'
+import type { RecoverAnswer } from './ReceiptCard'
 import type { DeskItem } from '@/entities/request'
 import { printable } from '@/shared/printable'
 import { OnDemandPart } from '@/shared/lib/loading'
@@ -34,7 +34,7 @@ interface DeskDocumentProps {
   requestRead: ReturnType<typeof useRequestRead>
   onNext: (() => void) | undefined
   onBack: () => void
-  onRecover: (key: string, draft: Draft) => void
+  onRecover: RecoverAnswer
   isPhone: boolean
 }
 

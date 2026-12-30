@@ -1,6 +1,7 @@
 import '@/i18n/areas/oneByOne'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { timestampOf } from '@/device/time'
+import type { DecisionEntry } from '@/api/clientApi'
 import type { Draft } from '@/entities/draft'
 import { blockedPeople, type DeskItem } from '@/entities/request'
 import { useI18n } from '@/i18n'
@@ -31,10 +32,23 @@ export interface RunResult {
   freed: number
 }
 
-function resultOf(settled: Settled, outbox: Outbox): RunResult {
+type Outcomes = ReadonlyMap<string, DecisionEntry['state']['kind']>
+
+function useAnswerOutcomes(settled: ReadonlyMap<string, Settled>, outbox: Outbox): Outcomes {
+  const [remembered, setRemembered] = useState<Outcomes>(() => new Map())
+  const running = new Set([...settled.values()].map((entry) => entry.answerId))
+  const observed = outbox.decisions.filter(({ id, state }) => running.has(id) && state.kind !== 'queued' && remembered.get(id) !== state.kind)
+  if (observed.length === 0) return remembered
+  // The log shows its newest decisions. Keep a resolved outcome for the rest of this run.
+  const next = new Map([...remembered, ...observed.map(({ id, state }) => [id, state.kind] as const)])
+  setRemembered(next)
+  return next
+}
+
+function resultOf(settled: Settled, outbox: Outbox, outcomes: Outcomes): RunResult {
   const { answerId } = settled
   if (answerId === undefined) return settled
-  const logged = outbox.decisions.find((one) => one.id === answerId)?.state.kind
+  const logged = answerId === null ? undefined : outcomes.get(answerId)
   const kept = outbox.entries.find((one) => one.id === answerId)
   if (logged === 'applied' || logged === 'delivered') return settled
   return { is: logged === 'refused' || kept?.phase === 'failed' ? 'failed' : 'waiting', freed: 0 }
@@ -139,6 +153,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
   const send = async (choice: Choice): Promise<Sent> => {
     const standing = standingOf(choice, items)
     if (standing !== 'same') {
+      forgetHeld(titleOf(choice))
       unsettle(choice.key)
       return { isSent: false, why: words[standing], canSendAgain: false }
     }
@@ -150,8 +165,9 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
       return { isSent: true }
     } catch (failure) {
       // It was not signed: the request is open still, and comes back to be answered.
+      forgetHeld(titleOf(choice))
       unsettle(choice.key)
-      return { isSent: false, why: sendFailureText(t, failure), canSendAgain: !(failure instanceof AnswerCheckError) || failure.reason === 'unreadable' }
+      return { isSent: false, why: sendFailureText(t, failure), canSendAgain: !(failure instanceof AnswerCheckError) }
     }
   }
   const onLeft = (unsent: readonly Choice[]): void => {
@@ -211,7 +227,8 @@ export function useRun(input: RunInput): Run {
   const back = useAnswers(input, order, sendAnswer)
   const { held } = back
   const comment = useComment(input, order, say, sendAnswer)
-  const results = [...settled.values()].map((result) => resultOf(result, outbox))
+  const outcomes = useAnswerOutcomes(settled, outbox)
+  const results = [...settled.values()].map((result) => resultOf(result, outbox, outcomes))
   return {
     open,
     settled,

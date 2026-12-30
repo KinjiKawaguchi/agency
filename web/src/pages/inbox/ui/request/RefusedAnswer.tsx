@@ -11,12 +11,14 @@ interface RefusedAnswerProps {
   team: string
   teamLabel: string
   recovery: AnswerRecovery
+  reason?: string
+  next?: ReactNode
   onRecover: (choiceOnly: boolean) => void
   children: ReactNode
 }
 
 /** Both receipts offer the same recovery after the team reports the same outcome. */
-export function RefusedAnswer({ org, team, teamLabel, recovery, onRecover, children }: RefusedAnswerProps) {
+export function RefusedAnswer({ org, team, teamLabel, recovery, reason, next, onRecover, children }: RefusedAnswerProps) {
   const { t } = useI18n()
   const words = t.requestParts.receipt
   const current = useCurrentRequestRead(org, team, () => onRecover(false))
@@ -24,13 +26,13 @@ export function RefusedAnswer({ org, team, teamLabel, recovery, onRecover, child
   const wordsRefused = teamLabel.trim() === '' ? words.wordsRefused : words.wordsRefusedBy(teamLabel)
   const action = (
     <PlainButton look="outline" disabled={current.state === 'reading'} onClick={() => {
-      if (choiceOnly) onRecover(true)
-      else void current.read()
-    }}>{choiceOnly ? words.chooseOnly : words.viewCurrent}</PlainButton>
+      if (recovery === 'readCurrent') void current.read()
+      else onRecover(choiceOnly)
+    }}>{choiceOnly ? words.chooseOnly : recovery === 'readCurrent' ? words.viewCurrent : t.requestParts.decideAgain}</PlainButton>
   )
 
   return (
-    <FramedNotice title={choiceOnly ? wordsRefused : words.notAccepted} reason={choiceOnly ? words.wordsWhy : words.currentWhy} actions={action}>
+    <FramedNotice title={choiceOnly ? wordsRefused : words.notAccepted} reason={choiceOnly ? words.wordsWhy : recovery === 'readCurrent' ? words.currentWhy : reason} actions={<>{action}{next}</>}>
       {current.state === 'failed' ? <p role="status">{words.currentUnreadable}</p> : null}
       {children}
     </FramedNotice>

@@ -9,13 +9,13 @@ import '@/i18n/areas/pagePlaces'
 import '@/i18n/areas/requestParts'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { printable } from '@/shared/printable'
 import { isSendKey } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
 import { isRepliedTo } from '../../model/kinds'
 import { sentTextOf } from '../../model/placedComment'
 import { actionsOf } from '../decide/actions'
+import { DraftPlace } from '../decide/PlacePicker'
 import type { DockActs } from '../request/InboxItem'
 import { choiceOf, standingOf, type Choice } from './choice'
 import { isSomethingOver, isTyping } from './useRunKeys'
@@ -142,7 +142,7 @@ export function Dock({ item, draft, isOff, onChange, onAnswer, onSkip, talk, lat
     <footer className="dock">
       {isNoted || !hasOptions ? (
         <div className="dock-words">
-          {draft.place === undefined ? null : <p className="hint">{t.pagePlaces.placeLabel} <b>{printable(draft.place.heading)}</b></p>}
+          {draft.place === undefined ? null : <DraftPlace place={draft.place} />}
           <Textarea autoFocus={isNoteAsked} rows={2} value={draft.text} aria-label={hasOptions ? text.note : text.reply} placeholder={hasOptions ? text.noteHint : text.reply} aria-invalid={over > 0} onChange={(event) => onChange({ text: event.target.value })} onKeyDown={onKey} />
           {isInWords ? (
             <PlainButton look="primary" disabled={!canReply} onClick={reply}>

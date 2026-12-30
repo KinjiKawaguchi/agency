@@ -1,8 +1,9 @@
 import type { KeptDecision } from '@/outbox/entry'
 import { useSendAnswer, sendFailureText } from './useSendAnswer'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { answerKey } from '@/api/teams'
 import { useI18n } from '@/i18n'
-import { EMPTY_DRAFT, afterDraftSent, draftFromKept, givenBack, draftOf, withDraft, type Draft, useStoredDrafts } from '@/entities/draft'
+import { EMPTY_DRAFT, afterDraftSent, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, useStoredDrafts } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
 import { useSigningState } from '@/device/useDecide'
@@ -10,7 +11,6 @@ import { behaviorOf } from '@/outbox/kinds'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { useToast } from '@/shared/Toasts'
 import type { ConfirmSendProps } from './ConfirmSend'
-import { explanationKey } from '../request/explanation/explanationKey'
 import { useExplanationWatch } from '../request/explanation/useExplanationWatch'
 import { useRichRequests } from '../request/explanation/useRichRequests'
 import { stopListening } from '@/shared/voice'
@@ -61,7 +61,7 @@ function useShownExplanation(current: DeskItem | undefined) {
   const explanation = current?.request.explanation
   // Stryker disable next-line ConditionalExpression: the open request's own view (`InboxItem`) and its first post ask the same question of the same cache, so the answer is there whether or not this page asks
   const isRich = useRichRequests(explanation !== undefined)
-  return useExplanationWatch(`${current?.key}|${isRich}`, explanationKey(isRich ? explanation : undefined))
+  return useExplanationWatch(`${current?.key}|${isRich}`, current === undefined ? 'null' : requestWords(current.request, isRich))
 }
 
 /** One draft and one confirmation for the request on screen, whether it stands in the inbox or beside another page. */
@@ -69,6 +69,22 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const { t } = useI18n()
   const toast = useToast()
   const { drafts, setDrafts, draftStorage, send } = useSend(onMade)
+  const recovered = useRef(new Set<string>())
+  const recoverDraft = (key: string, draft: Draft, id: string): void => {
+    if (recovered.current.has(id)) return
+    recovered.current.add(id)
+    setDrafts((now) => new Map([...now, [key, givenBack(draftOf(now, key), draft)]]))
+  }
+  const currentKey = current?.key
+  const recoveredKey = current === undefined ? undefined : answerKey(current.view, current.request.answerWith)
+  useLayoutEffect(() => {
+    if (currentKey === undefined || recoveredKey === undefined || !drafts.has(recoveredKey)) return
+    setDrafts((now) => {
+      const held = now.get(recoveredKey)
+      if (held === undefined) return now
+      return new Map([...withoutDraft(now, recoveredKey), [currentKey, givenBack(draftOf(now, currentKey), held)]])
+    })
+  }, [currentKey, drafts, recoveredKey, setDrafts])
   const stored = current === undefined ? EMPTY_DRAFT : draftOf(drafts, current.key)
   const draft = current === undefined || stored.choice === null || optionOf(current, stored) !== undefined ? stored : { ...stored, choice: null }
   const isConfirmBefore = useConfirmBefore()
@@ -94,7 +110,6 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
     if (watching.isHeld) return
     // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
     if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(current, asComment)
-    watching.confirmationAsked()
     setConfirming({ key: current.key, words: requestWords(current.request), asComment })
   }
 
@@ -102,11 +117,15 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const confirm: ConfirmSendProps | null = !isCurrent ? null : {
     item: current,
     draft: isConfirmingComment ? { ...draft, choice: null } : draft,
-    onCancel: () => setConfirming(null),
+    onCancel: () => {
+      setConfirming(null)
+      watching.confirmationAsked()
+    },
     onSend: (skipNext) => {
       setConfirming(null)
       // A replacement holds the question as well as the control that requested it.
       if (watching.isHeld) return
+      watching.confirmationAsked()
       if (skipNext) setConfirmBefore(false)
       void send(current, isConfirmingComment)
     },
@@ -114,5 +133,5 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const change = (patch: Partial<Draft>) => {
     if (current !== undefined) setDrafts((now) => withDraft(now, current.key, patch))
   }
-  return { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching, signing }
+  return { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching, signing, recoverDraft }
 }

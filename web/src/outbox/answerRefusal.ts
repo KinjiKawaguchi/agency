@@ -4,7 +4,7 @@ import type { OutboxEntry } from './entry'
 const WORDS_REFUSED = 'this device cannot write to agents: its key is not kept as this team takes'
 const TEAM_REFUSED = "the team's node refused: "
 
-export type AnswerRecovery = 'choiceOnly' | 'readCurrent'
+export type AnswerRecovery = 'choiceOnly' | 'readCurrent' | 'again'
 
 function recoveryOf(message: string | undefined, target: string, account: string, text: string, choice: string | undefined): AnswerRecovery | undefined {
   if (message === WORDS_REFUSED && text.trim() !== '' && choice !== undefined) return 'choiceOnly'
@@ -23,6 +23,6 @@ export function keptAnswerRecovery(entry: OutboxEntry): AnswerRecovery | undefin
 }
 
 export function loggedAnswerRecovery(entry: DecisionEntry, account: string): AnswerRecovery | undefined {
-  if (entry.kind !== 'answer' || entry.state.kind !== 'refused') return undefined
-  return recoveryOf(entry.state.message, entry.target, account, entry.text, entry.choice)
+  if ((entry.kind !== 'answer' && entry.kind !== 'judge') || entry.state.kind !== 'refused') return undefined
+  return recoveryOf(entry.state.message, entry.target, account, entry.text, entry.choice) ?? 'again'
 }

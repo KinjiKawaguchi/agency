@@ -58,9 +58,10 @@ export const draftFromKept = (kept: { text: string; choice: string | null; place
 export const givenBack = (since: Draft, kept: Draft): Draft => {
   const hasNewWords = since.text.trim() !== ''
   const hasKeptWords = kept.text.trim() !== ''
+  const includesKept = kept.text !== '' && since.text.startsWith(kept.text)
   const picked = since.place ?? (hasNewWords ? undefined : kept.place)
-  const place = hasNewWords && hasKeptWords && !isSamePlace(since.place, kept.place) ? undefined : picked
-  const both = hasKeptWords ? `${kept.text}\n\n${since.text}` : since.text
+  const place = hasNewWords && hasKeptWords && !includesKept && !isSamePlace(since.place, kept.place) ? undefined : picked
+  const both = hasKeptWords && !includesKept ? `${kept.text}\n\n${since.text}` : since.text
   return { text: hasNewWords ? both : kept.text, choice: since.choice ?? kept.choice, ...(place === undefined ? {} : { place }) }
 }
 

@@ -122,7 +122,6 @@ export const desk: Messages['desk'] = {
     answerCheck: {
       changed: 'リクエストが変わりました。確認してから送ってください。',
       gone: 'このリクエストは、もうあなたの回答を待っていません。',
-      unreadable: '今のリクエストを読み込めませんでした。下書きは残っています。',
     },
     sendFailed: '送れませんでした。',
     refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,

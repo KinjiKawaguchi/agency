@@ -29,7 +29,7 @@ const revisions: Record<string, (item: TeamRequest) => TeamRequest> = {
 }
 
 describe('the confirmation before deciding', () => {
-  it.each(Object.entries(revisions))('closes the confirmation if the request changes its %s and keeps the draft', async (_field, revise) => {
+  it.each(Object.entries(revisions).flatMap(([field, revise]) => [true, false].map((confirmBefore) => ({ field, revise, confirmBefore }))))('holds a decision if the request changes its $field with regular confirmation set to $confirmBefore', async ({ field, revise, confirmBefore }) => {
     const user = userEvent.setup()
     const node = createTestNode()
     let changed = false
@@ -39,17 +39,23 @@ describe('the confirmation before deciding', () => {
       const snapshot = await response.json() as TeamSnapshot
       return Response.json({ ...snapshot, view: { ...snapshot.view, requests: snapshot.view.requests.map((item) => item.title === PROPOSAL ? revise(item) : item) } })
     })
-    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true, confirmBefore: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true, confirmBefore })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Read before sending.')
-    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
-    await dialog()
+    if (confirmBefore) {
+      await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+      await dialog()
+    }
     changed = true
     await refreshQueries(['team'])
 
-    expect(await screen.findByText('The request has changed. Read it again before sending.')).toBeVisible()
+    expect(await screen.findByText('The content changed')).toBeVisible()
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect((await openDecide(_field === 'title' ? 'The revised proposal' : PROPOSAL)).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Read before sending.')
+    await user.click(screen.getByRole('button', { name: 'I have read it' }))
+    expect((await openDecide(field === 'title' ? 'The revised proposal' : PROPOSAL)).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Read before sending.')
+    const option = field === 'option' ? 'Approve for one month' : 'Approve'
+    await user.click(screen.getByRole('button', { name: `Decide with “${option}”` }))
+    expect(await dialog(`Decide on “${option}”?`)).toBeVisible()
     expect(node.decisions()).toEqual([])
   })
 

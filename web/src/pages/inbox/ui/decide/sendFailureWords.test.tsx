@@ -40,6 +40,23 @@ describe('a decision that could not be signed because the node would not answer'
   })
 })
 
+it('queues an answer on the copy the home node can still read', async () => {
+  const node = createTestNode({ outcome: 'queued' })
+  const client = createApiClient(async (request) => {
+    const response = await node.handle(request)
+    if (!new URL(request.url).pathname.endsWith('/teams/app/view')) return response
+    const snapshot = await response.json() as TeamSnapshot
+    const at = new Date().toISOString()
+    return Response.json({ ...snapshot, source: { kind: 'replica', fetchedAt: at, triedAt: at, error: 'The team’s node could not be reached.' } })
+  })
+  renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+  const user = userEvent.setup()
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+  expect(await screen.findByText('Waiting for the team')).toBeVisible()
+  expect(node.decisions()).toMatchObject([{ choice: 'approve' }])
+})
+
 it('checks the request after the device list arrives and keeps the draft', async () => {
   const user = userEvent.setup()
   const node = createTestNode()

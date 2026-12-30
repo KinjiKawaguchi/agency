@@ -95,7 +95,7 @@ interface ReceiptProps extends AnswerProps {
 export function Receipt({ item, me, id, choice, note, onNext, onRecover, ...frame }: ReceiptProps) {
   const { t } = useI18n()
   const action = onNext === undefined ? null : <PlainButton look="outline" onClick={onNext}>{t.putOff.next}</PlainButton>
-  const card = <ReceiptCard id={id} me={me} choice={choice} note={note} teamLabel={item.view.label} onRecover={onRecover} action={action} />
+  const card = <ReceiptCard id={id} itemKey={item.key} me={me} choice={choice} note={note} teamLabel={item.view.label} onRecover={onRecover} action={action} />
   const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />
   return <Decided {...frame} id={id} me={me} item={item} title={item.request.title} meta={meta} card={card} />
 }

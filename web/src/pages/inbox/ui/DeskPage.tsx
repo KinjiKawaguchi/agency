@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeams } from '@/teams/useTeams'
 import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
-import { afterDraftSent, choiceAfterPress, DraftStorageProvider, draftOf, givenBack, withDraft, type Draft } from '@/entities/draft'
+import { afterDraftSent, choiceAfterPress, DraftStorageProvider, draftOf, withDraft, type Draft } from '@/entities/draft'
 import { canDecide, isWaiting, openItems, stepKey, stoppedRequestsOf, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { deskDocument } from './request/parts'
@@ -109,10 +109,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account })
   })
   const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching } = decision
-  const recover = (key: string, recovered: Draft): void => {
-    setDrafts((now) => new Map([...now, [key, givenBack(draftOf(now, key), recovered)]]))
+  const recover = (key: string, recovered: Draft, id: string): void => {
+    decision.recoverDraft(key, recovered, id)
     setAnswer(undefined)
-    onSelect(key)
+    onSelect(key.startsWith('[') ? undefined : key)
   }
 
   // Going through the requests one after another, over the whole window: which ones, as the list showed them, and the one that is open there.

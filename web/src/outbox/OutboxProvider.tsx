@@ -213,9 +213,11 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         let removed: OutboxEntry | undefined
         update(id, (entry) => {
           const idOfAccount = activeAccount()
-          if (entry.phase !== 'failed' || idOfAccount === undefined || accountOf(entry) !== idOfAccount) return entry
+          if (idOfAccount === undefined || accountOf(entry) !== idOfAccount) return entry
           const logged = decisions.find((one) => one.id === entry.id)
-          if (choiceOnly && !canGiveBackChoiceOnly(entry) && (logged === undefined || loggedAnswerRecovery(logged, idOfAccount) !== 'choiceOnly')) return entry
+          const recovery = logged === undefined ? undefined : loggedAnswerRecovery(logged, idOfAccount)
+          if (entry.phase !== 'failed' && recovery === undefined) return entry
+          if (choiceOnly && !canGiveBackChoiceOnly(entry) && recovery !== 'choiceOnly') return entry
           removed = choiceOnly ? { ...entry, draft: { text: '', choice: entry.draft.choice } } : entry
           return undefined
         })

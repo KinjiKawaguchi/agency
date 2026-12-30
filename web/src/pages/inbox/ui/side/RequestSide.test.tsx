@@ -23,6 +23,34 @@ async function confirm() {
 }
 
 describe('one request beside a page', () => {
+  it.each([409, 503])('reopens the kept receipt beside the request after response %s', async (status) => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => {
+      if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+      const error = status === 409 ? "the team's node refused: the request does not offer this choice" : 'Try again soon.'
+      return Response.json({ error }, { status, headers: { 'Retry-After': '120' } })
+    })
+    const { history } = renderApp({ path: address(proposal), node, client, enrolled: true })
+    const user = userEvent.setup()
+    const side = within(await panel())
+    const action = status === 409 ? 'Decide again' : 'Retry'
+    await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(side.getByRole('button', { name: 'Decide with “Approve”' }))
+    await side.findByRole('button', { name: action })
+    await user.click(side.getByRole('button', { name: 'Close the request' }))
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: title })).not.toBeInTheDocument())
+    await act(async () => history.replace(address(proposal)))
+    const opened = within(await panel())
+    expect(await opened.findByRole('button', { name: action })).toBeVisible()
+    expect(opened.getByRole('link', { name: 'Open in inbox' })).toHaveAttribute('href', PROPOSAL_OPEN)
+  })
+
+  it('shows the section heading beside its drafted comment before sending', async () => {
+    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[proposal, { text: 'Add the budget.', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
+    renderApp({ path: address(proposal) })
+    expect(await within(await panel()).findByText('Cost breakdown')).toBeVisible()
+  })
+
   it('shows the receipt when the team refuses an answer and offers to read the current request', async () => {
     const node = createTestNode()
     const client = createApiClient(async (request) => {

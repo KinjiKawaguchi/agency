@@ -1,5 +1,6 @@
 import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/requestParts'
+import type { ReactNode } from 'react'
 import { writeTail } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import { keptAnswerRecovery } from '@/outbox/answerRefusal'
@@ -17,12 +18,13 @@ interface UnsentReceiptProps {
   isPaused: boolean
   recordedRefusal?: string | undefined
   answeredFor?: string | undefined
+  nextRequest?: ReactNode
   onRetry: () => void
   onDiscard: (choiceOnly: boolean) => void
 }
 
 /** The kept answer remains here until it is taken by the node or given up. */
-export function UnsentReceipt({ entry, choice, note, teamLabel, isPaused, recordedRefusal, answeredFor, onRetry, onDiscard }: UnsentReceiptProps) {
+export function UnsentReceipt({ entry, choice, note, teamLabel, isPaused, recordedRefusal, answeredFor, nextRequest, onRetry, onDiscard }: UnsentReceiptProps) {
   const { t, fmt } = useI18n()
   const text = t.inboxPage.decided
   const words = t.requestParts.receipt
@@ -45,7 +47,7 @@ export function UnsentReceipt({ entry, choice, note, teamLabel, isPaused, record
   ) : undefined
 
   return (
-    <FramedNotice title={title} reason={reason + loggedReason} isWaiting={!failed} actions={action}>
+    <FramedNotice title={title} reason={reason + loggedReason} isWaiting={!failed} actions={nextRequest === undefined ? action : <>{action}{nextRequest}</>}>
       {showsRetryTime ? <p>{waiting}</p> : null}
       {detail}
     </FramedNotice>

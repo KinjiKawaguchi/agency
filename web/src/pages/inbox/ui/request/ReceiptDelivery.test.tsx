@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { DecisionEntry, Envelope, Signed, TeamSnapshot } from '@/api/clientApi'
@@ -11,6 +11,56 @@ import { PROPOSAL_OPEN } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
 
 beforeAll(() => warmInbox())
+
+it.each([
+  ['judge', 'Drop support for the old export format?', 'this device cannot write to agents: its key is not kept as this team takes'],
+  ['answer', 'Add a second frontend agent', 'the request does not offer this choice'],
+] as const)('gives the draft back for a refused %s in the node log', async (kind, title, message) => {
+  const node = createTestNode()
+  const note = 'Keep this with my answer.'
+  let logged: DecisionEntry | undefined
+  const client = createApiClient(async (request) => {
+    if (logged !== undefined && new URL(request.url).pathname === '/api/decisions') return Response.json({ entries: [logged] })
+    if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+    const { envelope: { body } } = await request.json() as { envelope: Signed<Envelope> }
+    expect(body.kind).toBe(kind)
+    logged = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: note, ...(kind === 'answer' ? { choice: 'approve', choiceLabel: 'Approve' } : {}), state: { kind: 'refused', message } }
+    return Response.json({ outcome: 'queued' }, { status: 202 })
+  })
+  const path = kind === 'judge' ? '/desk?item=acme%3Aapp%3Aapp%2314' : PROPOSAL_OPEN
+  renderApp({ path, node, client, enrolled: true })
+  const user = userEvent.setup()
+  const box = await openDecide(title)
+  if (kind === 'answer') await user.click(box.getByRole('checkbox', { name: /Approve/ }))
+  await user.type(box.getByRole('textbox'), note)
+  await user.click(box.getByRole('button', { name: /^Decide/ }))
+  const again = await screen.findByRole('button', { name: 'Decide again' })
+  expect(within(again.closest('article')!).getByRole('button', { name: 'Next request' })).toBeVisible()
+  await user.click(again)
+  expect((await openDecide(title)).getByRole('textbox')).toHaveValue(note)
+})
+
+it('returns a logged judgment to the request that answers its work item', async () => {
+  const id = 'a'.repeat(32)
+  const title = 'Drop support for the old export format?'
+  const text = 'Keep the export while external users need it.'
+  const node = createTestNode()
+  const client = createApiClient((request) => {
+    if (new URL(request.url).pathname === `/api/decisions/${id}`) {
+      const entry: DecisionEntry = { id, org: 'acme', team: 'app', kind: 'judge', target: 'app#14', title, text, decidedAt: new Date().toISOString(), state: { kind: 'refused', message: 'this device cannot write to agents: its key is not kept as this team takes' } }
+      return Promise.resolve(Response.json(entry))
+    }
+    return node.handle(request)
+  })
+  renderApp({ path: `/desk?item=decided%3A${id}`, node, client, enrolled: true })
+  const again = await screen.findByRole('button', { name: 'Decide again' })
+  act(() => {
+    fireEvent.click(again)
+    fireEvent.click(again)
+  })
+  await userEvent.click(await screen.findByRole('option', { name: /Drop support for the old export format/ }))
+  expect((await openDecide(title)).getByRole('textbox')).toHaveValue(text)
+})
 
 it('reopens the request when another tab gives up its refused answer', async () => {
   const node = createTestNode()

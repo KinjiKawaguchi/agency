@@ -15,7 +15,7 @@ import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'
 import { CannotSign } from './CannotSign'
-import { PlacePicker } from './PlacePicker'
+import { DraftPlace, PlacePicker } from './PlacePicker'
 import { sentTextOf } from '../../model/placedComment'
 import type { PageLinks } from '../../model/pageLinks'
 import { useInboxVoice } from './useInboxVoice'
@@ -128,7 +128,10 @@ export function DecideBox(props: DecideBoxProps) {
   return actionsOf(props.item, props.draft).hasComment ? <ChoiceFirstBox {...props} /> : <AnswerBox {...props} />
 }
 
-const placePickerOf = ({ item, draft, links, onChange }: DecideBoxProps): ReactNode => (links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`item-decide-${item.key}-place`} />)
+function placePickerOf({ item, draft, links, onChange }: DecideBoxProps): ReactNode {
+  if (links === undefined) return draft.place !== undefined && draft.text.trim() !== '' ? <DraftPlace place={draft.place} /> : null
+  return <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`item-decide-${item.key}-place`} />
+}
 
 /** The box of a question, and of a request with no options: what is written is the answer, or a part of it. */
 function AnswerBox(props: DecideBoxProps) {

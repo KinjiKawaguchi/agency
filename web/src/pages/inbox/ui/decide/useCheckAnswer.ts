@@ -5,11 +5,10 @@ import { useApi } from '@/api/context'
 import { meQuery, TEAM_FAILING_KEY, TEAM_KEY, type TeamResult } from '@/api/queries'
 import { toTeam } from '@/api/teams'
 import { canDecide, openItems, type DeskItem } from '@/entities/request'
-import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { requestWords } from '../../model/requestWords'
 
 export class AnswerCheckError extends Error {
-  constructor(readonly reason: 'changed' | 'gone' | 'unreadable') {
+  constructor(readonly reason: 'changed' | 'gone') {
     super(reason)
   }
 }
@@ -27,8 +26,6 @@ export function useCheckAnswer() {
       const previous = client.getQueryData<TeamResult>(key)
       const hasGroups = previous?.status === 'ready' && previous.team.hasGroups === true
       const snapshot = await api.teamSnapshot(org, team, hasGroups)
-      if (snapshot.source.kind === 'replica' && (snapshot.source.fetchedAt === undefined || hasReplicaNotice(snapshot.source))) throw new AnswerCheckError('unreadable')
-
       const fresh = toTeam(snapshot, hasGroups)
       const current = openItems([fresh]).find((one) => one.key === item.key)
       const result = current === undefined || !canAnswer(current) ? 'gone' : requestWords(current.request) === requestWords(item.request) ? 'same' : 'changed'

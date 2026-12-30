@@ -2,19 +2,21 @@ import '@/i18n/areas/openRequest'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Me } from '@/api/clientApi'
-import { draftOf, DraftStorageProvider, givenBack, type Draft } from '@/entities/draft'
+import { DraftStorageProvider, type Draft } from '@/entities/draft'
 import { WhoFace } from '@/entities/participant'
 import { canDecide, type DeskItem, openItems } from '@/entities/request'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { useOutbox } from '@/outbox/OutboxProvider'
+import { keptKey } from '@/outbox/hiddenKeys'
 import { OnDemandPart, onDemand } from '@/shared/lib/loading'
 import { useSteps } from '@/shared/lib/steps'
 import { printable } from '@/shared/printable'
 import { isSendKey } from '@/shared/sendKey'
 import { useEscape } from '@/shared/whole'
 import { useTeams } from '@/teams/useTeams'
+import { teamLabelOf } from '../../model/decided'
 import { actionsOf } from '../decide/actions'
 import { ConfirmPlace } from '../decide/ConfirmPlace'
 import { decideBox } from '../decide/parts'
@@ -60,7 +62,7 @@ function AnswerHere({ item, decision }: { item: DeskItem; decision: ReturnType<t
   )
 }
 
-function RequestBody({ item, answer, decision, isCurrent, me, recover }: { item: DeskItem; answer: Answer | undefined; decision: ReturnType<typeof useDecision>; isCurrent: boolean; me: Me | undefined; recover: RecoverAnswer }) {
+function RequestBody({ item, answer, decision, isCurrent, me, recover }: { item: DeskItem; answer: Omit<Answer, 'item'> | undefined; decision: ReturnType<typeof useDecision>; isCurrent: boolean; me: Me | undefined; recover: RecoverAnswer }) {
   const { t, fmt } = useI18n()
   const { request, drafter } = item
   const author = drafter?.label ?? printable(request.from)
@@ -80,7 +82,7 @@ function RequestBody({ item, answer, decision, isCurrent, me, recover }: { item:
       <FirstPost request={request} author={author} />
       {answer !== undefined && me !== undefined ? (
         <OnDemandPart source={receiptCard} shape={null}>
-          {(ReceiptCard) => <ReceiptCard me={me} id={answer.id} choice={answer.choice} note={answer.note} teamLabel={item.view.label} onRecover={recover} />}
+          {(ReceiptCard) => <ReceiptCard me={me} id={answer.id} itemKey={item.key} choice={answer.choice} note={answer.note} teamLabel={item.view.label} onRecover={recover} />}
         </OnDemandPart>
       ) : isCurrent && canDecide(item) ? <AnswerHere item={item} decision={decision} /> : null}
     </div>
@@ -115,23 +117,35 @@ export default function RequestSide({ selected }: { selected: string }) {
   const requestRead = useRequestRead(selected, read, current)
   const outbox = useOutbox()
   const [lastAnswer, setAnswer] = useState<Answer>()
-  const answer = lastAnswer?.item.key === selected && lastAnswer.account === read.me?.account.id ? lastAnswer : undefined
+  const remembered = lastAnswer?.item.key === selected && lastAnswer.account === read.me?.account.id ? lastAnswer : undefined
+  const item = remembered?.item ?? current ?? requestRead.reported ?? requestRead.previous
+  const kept = outbox.entries.find((entry) => entry.kind === 'answer' && entry.itemKey === selected && (item === undefined || keptKey(entry) === selected || item.request.options.length === 0))
+  const answer = remembered ?? (kept?.kind === 'answer' ? { id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account } : undefined)
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
   const decision = useDecision(answer === undefined ? current : undefined, (item, _draft, kept) => setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account }))
-  const recover = (key: string, draft: Draft): void => {
-    decision.setDrafts((now) => new Map([...now, [key, givenBack(draftOf(now, key), draft)]]))
+  const recover = (key: string, draft: Draft, id: string): void => {
+    decision.recoverDraft(key, draft, id)
     setAnswer(undefined)
   }
-  const item = answer?.item ?? current ?? requestRead.reported ?? requestRead.previous
+  const viewer = read.me
+  const title = item?.request.title ?? kept?.itemTitle
+  const keptReceipt = answer !== undefined && kept !== undefined && viewer !== undefined ? (
+    <div className="beside-body">
+      <h2>{kept.itemTitle}</h2>
+      <OnDemandPart source={receiptCard} shape={null}>
+        {(ReceiptCard) => <ReceiptCard me={viewer} id={answer.id} itemKey={selected} choice={answer.choice} note={answer.note} teamLabel={teamLabelOf(viewer, kept)} onRecover={recover} />}
+      </OnDemandPart>
+    </div>
+  ) : undefined
   return (
     <DraftStorageProvider value={decision.draftStorage}>
-      <aside className="request-side" ref={panel} tabIndex={-1} aria-label={item?.request.title ?? words.request}>
+      <aside className="request-side" ref={panel} tabIndex={-1} aria-label={title ?? words.request}>
         <header>
           <span>{words.request}</span>
-          {current === undefined ? null : <Link to="/desk" search={{ item: selected }}><Icon name="outside" />{words.openInInbox}</Link>}
+          {current === undefined && answer === undefined ? null : <Link to="/desk" search={{ item: selected }}><Icon name="outside" />{words.openInInbox}</Link>}
           <IconButton icon="close" label={words.closeRequest} onClick={close} />
         </header>
-        {item !== undefined ? <RequestBody item={item} answer={answer} decision={decision} isCurrent={current !== undefined} me={read.me} recover={recover} /> : requestRead.waitingForSignIn ? null : read.isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={!requestRead.isGone} />}
+        {item !== undefined ? <RequestBody item={item} answer={answer} decision={decision} isCurrent={current !== undefined} me={viewer} recover={recover} /> : keptReceipt ?? (requestRead.waitingForSignIn ? null : read.isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={!requestRead.isGone} />)}
       </aside>
       {decision.confirm === null ? null : <ConfirmPlace {...decision.confirm} />}
     </DraftStorageProvider>
