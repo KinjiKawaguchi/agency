@@ -132,25 +132,46 @@ pub fn held_change_digest(change: &RootChangeRef) -> Option<String> {
 /// The root's node also asks what the version itself needs (`root_approval::approval_custody_needed` over the body it is
 /// about to sign), and takes the higher of the two: a budget raised or taken away needs the hardware there.
 pub fn rank_needed(current: &OrgDefinition, held: &RootChangeRef) -> Option<Custody> {
-    match held.kind {
+    Some(match rule(held.kind)? {
+        Rule::AtLeast(custody) => custody,
+        Rule::TouchedDevice => {
+            touched_device(current, held).map_or(Custody::Hardware, at_least_browser)
+        }
+        Rule::Talk => {
+            if lets_browsers_write(held) {
+                Custody::Hardware
+            } else {
+                Custody::Browser
+            }
+        }
+    })
+}
+
+/// Whether every device is refused on the kind alone, before considering custody.
+pub fn requires_terminal(kind: RootChangeKind) -> bool {
+    rule(kind).is_none()
+}
+
+enum Rule {
+    AtLeast(Custody),
+    TouchedDevice,
+    Talk,
+}
+
+fn rule(kind: RootChangeKind) -> Option<Rule> {
+    match kind {
         RootChangeKind::UnitChange | RootChangeKind::AddKpi => None,
         RootChangeKind::AddMember | RootChangeKind::ClaimSeat | RootChangeKind::AddDevice => {
-            Some(Custody::Hardware)
+            Some(Rule::AtLeast(Custody::Hardware))
         }
-        RootChangeKind::RemoveDevice | RootChangeKind::RenameDevice => {
-            Some(touched_device(current, held).map_or(Custody::Hardware, at_least_browser))
-        }
-        RootChangeKind::SetTalkCustody => Some(if lets_browsers_write(held) {
-            Custody::Hardware
-        } else {
-            Custody::Browser
-        }),
+        RootChangeKind::RemoveDevice | RootChangeKind::RenameDevice => Some(Rule::TouchedDevice),
+        RootChangeKind::SetTalkCustody => Some(Rule::Talk),
         RootChangeKind::SetAim
         | RootChangeKind::ClearAim
         | RootChangeKind::SetTarget
         | RootChangeKind::ClearTarget
         | RootChangeKind::SetUnitBudget
-        | RootChangeKind::ClearUnitBudget => Some(Custody::Browser),
+        | RootChangeKind::ClearUnitBudget => Some(Rule::AtLeast(Custody::Browser)),
     }
 }
 

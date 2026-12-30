@@ -1,5 +1,9 @@
 //! Authorization and display agree on the same local evidence. The read cannot change the outcome.
+#[path = "org_permissions/change.rs"]
+mod change;
 mod common;
+#[path = "org_permissions/org.rs"]
+mod org;
 
 use agency_adapters::files::DataDir;
 use agency_core::conversations::accept_message;
@@ -7,7 +11,7 @@ use agency_core::unseen::Asker;
 use agency_core::{agent_keys, unit_delegations, ErrorKind};
 use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::org_permissions::{
-    OrgPermissions, PermissionAction as Action, PermissionLevel as Level,
+    OrgPermissions, PermissionAction as Action, PermissionLevel as Level, PermissionScope,
 };
 use agency_proto::{AccountKey, Custody};
 use common::agent_keys::{call, grant_in, key};
@@ -32,7 +36,12 @@ fn levels(answer: &OrgPermissions, action: Action, custody: Option<Custody>) -> 
         .groups
         .iter()
         .flat_map(|g| &g.lines)
-        .filter(|line| line.action == action && line.scope.custody == custody)
+        .filter(|line| {
+            line.action == action
+                && matches!(
+                    line.scope, PermissionScope::Team { custody: value, .. } if value == custody
+                )
+        })
         .map(|line| line.level)
         .collect()
 }
@@ -100,8 +109,13 @@ async fn the_page_names_no_requests_and_an_unavailable_team_gives_no_answers_for
     for (i, group) in ["see", "work", "change", "org"].iter().enumerate() {
         assert_eq!(value["groups"][i]["id"], *group);
     }
-    assert_eq!(value["groups"][2]["lines"], json!([]));
-    assert_eq!(value["groups"][3]["lines"], json!([]));
+    assert_eq!(
+        value["groups"][2]["lines"],
+        json!([
+            {"action":"inviteMember","scope":{"org":"acme"},"rule":"rootNode","level":"can"}
+        ])
+    );
+    assert_eq!(value["groups"][3]["lines"].as_array().unwrap().len(), 4);
     for hidden in [
         "r-1",
         "Make a key?",
