@@ -21,6 +21,7 @@ interface FilterTreeProps {
 
 interface Choice { key: string; raiser?: From; teams?: readonly string[] }
 interface Node extends Choice { name: string; who?: Raiser; under: readonly Node[] }
+interface TeamNode extends Node { teams: readonly string[] }
 const { taking, leavingOut } = selectionFor<Choice, Node>((node) => node)
 const person = ({ org, team, name }: From): Choice => ({ key: JSON.stringify([org, team, name]), raiser: { org, team, name } })
 
@@ -32,12 +33,12 @@ function teamsOf(org: OrgRef, raisers: readonly Raiser[], client: QueryClient): 
     ...team,
     parent: chart === undefined ? undefined : unitsAbove(chart, team.id)?.findLast((unit) => known.has(unit.id))?.id,
   }))
-  const below = (parent?: string): Node[] => teams.filter((team) => team.parent === parent).map((team) => {
+  const below = (parent?: string): TeamNode[] => teams.filter((team) => team.parent === parent).map((team) => {
     const key = `${org.id}/${team.id}`
     const children = below(team.id)
     const people = raisers.filter((one) => one.org === org.id && one.team === team.id)
       .map((who) => ({ ...person(who), name: who.name, who, under: [] }))
-    return { key, name: team.label, teams: [key, ...children.flatMap((one) => one.teams ?? [])], under: [...people, ...children] }
+    return { key, name: team.label, teams: [key, ...children.flatMap((one) => one.teams)], under: [...people, ...children] }
   })
   return below()
 }
