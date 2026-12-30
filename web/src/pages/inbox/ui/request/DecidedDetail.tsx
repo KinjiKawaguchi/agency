@@ -107,7 +107,7 @@ export function Receipt({ item, me, id, choice, note, onNext, ...frame }: Receip
     <SentCard title={failed ? t.requestParts.notSent : title} isFailed={failed} action={failed ? <PlainButton look="primary" onClick={() => outbox.discard(id)}>{t.inboxPage.decided.discard}</PlainButton> : action}>
       {note === '' ? null : <small>{note}</small>}
       {failed ? <small>{kept.isExpired === true ? t.inboxPage.decided.expired : writeTail(t, kept.status, kept.reason, kept.code)}</small> : null}
-      {kept === undefined || failed ? null : <small>{outbox.isPaused ? t.inboxPage.decided.signInEnded : kept.phase === 'sending' ? t.desk.tray.sending : t.desk.tray.notSent}</small>}
+      {kept === undefined || failed || (!outbox.isPaused && kept.phase !== 'retrying') ? null : <small>{outbox.isPaused ? t.inboxPage.decided.signInEnded : t.desk.tray.notSent}</small>}
     </SentCard>
   )
   const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />

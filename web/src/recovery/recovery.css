@@ -6,7 +6,7 @@
   margin: 4px 12px 12px;
   padding: 10px 10px 10px 14px;
   border: 1px solid var(--destructive-text);
-  border-radius: 18px;
+  border-radius: var(--radius-panel);
   color: var(--ink);
   font-size: var(--text-body);
   line-height: 1.6;

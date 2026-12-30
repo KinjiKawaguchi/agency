@@ -5,6 +5,7 @@ import { requestText } from './requestText.ts'
 import { desk } from './desk.ts'
 
 const inboxDetails = {
+  yesterday: 'Yesterday',
   others: 'Waiting for another member’s reply',
   filters: {
     places: 'Organizations and teams (any number)',

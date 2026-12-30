@@ -6,6 +6,7 @@ import { requestText } from './requestText.ts'
 import { desk } from './desk.ts'
 
 const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
+  yesterday: '昨日',
   others: 'ほかのメンバーの返信待ち',
   filters: {
     places: '組織・チーム（いくつでも）',

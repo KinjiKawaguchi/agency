@@ -24,7 +24,7 @@ async function approve(page: import('@playwright/test').Page): Promise<void> {
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 }
 
-test('moves to the next request at once while a slow node has not answered, and the decision still arrives', async ({ page, request }) => {
+test('allows moving to the next request while a slow node has not answered, and the decision still arrives', async ({ page, request }) => {
   let release: () => void = () => undefined
   const held = new Promise<void>((resolve) => {
     release = resolve
@@ -34,7 +34,10 @@ test('moves to the next request at once while a slow node has not answered, and 
     await route.continue()
   })
   await approve(page)
-  // The node has not answered: the next request is open at once, the decided one is off the pile, and the decision is among what was handled as made.
+  const next = page.getByRole('button', { name: 'Next request' })
+  await expect(next).toBeVisible({ timeout: 2_000 })
+  await expect(page.getByText('Sending…')).toHaveCount(0)
+  await next.click()
   await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(NEXT, { timeout: 2_000 })
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
   await expect(await openHandled(page)).toContainText(PROPOSAL)
@@ -73,6 +76,10 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
     const paper = page.getByRole('article')
     await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
     await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
+    if (width === 390) {
+      await expect(paper).toContainText('the team’s node refused: That request is not open.')
+      await paper.getByRole('button', { name: 'Inbox' }).click()
+    }
     const failed = page.locator(KEPT_FAILED)
     await expect(failed).toContainText('Could not be sent')
     await expect(failed).toContainText('The node refused the decision.')

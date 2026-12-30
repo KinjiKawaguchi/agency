@@ -149,14 +149,26 @@
     top: calc(var(--space-16) + var(--height-normal));
     z-index: 2;
     margin-inline: 0;
-    padding: 0 var(--space-24);
+    padding: 0 var(--space-12);
     background: var(--bg);
+  }
+
+  .inbox-top > .inbox-kinds {
+    padding-inline: var(--space-12);
   }
 }
 
 @media (max-width: 719px) {
   main.page:has(.desk[data-screen='list']) {
     padding-top: var(--space-8);
+  }
+
+  .inbox-search {
+    margin-inline: calc(-1 * var(--space-12));
+  }
+
+  .inbox .inbox-kinds {
+    padding-inline: 0;
   }
 
   .inbox-search > :is(input, .inbox-search-shape) {
@@ -174,6 +186,7 @@
 }
 
 .inbox .inbox-head > button {
+  min-width: var(--height-normal);
   width: var(--height-normal);
   height: var(--height-normal);
   min-height: var(--height-normal);

@@ -5,7 +5,7 @@
 /* The heading of a group: a button with an arrow that turns as the group folds, the group's picture, its name and its count. */
 .inbox-group-head {
   display: flex;
-  margin: var(--space-16) var(--space-4) var(--space-4);
+  margin: var(--space-8) var(--space-4) 0;
   font-size: var(--text-support);
 }
 
@@ -283,11 +283,11 @@ button.inbox-card.is-selected {
   }
 
   .inbox-group-head {
-    margin-inline: var(--space-8);
+    margin-inline: var(--space-4);
   }
 
   .inbox-group-head button {
-    min-height: var(--height-large);
+    min-height: var(--height-small);
   }
 }
 

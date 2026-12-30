@@ -31,7 +31,8 @@
   scrollbar-width: none;
   white-space: nowrap;
   align-items: center;
-  gap: var(--space-4) var(--space-8);
+  gap: 6px;
+  padding-inline: var(--space-12);
 }
 
 .inbox-applied > * {
@@ -44,14 +45,17 @@
   gap: var(--space-4);
   max-width: 100%;
   min-height: var(--height-small);
-  padding: 0 var(--space-8) 0 var(--space-12);
+  padding: 0 var(--space-8) 0 10px;
   border: none;
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--flow) 14%, transparent);
   color: var(--ink);
   font: inherit;
   font-size: var(--text-note);
-  animation: inbox-rise var(--time-change) var(--ease-move);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inbox-achip { animation: inbox-rise var(--time-change) var(--ease-move); }
 }
 
 @keyframes inbox-rise {
