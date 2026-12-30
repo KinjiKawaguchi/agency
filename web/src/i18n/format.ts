@@ -6,12 +6,14 @@ import type { Locale } from './locale'
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
+const WEEK = 7 * DAY
+const MONTH = 30 * DAY
 
 export interface Formatters {
   /** Whether a time the node gave can be read. A line built around a time ("You wrote <time>") says the word of an unreadable one alone, as the formatters say it. */
   isTime: (iso: string) => boolean
-  /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. */
-  relative: (iso: string, justNow: string) => string
+  /** "3 hours ago", "in 2 days". Falls back to `justNow` under a minute. Use `month` where longer spans should use weeks and months. */
+  relative: (iso: string, justNow: string, largest?: 'day' | 'month') => string
   /** What is left until a time, in two units at most: "3 days 2 hours" (ja "3 日 2 時間") from a day on, "5 hours 5 minutes" under it; "0 minutes" for a time that has come. */
   remaining: (iso: string) => string
   /** How long ago, in the fewest words: "20 min", "3 hr", "2 days" (ja "20 分"); `justNow` under a minute. For a row that has no room for a sentence. */
@@ -64,7 +66,7 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
   /** A number as the language writes it. Under a thousand that is its digits alone, in both languages: the first format that a page makes takes the longest, and no number of the inbox needs one. */
   const integer = (value: number): string => (Number.isInteger(value) && value >= 0 && value < 1000 ? String(value) : numberFormat().format(value))
   /** The words of `Intl.RelativeTimeFormat` from the catalog, for the same reason. */
-  const relative = (delta: number, unitSize: number, unit: 'minute' | 'hour' | 'day'): string => {
+  const relative = (delta: number, unitSize: number, unit: Parameters<typeof fromNow>[2]): string => {
     const size = Math.abs(Math.round(delta / unitSize))
     return fromNow(size, integer(size), unit, delta < 0)
   }
@@ -72,13 +74,15 @@ export function createFormatters(locale: Locale, now: () => number = Date.now): 
 
   return {
     isTime: (iso) => instantOf(iso) !== undefined,
-    relative: (iso, justNow) =>
+    relative: (iso, justNow, largest = 'day') =>
       when(iso, (moment) => {
         const delta = moment - now()
         const size = Math.abs(delta)
         if (size < MINUTE) return justNow
         if (size < HOUR) return relative(delta, MINUTE, 'minute')
         if (size < 2 * DAY) return relative(delta, HOUR, 'hour')
+        if (largest === 'month' && size >= MONTH) return relative(delta, MONTH, 'month')
+        if (largest === 'month' && size >= WEEK) return relative(delta, WEEK, 'week')
         return relative(delta, DAY, 'day')
       }),
     remaining: (iso) =>

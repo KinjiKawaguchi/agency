@@ -20,11 +20,15 @@ export function MemberRow({ org, member, place, isViewer }: { org: string; membe
   const standing = standingOf(member)
   return (
     <>
-      <PlainButton look="row" className="mb-row" aria-expanded={isOpen} aria-controls={more} onClick={() => setOpen(!isOpen)}>
+      <div className="mb-row" data-hover-card-name>
         <WhoCard who={memberNamed(org, { id: member.id, label: member.label, kind: 'person' })}>
           <Face label={member.label} kind="human" />
           <span className="mb-who">
-            <b>{member.label}</b>
+            <b>
+              <PlainButton look="bare" className="mb-row-open" aria-expanded={isOpen} aria-controls={more} onClick={() => setOpen(!isOpen)}>
+                {member.label}
+              </PlainButton>
+            </b>
             <PlaceLine place={place} />
           </span>
         </WhoCard>
@@ -34,7 +38,7 @@ export function MemberRow({ org, member, place, isViewer }: { org: string; membe
         <span className="mb-turn">
           <Icon name="open" />
         </span>
-      </PlainButton>
+      </div>
       <div id={more}>
         <Fold isOpen={isOpen}>
           <MemberDetails member={member} isViewer={isViewer} />

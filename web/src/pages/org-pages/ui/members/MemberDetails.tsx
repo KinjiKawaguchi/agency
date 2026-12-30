@@ -35,7 +35,7 @@ export function MemberDetails({ member, isViewer }: { member: OrgMember; isViewe
 function DeviceLine({ device, isHere }: { device: OrgMember['devices'][number]; isHere: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.members
-  const ago = fmt.relative(device.addedAt, '')
+  const ago = fmt.relative(device.addedAt, '', 'month')
   return (
     <li>
       <Icon name="devices" />
