@@ -69,6 +69,7 @@ pub mod oidc_config;
 pub mod org_chart;
 pub mod org_members;
 mod org_past;
+pub mod org_permissions;
 pub mod orgs;
 pub mod outbox;
 pub mod outcome_readings;
