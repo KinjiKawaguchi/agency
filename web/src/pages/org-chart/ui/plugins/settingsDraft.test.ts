@@ -1,7 +1,7 @@
 import sample from '../../../../../../testdata/plugins.sample.json' with { type: 'json' }
 import type { Panel } from '@/api/calls/unitPlugins'
 import { readUnitPlugins } from '@/api/unitPluginsAnswers'
-import { draftOf, inputOf, intervalsOf, isUnchanged, MARK } from './settingsDraft'
+import { draftOf, inputOf, intervalsOf, isChosen, isUnchanged, MARK } from './settingsDraft'
 
 // The panels as the client reads them: the sample's own panel of `app` (an hour, marks, no limits, one setting) and the one attached to `product` above it.
 const [own, above] = readUnitPlugins({ org: 'acme', unit: 'app', panels: sample.unit.panels }).panels as [Panel, Panel]
@@ -93,5 +93,21 @@ describe('whether the attachment is still what the sheet was opened on', () => {
   it('is not so when the panel is gone, or is no longer one that gives the attachment back', () => {
     expect(isUnchanged(opened, undefined)).toBe(false)
     expect(isUnchanged(opened, read({ onBroken: undefined }))).toBe(false)
+  })
+})
+
+describe('whether there is anything to save', () => {
+  it('is no while all is as the attachment holds it, and yes once the interval, the mark or a limit is another', () => {
+    const opened = draft(held({ limits: [{ rule: 'slow', limit: '3' }] }))
+    const limits = [{ rule: 'slow', limit: '3' }]
+    expect(isChosen(opened, limits)).toBe(false)
+    expect(isChosen({ ...opened, everySeconds: 86_400 }, limits)).toBe(true)
+    expect(isChosen({ ...opened, marks: false }, limits)).toBe(true)
+    expect(isChosen(opened, [{ rule: 'slow', limit: '4' }])).toBe(true)
+    expect(isChosen(opened, [])).toBe(true)
+  })
+
+  it('sends the limits that were typed in place of those that are held', () => {
+    expect(inputOf(draft(own), [{ rule: 'slow', limit: '4' }]).limits).toEqual([{ rule: 'slow', limit: '4' }])
   })
 })

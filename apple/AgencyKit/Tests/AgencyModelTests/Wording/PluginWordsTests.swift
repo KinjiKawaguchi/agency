@@ -11,10 +11,10 @@ struct PluginWordsTests {
         let differences = try web.mismatches([
             ("rules.title", [], W.rulesTitle), ("rules.scope", [], W.rulesScope),
             ("rules.states.kept", [], W.kept), ("rules.states.broken", [], W.broken), ("rules.states.off", [], W.noLimit), ("rules.states.unknown", [], W.notRead),
-            ("rules.now", ["5 件"], W.now("5 件")), ("rules.limit.atMost", ["0 件"], W.limit("0 件")), ("rules.limit.atLeast", ["0 件"], W.minimum("0 件")),
+            ("rules.now", ["5件"], W.now("5件")), ("rules.limit.atMost", ["0件"], W.limit("0件")), ("rules.limit.atLeast", ["0件"], W.minimum("0件")),
             ("rules.noLimit.atMost", [], W.noLimitGiven), ("rules.noLimit.atLeast", [], W.noMinimumGiven),
-            // The names of what breaks a rule are the web's; their count is not: the mock says it as "N つ" at the right end, where the web says 全部で N 件 under the names.
-            ("rules.beyond.label", [], W.beyondLabel), ("rules.beyond.separator", [], W.beyondSeparator),
+            ("rules.beyond.label", [], W.beyondLabel), ("rules.beyond.separator", [], W.beyondSeparator), ("rules.beyond.count", ["12"], W.beyondCount(12)),
+            ("settings.mark", [], W.markOption),
             ("rules.value.count", ["5"], W.count("5")), ("rules.value.percent", ["5"], W.percent("5")), ("rules.value.seconds", ["5"], W.seconds("5")),
         ]) + WebWords.named("orgUnits").mismatches([("brokenRule.title", [], W.markTitle), ("brokenRule.label", [], W.markLabel)])
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
@@ -48,11 +48,11 @@ struct PluginWordsTests {
     func settings() {
         typealias W = Ja.Plugins
         #expect(W.settings == "設定" && W.settingsTitle("リポジトリの状態") == "リポジトリの状態の設定")
-        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れないとき" && W.markOption == "組織の木で、チームに印を付ける")
+        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れないとき" && W.markOption == "組織図に印を付ける")
         #expect(W.notifyOption == "通知する" && W.requestOption == "インボックスにリクエストを出す")
         #expect(W.requestNote == "リクエストはエージェントのチームのビューに入り、そのチームのエージェントと、そのビューを読むノードが見ます。見えるのは、組織のチームが決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。")
         #expect(W.save == "保存する" && W.cancel == "やめる" && W.saveFailed == "プラグインの設定を保存できませんでした。")
-        #expect(W.every(seconds: 3_600) == "1 時間ごと" && W.every(seconds: 86_400) == "1 日ごと")
+        #expect(W.every(seconds: 3_600) == "1時間ごと" && W.every(seconds: 86_400) == "1日ごと")
     }
 
     @Test("the words of the panels and of the sheets are the web's")
@@ -62,7 +62,7 @@ struct PluginWordsTests {
         let differences = web.mismatches([
             ("from", ["App"], W.from("App")),
             ("panel.kind", [], W.kind), ("panel.unread", [], W.unread),
-            ("panel.every.seconds", ["90"], "\(90) 秒ごと"), ("panel.every.minutes", ["5"], W.every(seconds: 300)), ("panel.every.hours", ["2"], W.every(seconds: 7_200)), ("panel.every.days", ["3"], W.every(seconds: 259_200)),
+            ("panel.every.seconds", ["90"], W.every(seconds: 90)), ("panel.every.minutes", ["5"], W.every(seconds: 300)), ("panel.every.hours", ["2"], W.every(seconds: 7_200)), ("panel.every.days", ["3"], W.every(seconds: 259_200)),
             ("attach.add", [], W.add), ("attach.title", [], W.addTitle), ("attach.scope", ["App"], W.addIn("App")), ("attach.taken", ["P"], W.taken("P")),
             ("attach.submit", [], W.confirmAdd), ("attach.cancel", [], W.cancel), ("attach.failed", [], W.addFailed),
             ("attach.detach", [], W.detach), ("attach.detachFailed", [], W.detachFailed),
@@ -71,6 +71,6 @@ struct PluginWordsTests {
         // The web joins the rules' names with a full stop inside the template.
         let rules = try #require(web.entries["panel.rules"]?.template.replacingOccurrences(of: "${labels.join('。')}", with: "A。B"))
         #expect(W.rulesLine(["A", "B"]) == rules)
-        #expect(W.every(seconds: 90) == "90 秒ごと")
+        #expect(W.every(seconds: 90) == "90秒ごと")
     }
 }

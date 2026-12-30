@@ -83,6 +83,52 @@ for (const [size, viewport, isBeside] of [
 
 for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['full', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
   for (const theme of ['light', 'dark'] as const) {
+    test(`the plugins of a team, their settings and the question before one is taken away in ${theme} at ${size} width`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'goals', plugins: 'sample', unitPanels: 'sample', kpiSources: true })
+      await enrolBrowser(page, request)
+      await page.setViewportSize(viewport)
+      await page.goto(`/org/acme/app?tab=goal&theme=${theme}`)
+      const plugins = page.getByRole('region', { name: 'Plugins' })
+      const uptime = plugins.getByRole('listitem', { name: 'Uptime' }).first()
+      await expect(uptime.locator('.unit-plugin-broken')).toContainText('Answers within')
+      await uptime.getByRole('button', { name: 'Uptime', exact: true }).click()
+      await expect(uptime.getByText('Answered 200 in 2.4 s')).toBeVisible()
+      await expect(uptime.getByText('Answers within', { exact: true })).toHaveCount(1)
+      await page.evaluate(() => document.fonts.ready)
+      expect(await pageScrollsSideways(page)).toBe(false)
+      expect(await stickingOut(page)).toEqual([])
+      await screenshot(plugins, { path: `${DIRECTORY}/org-frame-plugins-${theme}-${size}.png`, animations: 'disabled' })
+
+      const button = uptime.getByRole('button', { name: 'Settings of Uptime' })
+      const box = page.getByRole('dialog', { name: 'Settings of Uptime' })
+      await button.click()
+      await expect(box.getByRole('textbox', { name: 'Answers within' })).toBeVisible()
+      await expect(box.getByText('How often it is read', { exact: true })).toHaveCSS('font-weight', '500')
+      await expect(box.locator('.unit-plugin-field label')).toHaveCSS('font-weight', '600')
+      await expect(box.locator('.unit-plugin-switch label')).toHaveCSS('font-weight', '600')
+      await box.getByRole('textbox', { name: 'Answers within' }).fill('3')
+      await expect(box.getByRole('button', { name: 'Save' })).toBeEnabled()
+      // It is whole inside the window, and under its button or over it, never on it.
+      const [form, opener] = [(await box.boundingBox())!, (await button.boundingBox())!]
+      expect(form.x).toBeGreaterThanOrEqual(8)
+      expect(form.x + form.width).toBeLessThanOrEqual(viewport.width - 8)
+      expect(form.y).toBeGreaterThanOrEqual(8)
+      expect(form.y + form.height).toBeLessThanOrEqual(viewport.height - 8)
+      expect(form.y >= opener.y + opener.height || form.y + form.height <= opener.y).toBe(true)
+      await screenshot(page, { path: `${DIRECTORY}/org-frame-plugin-settings-${theme}-${size}.png`, animations: 'disabled' })
+      await page.keyboard.press('Escape')
+      await expect(box).toHaveCount(0)
+      await expect(button).toBeFocused()
+
+      await button.click()
+      await box.getByRole('button', { name: 'Remove from the unit' }).click()
+      const question = page.getByRole('alertdialog', { name: 'Detach Uptime from App?' })
+      await expect(question.getByText(/No new numbers come in for/)).toBeVisible()
+      await screenshot(page, { path: `${DIRECTORY}/org-frame-plugin-question-${theme}-${size}.png`, animations: 'disabled' })
+      await question.getByRole('button', { name: 'Detach' }).click()
+      await expect(question).toHaveCount(0)
+    })
+
     test(`the page of a team in ${theme} at ${size} width`, async ({ page, request }) => {
       await resetNode(request, { chart: 'goals', outcomes: true })
       await enrolBrowser(page, request)

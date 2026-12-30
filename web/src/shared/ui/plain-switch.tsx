@@ -9,7 +9,7 @@ function PlainSwitch({
   isBusy = false,
   onPress,
   ...props
-}: Pick<React.ComponentProps<"button">, "aria-label" | "aria-labelledby"> & {
+}: Pick<React.ComponentProps<"button">, "id" | "aria-label" | "aria-labelledby"> & {
   isOn: boolean
   isBusy?: boolean
   onPress: () => void
