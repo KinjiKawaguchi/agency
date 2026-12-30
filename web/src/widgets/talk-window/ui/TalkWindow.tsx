@@ -27,7 +27,8 @@ const TAB_READ_MS = 30_000
  * a phone is a sheet from below; minimized, it is its head alone where it was, with the other party's name and their replies not read yet; closed, it is a tab that says only "Talk". It
  * keeps above the bar of the inbox's sign buttons. Escape closes it.
  */
-export function TalkWindow({ access, state, change, isChoosing, onChoosing }: WindowProps) {
+export function TalkWindow(props: WindowProps) {
+  const { state, change, onChoosing } = props
   const isPhone = useMediaQuery(PHONE)
   const api = useApi()
   const viewport = useViewport()
@@ -51,6 +52,5 @@ export function TalkWindow({ access, state, change, isChoosing, onChoosing }: Wi
     change((now) => opened(now, place))
     onChoosing(false)
   }
-  const frame = { access, state, change, isChoosing, onChoosing, pick, takesFocus: !isRestored.current }
-  return <Frame {...frame} viewport={viewport} reserved={reserved} dock={dock} isPhone={isPhone} focusPill={cameFromWindow} />
+  return <Frame {...props} pick={pick} takesFocus={!isRestored.current} viewport={viewport} reserved={reserved} dock={dock} isPhone={isPhone} focusPill={cameFromWindow} />
 }
