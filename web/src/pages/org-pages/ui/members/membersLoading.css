@@ -1,6 +1,6 @@
 .mb-loading > .title { width: 6em; height: 12px; margin-block: var(--space-12); }
 .mb-loading-row { display: flex; align-items: center; gap: 14px; min-height: 52px; }
-.mb-loading-row > .box { flex: none; width: 36px; height: 36px; border-radius: var(--radius-control); }
+.mb-loading-row > .box { flex: none; width: 36px; height: 36px; border-radius: 28%; }
 .mb-loading-row > .line { width: 34%; height: 10px; }
 .mb-loading-row:nth-child(3n) > .line { width: 27%; }
 .mb-loading-row:nth-child(3n + 1) > .line { width: 20%; }
