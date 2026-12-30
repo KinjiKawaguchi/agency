@@ -53,6 +53,12 @@ describe('what narrows the inbox', () => {
     expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request', places: ['acme'], query: 'no such thing' })))).toHaveLength(0)
   })
 
+  it('matches requests by the team key and never by the filter tree’s branch ID alone', () => {
+    const all = entries()
+    expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/app'] })))).toEqual(all)
+    expect(all.some((entry) => matchesRequest(entry, only({ places: [JSON.stringify(['acme', 'app'])] })))).toBe(false)
+  })
+
   describe('by more than one line of the filter lists what any of them covers', () => {
     const raised = (org: string, team: string, raisedBy: string): RequestEntry => ({ ...(entries()[0] as RequestEntry), org, team, raisedBy })
     const all = [raised('acme', 'app', 'Bob'), raised('acme', 'app', 'Carol'), raised('acme', 'kitchen', 'Bob'), raised('acme', 'kitchen', 'Carol'), raised('lab', 'app', 'Bob')]

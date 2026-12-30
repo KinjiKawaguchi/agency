@@ -53,6 +53,7 @@ export const unitTasks = {
   progressOf: (title: string) => `Tasks done in ${title}`,
   empty: { title: 'This unit has no tasks', text: 'Tasks appear here once a team’s board has them.' },
   noTasks: 'No tasks',
+  groupingUnavailable: (teams: string) => `The tasks of ${teams} are not shown here: there is no information on their milestones and iterations.`,
   noTeam: { title: 'This unit has no team', text: 'Once the unit has a team, the tasks on its board will appear here.' },
   view: { label: 'View', tree: 'Tree', list: 'List', board: 'Board', projects: 'Projects' },
   showDone: 'Show the done column too',

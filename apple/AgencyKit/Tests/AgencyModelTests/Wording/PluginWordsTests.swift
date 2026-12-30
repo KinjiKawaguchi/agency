@@ -44,11 +44,12 @@ struct PluginWordsTests {
         #expect(units.entries["day"]?.template == Ja.Plugins.day)
     }
 
-    @Test("the words of a plugin's settings are the owner's mock (the web has no such sheet yet)")
+    @Test("a plugin's settings label the interval, rule actions and team mark")
     func settings() {
         typealias W = Ja.Plugins
         #expect(W.settings == "設定" && W.settingsTitle("リポジトリの状態") == "リポジトリの状態の設定")
-        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れないとき" && W.markOption == "組織図に印を付ける")
+        #expect(W.intervalLabel == "読む間隔" && W.onBrokenLabel == "決まりを守れないとき")
+        #expect(W.markOption == "組織図でチームに印を付ける")
         #expect(W.notifyOption == "通知する" && W.requestOption == "インボックスにリクエストを出す")
         #expect(W.requestNote == "リクエストはエージェントのチームのビューに入り、そのチームのエージェントと、そのビューを読むノードが見ます。見えるのは、組織のチームが決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。")
         #expect(W.save == "保存する" && W.cancel == "やめる" && W.saveFailed == "プラグインの設定を保存できませんでした。")
