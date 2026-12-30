@@ -25,6 +25,9 @@ export const heldApproval = {
   notKnown: 'It is not known whether the approval arrived. Read the held changes again.',
   cannotSign: 'This browser cannot sign the approval: its key could not be read, or it is not added to this organization.',
   retry: 'Try again',
+  unconfirmed: 'The approval’s delivery could not be confirmed',
+  cannotApproveHere: 'Could not approve from this browser',
+  readAgain: 'Read again',
   fields: {
     kind: 'Change', member: 'Member', label: 'Name', device: 'Device', key: 'Key', keyCustody: 'Where the key is kept', team: 'Team', epic: 'Project', kpi: 'KPI', replaces: 'In place of the KPI',
     unit: 'Unit', value: 'Value', by: 'By', weeklyBudgetUsd: 'Weekly budget (US dollars)', after: 'After version', changes: 'What it changes', custody: 'Who may write to the agents',

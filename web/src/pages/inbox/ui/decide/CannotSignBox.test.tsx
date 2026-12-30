@@ -27,7 +27,7 @@ describe('why a device cannot decide or comment', () => {
   it('says a browser that asked waits for approval, and links to how it gets approved', async () => {
     renderApp({ path: PROPOSAL_OPEN, ...(await askedBrowser()) })
     await openComments()
-    await waitFor(() => expect(box()).toHaveTextContent(/^This device asked to be added in .+\. A device of that org has to approve it before you can decide or comment there\. What you wrote is kept\./))
+    await waitFor(() => expect(box()).toHaveTextContent(/This device asked to be added in .+\. A device of that org has to approve it before you can decide or comment there\. What you wrote is kept\./))
     expect(within(box()).getByRole('link', { name: 'How it gets approved' })).toHaveAttribute('href', toBrowsers)
     expect(box()).not.toHaveTextContent('is not added')
     expect(screen.queryByRole('button', { name: 'Send a comment' })).not.toBeInTheDocument()
@@ -44,15 +44,15 @@ describe('why a device cannot decide or comment', () => {
   it('says the same in Japanese', async () => {
     renderApp({ path: PROPOSAL_OPEN, ...(await askedBrowser()), locale: 'ja' })
     await openComments()
-    await waitFor(() => expect(box()).toHaveTextContent(/^このブラウザの .+ への登録は、承認を待っています。.+ に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
+    await waitFor(() => expect(box()).toHaveTextContent(/このブラウザの .+ への登録は、承認を待っています。.+ に入っている、署名に使う別のブラウザかアプリで承認すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
     expect(within(box()).getByRole('link', { name: '承認のしかた' })).toHaveAttribute('href', toBrowsers)
   })
 
   it('says in Japanese that a browser that is not in the org may have been removed from it', async () => {
     renderApp({ path: PROPOSAL_OPEN, node: createMockNode(), enrolled: false, locale: 'ja' })
     await openComments()
-    await waitFor(() => expect(box()).toHaveTextContent(/^このブラウザは、.+ に登録されていないか、.+ で登録を解除されています。.+ に登録すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
-    expect(within(box()).getByRole('link', { name: 'このブラウザを登録' })).toHaveAttribute('href', toBrowsers)
+    await waitFor(() => expect(box()).toHaveTextContent(/このブラウザは、.+ に登録されていないか、.+ で登録を解除されています。.+ に登録すると、決めたりコメントしたりできます。書いた内容は残してあります。/))
+    expect(within(box()).getByRole('link', { name: 'ブラウザを登録' })).toHaveAttribute('href', toBrowsers)
   })
 })
 
@@ -63,7 +63,7 @@ describe('why a device cannot decide or comment, as the request is opened', () =
   it('stands under the head with nothing pressed, and stays there in the open menu until an option is chosen, which has it in its own place', async () => {
     renderApp({ path: PROPOSAL_OPEN, node: createMockNode(), enrolled: false })
     await waitFor(() => expect(isUnderHead()).toBe(true))
-    expect(box()).toHaveTextContent(/^This device is not added in .+/)
+    expect(box()).toHaveTextContent(/This device is not added in .+/)
     expect(within(box()).getByRole('link', { name: 'Add this device' })).toHaveAttribute('href', toBrowsers)
     const menu = await openDecide()
     expect(isUnderHead()).toBe(true)

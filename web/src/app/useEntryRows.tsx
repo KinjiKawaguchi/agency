@@ -5,7 +5,7 @@ import { askAgain } from '../shared/lib/loading'
 import { SidebarMenuSubRoom } from '../shared/ui/sidebar'
 import type { NavCount } from '../shared/lib/navCount'
 import { keepLines, linesOf } from './entryRoom'
-import { failedAnswerAnchor, isFailedAnswer, lastAtOf, openItems, waitingForViewer, type DeskItem, type FailedAnswer } from '../entities/request'
+import { failedAnswerAnchor, lastAtOf, openItems, stoppedRequestsOf, waitingForViewer, type DeskItem, type FailedAnswer } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
 import { useI18n } from '../i18n'
 import { rootChangesOf, type HeldChange } from '../rootchange/changes'
@@ -105,13 +105,15 @@ interface Place {
 }
 
 function useInboxRows({ pathname, search }: Place): readonly EntryRow[] | undefined {
-  const { me, teams, isLoading } = useTeams()
+  const read = useTeams()
+  const { me, teams, isLoading } = read
   const { entries } = useOutbox()
   const { t } = useI18n()
   if (isLoading) return undefined
   if (me === undefined) return []
   const at = (row: DeskItem | HeldChange | FailedAnswer): string => ('phase' in row ? row.createdAt : 'request' in row ? lastAtOf(row.request) : row.receivedAt)
-  return waitingForViewer(openItems(teams), rootChangesOf(me), entries.filter(isFailedAnswer), (item) => item)
+  const stopped = stoppedRequestsOf(read, openItems(teams), entries)
+  return waitingForViewer(stopped.rows, rootChangesOf(me), stopped.disclosures, (item) => item, stopped.backed)
     .toSorted((a, b) => Number('phase' in a) - Number('phase' in b) || compareNewestFirst(at(a), at(b)))
     .map((row) => {
       if ('phase' in row) {

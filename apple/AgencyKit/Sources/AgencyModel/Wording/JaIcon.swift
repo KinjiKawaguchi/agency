@@ -18,6 +18,7 @@ extension Ja {
             case .mic: "声で入力"
             case .chat: "話しかける"
             case .inbox: "インボックス"
+            case .oneByOne: "1件ずつ対応する"
             case .org: "組織"
             case .orgChart: "組織図"
             case .settings: "設定"

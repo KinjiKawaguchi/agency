@@ -24,10 +24,6 @@
   }
 }
 
-.held-approval-failed {
-  color: var(--seal);
-}
-
 /* The fields of the change in the sheet: a name and its value on a line, the value as it came. */
 .held-approval-fields {
   display: grid;

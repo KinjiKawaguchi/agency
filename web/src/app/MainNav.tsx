@@ -127,14 +127,14 @@ function Entry({ group, to, isCurrent, counts }: EntryProps) {
  * word and, for those that have one, a badge that lies over the entry, so that a count coming or going moves nothing. At the side, what waits in the inbox and in talk stands under its entry,
  * and so do the pages of the organization and of the settings while that entry is open.
  */
-export function MainNav() {
+export function MainNav({ isOffline }: { isOffline: boolean }) {
   const { t } = useI18n()
   // The one place that applies the choice of color to the page; the settings change it.
   useTheme()
   const waiting = useWaiting()
   const counts = useCountsOfEntries()
-  const { groups, current, pagesOf } = useMainMenu()
   const isPhone = useMediaQuery(PHONE)
+  const { groups, current, pagesOf } = useMainMenu(isPhone && isOffline)
 
   useEffect(() => {
     document.title = waiting.status === 'known' && waiting.count > 0 ? `(${waiting.count}) ${t.app.name}` : t.app.name

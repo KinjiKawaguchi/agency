@@ -21,6 +21,9 @@ export const heldApproval: Messages['heldApproval'] = {
   notKnown: '承認が届いたかどうか分かりません。署名待ちの変更を読み直してください。',
   cannotSign: 'このブラウザは承認に署名できません。鍵を読めないか、この組織に登録されていません。',
   retry: 'もう一度試す',
+  unconfirmed: '承認が届いたか確認できません',
+  cannotApproveHere: 'このブラウザから承認できません',
+  readAgain: 'もう一度読み込む',
   fields: {
     kind: '変更', member: 'メンバー', label: '名前', device: 'ブラウザやアプリ', key: '鍵', keyCustody: '鍵の保管場所', team: 'エージェントのチーム', epic: 'プロジェクト', kpi: 'KPI', replaces: '置き換える KPI',
     unit: 'チーム', value: '値', by: '期日', weeklyBudgetUsd: '週次予算（米ドル）', after: '前のバージョン', changes: '変える内容', custody: 'エージェントに書けるブラウザやアプリ',

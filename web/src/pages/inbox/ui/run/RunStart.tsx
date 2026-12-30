@@ -16,7 +16,7 @@ export function RunStart({ onStart }: { onStart: StartRun }) {
   const { t } = useI18n()
   return (
     <PlainButton look="primary" className="run-start" onPointerEnter={warm} onFocus={warm} onClick={() => onStart(RunPlace)}>
-      <Icon name="inbox" />
+      <Icon name="one-by-one" />
       {t.oneByOne.title}
     </PlainButton>
   )

@@ -1,8 +1,10 @@
+import '@/i18n/areas/requestParts'
 import { Link } from '@tanstack/react-router'
 import { MISSING_ORGS_ID } from '@/device/missingOrgs'
 import { useOrgLabel } from '@/device/orgLabel'
 import { useHasAskedToBeAdded } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
+import { FramedNotice } from '@/shared/ui/framed-notice'
 import { plainLook } from '@/shared/ui/plain-button'
 
 /** Said in place of what sends, on a device that cannot sign: why, and the way on. */
@@ -11,15 +13,14 @@ export function CannotSign({ signing, org }: { signing: 'not-added' | 'unsupport
   const words = t.desk.paper.cannotSign
   const labelOf = useOrgLabel()
   const hasAsked = useHasAskedToBeAdded()
+  const titles = t.requestParts.signing
+  const isWaiting = signing === 'not-added' && hasAsked
+  const title = signing === 'unsupported' ? titles.unsupported : isWaiting ? titles.waiting : titles.notRegistered
   const sentence = signing === 'unsupported' ? words.unsupported : hasAsked ? words.asked(labelOf(org)) : words.promptIn(labelOf(org))
-  return (
-    <div className="doc-cannot-sign" role="status">
-      <p>{sentence}</p>
-      {signing === 'not-added' ? (
-        <Link className={plainLook('primary')} to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
-          {hasAsked ? words.askedHow : words.add}
-        </Link>
-      ) : null}
-    </div>
-  )
+  const action = signing === 'not-added' ? (
+    <Link className={plainLook('primary')} to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
+      {isWaiting ? words.askedHow : titles.register}
+    </Link>
+  ) : undefined
+  return <FramedNotice className="doc-cannot-sign" title={title} reason={sentence} isWaiting={isWaiting} isPolite actions={action} />
 }

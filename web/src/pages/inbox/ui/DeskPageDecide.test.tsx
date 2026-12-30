@@ -67,6 +67,8 @@ describe('what the desk sends of a decision', () => {
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    expect(await screen.findByText('Choice: “Reject”')).toBeInTheDocument()
+    await refreshQueries(['team'])
     expect(await openFailedAnswer(PROPOSAL)).toHaveTextContent('Chose “Reject”.')
   })
 
@@ -225,7 +227,7 @@ describe('the request that is open', () => {
 
   it('says it is not in the inbox when the key named is no request’s', async () => {
     renderApp({ path: '/desk?item=r-20261124-999999-zzzz' })
-    expect(await screen.findByText(/This request is not in the inbox/)).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox', { selector: '.framed-notice strong' })).toBeInTheDocument()
   })
 })
 

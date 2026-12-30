@@ -8,7 +8,7 @@ import { useTeams } from '@/teams/useTeams'
 import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { choiceAfterPress, DraftStorageProvider, draftOf, withDraft, withoutDraft } from '@/entities/draft'
-import { canDecide, isWaiting, openItems, stepKey, type DeskItem } from '@/entities/request'
+import { canDecide, isWaiting, openItems, stepKey, stoppedRequestsOf, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { deskDocument } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
@@ -41,7 +41,8 @@ interface DeskPageProps {
 const NO_SIGNS: readonly SignEntry[] = []
 
 export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
-  const { me, teams, isLoading, error, failing, unreadTeams, listError } = useTeams()
+  const read = useTeams()
+  const { me, teams, isLoading, error, failing, unreadTeams, listError } = read
   const queryClient = useQueryClient()
   // Stryker disable next-line ArrayDeclaration,ObjectLiteral,StringLiteral: the query client is the same for the page's life, so a callback that depends on it is made once either way; which queries are read again (the ones with a screen, or every one kept) shows on no screen, as a kept one is read when its screen opens
   const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
@@ -86,10 +87,14 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const decidedId = decidedIdOf(requested)
   // The key of a change to sign or of a recent decision is no request's, so none is current then.
   const outbox = useOutbox()
+  const stopped = stoppedRequestsOf(read, items, outbox.entries)
+  const failure = requested === undefined ? undefined : stopped.backed.get(requested)
+  const failedItem = failure === undefined ? undefined : stopped.rows.find((item) => item.key === failure.itemKey)
   const [answer, setAnswer] = useState<{ item: DeskItem; id: string; choice: string | undefined; note: string }>()
   if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
-  const current = answer === undefined ? items.find((item) => item.key === requested) : undefined
+  const shownAnswer = failure !== undefined && failedItem !== undefined ? { item: failedItem, id: failure.id, choice: failure.chosenLabel, note: failure.text } : answer
+  const current = shownAnswer === undefined ? items.find((item) => item.key === requested) : undefined
   const decision = useDecision(current, (item, _draft, kept, asComment) => {
     if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text })
   })
@@ -142,7 +147,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   }, running !== undefined)
 
   // What is open can have the whole window, which it keeps as the next one opens in its place.
-  const whole = useWhole(current !== undefined || answer !== undefined || selectedSign !== undefined || decidedId !== undefined)
+  const whole = useWhole(current !== undefined || shownAnswer !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
@@ -163,7 +168,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     <div className="desk-pile">
       <div className="inbox-stage">
         {listVisible ? <RecoveryNotice me={me} /> : null}
-        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={openInRun ?? (answer === undefined ? requested : decidedKeyOf(answer.id))} onStart={setRunning} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={listVisible} onRetry={retry} />}
+        {isLoading && stopped.rows.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} stopped={stopped} selected={openInRun ?? (answer === undefined || failedItem !== undefined ? requested : decidedKeyOf(answer.id))} onStart={setRunning} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={listVisible} onRetry={retry} />}
       </div>
     </div>
   )
@@ -177,7 +182,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         </Sidebar>
         {isListAlone ? null : (
           <OnDemandPart source={deskDocument} shape={<InboxItemSkeleton />}>
-            {(DeskDocument) => <DeskDocument me={me} current={current} answer={answer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} hasUnreadTeams={unreadTeams.length > 0} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} isPhone={isPhone} />}
+            {(DeskDocument) => <DeskDocument me={me} current={current} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} hasUnreadTeams={unreadTeams.length > 0} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} isPhone={isPhone} />}
           </OnDemandPart>
         )}
       </div>

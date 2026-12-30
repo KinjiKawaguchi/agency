@@ -11,13 +11,14 @@ export interface MainMenu {
 }
 
 /** The entries the viewer has and which of them they are on. */
-export function useMainMenu(): MainMenu {
+export function useMainMenu(showsOfflineTabs: boolean): MainMenu {
   const standing = useStanding()
   const path = useRouterState({ select: (state) => state.location.pathname })
   const isLatencyShown = useIsLatencyShown()
   const pagesOf = (group: Group): Group['pages'] => group.pages
-  // Until the node has said who the viewer is, no entry is shown: a guest is not offered the owner's pages for a moment.
-  const groups = standing.status === 'guest' ? GUEST_GROUPS : standing.status === 'loading' ? [] : isLatencyShown ? [...GROUPS, LATENCY] : GROUPS
+  // While standing is loading, an offline phone can open the pages everyone has.
+  const groupsForLoading = showsOfflineTabs ? GUEST_GROUPS : []
+  const groups = standing.status === 'guest' ? GUEST_GROUPS : standing.status === 'loading' ? groupsForLoading : isLatencyShown ? [...GROUPS, LATENCY] : GROUPS
   const current = groups.find((group) => [...group.pages.map((page) => page.to /* shown-ok(route): a path */), ...group.others].some((to) => isOn(path, to)))
   return { groups, current, pagesOf }
 }

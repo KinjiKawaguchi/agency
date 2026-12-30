@@ -36,6 +36,10 @@
     padding: 0;
   }
 
+  main.page:has(.desk[data-screen='detail'] > .inbox-item.is-request) > .signin-notice {
+    margin-inline: var(--space-16);
+  }
+
   /* The line about the node would push down what is being read, which scrolls inside the request: it stands at the foot, over the bar. */
   .shell-body:has(.desk[data-screen='detail'] > .inbox-item.is-request) > .node-notice {
     position: fixed;

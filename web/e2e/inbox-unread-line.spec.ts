@@ -8,6 +8,16 @@ import { FRAME, REQUEST } from './pageHarness'
 // The service worker would answer the reads itself, past what changes them here.
 test.use({ serviceWorkers: 'block', colorScheme: 'light' })
 
+test('keeps the phone tabs everyone can use while the offline viewer is being read', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/**', (route) => route.abort('connectionrefused'))
+  await page.goto('/desk')
+  await expect(page.getByText('The node cannot be reached. Try again in a moment.')).toBeVisible({ timeout: 15_000 })
+  const tabs = page.getByRole('navigation', { name: 'Main menu' }).getByRole('link')
+  await expect(tabs).toHaveText(['Inbox', 'Settings'])
+  for (const tab of await tabs.all()) await expect(tab).toBeInViewport()
+})
+
 const VIEWPORTS = [
   { width: 1280, height: 420 },
   { width: 390, height: 400 },

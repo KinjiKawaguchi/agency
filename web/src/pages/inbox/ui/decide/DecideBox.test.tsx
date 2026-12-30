@@ -354,7 +354,7 @@ describe('what the box says of where the words are kept', () => {
   it('says a draft is not kept only while there are words, when the last write failed', async () => {
     const storage = { isKept: false, isUnreadable: false }
     const { unmount } = show({ item: asked(), storage, start: { text: 'words', choice: null } })
-    expect(await screen.findByText(NOT_KEPT)).toHaveClass('draft-storage-note')
+    expect((await screen.findByText(NOT_KEPT)).closest('[role="status"]')).toHaveClass('draft-storage-note')
     unmount()
     show({ item: asked(), storage })
     await screen.findByRole('textbox', { name: REPLY })

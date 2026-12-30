@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { chromium, expect, test } from '@playwright/test'
 import { resetNode } from './helpers'
 
 test.beforeEach(async ({ request }) => {
@@ -109,13 +109,39 @@ test('the account menu stays open with Sign out while a retry is loading', async
   await expect(page.getByRole('dialog', { name: 'Alice' }).getByRole('heading', { name: 'Personal plan' })).toBeVisible()
 })
 
-test('the organization chart on a phone has the account menu', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/org')
-  const face = page.locator('.org-head').getByRole('button', { name: 'Alice', exact: true })
-  await face.click()
-  const menu = page.getByRole('dialog', { name: 'Alice' })
-  await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(face).toBeFocused()
+test('the account menu fits the organization chart on a phone with a scrollbar', async ({ baseURL }, info) => {
+  const browser = await chromium.launch({ ...info.project.use.launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] })
+  try {
+    const page = await browser.newPage({ ...(baseURL === undefined ? {} : { baseURL }), viewport: { width: 390, height: 844 } })
+    const scrollbarCss = 'account-menu-scrollbar-test.css'
+    await page.route(`**/${scrollbarCss}`, (route) => route.fulfill({
+      contentType: 'text/css',
+      body: 'html { overflow-y: scroll; } ::-webkit-scrollbar { width: 10px; }',
+    }))
+    await page.goto('/org')
+    await page.addStyleTag({ url: `/${scrollbarCss}` })
+    const face = page.locator('.org-head').getByRole('button', { name: 'Alice', exact: true })
+    await expect(face).toBeVisible()
+    const widths = () => page.evaluate(() => {
+      const { clientWidth, scrollWidth } = document.documentElement
+      return { clientWidth, scrollWidth }
+    })
+    const { clientWidth } = await widths()
+    expect(clientWidth).toBeLessThan(390)
+    await expect.poll(widths).toEqual({ clientWidth, scrollWidth: clientWidth })
+
+    await face.click()
+    const menu = page.getByRole('dialog', { name: 'Alice' })
+    await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
+    await expect.poll(widths).toEqual({ clientWidth, scrollWidth: clientWidth })
+    await expect.poll(async () => {
+      const [popover, anchor] = await Promise.all([menu.boundingBox(), face.boundingBox()])
+      return popover !== null && anchor !== null && popover.y >= anchor.y + anchor.height && popover.x + popover.width <= clientWidth
+    }).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(face).toBeFocused()
+  } finally {
+    await browser.close()
+  }
 })

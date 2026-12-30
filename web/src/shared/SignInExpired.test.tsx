@@ -35,7 +35,7 @@ describe('an expired sign-in', () => {
     const { client, state } = clientWithSignIn()
     state.isExpired = true
     renderApp({ client })
-    const reload = await screen.findByRole('button', { name: 'Reload' })
+    const reload = await screen.findByRole('button', { name: 'Sign in' })
     expect(reload.closest('[role="alert"]')).toHaveTextContent(EXPIRED)
     expect(screen.queryByText(/Could not reach the node/)).not.toBeInTheDocument()
   })
@@ -47,7 +47,7 @@ describe('an expired sign-in', () => {
       const { client, state } = clientWithSignIn()
       state.isExpired = true
       renderApp({ client })
-      await screen.findByRole('button', { name: 'Reload' })
+      await screen.findByRole('button', { name: 'Sign in' })
       expect(posted.length).toBeGreaterThan(0)
       expect(posted.every((message) => JSON.stringify(message) === JSON.stringify({ type: 'signed-out' }))).toBe(true)
     } finally {
@@ -78,10 +78,10 @@ describe('an expired sign-in', () => {
     const { client, state } = clientWithSignIn()
     state.isExpired = true
     renderApp({ client })
-    expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     state.isExpired = false
     window.dispatchEvent(new Event('visibilitychange'))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument())
     expect(await screen.findByRole('option', { name: /Add a second frontend agent/ })).toBeInTheDocument()
   })
 
@@ -105,6 +105,6 @@ describe('an expired sign-in', () => {
     expect(await screen.findByRole('option', { name: /Add a second frontend agent/ })).toBeInTheDocument()
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(told).not.toContain('expired')
-    expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
   })
 })

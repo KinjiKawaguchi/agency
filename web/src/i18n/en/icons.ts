@@ -16,6 +16,7 @@ export const icons = {
     mic: 'Voice input',
     [TALK_ICON]: 'Talk',
     inbox: 'Inbox',
+    'one-by-one': 'One by one',
     org: 'Organization',
     'org-chart': 'Org chart',
     settings: 'Settings',

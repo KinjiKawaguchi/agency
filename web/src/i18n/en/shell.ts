@@ -65,7 +65,7 @@ export const app = {
     promptPaused: 'The root key’s machine asks for nothing for a while. Try again later.',
   } satisfies Record<KnownRefusalCode, string>,
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
-  signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
+  signInExpired: { title: 'You are signed out', signIn: 'Sign in', message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {
     /** The Android app's words take this one too (android/tools/org-words.mjs, talk-words.mjs). */
     failed: 'This page could not be loaded.',

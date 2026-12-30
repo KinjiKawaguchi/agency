@@ -14,6 +14,7 @@ export const nativeInbox: typeof english = {
   box: {
     commentLabel: (from) => `コメント（任意）。質問も、ここに書きます。決めずに送ると、${from} に届き、返信を待ちます。決めるときに書くと、補足になります。`,
     needOption: '決めるには、選択肢を選んでください。',
+    overLimit: (most, over) => `コメントは ${most} 文字までです。${over} 文字超えています。`,
   },
   settings: {
     title: '決める前の確認',

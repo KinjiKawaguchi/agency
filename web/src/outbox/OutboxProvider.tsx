@@ -9,6 +9,7 @@ import { useRead } from '../reading/useRead'
 import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, sendAgain, takenMessage, type KeptMessage, type OutboxEntry } from './entry'
 import { keptKey, loggedKey } from './hiddenKeys'
 import { behaviorOf } from './kinds'
+import { canGiveBackChoiceOnly } from './answerRefusal'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 
 /** How many decisions are on their way at once. */
@@ -31,7 +32,7 @@ export interface Outbox {
   /** Sends a kept decision again, the same envelope, at once. */
   sendAgain: (id: string) => void
   /** Gives up a decision that stopped: the request comes back on the pile, and the desk is told so that it can give the draft back. */
-  discard: (id: string) => void
+  discard: (id: string, choiceOnly?: boolean) => void
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
 
@@ -188,15 +189,20 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
       },
       settle,
       sendAgain: (id) => {
+        const entry = entriesRef.current.find((one) => one.id === id)
+        // A stopped answer no longer holds the next one open. A stale Retry must not take its place back.
+        if (entry?.kind === 'answer' && entry.phase !== 'retrying') return
         update(id, sendAgain)
         wake()
       },
-      discard: (id) => {
+      discard: (id, choiceOnly = false) => {
         // Only one that stopped is given up: one under way may still reach the node, and letting it go would send the answer behind it beside it.
         const found = entriesRef.current.find((one) => one.id === id)
         if (found?.phase !== 'failed') return
+        if (choiceOnly && !canGiveBackChoiceOnly(found)) return
         update(id, () => undefined)
-        listeners.current.forEach((listener) => listener(found))
+        const givenBack = choiceOnly ? { ...found, draft: { text: '', choice: found.draft.choice } } : found
+        listeners.current.forEach((listener) => listener(givenBack))
       },
       onDiscard: (listener) => {
         listeners.current.add(listener)

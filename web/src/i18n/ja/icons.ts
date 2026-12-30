@@ -18,6 +18,7 @@ export const icons: Messages['icons'] = {
     mic: '声で入力',
     [TALK_ICON]: '話しかける',
     inbox: 'インボックス',
+    'one-by-one': '1件ずつ対応する',
     org: '組織',
     'org-chart': '組織図',
     settings: '設定',

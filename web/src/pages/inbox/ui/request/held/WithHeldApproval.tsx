@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n'
 import { approvalOfferOf } from '@/rootchange/approval/offer'
 import { useHeldApproval, type ApprovalStep } from '@/rootchange/approval/useHeldApproval'
 import type { HeldChange } from '@/rootchange/changes'
+import { FramedNotice } from '@/shared/ui/framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { DecideMenu } from '../../decide/DecideMenu'
 import { SentCard } from '../SentCard'
@@ -56,27 +57,28 @@ export function WithHeldApproval({ me, change, orgLabel, children, onApproved }:
   const isCommandNeeded = state.step !== 'signed' && !isFindingOut && (!isOffered || state.step === 'failed')
   useApproved(state.step === 'signed', onApproved)
   const { button: head, isMenuShown, setMenuOpen, leaveMenu } = useApprovalMenu(isOnSheet(state))
-  const failure = state.step !== 'failed' ? null : <p className="held-approval-failed" role="alert">{approvalFailureWords(state.error, state.isSent, text)}</p>
   const isReading = state.step === 'reading'
-  const button = !isOffered ? null : (
+  const reason = state.step === 'failed' ? approvalFailureWords(state.error, state.isSent, text) : undefined
+  const readsAgainInFrame = reason === text.notKnown
+  const approvalButton = !isOffered || readsAgainInFrame ? null : (
     <PlainButton look="primary" onClick={start} disabled={isReading} aria-busy={isReading}>
-      {isReading ? text.reading : state.step === 'failed' ? text.retry : text.approve}
+      {isReading ? text.reading : reason === undefined ? text.approve : text.retry}
     </PlainButton>
   )
+  const failure = reason === undefined ? null : failedApproval(reason, isOffered && readsAgainInFrame ? start : undefined, text)
   const act = !isOffered ? null : (
     <span className="held-approval-act" ref={head}>
       <DecideMenu id={`approve-${change.id}`} label={text.confirm} isOpen={isMenuShown} hasDraft={false} onOpenChange={setMenuOpen} isEscapeTaken={false} onApproach={nothingToLoad}>
         <div className="held-approval">
           <p>{text.offer}</p>
-          {failure}
-          {button}
+          {reason === undefined ? approvalButton : failedApproval(reason, start, text)}
         </div>
       </DecideMenu>
     </span>
   )
   return (
     <>
-      {children({ act, button, said: isMenuShown && failure !== null ? null : (saidOf() ?? failure), isCommandNeeded })}
+      {children({ act, button: approvalButton, said: isMenuShown && failure !== null ? null : (saidOf() ?? failure), isCommandNeeded })}
       {isOffered && (state.step === 'confirm' || state.step === 'sending') ? <HeldApprovalSheet terms={state.terms} orgLabel={orgLabel} isSending={state.step === 'sending'} onConfirm={leaveMenu(confirm)} onCancel={leaveMenu(cancel)} /> : null}
     </>
   )
@@ -84,12 +86,19 @@ export function WithHeldApproval({ me, change, orgLabel, children, onApproved }:
   /** That it is signed, or why this browser cannot approve it. */
   function saidOf(): ReactNode {
     if (state.step === 'signed') return <SentCard title={text.signed(state.version, orgLabel)} />
-    if (offer === 'notAdded') return <p className="hint">{text.notAdded}</p>
-    if (offer === 'needsHardware' || state.step === 'needsHardware') return <p className="hint">{text.needsHardware}</p>
+    if (offer === 'notAdded') return <FramedNotice title={text.cannotApproveHere} reason={text.notAdded} />
+    if (offer === 'needsHardware' || state.step === 'needsHardware') return <FramedNotice title={text.cannotApproveHere} reason={text.needsHardware} />
     // Where the devices could not be read nothing is known of this browser, so nothing is said of it.
     const isKnownNotToBe = offer === 'off' || offer === 'notApprovable' || signing === 'unsupported'
     return isKnownNotToBe ? <p className="hint">{text.notFromHere}</p> : undefined
   }
+}
+
+function failedApproval(reason: string, onRead: (() => void) | undefined, text: ReturnType<typeof useI18n>['t']['heldApproval']) {
+  const isUnconfirmed = reason === text.notKnown
+  const title = isUnconfirmed ? text.unconfirmed : text.cannotApproveHere
+  const actions = onRead === undefined ? undefined : <PlainButton look="outline" onClick={onRead}>{isUnconfirmed ? text.readAgain : text.retry}</PlainButton>
+  return <FramedNotice title={title} reason={reason} actions={actions} />
 }
 
 function useApprovalMenu(isSheetOpen: boolean) {

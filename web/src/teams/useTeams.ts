@@ -18,6 +18,8 @@ export interface UnreadTeam {
 export interface Teams {
   me: Me | undefined
   teams: readonly Team[]
+  /** The authorized snapshots before hiding sends kept here. Used for display only. */
+  reported: readonly Team[]
   isLoading: boolean
   /** The first failure of any read, the viewer's or a team's. */
   error: Error | null
@@ -49,16 +51,17 @@ export function useTeams(): Teams {
   const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
   const isLoading = me.isPending || results.some((result) => result.isPending)
   const error = me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null)
-  const isAnyTeamRead = results.some((result) => result.data?.status === 'ready')
+  const reported = results.flatMap((result, index) => {
+    const ref = refs[index]
+    return ref !== undefined && result.data?.status === 'ready' ? [named(result.data.team, ref.label)] : []
+  })
   return {
     me: me.data,
     // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
     failing: (me.failureCount > FAILING_FROM ? me.failureReason : null) ?? failingOf(failing),
     // What the owner decided and the node has not finished with is not waiting on anyone: it is off the pile, and off every count.
-    teams: results.flatMap((result, index) => {
-      const ref = refs[index]
-      return ref !== undefined && result.data?.status === 'ready' ? [named(withoutDecided(result.data.team, hiddenKeys), ref.label)] : []
-    }),
+    teams: reported.map((team) => withoutDecided(team, hiddenKeys)),
+    reported,
     isLoading,
     error,
     unreadTeams: results.flatMap((result, index) => {
@@ -66,7 +69,7 @@ export function useTeams(): Teams {
       // A team's read never throws but for a cancel: what failed is its answer.
       return ref !== undefined && result.data?.status === 'failed' ? [{ ...ref, failure: { error: result.data.error, at: result.data.at } }] : []
     }),
-    listError: me.error ?? (isAnyTeamRead ? null : error),
+    listError: me.error ?? (reported.length > 0 ? null : error),
   }
 }
 

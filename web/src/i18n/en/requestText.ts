@@ -6,7 +6,9 @@ export const requestText = {
     noteWithDecision: 'Comment (optional), sent with the decision',
     /** Under what is written, while there is any: words reach the team's agents, so the team's node takes them only from a browser or app it lets write to its agents (agency#3526). */
     wordsCustody: 'Words reach the team’s agents, so the team takes them only from a browser or app it lets write to its agents. A choice alone is taken from any of yours.',
-    overLimit: (most: string, over: string) => `A comment is at most ${most} characters. It is over by ${over}.`,
+    reduceBy: (over: string) => `Remove ${over} ${over === '1' ? 'character' : 'characters'}`,
+    characterLimit: (most: string) => `You can send at most ${most} characters.`,
+    draftNotStored: 'The draft could not be kept',
     keys: (key: string) => `Choose an option with a number key, and send with ${key} + Enter.`,
     /** A button's title: what it does, and the keys that do it from the box of words. */
     withSendKey: (action: string, key: string) => `${action} (${key} Enter)`,
@@ -25,6 +27,9 @@ export const requestText = {
     /** The band over a request's page: the page is the author's, and not a screen of the app. */
     pageNotApp: 'Not the app’s screen',
     pageDrawing: 'Drawing the page…',
+    pageUnavailable: 'The page could not be displayed',
+    pageFilesMissing: 'The required files could not be loaded.',
+    pageReadText: 'Read as text',
     pageNotDrawn: 'The page could not be drawn here. What it says:',
     pageEnded: 'The page stopped answering and was closed. What it says:',
     pageMoved: 'The page tried to move its frame and was closed. What it says:',
@@ -39,6 +44,7 @@ export const requestText = {
     done: '(done)',
     todo: '(to do)',
     changed: 'The explanation was rewritten. Read it again before you decide.',
+    changedTitle: 'The content changed',
     changedRead: 'I have read it',
   },
 }
