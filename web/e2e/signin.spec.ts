@@ -21,7 +21,8 @@ test.describe('with the notice files coming directly from the node', () => {
   test.use({ serviceWorkers: 'block' })
 
   test('keeps focus on the sign-in action when the notice styles arrive', async ({ page, request }) => {
-    const { promise: held, resolve: release } = Promise.withResolvers<void>()
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => { release = resolve })
     await page.route('**/assets/framed-notice-*', async (route) => {
       await held
       await route.continue()
