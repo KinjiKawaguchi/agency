@@ -7,6 +7,7 @@ import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
 import { decisionsQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
+import { isFailedAnswer } from '@/entities/request'
 import { Icon } from '@/icons/Icon'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
@@ -68,7 +69,7 @@ export function RecentDecisions({ me, conditions, isFolded, onFold, selected, on
   if (log.status !== 'complete') return <Loading quiet><Skeleton kind="box" /></Loading>
   // A decision kept here is in the log as soon as the node takes it: it is told once, as the kept one while it is kept.
   // A task's priority or a new task is told only when it cannot go: while it is on its way the page shows nothing of it. A message that did not go is told in its conversation.
-  const kept = outbox.entries.filter((entry): entry is KeptDecision => entry.kind !== 'message' && (entry.kind === 'answer' || entry.phase === 'failed') && keptMeetsConditions(me, entry, conditions))
+  const kept = outbox.entries.filter((entry): entry is KeptDecision => entry.kind !== 'message' && !isFailedAnswer(entry) && (entry.kind === 'answer' || entry.phase === 'failed') && keptMeetsConditions(me, entry, conditions))
   const keptIds = new Set(outbox.entries.map((entry) => entry.id))
   const entries = log.value.entries.filter((entry) => !keptIds.has(entry.id) && meetsConditions(me, entry, conditions))
   const count = kept.length + entries.length

@@ -35,7 +35,7 @@ for (const isFolded of [false, true]) {
     for (const visit of ['first', 'next']) {
       await page.goto('/desk')
       await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
-      if (!isFolded) await expect(page.getByRole('navigation').getByRole('list', { name: /waiting for your answer/ })).toBeVisible()
+      if (!isFolded) await expect(page.getByRole('navigation').getByRole('list', { name: /waiting for you/ })).toBeVisible()
       // Longer than the rows would take to unfold.
       await page.waitForTimeout(600)
       expect(await menuShifts(page), visit).toEqual([])

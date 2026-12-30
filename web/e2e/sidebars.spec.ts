@@ -35,7 +35,7 @@ async function drag(page: Page, edge: Locator, by: number): Promise<void> {
 
 const widthOf = async (target: Locator): Promise<number> => Math.round((await target.boundingBox())?.width ?? 0)
 
-test('the inbox’s list is made wider by dragging its edge, folds, and stays as it was left over a reload', async ({ page }) => {
+test('the inbox keeps its list width and gives the open request the whole window', async ({ page }) => {
   await page.goto('/desk')
   await showFirstRequest(page)
   const list = page.locator('#desk-list')
@@ -47,11 +47,14 @@ test('the inbox’s list is made wider by dragging its edge, folds, and stays as
   await page.reload()
   await showFirstRequest(page)
   expect(await widthOf(page.locator('#desk-list'))).toBe(396)
-  await page.getByRole('button', { name: 'Hide the list' }).click()
-  await expect(page.getByRole('button', { name: 'Show the list' })).toBeVisible()
-  await screenshot(page, { path: `${DIRECTORY}/sidebar-inbox-hidden.png`, animations: 'disabled' })
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Show the list' })).toBeVisible()
+  await edge.press('Enter')
+  await expect(list).toBeHidden()
+  await expect.poll(() => widthOf(page.getByRole('article'))).toBe(page.viewportSize()?.width)
+  await screenshot(page, { path: `${DIRECTORY}/sidebar-inbox-whole.png`, animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(list).toBeVisible()
+  expect(await widthOf(list)).toBe(396)
+  await expect(page.getByRole('button', { name: 'Hide the list' })).toHaveCount(0)
 })
 
 test('the tree of units is made wider by dragging its edge, hides to a strip, and stays as it was left over a reload', async ({ page }) => {
