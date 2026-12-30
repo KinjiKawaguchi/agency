@@ -96,16 +96,14 @@ function KeepingWords({ keeping }: { keeping: Keeping }) {
 }
 
 /** What is told of this browser's key before it is added: where it says that it keeps it, whether it will, and, until it has asked, the code it will show. */
-function AboutKey({ keeping, code }: { keeping: Keeping; code?: string }) {
+function KeyDetails({ keeping, code }: { keeping: Keeping; code?: string }) {
   const { t } = useI18n()
   return (
-    <Info label={t.settingsSigners.aboutKey}>
-      <span className="signers-said">
-        {code === undefined ? null : <PairingCode code={code} label={t.devicesPage.codeLabel} />}
-        <span>{t.deviceCustody.thisBrowserSays}</span>
-        <KeepingWords keeping={keeping} />
-      </span>
-    </Info>
+    <span className="signers-said">
+      {code === undefined ? null : <PairingCode code={code} label={t.devicesPage.codeLabel} />}
+      <span>{t.deviceCustody.thisBrowserSays}</span>
+      <KeepingWords keeping={keeping} />
+    </span>
   )
 }
 
@@ -115,13 +113,15 @@ export function OwnBrowser({ deviceKey, list }: { deviceKey: DeviceKey; list: De
   const text = t.settingsSigners
   const isAsked = enrollmentOf(deviceKey.publicKey, list).status === 'pending'
   const kept = useKeyKeeping({ isEnrolled: false })
+  const details = <KeyDetails keeping={kept.keeping} code={isAsked ? undefined : deviceKey.pairingCode} />
+  const lost = <Trouble what={text.keyGone}><span className="signers-said"><span>{t.devicesPage.keyKeeping.lost}</span>{details}</span></Trouble>
   const heading = (
     <div>
       <h4 className="signers-head">
         {kept.isLost && !isAsked ? (
-          <span role="alert"><Trouble what={text.keyGone}>{t.devicesPage.keyKeeping.lost}</Trouble></span>
+          <span role="alert">{lost}</span>
         ) : <span role={isAsked ? 'status' : undefined}>{isAsked ? text.asked : text.notAdded}</span>}
-        <AboutKey keeping={kept.keeping} code={isAsked ? undefined : deviceKey.pairingCode} />
+        {kept.isLost ? null : <Info label={text.aboutKey}>{details}</Info>}
       </h4>
       <p className="signers-why">{isAsked ? text.updates : kept.isLost ? text.keyReady : text.whyAdd}</p>
     </div>
@@ -131,7 +131,7 @@ export function OwnBrowser({ deviceKey, list }: { deviceKey: DeviceKey; list: De
       <div className="signers-card">
         {isAsked ? (
           <>
-            {kept.isLost ? <p role="alert"><Trouble what={text.keyGone}>{t.devicesPage.keyKeeping.lost}</Trouble></p> : null}
+            {kept.isLost ? <p role="alert">{lost}</p> : null}
             {heading}
             <ApprovalSteps list={list} publicKey={deviceKey.publicKey} code={deviceKey.pairingCode} />
           </>

@@ -28,17 +28,28 @@
 
 .inbox-applied {
   display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
   white-space: nowrap;
   align-items: center;
   gap: 6px;
   padding-inline: var(--space-12);
 }
 
-.inbox-applied > * {
+.inbox-applied-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inbox-applied-chips:empty { display: none; }
+
+.inbox-applied-chips > * {
   flex: none;
 }
+
+.inbox-applied-chips > [data-query] { flex-shrink: 1; min-width: 48px; }
 
 .inbox-achip {
   display: inline-flex;
@@ -68,6 +79,7 @@
 }
 
 .inbox-achip .icon {
+  flex: none;
   width: 16px;
   height: 16px;
 }

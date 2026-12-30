@@ -4,13 +4,15 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { lazyPage } from '@/shared/lib/lazyPage'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { MenuPages, OpenPage, type MenuPagesProps } from '@/widgets/page-rows'
+import { MenuPages, OpenPage, type MenuPagesProps, type PageRow } from '@/widgets/page-rows'
 import { useEndOfApprovals, WhoWaited } from './approvals/useEndOfApprovals'
 import { useOrgPages } from './useOrgPages'
 import { usePageSwitch } from './usePageSwitch'
+import { membersRow } from './rows/members'
 import '@/i18n/areas/core'
 
 const MembersPending = lazyPage(() => import('./members/MembersLoading').then(({ MembersPending }) => ({ default: MembersPending })))
+const pendingMembers: PageRow = { ...membersRow, Detail: ({ context }) => <MembersPending key={context.org} /> }
 
 interface OrgPagesProps {
   /** The page the address names. */
@@ -28,19 +30,18 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
   const waited = useEndOfApprovals({ page, org, open: typeof open === 'string' ? open : open.id, claims })
   const { name, list } = usePageSwitch(pages, marks)
   if (open === 'chart') return children
+  const row = open === 'loading' && page === 'members' ? pendingMembers : open
   return (
     <section className="org-page" aria-label={t.nav.organization}>
       <h1 className="sr-only">{t.nav.organization}</h1>
-      {open === 'loading' ? page === 'members' ? (
-        <MembersPending key={org} />
-      ) : (
+      {row === 'loading' ? (
         <Loading>
           <Skeleton kind="title" />
           <Skeleton />
         </Loading>
       ) : (
         <WhoWaited value={waited}>
-          <OpenPage key={open.id} row={open} context={context} heading={name} />
+          <OpenPage key={row.id} row={row} context={context} heading={name} />
           {list}
         </WhoWaited>
       )}

@@ -12,6 +12,15 @@
 }
 
 .framed-notice[data-waiting] { --notice-ink: var(--hold); }
+.framed-notice[data-plain] {
+  --notice-ink: var(--ink-3);
+  border-color: transparent;
+  background: none;
+}
+.framed-notice[data-plain] .framed-notice-words strong {
+  color: var(--ink);
+  font-weight: var(--weight-normal);
+}
 .framed-notice:not([data-waiting]) { border-color: color-mix(in oklch, var(--notice-ink) 35%, var(--border)); }
 
 .framed-notice > svg {

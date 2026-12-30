@@ -25,6 +25,16 @@ async function withTalkableAgents(page: Page): Promise<void> {
   await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [lead], unavailable: [] } }))
 }
 
+test('opens the agent’s organization card from the conversation heading', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true })
+  await withTalkableAgents(page)
+  await page.goto('/talk/acme/app/lead')
+  await expect(page.locator('.talk-thread')).toBeVisible()
+  await page.locator('.talk-head h1').getByRole('button').click()
+  const organization = page.locator('.who-card').getByRole('link', { name: 'See in the org' })
+  await expect(organization).toHaveAttribute('href', '/org/acme/app?person=app-lead')
+})
+
 for (const theme of ['light', 'dark'] as const) {
   for (const viewport of VIEWPORTS) {
     test(`offers Talk to as a speech-bubble icon on the org chart's agent card, in ${theme} at ${viewport.name} width`, async ({ page, request }) => {

@@ -39,9 +39,9 @@
   color: var(--seal);
 }
 
-.sent-card.is-waiting > svg {
-  color: var(--hold);
-}
+.sent-card.is-waiting { outline: none; background: none; }
+.sent-card.is-waiting > svg { color: var(--ink-3); }
+.sent-card.is-waiting b { font-weight: var(--weight-normal); }
 
 @media (prefers-reduced-motion: no-preference) {
   .sent-card {

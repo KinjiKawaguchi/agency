@@ -3,6 +3,7 @@ import '@/i18n/areas/requestParts'
 import type { ReactNode } from 'react'
 import { writeTail } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { keptAnswerRecovery } from '@/outbox/answerRefusal'
 import type { OutboxEntry } from '@/outbox/entry'
 import { nextTryIn } from '@/outbox/nextTry'
@@ -47,7 +48,7 @@ export function UnsentReceipt({ entry, choice, note, teamLabel, isPaused, record
   ) : undefined
 
   return (
-    <FramedNotice title={title} reason={reason + loggedReason} isWaiting={!failed} actions={nextRequest === undefined ? action : <>{action}{nextRequest}</>}>
+    <FramedNotice title={title} reason={reason + loggedReason} isWaiting={!failed} plainMark={!isPaused && recordedRefusal === undefined ? <Icon name="info" /> : undefined} actions={nextRequest === undefined ? action : <>{action}{nextRequest}</>}>
       {showsRetryTime ? <p>{waiting}</p> : null}
       {detail}
     </FramedNotice>

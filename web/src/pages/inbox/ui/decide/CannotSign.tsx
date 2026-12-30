@@ -4,6 +4,7 @@ import { MISSING_ORGS_ID } from '@/device/missingOrgs'
 import { useOrgLabel } from '@/device/orgLabel'
 import { useHasAskedToBeAdded } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { FramedNotice } from '@/shared/ui/framed-notice'
 import { plainLook } from '@/shared/ui/plain-button'
 import { useSaysHere } from '@/shared/saidByPage'
@@ -24,5 +25,5 @@ export function CannotSign({ signing, org, isInInfo = false }: { signing: 'not-a
       {isWaiting ? words.askedHow : titles.register}
     </Link>
   ) : undefined
-  return <FramedNotice className="doc-cannot-sign" title={title} reason={sentence} isWaiting={isWaiting} isPolite actions={action} />
+  return <FramedNotice className="doc-cannot-sign" title={title} reason={sentence} isWaiting={isWaiting} plainMark={<Icon name="info" />} isPolite actions={action} />
 }

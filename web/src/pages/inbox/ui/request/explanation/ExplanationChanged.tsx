@@ -1,5 +1,6 @@
 import '@/i18n/areas/requestText'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { FramedNotice } from '@/shared/ui/framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
 
@@ -11,6 +12,6 @@ export function ExplanationChanged({ onRead }: { onRead: () => void }) {
   const { t } = useI18n()
   const text = t.requestText.explanation
   return (
-    <FramedNotice title={text.changedTitle} reason={text.changedBeforeDecision} isWaiting actions={<PlainButton look="outline" onClick={onRead}>{text.changedRead}</PlainButton>} />
+    <FramedNotice title={text.changedTitle} reason={text.changedBeforeDecision} isWaiting plainMark={<Icon name="info" />} actions={<PlainButton look="outline" onClick={onRead}>{text.changedRead}</PlainButton>} />
   )
 }

@@ -10,6 +10,7 @@ import '@/i18n/areas/talk'
 interface Props {
   /** Of the conversation as it was read, or of the agent as the list has it while it is not. */
   conversation: Pick<ShownAgent, 'label' | 'teamLabel' | 'state' | 'talkWith'> | ConversationAnswer
+  member: ShownAgent['orgAgent']
   org: string
   team: string
   /** Where the agent's team is in the org, from the top down to the team. None where that is not known: the head then names the team. */
@@ -17,7 +18,7 @@ interface Props {
 }
 
 /** Whom the conversation is with: the face with its state, the name, what the agent is doing and where it is. */
-export function ConversationHead({ conversation, org, team, way }: Props) {
+export function ConversationHead({ conversation, member, org, team, way }: Props) {
   const { t } = useI18n()
   const state = presenceOf(conversation.state)
   return (
@@ -27,7 +28,7 @@ export function ConversationHead({ conversation, org, team, way }: Props) {
         <WhoFace who={{ name: conversation.label, kind: 'agent' }} size="md" state={state} />
         <div className="talk-head-text">
           <h1>
-            <WhoCard isPressed side="bottom" who={{ name: conversation.label, kind: 'agent', org, team, teamLabel: conversation.teamLabel, state, talkWith: conversation.talkWith }}>
+            <WhoCard isPressed side="bottom" who={{ name: conversation.label, kind: 'agent', org, team, teamLabel: conversation.teamLabel, member, state, talkWith: conversation.talkWith }}>
               {conversation.label}
             </WhoCard>
           </h1>

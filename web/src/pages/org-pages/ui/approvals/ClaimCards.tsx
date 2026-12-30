@@ -14,6 +14,7 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { AlertMark } from '@/shared/ui/alert-mark'
 import { Button } from '@/shared/ui/button'
 import { Info } from '@/shared/ui/info'
+import { useMediaQuery } from '@/shared/useMediaQuery'
 import { Spinner } from '@/shared/ui/spinner'
 import { ChartUnread, useChartOf, type Place } from '../members/usePlaces'
 import type { ShownClaim } from './claimOrder'
@@ -71,6 +72,7 @@ interface CardProps {
 
 function ClaimCard({ card: { claim, isGone }, place, orgLabel, members, answers }: CardProps) {
   const text = useI18n().t.members.claims
+  const isPhone = useMediaQuery('(max-width: 719px)')
   const outcome = answers.outcomes.get(answerKey(claim))
   // The way stays when the seat is taken, so that the card keeps its height.
   const known = useRef(place)
@@ -90,7 +92,7 @@ function ClaimCard({ card: { claim, isGone }, place, orgLabel, members, answers 
       <div className="claim-code">
         <p>
           {text.code}
-          <Info label={text.aboutCode}>{text.compare}</Info>
+          <Info label={text.aboutCode} preferAbove={isPhone}>{text.compare}</Info>
         </p>
         <strong>{claim.pairingCode}</strong>
         <p className="claim-device">

@@ -162,6 +162,7 @@ export function RequestCard({ request, deviceKey, list }: Props) {
           <Beforehand request={request} deviceKey={deviceKey} list={list} />
           <SaveButton
             type="button"
+            className={confirm.isError ? 'signers-retry' : undefined}
             status={confirm.status}
             words={{ idle: t.devicesPage.confirm, pending: t.devicesPage.confirming, success: t.settingsSigners.approved, error: t.settingsSigners.retry }}
             disabled={confirm.isPending || confirm.isSuccess || viewer === undefined || held.length > 0 || claim.status === 'unknown'}
