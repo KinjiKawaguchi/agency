@@ -1,7 +1,10 @@
 import { lazy, Suspense } from 'react'
 import type { OrgChart } from '@/api/clientApi'
+import { Icon } from '@/icons/Icon'
 import { useI18n } from '@/i18n'
 import { TalkToOrgAgent } from '@/features/talk-to'
+import { SettingsSlot, useSettings } from '../tree/Editable'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PageBar } from '../bar/PageBar'
 import { PersonHead } from './PersonHead'
 import { useTeamStates } from '@/teams/useTeams'
@@ -61,6 +64,18 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
     <div className="unit-page">
       <Member org={org} chart={chart} member={member} via={unit} />
     </div>
+  )
+}
+
+function AgentEntry({ org, chart, member }: { org: string; chart: OrgChart; member: Member }) {
+  const editing = useSettings(org, chart.shape)
+  const { t } = useI18n()
+  if (!editing) return null
+  if (editing.org === org) return <SettingsSlot kind="agent" id={member.id} />
+  return (
+    <PlainButton look="outline" className="agent-settings-button" onClick={() => editing.choose(org)}>
+      <Icon name="settings" /><span>{t.orgUnits.page.settings(member.label)}</span>
+    </PlainButton>
   )
 }
 
@@ -137,6 +152,7 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
         ) : null}
         <Places org={org} chart={chart} member={member} />
         <PermissionsPart org={org} chart={chart} member={member} />
+        {isAgent && <AgentEntry org={org} chart={chart} member={member} />}
       </div>
     </>
   )

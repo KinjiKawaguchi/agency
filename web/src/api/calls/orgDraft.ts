@@ -26,18 +26,26 @@ const unit = partOf<Unit, 'id' | 'label' | 'parent' | 'head' | 'plan' | 'weeklyB
 })
 const root = partOf<Root, 'account' | 'publicKey' | 'delegations' | 'agentDelegations'>({
   account: text, publicKey: text,
-  delegations: maybe(list(partOf<NonNullable<Root['delegations']>[number], 'unit'>({ unit: text }))),
-  agentDelegations: maybe(list(partOf<NonNullable<Root['agentDelegations']>[number], 'unit' | 'agent'>({ unit: text, agent: text }))),
+  delegations: maybe(list(partOf<NonNullable<Root['delegations']>[number], 'unit' | 'account' | 'units' | 'agents'>({
+    unit: text, account: text, units: count, agents: count,
+  }))),
+  agentDelegations: maybe(list(partOf<NonNullable<Root['agentDelegations']>[number], 'unit' | 'agent' | 'under' | 'units' | 'weeklyBudgetCeilingUsd' | 'until'>({
+    unit: text, agent: text, under: maybe(text), units: list(text), weeklyBudgetCeilingUsd: count, until: maybe(text),
+  }))),
 })
 
 // Check what the editor reads and keep the whole signed body, including fields this client does not know.
 const definition = partOf<OrgDefinition, 'org' | 'label' | 'version' | 'shape' | 'at' | 'root' | 'departments' | 'teams'
-  | 'people' | 'units' | 'agents' | 'retiredAgents' | 'seats' | 'externals'>({
+  | 'people' | 'units' | 'agents' | 'retiredAgents' | 'seats' | 'externals' | 'nodes'>({
   org: text, label: text, version: count, shape: maybe(count), at: text, root, units: maybe(list(unit)),
   departments: list(partOf<Item<'departments'>, 'id'>({ id: text })),
   teams: list(partOf<Item<'teams'>, 'id'>({ id: text })),
-  people: list(partOf<Item<'people'>, 'id' | 'label' | 'kind' | 'unit' | 'formerly'>({ ...placed, kind: maybe(word()), formerly: maybe(list(text)) })),
-  agents: maybe(list(partOf<Item<'agents'>, 'id' | 'label' | 'unit'>(placed))),
+  people: list(partOf<Item<'people'>, 'id' | 'label' | 'kind' | 'unit' | 'formerly' | 'account'>({ ...placed, account: text, kind: maybe(word()), formerly: maybe(list(text)) })),
+  agents: maybe(list(partOf<Item<'agents'>, 'id' | 'label' | 'unit' | 'job' | 'brief' | 'runsOn'>({
+    ...placed, job: maybe(text), brief: maybe(text),
+    runsOn: maybe(obj<NonNullable<Item<'agents'>['runsOn']>>({ product: text, model: maybe(text), effort: maybe(text) })),
+  }))),
+  nodes: maybe(list(partOf<Item<'nodes'>, 'label' | 'origin'>({ label: text, origin: text }))),
   retiredAgents: maybe(list(text)),
   seats: maybe(list(partOf<Item<'seats'>, 'id' | 'label' | 'unit'>(placed))),
   externals: maybe(list(partOf<Item<'externals'>, 'id' | 'label'>(named))),

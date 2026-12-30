@@ -7,7 +7,8 @@ import { PartAbout } from '@/shared/PartAbout'
 import { printable } from '@/shared/printable'
 import { PlainInput } from '@/shared/ui/plain-input'
 import { Changed, Pick, Value, type Choice } from './Choice'
-import { validName, type Editor, type Unit } from './useTeamDraft'
+import { validName } from './inputs'
+import type { Editor, Unit } from './useTeamDraft'
 
 export type Panel = { editor: Editor; unit: Unit }
 

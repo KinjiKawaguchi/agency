@@ -8,7 +8,7 @@ import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './hel
 const canonical = (value: unknown) => canonicalJson(value as Json)
 const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
 
-async function prompt(page: Page) {
+async function prompt(page: Page, settingsLine?: string) {
   const sent: DraftApproval[] = []
   await page.route('**/api/about', async (route) => {
     const about = await (await route.fetch()).json()
@@ -24,7 +24,7 @@ async function prompt(page: Page) {
     }
     if (url.pathname.endsWith('/draft')) {
       const body: OrgDefinition = request.postDataJSON()
-      const line = `units[mobile]: add ${canonical(body.units!.at(-1))}`
+      const line = settingsLine ?? `units[mobile]: add ${canonical(body.units!.at(-1))}`
       return route.fulfill({ json: {
         org: body.org, account: body.root.account, root: body.root.publicKey, after: body.version - 1, afterDigest: body.prev,
         draft: digest(body), words: [line], custody: 'browser', presence,
@@ -36,6 +36,41 @@ async function prompt(page: Page) {
     await route.fulfill({ status: request.method() === 'POST' ? 202 : 200, json: { org: body.org, once: body.once, code, machine: presence.machine, state: 'waiting' } })
   })
   return sent
+}
+
+for (const width of [390, 1280]) for (const kind of ['team', 'agent']) {
+  test(`send just one approval from ${kind} settings at ${width}px`, async ({ page, request }) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width, height: 900 })
+    await resetNode(request, { chart: 'sample' })
+    await enrolBrowser(page, request)
+    const team = kind === 'team'
+    const expected = team ? 'units[app].label: "App" → "Mobile"' : 'agents[app-lead].job: add "Review"'
+    const sent = await prompt(page, expected)
+    await page.goto('/org/acme/app?lang=en' + (team ? '' : '&person=app-lead'))
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button(team ? 'Settings of App' : 'Settings of App lead').click()
+    if (!team) await button('Change job').click()
+    const field = page.getByRole('textbox', { name: team ? 'Name' : 'Job', exact: true })
+    await field.fill(team ? 'Mobile' : 'Review')
+    if (!team) await field.press('Enter')
+    if (team && width === 390) {
+      const box = await button('Check').boundingBox()
+      expect(box!.y + box!.height).toBeLessThanOrEqual(900 - 56)
+    }
+    await button('Check').click()
+    const dialog = page.getByRole('dialog', { name: 'Check the changes' })
+    await expect(dialog).toContainText(team ? 'Rename the team App (app) to Mobile.' : 'The new job takes effect the next time App lead starts.')
+    await expect(button('Approve 1 change')).toBeVisible()
+    expect(sent).toHaveLength(0)
+    await button('Approve 1 change').click()
+    await expect(dialog.getByText(/Compare the code on Studio Mac/)).toBeVisible()
+    await expect(dialog.getByText(expected)).toBeVisible()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.approval.body.draft).toBe(digest(sent[0]!.draft))
+    expect(await pageScrollsSideways(page)).toBe(false)
+    expect(errors()).toEqual([])
+  })
 }
 
 for (const width of [390, 1280]) {

@@ -7,7 +7,7 @@ import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
 import { PlainPopover } from '@/shared/ui/plain-popover'
-import { validName } from './useTeamDraft'
+import { validName } from './inputs'
 
 export interface Choice {
   id: string

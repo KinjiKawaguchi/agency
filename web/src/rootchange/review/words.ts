@@ -5,6 +5,7 @@ import { printable } from '@/shared/printable'
 import type { OrgChange, OrgDraft } from '../draft'
 import { changedParticipants, withParticipants } from '../draft/participants'
 import { row } from '../draft/rows'
+import { describedSetting } from './settings'
 
 type Named = { id: string }
 type Section = 'agents' | 'units' | 'seats'
@@ -52,7 +53,7 @@ export const canonical = (value: unknown): string => canonicalJson(value as Json
 const key = (value: string) => /^[a-zA-Z0-9_-]+$/.test(value) ? value : canonical(value)
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 
-// Differences from root_approval/words.rs on the closed set of edits above. Only the three top-level lists can change.
+// Delegations have no entry id. The node compares these lists as whole values.
 function difference(place: string, before: unknown, after: unknown): string[] {
   if (before === after) return []
   if (before === undefined) return [printable(`${place}: add ${canonical(after)}`)]
@@ -78,6 +79,8 @@ function changesIn(section: Section, before: OrgDefinition, after: OrgDefinition
 
 export function expectedWords(base: DraftBase, draft: OrgDraft): string[] {
   const next = draft.rows.reduce((before, detail) => {
+    const setting = describedSetting(base.definition, before, detail)
+    if (setting) return setting
     const after = withParticipants(described(before, detail.change), detail.change)
     const shown = row(before, detail.change, detail.needsHardware, changedParticipants(before, after))
     if (shown.en !== detail.en || shown.ja !== detail.ja || shown.mark !== detail.mark) throw new Error('Undescribed change')
@@ -85,7 +88,9 @@ export function expectedWords(base: DraftBase, draft: OrgDraft): string[] {
   }, base.definition)
   const expected = { ...next, version: base.definition.version + 1, prev: base.digest, at: draft.definition.at }
   if (canonical(expected) !== canonical(draft.definition)) throw new Error('The list does not describe the draft')
-  return (['agents', 'seats', 'units'] as const).flatMap((section) => changesIn(section, base.definition, next))
+  return (['agents', 'root', 'seats', 'units'] as const).flatMap(section => section === 'root'
+    ? difference('root', base.definition.root, next.root)
+    : changesIn(section, base.definition, next))
 }
 
 export function matchWords(base: DraftBase, draft: OrgDraft, words: readonly string[]): boolean {

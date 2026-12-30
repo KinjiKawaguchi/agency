@@ -2,7 +2,8 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useCallback, useRef, useState } from 'react'
 import { useEscape } from '@/shared/whole'
-import { Side, WithSide } from './Side'
+import { Side } from './Side'
+import { WithSide } from './WithSide'
 
 const left = vi.fn()
 
