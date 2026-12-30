@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { createApiClient, type ApiClient } from '../api/client'
-import { decisionsQuery, meQuery, teamQuery } from '../api/queries'
+import { aboutQuery, decisionsQuery, meQuery, teamQuery } from '../api/queries'
 import { createQueryClient } from '../api/queryClient'
 import { createTelemetry, type Telemetry } from '../telemetry/telemetry'
 
@@ -18,10 +18,18 @@ export const isClaimPath = (path: string): boolean => path === '/claim' || path.
  * Asks for what every page of the app reads as it is drawn: the viewer, and once the node has said who that is, the log of their decisions and the teams it lists for them. The screens
  * read the same queries, so they join a read that is on its way and use an answer that is there. The log goes with the teams: it takes a request that is decided already off the pile.
  * A read that fails is told by the screens and not here.
+ *
+ * What the node can do is asked beside the viewer, since an owner's teams are read by it: asked after the viewer, it holds the teams back until the app has been drawn once more. The answer
+ * is kept for an owner alone. A member the node hosts has theirs in the viewer, and no screen may find the node's own in the cache for them.
  */
 export async function readAhead(api: ApiClient, queries: QueryClient): Promise<void> {
-  const me = await queries.fetchQuery(meQuery(api)).catch(() => undefined)
+  const viewer = queries.fetchQuery(meQuery(api)).catch(() => undefined)
+  const about = api.about()
+  // Its failure is heard here, as nobody waits for it when there is no viewer or a member the node hosts.
+  about.catch(() => undefined)
+  const me = await viewer
   if (me === undefined) return
+  if (me.guest === undefined) void queries.prefetchQuery({ ...aboutQuery(api), queryFn: () => about.catch(() => api.about()) })
   void queries.prefetchQuery(decisionsQuery(api))
   for (const org of me.orgs) for (const team of org.teams) void queries.prefetchQuery(teamQuery(api, org.id, team.id))
 }

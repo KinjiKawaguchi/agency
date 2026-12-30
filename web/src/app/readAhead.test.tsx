@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { createApiClient } from '@/api/client'
-import { meQuery, teamQuery } from '@/api/queries'
+import { aboutQuery, meQuery, teamQuery } from '@/api/queries'
 import { createQueryClient } from '@/api/queryClient'
 import { pile } from '@/test/pile'
 import { createTestNode, testKeyStore } from '@/test/testDevice'
@@ -48,24 +48,45 @@ function held(answer: () => Response) {
 }
 
 describe('what is asked before the app is drawn', () => {
-  it('is the viewer alone, until the node has said who that is', async () => {
+  it('is the viewer and what the node can do, until the node has said who that is', async () => {
     const { asked, client } = nodeWith((path) => (path === '/api/me' ? never() : undefined))
     void readAhead(client, createQueryClient([]))
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(asked).toEqual(['/api/me'])
+    expect(asked).toEqual(['/api/me', '/api/about'])
   })
 
-  it('reads the decision log and checks capabilities once before asking each team for its groups', async () => {
+  it('reads the decision log and asks each team for its groups by the one answer of what the node can do', async () => {
     const { asked, client } = nodeWith()
     await readAhead(client, createQueryClient([]))
     await waitFor(() => expect(asked).toHaveLength(5))
-    expect(asked).toEqual(['/api/me', '/api/decisions', '/api/about', APP, SITE])
+    expect(asked).toEqual(['/api/me', '/api/about', '/api/decisions', APP, SITE])
+  })
+
+  it('asks the node once more what it can do when the early answer failed, and reads the teams by that', async () => {
+    let failures = 1
+    const { client, count } = nodeWith((path) => (path === '/api/about' && failures-- > 0 ? Promise.resolve(new Response('{}', { status: 503 })) : undefined))
+    const queries = createQueryClient([])
+    await readAhead(client, queries)
+    await waitFor(() => expect(queries.getQueryData(teamQuery(client, 'acme', 'site').queryKey)).toBeDefined())
+    expect(count('/api/about')).toBe(2)
+    expect(queries.getQueryData(aboutQuery(client).queryKey)).toBeDefined()
+  })
+
+  it('keeps nothing of what the node can do for a member the node hosts', async () => {
+    const node = createTestNode()
+    const owner = (await (await node.handle(new Request('http://mock.local/api/me'))).json()) as Record<string, unknown>
+    const { client, count } = nodeWith((path) => (path === '/api/me' ? Promise.resolve(Response.json({ ...owner, guest: { org: 'acme', member: 'guest' } })) : undefined))
+    const queries = createQueryClient([])
+    await readAhead(client, queries)
+    await waitFor(() => expect(queries.getQueryData(teamQuery(client, 'acme', 'site').queryKey)).toBeDefined())
+    expect(count('/api/about')).toBe(1)
+    expect(queries.getQueryState(aboutQuery(client).queryKey)).toBeUndefined()
   })
 
   it('is nothing more when the viewer could not be read, and no failure is left without a hearer', async () => {
     const { asked, client } = nodeWith((path) => (path === '/api/me' ? Promise.resolve(new Response('{}', { status: 403 })) : undefined))
     await expect(readAhead(client, createQueryClient([]))).resolves.toBeUndefined()
-    expect(asked).toEqual(['/api/me'])
+    expect(asked).toEqual(['/api/me', '/api/about'])
   })
 
   it.each([
