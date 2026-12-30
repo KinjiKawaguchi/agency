@@ -121,7 +121,7 @@ test.describe('the places of a request’s page', () => {
     await expect(nested(page).locator('#cost-body')).toBeVisible({ timeout: 15_000 })
     await expect(nested(page).locator('#far')).not.toBeInViewport()
     await tools(page).getByRole('button', { name: 'Add a comment (1)' }).click()
-    const pin = page.getByRole('button', { name: 'Comment 1: Approve' })
+    const pin = page.getByRole('button', { name: '1 comment on “Approve”' })
     // The place is out of sight: its pin is clipped away with it.
     await expect(pin).not.toBeInViewport()
     await page.getByRole('button', { name: '“Approve”' }).click()

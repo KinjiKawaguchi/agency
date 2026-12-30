@@ -16,6 +16,7 @@ import { actionsOf } from './actions'
 import { CannotSign } from './CannotSign'
 import { sentTextOf } from '../../model/placedComment'
 import { useInboxVoice } from './useInboxVoice'
+import './commentComposer.css'
 
 interface CommentComposerProps {
   item: DeskItem

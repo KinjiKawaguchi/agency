@@ -2,7 +2,7 @@
 export const pagePlaces = {
   drawer: 'Comments',
   noComments: 'No comments yet',
-  pin: (number: number, heading: string) => `Comment ${number}: ${heading}`,
+  pin: (count: number, heading: string) => `${count === 1 ? '1 comment' : `${count} comments`} on “${heading}”`,
   commentLabel: 'Comment',
   /** Under the name of the field: who a comment reaches. The same sentence is in the name of the apps' field (`box.commentLabel`), where one field is for both. */
   commentReaches: (from: string) => `Sent without a decision, it reaches ${from} and waits for a reply.`,

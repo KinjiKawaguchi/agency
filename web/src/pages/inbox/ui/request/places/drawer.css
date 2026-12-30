@@ -113,81 +113,9 @@
   padding: var(--space-8) var(--space-12) calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
 }
 
-/* The box to comment. */
-.page-composer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.page-composer-place {
-  display: flex;
-  gap: var(--space-8);
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding-left: var(--space-8);
-  border-left: 2px solid var(--border-strong);
-  font-size: var(--text-support);
-}
-
-/* One box: the words, the microphone and the button that sends. */
-.page-composer-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-end;
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--panel);
-}
-
-.page-composer-row:focus-within {
-  border-color: var(--ink);
-}
-
-.page-composer-row > .inbox-note[data-slot='textarea'] {
-  min-height: 0;
-  padding: 4px var(--space-12);
-  border: 0;
-  outline: none;
-}
-
-.page-send {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: 2px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.page-send .icon {
-  width: 16px;
-  height: 16px;
-}
-
-.page-send:disabled {
-  opacity: 0.35;
-}
-
 @media (max-width: 719px) {
-  .page-composer [data-slot='button'],
   .inbox-fold [data-slot='button'] {
     height: var(--height-large);
-  }
-
-  .page-composer .page-send[data-slot='button'] {
-    width: var(--height-large);
-    height: var(--height-large);
-    margin: 0;
-  }
-
-  .page-composer-row > .inbox-note[data-slot='textarea'] {
-    padding-block: 10px;
   }
 
   .page-drawer {
