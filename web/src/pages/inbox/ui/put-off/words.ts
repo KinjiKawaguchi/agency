@@ -14,4 +14,4 @@ export function timeWord(t: Messages, fmt: Formatters, at: string, now: Date): s
 }
 
 /** What a held request says in a list: until when, or that no time was set. */
-export const heldWords = (t: Messages, fmt: Formatters, { until }: RequestHold, now: Date): string => (until === undefined ? t.putOff.held : t.putOff.heldUntil(timeWord(t, fmt, until, now)))
+export const heldWords = (t: Messages, fmt: Formatters, { until }: Omit<RequestHold, 'at'> & { at?: string }, now: Date): string => (until === undefined ? t.putOff.held : t.putOff.heldUntil(timeWord(t, fmt, until, now)))
