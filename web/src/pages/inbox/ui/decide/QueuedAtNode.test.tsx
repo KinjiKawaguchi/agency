@@ -2,7 +2,7 @@
 import { waitFor } from '@testing-library/react'
 import { createApiClient, type ApiClient } from '@/api/client'
 import { pile } from '@/test/pile'
-import { renderApp } from '@/test/render'
+import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
@@ -56,6 +56,7 @@ describe('a request whose decision the node holds as queued', () => {
     if (held === undefined || other === undefined) throw new Error(`The sample node has no ${kind} beside another request.`)
     renderApp({ path: '/desk', node, client: clientHolding(node, decisionOn(held)), enrolled: true })
     expect(await pile.findByText(other.title)).toBeInTheDocument()
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
     await waitFor(() => expect(pile.queryByText(held.title)).not.toBeInTheDocument())
   })
 
@@ -67,6 +68,7 @@ describe('a request whose decision the node holds as queued', () => {
     if (judged === undefined || answered === undefined) throw new Error('The sample node has no judgement beside a question.')
     renderApp({ path: '/desk', node, client: clientHolding(node, { ...judged, answerWith: { kind: 'answer', target: judged.answerWith.target }, choice: 'accept' }, decisionOn(answered)), enrolled: true })
     expect(await pile.findByText(judged.title)).toBeInTheDocument()
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
     // The question leaving the pile says the log has been read.
     await waitFor(() => expect(pile.queryByText(answered.title)).not.toBeInTheDocument())
     expect(pile.queryByText(judged.title)).toBeInTheDocument()
@@ -81,6 +83,7 @@ describe('a request whose decision the node holds as queued', () => {
     const { org, team, answerWith } = commented
     renderApp({ path: '/desk', node, client: clientHolding(node, { org, team, answerWith }, decisionOn(judged)), enrolled: true })
     expect(await pile.findByText(commented.title)).toBeInTheDocument()
+    await waitFor(() => expect(currentQueryClient().isFetching()).toBe(0))
     // A judgement in words decides, and its request leaving the pile says the log has been read.
     await waitFor(() => expect(pile.queryByText(judged.title)).not.toBeInTheDocument())
     expect(pile.queryByText(commented.title)).toBeInTheDocument()

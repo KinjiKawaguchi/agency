@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import type { RequestEntry } from '../../model/entries'
-import { GroupHead } from './GroupHead'
+import { GroupBody, GroupHead } from './GroupHead'
 import '@/i18n/areas/putOff'
 export { default as RequestStatus } from './RequestStatus'
 
@@ -24,7 +24,7 @@ export function RequestGroup({ kind, entries, isLoading, isFolded, onToggle, row
       <GroupHead mark={<Icon name={kind === 'talk' ? 'chat' : 'clock'} />} label={label} count={isLoading ? undefined : entries.length} isFolded={isFolded} onToggle={onToggle}>
         {unread ? <span className="inbox-replied"><span className="sr-only">{t.putOff.unread}</span></span> : null}
       </GroupHead>
-      {isFolded ? null : rows(entries, label)}
+      <GroupBody folded={isFolded}>{rows(entries, label)}</GroupBody>
     </section>
   )
 }

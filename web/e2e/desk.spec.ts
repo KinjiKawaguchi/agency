@@ -33,7 +33,7 @@ test('lists the most urgent request first and opens none by itself, from a page 
   await expect(page.getByRole('article').locator('.request-meta')).toHaveText(/^\S*Lead\s*App/)
 })
 
-test('decides a proposal: picks an option, moves on at once, and the node has it', async ({ page, request }) => {
+test('decides a proposal, keeps the answer in view and offers the next request', async ({ page, request }) => {
   await enrolBrowser(page, request)
   await page.goto(PROPOSAL_AT)
   const paper = page.getByRole('article')
@@ -41,8 +41,11 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   await paper.getByRole('textbox', { name: /^Comment/ }).fill('Start next week.')
   await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
 
-  // The answered request leaves the pile and the next one opens at once; the decision is sent in the background.
   await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(0)
+  await expect(paper.getByRole('heading', { level: 2 })).toHaveText(PROPOSAL)
+  await expect(paper.getByText('Decided on “Approve”')).toBeVisible()
+  await expect(paper.getByText('Start next week.')).toBeVisible()
+  await paper.getByRole('button', { name: 'Next request' }).click()
   await expect(paper.getByRole('heading', { level: 2 })).toHaveText(PENDING)
   await decisionsTaken(page, request)
 
@@ -52,6 +55,9 @@ test('decides a proposal: picks an option, moves on at once, and the node has it
   // The request has left the team's view, but the log under the pile still names it, with where it stands.
   const recent = await openHandled(page)
   await expect(recent.getByRole('listitem').first()).toContainText(PROPOSAL)
+  // A handled row still spans the list when the request has loaded the drawer's styles.
+  const groupWidth = await recent.evaluate((group) => group.clientWidth)
+  expect(await recent.getByRole('listitem').first().evaluate((row) => row.clientWidth)).toEqual(groupWidth)
   const log = (await (await request.get('/api/decisions?limit=1')).json()) as { entries: Array<{ title?: string; target: string }> }
   expect(log.entries[0]).toMatchObject({ title: PROPOSAL, target: PROPOSAL_ID })
 })

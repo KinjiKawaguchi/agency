@@ -31,7 +31,7 @@ const midnight = (moment: number): number => new Date(moment).setHours(0, 0, 0, 
 const daysBetween = (from: number, to: number): number => Math.round((midnight(to) - midnight(from)) / DAY)
 
 /**
- * When the last thing of a chat was written: "just now", "5 minutes ago", "2 hours ago" earlier today, "Yesterday", "Monday" within the week, then "Nov 25", with the year in
+ * When the last post was written: "just now", "5 minutes ago", "2 hours ago" earlier today, "Yesterday", "Monday" within the week, then "Nov 25", with the year in
  * another year. A time that cannot be read is said as not known.
  */
 export function since(iso: string, { fmt, locale, justNow, yesterday }: Said, now: number = Date.now()): string {

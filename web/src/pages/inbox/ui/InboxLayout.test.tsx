@@ -45,14 +45,14 @@ describe('the inbox on a phone', () => {
   it('has a way back to the list from a link to a request that is not there, and does not open another', async () => {
     stubMatchMedia(['(max-width: 719px)'])
     renderApp({ path: '/desk?item=acme%3Aapp%3Ar-gone' })
-    expect(await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 2, name: PROPOSAL })).toBeNull()
     await userEvent.setup().click(screen.getByRole('button', { name: /Inbox$/ }))
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     expect(screen.queryByText(/is not in the inbox/)).toBeNull()
   })
 
-  it('is the list until a request is opened, which is a screen of its own with a way back, and goes back to the list once it is decided', async () => {
+  it('keeps the phone on the open request after deciding, with a way back to the list', async () => {
     stubMatchMedia(['(max-width: 719px)'])
     const user = userEvent.setup()
     renderApp({ path: '/desk', enrolled: true })
@@ -69,6 +69,10 @@ describe('the inbox on a phone', () => {
     await user.click(screen.getByRole('option', { name: new RegExp(PROPOSAL) }))
     await user.click((await openDecide(PROPOSAL)).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    await screen.findByText('Decided on “Approve”')
+    expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'detail')
+    expect(screen.getByRole('button', { name: 'Next request' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Inbox' }))
     await waitFor(() => expect(document.querySelector('.desk')).toHaveAttribute('data-screen', 'list'))
   })
 

@@ -5,10 +5,10 @@ import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpe
 // A link to a request the inbox does not hold says so; it does not open another request in its place.
 const DIRECTORY = 'e2e-screenshots'
 const CASES = [
-  { locale: 'en', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.' },
-  { locale: 'ja', theme: 'dark', viewport: { name: 'phone', width: 375, height: 812 }, says: 'このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。' },
-  { locale: 'en', theme: 'dark', viewport: { name: 'phone', width: 375, height: 812 }, says: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.' },
-  { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。' },
+  { locale: 'en', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'This request is not in the inbox' },
+  { locale: 'ja', theme: 'dark', viewport: { name: 'phone', width: 375, height: 812 }, says: 'このリクエストはありません' },
+  { locale: 'en', theme: 'dark', viewport: { name: 'phone', width: 375, height: 812 }, says: 'This request is not in the inbox' },
+  { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'このリクエストはありません' },
 ] as const
 
 for (const one of CASES) {
@@ -22,6 +22,12 @@ for (const one of CASES) {
     await expect(page.locator('article.inbox-item').getByRole('heading')).toHaveCount(0)
     expect(await pageScrollsSideways(page)).toBe(false)
     await screenshot(page, { path: `${DIRECTORY}/inbox-missing-request-${one.locale}-${one.viewport.name}-${one.theme}.png`, animations: 'disabled' })
+    await page.getByRole('button', { name: one.says }).click()
+    await expect(page.getByText(one.locale === 'ja' ? 'ほかの場所で決めたか、送った人が取り下げました。' : 'It was decided elsewhere or the sender withdrew it.')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: one.locale === 'ja' ? '一覧に戻る' : 'Back to the Inbox' }).click()
+    await expect(page.locator('article.inbox-item')).toHaveCount(0)
+    await expect(page.getByRole('listbox').first()).toBeVisible()
     expect(errors()).toEqual([])
   })
 }

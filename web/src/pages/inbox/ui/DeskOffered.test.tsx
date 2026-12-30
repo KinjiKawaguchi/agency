@@ -50,7 +50,7 @@ describe('what the page opens by itself while the filter leaves out what waits f
     expect(screen.queryByRole('article')).toBeNull()
   })
 
-  it('is one of the viewer’s own after the last of them was decided, while more of them wait', async () => {
+  it('offers the first waiting request of the viewer after the last one is decided', async () => {
     const user = userEvent.setup()
     const view = withRequestFor('frontend')
     const own = openItems([teamOf(view)]).filter((item) => item.isMine)
@@ -59,11 +59,12 @@ describe('what the page opens by itself while the filter leaves out what waits f
     const box = await openDecide(QUESTION)
     await user.click(box.getByRole('checkbox', { name: /SQLite/ }))
     await user.click(box.getByRole('button', { name: /SQLite/ }))
-    await waitFor(() => expect(openTitle()).toBe(own.at(-2)?.request.title))
+    await user.click(await screen.findByRole('button', { name: 'Next request' }))
+    await waitFor(() => expect(openTitle()).toBe(own[0]?.request.title))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
   })
 
-  it('is nothing after the last one was decided, though it was opened by its key: nobody is told that it is not there', async () => {
+  it('keeps the last decision without offering another member’s request or showing a missing request', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: '/desk?item=acme%3Aapp%3Ar-20261124-113000-c3d4', view: viewWith(PROPOSAL) })
     const box = await openDecide(PROPOSAL)
@@ -72,7 +73,8 @@ describe('what the page opens by itself while the filter leaves out what waits f
     expect(await screen.findByText(EMPTY)).toBeInTheDocument()
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     await settled()
-    expect(screen.queryByRole('article')).toBeNull()
+    expect(screen.getByRole('article')).toHaveTextContent('Decided on “Approve”')
+    expect(screen.queryByRole('button', { name: 'Next request' })).toBeNull()
     expect(screen.queryByText(/is not in the inbox/)).toBeNull()
   })
 
