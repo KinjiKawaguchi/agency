@@ -9,6 +9,7 @@ import { PlainInput } from '@/shared/ui/plain-input'
 import { PlainPopover } from '@/shared/ui/plain-popover'
 import { ChoiceTree, type ChoiceUnit } from './ChoiceTree'
 import { pickerPosition, validName } from './inputs'
+import './choice.css'
 
 export interface Choice {
   id: string
@@ -49,7 +50,10 @@ interface PickProps {
 }
 
 
-function Choices({ options, choose, selected, create, add, taken, search, units, close }: PickProps & { close: () => void }) {
+export function Choices({ options, choose, selected, create, add, taken, search, units, close, autoFocus }: Omit<PickProps, 'title' | 'children'> & {
+  close?: () => void
+  autoFocus?: boolean
+}) {
   const { t: { teamSettings: text } } = useI18n()
   const [query, setQuery] = useState('') // stand-in-ok(device): the picker's search or the name being added
   const name = query.trim()
@@ -59,16 +63,23 @@ function Choices({ options, choose, selected, create, add, taken, search, units,
   const duplicate = taken?.(name)
   const invalid = name !== '' && !validName(name)
   const make = () => {
-    if (!duplicate && validName(name) && add?.(name)) close()
+    if (!duplicate && validName(name) && add?.(name)) {
+      setQuery('')
+      close?.()
+    }
   }
-  const row = (one: Choice) => <PlainButton look="row" aria-current={one.id === selected || undefined} onClick={() => { choose?.(one); close() }}>
+  const row = (one: Choice) => <PlainButton look="row" aria-current={one.id === selected || undefined} onClick={() => { choose?.(one); close?.() }}>
     <Value one={one} isGrouped={units !== undefined} />{one.id === selected && <Icon name="check" />}
   </PlainButton>
   return (
     <>
-      {search || create ? <PlainInput type="search" aria-label={placeholder} placeholder={placeholder} value={query}
+      {search || create ? <PlainInput autoFocus={autoFocus} type="search" aria-label={placeholder} placeholder={placeholder} value={query}
         onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => { if (team && event.key === 'Enter' && !event.nativeEvent.isComposing) make() }} /> : null}
+        onKeyDown={(event) => {
+          if (!team || event.key !== 'Enter' || event.nativeEvent.isComposing) return
+          event.preventDefault()
+          make()
+        }} /> : null}
       {create && invalid && <p role="alert">{text.invalid}</p>}
       {team && duplicate && <p role="alert">{text.duplicate}</p>}
       {team ? <PlainButton look="primary" disabled={!validName(name) || duplicate} onClick={make}>{text.add}</PlainButton> : <>
@@ -91,7 +102,7 @@ export function Pick(props: PickProps) {
     <>
       <PlainButton look={children ? 'bare' : 'outline'} className={children ? 'team-select' : 'team-add'}
         aria-label={title} aria-expanded={open} aria-haspopup="dialog" popoverTarget={id}
-        onClick={(event) => setStyle(pickerPosition(event.currentTarget.getBoundingClientRect()))}>
+        onClick={(event) => setStyle(pickerPosition(event.currentTarget.getBoundingClientRect(), true))}>
         {children ? <>{children}<Icon name="open" /></> : <><Icon name="add" />{title}</>}
       </PlainButton>
       <PlainPopover id={id} className="team-picker" aria-label={title} style={style} onToggle={(event) => setOpen(event.newState === 'open')}>

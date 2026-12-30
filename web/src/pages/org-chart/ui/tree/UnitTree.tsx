@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { useFolding } from './foldState'
@@ -55,6 +55,17 @@ function useBranches({ org, chart, selected, openedPerson, openedSeat }: Props) 
   const lines = useMemo(() => linesOf(rows.map((row) => row.depth + (root === undefined ? 1 : 0))), [rows, root])
   const { press, keepOpen, moves } = useFoldMotion(toggle)
   const motion = moves(rows, keyOfRow)
+  const showPath = useCallback((unit: string) => {
+    const path = tree.pathOf(unit)
+    if (path.length === 0) return
+    const parents = path.slice(0, -1)
+    setFoldedOrg(false)
+    unfold(parents.map((one) => one.id))
+    setLimits((now) => {
+      const missing = parents.filter(({ id }) => tree.childrenOf(id).length > (now[id] ?? PAGE))
+      return missing.length === 0 ? now : { ...now, ...Object.fromEntries(missing.map(({ id }) => [id, tree.childrenOf(id).length])) }
+    })
+  }, [tree, unfold])
   const showOnly = (unit: string | undefined): void => {
     setFoldedOrg(false)
     if (unit !== undefined) {
@@ -74,7 +85,7 @@ function useBranches({ org, chart, selected, openedPerson, openedSeat }: Props) 
     setLimits((now) => ({ ...now, ...Object.fromEntries(above.map((id) => [id, Math.max(PAGE, tree.childrenOf(id).length)])) }))
   }
   return {
-    tree, root, rows, lines, query, setQuery, scroller, narrowed, motion, keepInTree, showOnly,
+    tree, root, rows, lines, query, setQuery, scroller, narrowed, motion, keepInTree, showOnly, showPath,
     foldedOrg, toggleOrg: () => setFoldedOrg((current) => !current),
     toggleUnit: (unit: string) => press(unit, !folded.has(unit)),
     showMore: (parent: string) => setLimits((now) => ({ ...now, [parent]: (now[parent] ?? PAGE) + PAGE })),
@@ -134,6 +145,8 @@ function TreeView({ props, state, edit, mark }: { props: Props; state: ReturnTyp
   const text = t.orgUnits
   const { tree, root, rows, lines, query, setQuery, scroller, narrowed, showOnly, foldedOrg, toggleOrg } = state
   const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, scroller)
+  const currentUnit = props.openedPerson === undefined && props.openedSeat === undefined ? props.selected : undefined
+  useCurrentUnit(currentUnit, state, canvas)
   const actions = { ...actionsOf(props, state), edit, mark }
   const views = rows.map((row, index) => (
     <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
@@ -168,4 +181,31 @@ function TreeView({ props, state, edit, mark }: { props: Props; state: ReturnTyp
       </div>
     </>
   )
+}
+
+/** Reveal the current team after navigation, without moving the tree while the viewer scrolls it. */
+function useCurrentUnit(
+  unit: string | undefined,
+  { scroller, rows, showPath }: ReturnType<typeof useBranches>,
+  canvas: ReturnType<typeof useStack>['canvas'],
+) {
+  const shownPath = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (unit === shownPath.current) return
+    shownPath.current = unit
+    if (unit !== undefined) showPath(unit)
+  }, [unit, showPath])
+  const revealed = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (unit === undefined) revealed.current = undefined
+    const view = scroller.current
+    const target = canvas.current?.querySelector<HTMLElement>('.unit-node[aria-current="true"]')
+    if (unit === undefined || unit === revealed.current || !view || !target || view.clientHeight === 0) return
+    const frame = view.getBoundingClientRect()
+    const row = target.getBoundingClientRect()
+    const top = frame.top + Number.parseFloat(getComputedStyle(view).getPropertyValue('--stack'))
+    if (row.top < top) view.scrollTop += row.top - top
+    else if (row.bottom > frame.bottom) view.scrollTop += row.bottom - frame.bottom
+    revealed.current = unit
+  }, [unit, rows, canvas, scroller])
 }

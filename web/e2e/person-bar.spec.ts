@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpers'
 
 const executablePath = process.env.AGENCY_CHROMIUM_PATH
 test.use({ launchOptions: { ...(executablePath === undefined ? {} : { executablePath }), ignoreDefaultArgs: ['--hide-scrollbars'] } })
@@ -133,7 +133,30 @@ test('keeps the nearest team and both states at 390px', async ({ page, request }
     return node.scrollWidth <= node.clientWidth && bounds.right <= link.right
   })).toBe(true)
   expect(await isStateWhole(page)).toBe(true)
+  await expect(page.locator('.person-where .place-above > .place-name').first()).toBeHidden()
+  const gap = await team.evaluate((node) => {
+    const state = node.closest('.person-where')!.querySelector('.person-state')!
+    return state.getBoundingClientRect().left - node.getBoundingClientRect().right
+  })
+  expect(gap).toBeGreaterThanOrEqual(4)
   expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+test('the end of an agent’s page can scroll above the floating chat button', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await enrolBrowser(page, request)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/org/acme/app?person=app-lead&lang=ja')
+  const permissions = page.locator('.person-body').getByRole('region', { name: '権限', exact: true })
+  await expect(permissions).toBeVisible()
+  const chat = page.locator('.tw-pill')
+  await expect(chat).toBeVisible()
+  const last = permissions.getByRole('listitem').last()
+  await expect.poll(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const [group, button] = await Promise.all([last.boundingBox(), chat.boundingBox()])
+    return Boolean(group && button && group.y + group.height <= button.y)
+  }).toBe(true)
 })
 
 test('the path gives way to both states in the English agent bar at 320px', async ({ page, request }) => {

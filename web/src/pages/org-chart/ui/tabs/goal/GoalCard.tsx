@@ -63,7 +63,7 @@ export interface CardUnit {
 export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: string; goal: Goal; numbers: Numbers; of: CardUnit; isWholeOrg: boolean; edit?: CardEdit | undefined }) {
   const { t } = useI18n()
   const { own } = goal
-  const [isEntering, setIsEntering] = useState(false)
+  const [numberTrigger, setNumberTrigger] = useState<HTMLButtonElement>()
   const [isOpen, setIsOpen] = useState(false)
   const owned = numbers.state === 'ready' ? ownedOf(numbers.outcomes, goal.kpi.id) : undefined
   const isByUnit = own !== undefined && of.standing.state !== 'none'
@@ -79,7 +79,8 @@ export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: st
         {owned === undefined ? null : (
           <>
             <IconButton icon="clock" label={historyLabel} aria-expanded={isOpen} onPointerEnter={warm} onFocus={warm} onClick={() => setIsOpen(!isOpen)} />
-            <IconButton icon="add" label={t.outcomes.enter.open} aria-expanded={isEntering} onPointerEnter={warm} onFocus={warm} onClick={() => setIsEntering(true)} />
+            <IconButton icon="add" label={t.outcomes.enter.open} aria-haspopup="dialog" aria-expanded={numberTrigger !== undefined} onPointerEnter={warm} onFocus={warm}
+              onClick={(event) => setNumberTrigger(event.currentTarget)} />
           </>
         )}
         {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTargetFor(goal.kpi.label)} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
@@ -89,9 +90,9 @@ export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: st
       ) : (
         <SeparateNumbers goal={goal} orgs={orgs} isWholeOrg={isWholeOrg} loading={loading} />
       )}
-      {owned !== undefined && isEntering ? (
+      {owned !== undefined && numberTrigger !== undefined ? (
         <OnDemandPart source={kpiNumbers} shape={<EnterShape />}>
-          {({ EnterLine }) => <EnterLine org={org} kpi={owned.series.kpi} today={owned.today} onClose={() => setIsEntering(false)} />}
+          {({ EnterLine }) => <EnterLine org={org} kpi={owned.series.kpi} today={owned.today} anchor={numberTrigger} onClose={() => setNumberTrigger(undefined)} />}
         </OnDemandPart>
       ) : null}
       {owned !== undefined && isOpen ? (

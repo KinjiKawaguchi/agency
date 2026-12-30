@@ -9,5 +9,5 @@
 .agent-settings .agent-job:hover { background: var(--hover); }
 .agent-settings .agent-job > .icon { width: 12px; height: 12px; color: var(--ink-3); }
 .agent-settings [role='alert'] { color: var(--destructive-text); font-size: var(--text-support); }
-.agent-settings small { color: var(--flow); font-size: var(--text-note); }
+.agent-settings small { color: var(--hold); font-size: var(--text-note); font-weight: var(--weight-strong); }
 .agent-job-editor { position: fixed; width: 280px; right: auto; }
