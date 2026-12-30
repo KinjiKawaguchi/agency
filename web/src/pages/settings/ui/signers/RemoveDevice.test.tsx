@@ -337,7 +337,7 @@ describe('removing one of the account’s devices', () => {
   describe('while decisions are kept in this browser for sending', () => {
     const kept = (signer: string) => ({
       id: 'e-1', org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Add a second frontend agent', text: '', draft: { text: '', choice: null },
-      envelope: { body: { id: 'e-1' }, signer, signature: 'c2ln' }, createdAt: '2026-11-27T10:00:00Z', attempts: 1, phase: 'failed', reason: 'The node is busy.',
+      envelope: { body: { id: 'e-1', account: 'alice' }, signer, signature: 'c2ln' }, createdAt: '2026-11-27T10:00:00Z', attempts: 1, phase: 'failed', reason: 'The node is busy.',
     })
     afterEach(() => window.localStorage.removeItem('agency.outbox'))
 

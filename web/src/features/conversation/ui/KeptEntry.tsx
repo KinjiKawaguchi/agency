@@ -41,6 +41,8 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
   const words = t.talk.keptState
   const isStopped = entry.phase === 'failed'
   const permanent = permanentReason(t, entry)
+  const canWriteAgain = entry.isUnreachable === true
+  const canRetry = permanent === undefined && !canWriteAgain
   const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
   // Sending the same signed message again can fail afresh.
   if (wasStopped && !isStopped) setWasStopped(false)
@@ -70,8 +72,9 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
               {permanent ?? whyNotSent(t, entry)}
             </NotGone>
             <span className="talk-actions">
-              {permanent === undefined ? <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>{t.chatState.sendAgain}</PlainButton> : null}
-              <PlainButton look={permanent === undefined ? 'ghost' : 'outline'} onClick={() => outbox.discard(entry.id)}>
+              {canRetry ? <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>{t.chatState.sendAgain}</PlainButton> : null}
+              {canWriteAgain ? <PlainButton look="outline" onClick={() => outbox.discard(entry.id)}>{t.talkRefusal.writeAgain}</PlainButton> : null}
+              <PlainButton look={canRetry || canWriteAgain ? 'ghost' : 'outline'} onClick={() => outbox.discard(entry.id)}>
                 {t.desk.tray.discard}
               </PlainButton>
             </span>

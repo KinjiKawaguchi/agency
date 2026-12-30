@@ -32,5 +32,5 @@ export const oneByOne: Messages['oneByOne'] = {
   handled: (count) => `${count}件に対応しました`,
   goesOn: (count) => `止まっていた${count}人の作業が再開します`,
   count: (count) => `${count}件`,
-  tally: { decided: '決めました', putOff: '保留しました', inTalk: '返信を待っています' },
+  tally: { decided: '決めました', putOff: '保留しました', inTalk: '返信を待っています', waiting: '確認を待っています', failed: '送れませんでした' },
 }

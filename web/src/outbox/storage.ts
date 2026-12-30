@@ -59,21 +59,32 @@ const withKind = (entry: OutboxEntry | KeptEntry): OutboxEntry => (entry.kind ==
 
 /** The kept decisions, oldest first; none when there is nothing, or storage cannot be read. */
 export function loadOutbox(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): OutboxEntry[] {
+  return readOutbox(storage) ?? [] /* stand-in-ok(device): a browser store that cannot be read supplies no kept entries */
+}
+
+export function readOutbox(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): OutboxEntry[] | undefined {
+  if (storage === undefined) return undefined
   try {
-    const stored: unknown = JSON.parse(storage?.getItem(OUTBOX_STORAGE_KEY) ?? '[]')
-    return Array.isArray(stored) ? stored.filter(isEntry).map(withKind) : []
+    return outboxFrom(storage.getItem(OUTBOX_STORAGE_KEY))
   } catch {
-    return []
+    return undefined
   }
 }
 
+export function outboxFrom(raw: string | null): OutboxEntry[] {
+  const stored: unknown = JSON.parse(raw ?? '[]')
+  return Array.isArray(stored) ? stored.filter(isEntry).map(withKind) : []
+}
+
 /** Keeps the decisions; a storage that is full or refused is not an error of the desk, which still holds them in memory. */
-export function saveOutbox(entries: readonly OutboxEntry[], storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = safeStorage()): void {
+export function saveOutbox(entries: readonly OutboxEntry[], storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = safeStorage()): boolean {
+  if (storage === undefined) return false
   try {
-    if (entries.length === 0) storage?.removeItem(OUTBOX_STORAGE_KEY)
-    else storage?.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(entries))
+    if (entries.length === 0) storage.removeItem(OUTBOX_STORAGE_KEY)
+    else storage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(entries))
+    return true
   } catch {
-    // Kept in memory only, as far as this page lives.
+    return false
   }
 }
 

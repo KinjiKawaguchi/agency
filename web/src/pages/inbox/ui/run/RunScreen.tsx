@@ -7,6 +7,7 @@ import type { DeskItem } from '@/entities/request'
 import { setConfirmBefore, shouldConfirm } from '@/features/confirm-before'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
+import { useToast } from '@/shared/Toasts'
 import { OnDemandPart } from '@/shared/lib/loading'
 import { stopListening } from '@/shared/voice'
 import type { Whole } from '@/shared/whole'
@@ -83,20 +84,27 @@ export function RunScreen({ me, conditions, onOpen, onClose, ...input }: RunScre
         <span className="run-left">{open === undefined ? text.done : text.left(total - settled.size)}</span>
       </header>
       <div className="run-one" key={open} ref={one} tabIndex={-1}>
-        {item !== undefined ? <OneRequest me={me} item={item} draft={input.draftOf(item.key)} conditions={conditions} run={run} onDraft={input.onDraft} /> : sign !== undefined ? <OneChange me={me} entry={sign} run={run} /> : <Summary settled={settled} />}
+        {item !== undefined ? <OneRequest me={me} item={item} draft={input.draftOf(item.key)} conditions={conditions} run={run} onDraft={input.onDraft} /> : sign !== undefined ? <OneChange me={me} entry={sign} run={run} /> : <Summary results={run.results} />}
       </div>
     </section>
   )
 }
 
 function useRequestActions(item: DeskItem, run: Run) {
+  const { t } = useI18n()
+  const toast = useToast()
   const signing = useSigningState(item.view.org)
   const { explanation } = item.request
   const isRich = useRichRequests(explanation !== undefined)
   const watching = useExplanationWatch(`${item.key}|${isRich}`, explanationKey(isRich ? explanation : undefined))
   // Only the first answer after the explanation was replaced and read again is asked back: every other can be taken back for a while instead.
   const [asked, setAsked] = useState<Choice>()
-  if (asked !== undefined && (watching.isHeld || standingOf(asked, [item]) !== 'same')) setAsked(undefined)
+  const changed = asked !== undefined && standingOf(asked, [item]) !== 'same'
+  useEffect(() => {
+    if (asked === undefined || (!watching.isHeld && !changed)) return
+    setAsked(undefined)
+    if (changed && !watching.isHeld) toast(t.oneByOne.changed, 'error')
+  }, [asked, changed, t, toast, watching.isHeld])
   const answer = (next: Draft): void => {
     stopListening()
     if (watching.isHeld) return
@@ -109,7 +117,7 @@ function useRequestActions(item: DeskItem, run: Run) {
     if (!watching.isHeld) run.comment(item, shownText)
   }
   const isOff = watching.isHeld || signing === 'not-added' || signing === 'unsupported'
-  return { signing, watching, asked, setAsked, answer, comment, isOff }
+  return { signing, watching, asked: changed ? undefined : asked, setAsked, answer, comment, isOff }
 }
 
 /** One request, with what can be done with it at its foot. */

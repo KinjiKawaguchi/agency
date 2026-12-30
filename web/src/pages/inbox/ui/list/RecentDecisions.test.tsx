@@ -109,14 +109,16 @@ describe('recently decided', () => {
     expect(screen.queryByText(/What was handled could not be loaded/)).not.toBeInTheDocument()
   })
 
-  it('opens a decision to read the request it answered, as it was, under what was decided and the words sent with it', async () => {
+  it('opens a queued decision with the choice, the words and the request it answered', async () => {
     const user = userEvent.setup()
     const { history } = renderApp()
     await user.click((await recent()).getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
     const opened = await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
     expect(history.location.search).toContain('decided%3Ae-20261125-0910-0001')
     const said = within(opened).getByRole('status')
-    expect(said).toHaveTextContent('Decided on “Free plan”')
+    expect(said).toHaveTextContent('Waiting for the team')
+    expect(said).toHaveTextContent('Choice: “Free plan”')
+    expect(said).not.toHaveTextContent('Decided on')
     expect(said).toHaveTextContent('The free plan is enough until launch.')
     // The request's explanation and its thread, as the open request showed them; nothing to decide or write with.
     expect(opened).toHaveTextContent('The landing page goes live next week.')
@@ -141,8 +143,9 @@ describe('recently decided', () => {
     renderApp()
     await user.click((await recent()).getByRole('button', { name: 'Rename the export endpoint' }))
     const opened = await screen.findByRole('article', { name: 'Rename the export endpoint' })
-    expect(opened).toHaveTextContent('could not be sent')
+    expect(opened).toHaveTextContent('The decision was not accepted')
     expect(opened).toHaveTextContent('The node did not accept it: “That request was already decided.”')
+    expect(within(opened).getByRole('button', { name: 'Decide again' })).toBeVisible()
     expect(opened).not.toHaveTextContent('Decided on')
     expect(opened.querySelector('.sent-mark')).toBeNull()
   })

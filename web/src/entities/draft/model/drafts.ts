@@ -21,6 +21,10 @@ export const withDraft = (drafts: Drafts, key: string, change: Partial<Draft>): 
 
 export const withoutDraft = (drafts: Drafts, key: string): Drafts => new Map([...drafts].filter(([one]) => one !== key))
 
+/** Clear the draft that went to the outbox while keeping any edits made during signing. */
+export const afterDraftSent = (drafts: Drafts, key: string, sent: Draft): Drafts =>
+  isSameDraft(draftOf(drafts, key), sent) ? withoutDraft(drafts, key) : drafts
+
 const STORAGE_KEY = 'agency.drafts'
 
 const isPlace = (value: unknown): value is Place =>
@@ -54,9 +58,10 @@ export const draftFromKept = (kept: { text: string; choice: string | null; place
 export const givenBack = (since: Draft, kept: Draft): Draft => {
   const hasNewWords = since.text.trim() !== ''
   const hasKeptWords = kept.text.trim() !== ''
+  const includesKept = kept.text !== '' && since.text.startsWith(kept.text)
   const picked = since.place ?? (hasNewWords ? undefined : kept.place)
-  const place = hasNewWords && hasKeptWords && !isSamePlace(since.place, kept.place) ? undefined : picked
-  const both = hasKeptWords ? `${kept.text}\n\n${since.text}` : since.text
+  const place = hasNewWords && hasKeptWords && !includesKept && !isSamePlace(since.place, kept.place) ? undefined : picked
+  const both = hasKeptWords && !includesKept ? `${kept.text}\n\n${since.text}` : since.text
   return { text: hasNewWords ? both : kept.text, choice: since.choice ?? kept.choice, ...(place === undefined ? {} : { place }) }
 }
 

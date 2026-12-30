@@ -39,6 +39,10 @@
   color: var(--seal);
 }
 
+.sent-card.is-waiting > svg {
+  color: var(--hold);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .sent-card {
     animation: sent-come var(--time-appear) var(--ease-move);

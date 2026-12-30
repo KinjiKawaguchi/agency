@@ -372,10 +372,15 @@ describe('decision desk', () => {
   it('keeps a refused answer in a disclosure after a refreshed read no longer shows the request', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
-    renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
+    const other = createApiClient((request) => node.handle(request))
+    const client = createApiClient(async (request) => {
+      if (request.method === 'POST' && request.url.endsWith('/envelopes')) {
+        await decideAsTestDevice(other, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
-    // Answer the request behind the viewer's back, so the node no longer has it.
-    await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await screen.findByRole('button', { name: 'Decide again' })
     await refreshQueries()

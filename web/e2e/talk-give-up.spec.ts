@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
-// A message the home node has not taken an hour after it was written: the conversation explains the wait in the owner's words.
+// The conversation explains the one-hour sending window and gives the words back to the composer.
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -16,19 +16,22 @@ test.beforeEach(({ page }) => {
   errors = trackErrors(page)
 })
 test.afterEach(() => {
-  // The page tries the message once and the abort is the node not answering: the browser's own network error is not the page's.
   expect(errors().filter((line) => !/Failed to load resource|ERR_FAILED|net::/i.test(line))).toEqual([])
 })
 
 for (const lang of ['en', 'ja'] as const) {
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of VIEWPORTS) {
-      test(`explains that the home node did not take the message within an hour in ${lang} ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+      test(`shows a message whose sending window ended in ${lang} ${theme} at ${viewport.name} width`, async ({ page, request }) => {
         await resetNode(request, { chart: 'sample', conversations: true })
         const createdAt = new Date(Date.now() - 2 * 3_600_000).toISOString()
         const id = 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
         const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Please pause the deploy.', account: 'alice', at: createdAt }, signer: 'x', signature: 'sig' }
-        await page.route('**/api/orgs/acme/teams/app/messages', (route) => route.abort('failed'))
+        let posts = 0
+        await page.route('**/api/orgs/acme/teams/app/messages', (route) => {
+          posts += 1
+          return route.abort('failed')
+        })
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
         await enrolBrowser(page, request)
         // Kept after the browser is added.
@@ -42,9 +45,12 @@ for (const lang of ['en', 'ja'] as const) {
         await row.getByRole('button', { name, exact: true }).click()
         const why = row.locator('[data-slot="info-content"]')
         await expect(why).toBeVisible()
-        await expect(why).toHaveText(lang === 'en' ? 'The home node could not take the message within an hour.' : 'ホームノードが1時間以内にメッセージを受け取りませんでした。')
+        await expect(why).toHaveText(lang === 'en' ? 'The message’s one-hour sending window has ended.' : 'メッセージの送信期限の1時間を過ぎました。')
         expect(await pageScrollsSideways(page)).toBe(false)
         await screenshot(page, { path: `${DIRECTORY}/talk-give-up-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled' })
+        await row.getByRole('button', { name: lang === 'en' ? 'Write again' : '書き直す' }).click()
+        await expect(page.getByRole('textbox').last()).toHaveValue('Please pause the deploy.')
+        expect(posts).toBe(0)
       })
     }
   }

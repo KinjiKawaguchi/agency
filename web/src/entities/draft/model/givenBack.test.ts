@@ -1,5 +1,12 @@
 import { EMPTY_DRAFT, givenBack } from './drafts'
 
+it('keeps the extended draft when the answer’s original words are already in it', () => {
+  const kept = { text: 'Original note.', choice: 'a' }
+  const draft = { text: 'Original note. More words.', choice: 'b', place: { id: 'cost', heading: 'Costs' } }
+  expect(givenBack(draft, kept)).toEqual(draft)
+  expect(givenBack(givenBack(draft, kept), kept)).toEqual(draft)
+})
+
 const place = { id: 'costs', heading: 'What it costs' }
 const other = { id: 'risk', heading: 'The risk' }
 

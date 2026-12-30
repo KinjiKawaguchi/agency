@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeams } from '@/teams/useTeams'
 import { RecoveryNotice } from '@/recovery/RecoveryNotice'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
-import { choiceAfterPress, DraftStorageProvider, draftOf, withDraft, withoutDraft } from '@/entities/draft'
+import { afterDraftSent, choiceAfterPress, DraftStorageProvider, draftOf, withDraft, type Draft } from '@/entities/draft'
 import { canDecide, isWaiting, openItems, stepKey, stoppedRequestsOf, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
 import { deskDocument } from './request/parts'
@@ -92,8 +92,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const stopped = stoppedRequestsOf(read, items, outbox.entries)
   const failure = requested === undefined ? undefined : stopped.backed.get(requested)
   const failedItem = failure === undefined ? undefined : stopped.rows.find((item) => item.key === failure.itemKey)
-  const [answer, setAnswer] = useState<{ item: DeskItem; id: string; choice: string | undefined; note: string }>()
-  if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
+  const [lastAnswer, setAnswer] = useState<{ item: DeskItem; id: string; choice: string | undefined; note: string; account: string }>()
+  if (lastAnswer !== undefined && (lastAnswer.item.key !== requested || (me !== undefined && lastAnswer.account !== me.account.id))) setAnswer(undefined)
+  const answer = lastAnswer?.item.key === requested && lastAnswer?.account === me?.account.id ? lastAnswer : undefined
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
   const listed = items.find((item) => item.key === requested)
   const requestRead = useRequestRead(requested, read, listed)
@@ -105,9 +106,14 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const shownAnswer = failure !== undefined && failedItem !== undefined ? { item: failedItem, id: failure.id, choice: failure.chosenLabel, note: failure.text } : (answer ?? restored)
   const current = shownAnswer === undefined ? listed : undefined
   const decision = useDecision(current, (item, _draft, kept, asComment) => {
-    if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text })
+    if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account })
   })
   const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching } = decision
+  const recover = (key: string, recovered: Draft, id: string): void => {
+    decision.recoverDraft(key, recovered, id)
+    setAnswer(undefined)
+    onSelect(key.startsWith('[') ? undefined : key)
+  }
 
   // Going through the requests one after another, over the whole window: which ones, as the list showed them, and the one that is open there.
   const [running, setRunning] = useState<{ Place: typeof RunPlace; keys: readonly string[] }>()
@@ -194,7 +200,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         </Sidebar>
         {isListAlone ? null : (
           <OnDemandPart source={deskDocument} shape={<InboxItemSkeleton />}>
-            {(DeskDocument) => <DeskDocument me={me} current={current} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} requestRead={requestRead} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} isPhone={isPhone} />}
+            {(DeskDocument) => <DeskDocument me={me} current={current} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} requestRead={requestRead} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} onRecover={recover} isPhone={isPhone} />}
           </OnDemandPart>
         )}
       </div>
@@ -212,7 +218,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           signs={signs}
           draftOf={(key) => draftOf(drafts, key)}
           onDraft={(key, change) => setDrafts((now) => withDraft(now, key, change))}
-          onSent={(key) => setDrafts((now) => withoutDraft(now, key))}
+          onSent={(key, sent) => setDrafts((now) => afterDraftSent(now, key, sent))}
           onOpen={setOpenInRun}
           onClose={endRun}
         />
