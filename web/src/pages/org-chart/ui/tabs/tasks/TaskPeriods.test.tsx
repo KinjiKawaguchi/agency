@@ -20,6 +20,7 @@ const board = team({
 })
 const given = { ...answer, teams: [board] }
 const button = (name: string) => screen.getByRole('button', { name })
+const omittedInEnglish = 'The tasks of Unit web are not shown here: there is no information on their milestones and iterations.'
 
 describe('tasks by milestone and iteration', () => {
   it('opens the named groups by keyboard and draws the count of the board and each task under its parents', async () => {
@@ -68,17 +69,21 @@ describe('tasks by milestone and iteration', () => {
     expect(views()).not.toHaveTextContent('Iterations')
   })
 
-  it.each(['Milestones', 'Iterations'])('says a team did not report grouping in %s when only that team has tasks', async (view) => {
+  it.each([
+    ['en', 'Milestones', 'List', 'No tasks', omittedInEnglish],
+    ['en', 'Iterations', 'List', 'No tasks', omittedInEnglish],
+    ['ja', 'マイルストーン', '一覧', 'タスクはありません', 'Unit webのタスクは、マイルストーンとイテレーションの情報がないため、ここには出ていません。'],
+  ] as const)('explains why the view omits ungrouped tasks in %s, under %s', async (locale, view, list, empty, message) => {
     const user = userEvent.setup()
     const chart = chartOf(unit('top'), unit('app', 'top', true), unit('web', 'top', true))
     const reporting = team({ milestones: [], iterations: [], withoutEpic: [] })
     const other = team({ team: 'web', withoutEpic: [ticket('web#13', { title: 'An ungrouped task' })] })
-    show(chart, 'top', { ...answer, teams: [reporting, other] })
+    show(chart, 'top', { ...answer, teams: [reporting, other] }, locale)
     expect(screen.getByText('An ungrouped task')).toBeVisible()
     await user.click(button(view))
-    expect(screen.queryByText('No tasks', { exact: true })).not.toBeInTheDocument()
-    expect(screen.getByText('Grouping information is unavailable for Unit web.')).toBeVisible()
-    await user.click(button('List'))
+    expect(screen.queryByText(empty, { exact: true })).not.toBeInTheDocument()
+    expect(screen.getByText(message)).toBeVisible()
+    await user.click(button(list))
     expect(screen.getByText('An ungrouped task')).toBeVisible()
   })
 
