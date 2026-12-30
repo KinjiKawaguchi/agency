@@ -10,7 +10,6 @@ export const putOff: Messages['putOff'] = {
   author: '送ったエージェントには、いつまで保留するかだけが伝わります。理由は伝わりません。別のノードのチームには、期限も伝わりません。',
   heldGroup: '保留中',
   talkGroup: 'やり取り中',
-  unread: '返信があります',
   waiting: '返信を待っています',
   changed: '更新あり',
   choices: { hours: '3時間後', tomorrow: '明日の朝', monday: '月曜日の朝', open: '日時を決めない' },

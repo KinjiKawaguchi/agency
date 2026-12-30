@@ -18,6 +18,14 @@ export async function handled(name = 'Handled'): Promise<HTMLElement> {
   return handledNow(name) as HTMLElement
 }
 
+/** The waiting row of a stopped answer, with its reason and controls in view. */
+export async function openFailedAnswer(title: string): Promise<HTMLElement> {
+  const label = await screen.findByText(title, { selector: '.failed-answer-rows summary .inbox-title' })
+  const row = label.closest('details') as HTMLDetailsElement
+  if (!row.open) fireEvent.click(row.querySelector('summary') as HTMLElement)
+  return row
+}
+
 /** Lists what waits for another member too, by the filter. The filter's files have to be loaded (`filterTree.load()`), and a test on a whole page waits for its button here. */
 export async function showOthers(): Promise<void> {
   await screen.findByRole('button', { name: /^Filter/ })

@@ -4,6 +4,7 @@ import type { PersonStatus, RequestKind, TeamRequest, TeamView } from '@/api/tea
 import { compareNewestFirst } from '@/i18n/instant'
 import { presenceOf } from '@/people/state'
 import { personOf } from '@/people/viewer'
+import type { FailedAnswer } from './failedAnswer'
 
 export type GroupId = RequestKind | 'others'
 
@@ -43,6 +44,11 @@ export const canDecide = (item: DeskItem): boolean => item.isMine && item.reques
 
 /** The node's mine list alone belongs in the count, the menu and the order of requests to answer. */
 export const isWaiting = (item: DeskItem): boolean => item.isMine && item.held === undefined && item.inTalk === undefined
+
+/** What waits in the inbox: the viewer's open requests, changes to sign, and stopped answers. */
+export function waitingForViewer<Request, Signature, Failure extends FailedAnswer>(requests: readonly Request[], signatures: readonly Signature[], failures: readonly Failure[], itemOf: (request: Request) => DeskItem): Array<Request | Signature | Failure> {
+  return [...requests.filter((request) => isWaiting(itemOf(request))), ...signatures, ...failures]
+}
 
 export const itemKey = (view: TeamView, request: TeamRequest): string => requestKey(view, request)
 
@@ -84,7 +90,7 @@ export function openItems(teams: readonly Team[]): DeskItem[] {
   return teams.flatMap((team) => team.view.requests.map((request) => toItem(team, request))).toSorted(compareItems)
 }
 
-/** The requests the viewer has to decide, across every team: the number on the desk's tab and on the app icon. */
+/** The requests the viewer has to decide, across every team. */
 export const countWaitingOnOwner = (teams: readonly Team[]): number => openItems(teams).filter(isWaiting).length
 
 /** The same count for each team of one org that has any, in the teams' order: which teams of the org the viewer's answers are wanted in. */

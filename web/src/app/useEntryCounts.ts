@@ -10,7 +10,7 @@ import { talkEntryCount, useTalkAccess } from '@/entities/conversation'
 import { countOfWaiting, type NavCount } from '../shared/lib/navCount'
 
 export interface ReadCounts {
-  /** The requests waiting for the viewer: the count of the inbox. */
+  /** The items waiting for the viewer in the inbox. */
   inbox: NavCount
   /** The browsers and apps waiting for this one to approve them: the count of the settings. */
   approvals: NavCount

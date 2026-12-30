@@ -78,7 +78,7 @@ for (const theme of ['light', 'dark'] as const) {
 // The tree of a filter is one part that the chat and the inbox share: its search is worked by keyboard in both.
 const TREES = [
   { name: 'chat', path: '/talk', field: 'Names and teams' },
-  { name: 'inbox', path: '/desk', field: 'Search by name or team' },
+  { name: 'inbox', path: '/desk', field: 'Name or team' },
 ] as const
 
 for (const { name, path, field } of TREES) {

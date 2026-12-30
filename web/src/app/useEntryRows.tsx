@@ -1,11 +1,17 @@
+import '../i18n/areas/rootChanges'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { askAgain } from '../shared/lib/loading'
 import { SidebarMenuSubRoom } from '../shared/ui/sidebar'
 import type { NavCount } from '../shared/lib/navCount'
 import { keepLines, linesOf } from './entryRoom'
-import { isWaiting, lastAtOf, openItems } from '../entities/request'
+import { failedAnswerAnchor, isFailedAnswer, lastAtOf, openItems, waitingForViewer, type DeskItem, type FailedAnswer } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
+import { useI18n } from '../i18n'
+import { rootChangesOf, type HeldChange } from '../rootchange/changes'
+import { titleOfChange } from '../rootchange/describe'
+import { useOutbox } from '../outbox/OutboxProvider'
+import { printable } from '../shared/printable'
 import { useCapability } from '../reading/useCapability'
 import { useTalkAccess } from '@/entities/conversation'
 import { hasUndelivered } from '@/entities/message-delivery'
@@ -39,7 +45,7 @@ interface RowsProps {
 }
 
 /**
- * What waits for the viewer under the inbox and under talk: the requests that are theirs to decide, the newest post first as the inbox lists them, and the conversations with replies they
+ * What waits for the viewer under the inbox and under talk: the replies and signatures in the inbox's order, and the conversations with replies they
  * have not read. A conversation that is open keeps its row, though opening it reads its replies: a row that is pressed does not go from under the pointer.
  * They are read from the same answers as the entries' counts, so nothing more is asked. While those are read the rows are not known (undefined), and the entry's badge says that it is being read; when a
  * part of them cannot be read, the rest is shown and the badge carries the warning.
@@ -99,18 +105,24 @@ interface Place {
 }
 
 function useInboxRows({ pathname, search }: Place): readonly EntryRow[] | undefined {
-  const { teams, isLoading } = useTeams()
+  const { me, teams, isLoading } = useTeams()
+  const { entries } = useOutbox()
+  const { t } = useI18n()
   if (isLoading) return undefined
-  return openItems(teams)
-    .filter(isWaiting)
-    .toSorted((a, b) => compareNewestFirst(lastAtOf(a.request), lastAtOf(b.request)))
-    .map(({ key, request }) => ({
-      key,
-      name: request.title,
-      title: request.title,
-      link: <Link to="/desk" search={{ item: key }} />,
-      isOpen: pathname === '/desk' && search.item === key,
-    }))
+  if (me === undefined) return []
+  const at = (row: DeskItem | HeldChange | FailedAnswer): string => ('phase' in row ? row.createdAt : 'request' in row ? lastAtOf(row.request) : row.receivedAt)
+  return waitingForViewer(openItems(teams), rootChangesOf(me), entries.filter(isFailedAnswer), (item) => item)
+    .toSorted((a, b) => Number('phase' in a) - Number('phase' in b) || compareNewestFirst(at(a), at(b)))
+    .map((row) => {
+      if ('phase' in row) {
+        const key = failedAnswerAnchor(row)
+        const title = printable(row.itemTitle)
+        return { key, name: title, title, link: <Link to="/desk" hash={key} />, isOpen: false }
+      }
+      const key = 'request' in row ? row.key : `sign:${row.id}`
+      const title = 'request' in row ? row.request.title : titleOfChange(row, t.rootChanges)
+      return { key, name: title, title, link: <Link to="/desk" search={{ item: key }} />, isOpen: pathname === '/desk' && search.item === key }
+    })
 }
 
 function useTalkRows({ pathname }: Place): readonly EntryRow[] | undefined {

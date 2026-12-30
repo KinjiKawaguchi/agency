@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { DecisionEntry, Me } from '@/api/clientApi'
@@ -28,7 +28,6 @@ const PENDING = 'Drop support for the old export format?'
 
 const CHANGE = { id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }
 const EMPTY = 'No request needs your reply.'
-const SIGN_TITLE = 'Add Carol to the organization'
 
 const acme = { id: 'acme', label: 'Acme', isRoot: true, teams: [{ id: 'app', label: 'Kitchen', location: 'local' as const, viewer: 'owner' }] }
 const lab = { id: 'lab', label: 'Lab', isRoot: false, teams: [{ id: 'notebook', label: 'Notebook', location: 'local' as const, viewer: 'owner' }] }
@@ -64,7 +63,6 @@ interface Shown {
   error?: Error | null
   unreadTeams?: readonly UnreadTeam[]
   copies?: readonly TroubledTeam[]
-  fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void }
   log?: readonly DecisionEntry[]
 }
 
@@ -109,7 +107,6 @@ function list(shown: Shown, seen = spies()) {
               copies={shown.copies ?? []}
               isSeen
               onRetry={() => void seen.retried.push(1)}
-              fold={shown.fold}
             />
           </OutboxProvider>
         </I18nProvider>
@@ -224,15 +221,11 @@ describe('the list and its groups', () => {
 })
 
 describe('what waits for another member', () => {
-  it('is not listed as given, open or folded to numbers, and nothing says that it is left out as a match', async () => {
-    const plain = await show({ conditions: { hasOthers: false } })
+  it('is not listed as given, and nothing says that it is left out as a match', async () => {
+    await show({ conditions: { hasOthers: false } })
     expect(screen.queryByRole('option', { name: /Drop support/ })).toBeNull()
     expect(headOf('Waiting for another member’s reply')).toBeNull()
     expect(document.querySelector('.inbox-applied')).toBeNull()
-    plain.view.unmount()
-    await show({ conditions: { hasOthers: false }, fold: { isFolded: true, onFold: () => undefined } })
-    expect(document.querySelectorAll('.inbox-number')).toHaveLength(2)
-    expect(screen.queryByRole('button', { name: PENDING })).toBeNull()
   })
 
   it('is listed once the filter says so, with a chip that takes it off and no count of matches', async () => {
@@ -376,70 +369,16 @@ describe('what the list says when there is nothing to list', () => {
   })
 })
 
-describe('the list folded to a column of numbers', () => {
-  const folded = (onFold: (isFolded: boolean) => void = () => undefined) => ({ isFolded: true, onFold })
-
-  it('numbers the requests of the viewer, the changes to sign and the others, in that order, each named by its title', async () => {
-    await show({ me: meOf([acme], [CHANGE]), fold: folded() })
-    const numbers = screen.getAllByRole('button', { name: /./ }).filter((button) => button.classList.contains('inbox-number'))
-    expect(numbers.map((button) => [button.textContent?.replace(/\s+/g, ''), button.getAttribute('aria-label')])).toEqual([
-      ['1', expect.stringMatching(/Add a second frontend agent|Which database/)],
-      ['2', expect.stringMatching(/Add a second frontend agent|Which database/)],
-      ['3', SIGN_TITLE],
-      ['4', PENDING],
-    ])
-  })
-
-  it('marks the open one, and opens another by its number', async () => {
-    const user = userEvent.setup()
-    const items = itemsOf()
-    const shown = await show({ items, selected: keyOf(items, QUESTION), fold: folded() })
-    expect(screen.getByRole('button', { name: QUESTION })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('button', { name: PENDING })).not.toHaveAttribute('aria-current')
-    await user.click(screen.getByRole('button', { name: PENDING }))
-    expect(shown.selected).toEqual([keyOf(items, PENDING)])
-  })
-
-  it('marks new requests and unread replies in the folded list, leaving read requests and signatures unmarked', async () => {
-    const items = itemsOf()
-    const pending = items.find((item) => item.request.title === PENDING) as DeskItem
-    const readOther: DeskItem = { ...pending, key: 'read-other', request: { ...pending.request, title: 'Already read' } }
-    window.localStorage.setItem('agency.inbox.seen', JSON.stringify({ [keyOf(items, QUESTION)]: 0, [keyOf(items, PENDING)]: 0, 'read-other': 1 }))
-    await show({ me: meOf([acme], [CHANGE]), items: [...items, readOther], selected: keyOf(items, PROPOSAL), fold: folded() })
-    const dotted = (name: string | RegExp) => screen.getByRole('button', { name }).querySelector('.inbox-new-dot') !== null
-    expect(dotted(QUESTION)).toBe(true)
-    expect(dotted(PENDING)).toBe(true)
-    expect(dotted('Already read')).toBe(false)
-    expect(dotted(PROPOSAL)).toBe(true)
-    expect(dotted(SIGN_TITLE)).toBe(false)
-  })
-
-  it('narrows to what the conditions match, and has a button that unfolds it', async () => {
-    const user = userEvent.setup()
-    const folds: boolean[] = []
-    await show({ conditions: { query: 'database' }, fold: folded((isFolded) => void folds.push(isFolded)) })
-    expect(screen.getAllByRole('button').filter((button) => button.classList.contains('inbox-number'))).toHaveLength(1)
-    const unfold = screen.getByRole('button', { name: 'Show the list' })
-    expect(unfold).toHaveAttribute('aria-expanded', 'false')
-    await user.click(unfold)
-    expect(folds).toEqual([false])
-  })
-})
-
-describe('the button that folds the list', () => {
-  it('is there when the list can be folded, and folds it', async () => {
-    const user = userEvent.setup()
-    const folds: boolean[] = []
-    await show({ fold: { isFolded: false, onFold: (isFolded) => void folds.push(isFolded) } })
-    const hide = screen.getByRole('button', { name: 'Hide the list' })
-    expect(hide).toHaveAttribute('aria-expanded', 'true')
-    await user.click(hide)
-    expect(folds).toEqual([true])
-  })
-
-  it('is not there when the list is a screen of its own', async () => {
-    await show()
-    expect(screen.queryByRole('button', { name: 'Hide the list' })).toBeNull()
+describe('the inbox heading', () => {
+  it('counts signatures and requests waiting for the viewer, independently of the display filters', async () => {
+    const shown = await show({ me: meOf([acme], [CHANGE]) })
+    const heading = screen.getByRole('heading', { level: 1, name: 'Inbox' })
+    expect(heading).toHaveAccessibleDescription('3 waiting for you')
+    shown.rerender({ me: meOf([acme], [CHANGE]), conditions: { kind: 'sign' } })
+    expect(heading).toHaveAccessibleDescription('3 waiting for you')
+    expect(screen.getAllByRole('option')).toEqual([signRow()])
+    shown.rerender({ me: meOf([acme], [CHANGE]), isLoading: true })
+    expect(heading).not.toHaveAttribute('aria-description')
   })
 })
 
@@ -472,14 +411,15 @@ describe('the row of a request that waits for another member', () => {
   })
 })
 
-describe('the count of posts on the row of a request', () => {
-  it('is said from the first reply on, and not for the explanation alone', async () => {
+describe('new replies on a request row', () => {
+  it('shows one blue reply marker and omits the thread size on a request the viewer has read', async () => {
     const question = itemsOf().find((item) => item.request.title === QUESTION) as DeskItem
+    window.localStorage.setItem('agency.inbox.seen', JSON.stringify({ [question.key]: 0 }))
     await show({ items: [question] })
-    expect(screen.getByRole('option')).toHaveTextContent('2 posts')
-    cleanup()
-    await show({ items: [{ ...question, request: { ...question.request, thread: [] } }] })
-    expect(screen.getByRole('option')).not.toHaveTextContent(/[0-9] posts?/)
+    const row = screen.getByRole('option')
+    expect(row.querySelector('.inbox-replied')).toHaveTextContent('New reply')
+    expect(row.querySelector('.inbox-new-dot')).toBeNull()
+    expect(row).not.toHaveTextContent(/[0-9] posts?/)
   })
 })
 
@@ -619,7 +559,7 @@ describe('the list in place of the requests before any is read', () => {
     <QueryClientProvider client={createQueryClient([0, 0])}>
       <ApiProvider client={clientOf([])}>
         <I18nProvider initial="en">
-          <InboxUnread isNoneOpen={false} error={error} onRetry={() => undefined} />
+          <InboxUnread error={error} onRetry={() => undefined} />
         </I18nProvider>
       </ApiProvider>
     </QueryClientProvider>
