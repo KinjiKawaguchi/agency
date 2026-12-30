@@ -11,10 +11,27 @@ import type { BudgetFunding } from './fundingAnswers'
 import { POLL_MS } from '@/api/queries'
 import BudgetTab from './BudgetTab'
 
+const moduleLoad = vi.hoisted(() => ({ failFirst: false, attempts: 0 }))
+vi.mock('./parts', async (original) => {
+  const { subscriptions } = await original<typeof import('./parts')>()
+  return { subscriptions: {
+    now: () => moduleLoad.failFirst && moduleLoad.attempts < 2 ? undefined : subscriptions.now(),
+    load: () => {
+      if (!moduleLoad.failFirst) return subscriptions.load()
+      moduleLoad.attempts += 1
+      return moduleLoad.attempts === 1 ? Promise.reject(new TypeError('module unavailable')) : subscriptions.load()
+    },
+  } }
+})
+
 // The fixture's funding windows reset at fixed times (src/test/unitBudget.ts): the clock stands inside the week they belong to, so that what a window says (how far it is,
 // whether it runs out before it resets) is the same whatever day the test runs. A test that needs another time sets its own.
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T12:00:00Z') }))
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  moduleLoad.failFirst = false
+  moduleLoad.attempts = 0
+})
 
 function show(options: { allocation?: UnitBudgets; allocationStatus?: number; partial?: boolean; zero?: boolean; fundingStatus?: number; accessStatus?: number; fundingOutcome?: () => number | undefined; budgetStatus?: number; deniedChild?: boolean; differentWeek?: boolean; locale?: 'en' | 'ja'; capabilities?: string[]; funding?: BudgetFunding | (() => BudgetFunding); wait?: Promise<void>; fail?: () => boolean; ownTeam?: 'failed' | 'partial' | 'waits' | 'zero' } = {}) {
   const calls: string[] = []
@@ -52,6 +69,19 @@ function show(options: { allocation?: UnitBudgets; allocationStatus?: number; pa
 }
 
 describe('the budget tab', () => {
+  it('retries the subscription module after it could not load', async () => {
+    moduleLoad.failFirst = true
+    const { calls } = show({ locale: 'en' })
+    const retry = await screen.findByRole('button', { name: 'Load again' }, { timeout: 5000 })
+    expect(moduleLoad.attempts).toBe(1)
+    expect(await screen.findByText('$100')).toBeInTheDocument()
+    await userEvent.click(retry)
+    expect(await screen.findByRole('heading', { name: '制作チームの契約' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load again' })).not.toBeInTheDocument()
+    expect(moduleLoad.attempts).toBe(2)
+    expect(calls).toContain('/api/orgs/acme/progress')
+  })
+
   it('draws the node’s week, subtree totals, exact mock words and only the home threshold', async () => {
     const { calls } = show()
     expect(await screen.findByText('$100')).toBeInTheDocument()

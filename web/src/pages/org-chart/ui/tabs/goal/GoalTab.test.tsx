@@ -9,7 +9,7 @@ import { createTestNode } from '@/test/testDevice'
 import GoalTab from './GoalTab'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
-beforeEach(() => vi.setSystemTime(NOW))
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: NOW }))
 afterEach(() => vi.useRealTimers())
 
 const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, locale: 'en' | 'ja' = 'en') => {

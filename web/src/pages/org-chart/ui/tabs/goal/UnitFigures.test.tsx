@@ -10,7 +10,7 @@ import { warmUnitPages } from '@/test/warmPages'
 // Where the targets of a unit and of the units below it stand, by each unit's own numbers, on the 目標 tab.
 
 beforeAll(() => warmUnitPages(['goal']))
-beforeEach(() => vi.setSystemTime(new Date('2026-11-24T12:00:00Z')))
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: new Date('2026-11-24T12:00:00Z') }))
 afterEach(() => vi.useRealTimers())
 
 /** The mock's figures of the top unit, with its Activation changed. */

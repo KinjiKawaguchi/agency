@@ -13,7 +13,7 @@ import GoalTab from './GoalTab'
 // The owner sets, changes and takes out a unit's target on the 目標 tab (#1897): who is offered it, what is sent, and what the screen says for each answer of the node. The
 // held change is drawn as waiting and never as made; the chart shows only the signed version.
 
-beforeEach(() => vi.setSystemTime(new Date('2026-11-24T12:00:00Z')))
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: new Date('2026-11-24T12:00:00Z') }))
 afterEach(() => vi.useRealTimers())
 
 const open = (options: TargetNodeOptions = {}, locale: 'en' | 'ja' = 'en', unit = 'app') => {
@@ -539,14 +539,10 @@ describe('the KPI choice, from the definition', () => {
   })
 
   it('has the deadline of a new target filled with the last day of the month three months from today, to change (#5743)', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 24, 12) })
-    try {
-      open()
-      const { dialog } = await adding('Satisfaction')
-      expect(dialog.getByLabelText('Deadline')).toHaveValue('2027-02-28')
-    } finally {
-      vi.useRealTimers()
-    }
+    vi.setSystemTime(new Date(2026, 10, 24, 12))
+    open()
+    const { dialog } = await adding('Satisfaction')
+    expect(dialog.getByLabelText('Deadline')).toHaveValue('2027-02-28')
   })
 
   it('begins the tab of a unit with no target with the numbers themselves, and starts over once one is sent (#5743)', async () => {
