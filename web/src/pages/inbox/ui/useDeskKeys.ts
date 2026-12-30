@@ -21,18 +21,19 @@ function hasKeysForItself(target: EventTarget | null): boolean {
 
 /**
  * j and k move through the pile, 1-9 pick an option (or take the choice back, when it is the chosen one), Cmd/Ctrl+Enter sends. A key a box took for itself (the box
- * to comment sends its comment, and prevents the default) is not read again here, and a key pressed inside an IME composition never sends.
+ * to comment sends its comment, and prevents the default) is not read again here, and a key pressed inside an IME composition never sends. None is read while `isOff`: a screen over the
+ * whole window has the keys, and nobody sees what they would do here.
  */
-export function useDeskKeys(actions: DeskKeyActions): void {
-  const latest = useRef(actions)
+export function useDeskKeys(actions: DeskKeyActions, isOff = false): void {
+  const latest = useRef({ ...actions, isOff })
   useEffect(() => {
-    latest.current = actions
+    latest.current = { ...actions, isOff }
   })
 
   // Stryker disable ArrayDeclaration: the listener reads what it calls from a ref, so it is added once either way
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return
+      if (event.defaultPrevented || latest.current.isOff) return
       if (isSendKey(event)) {
         event.preventDefault()
         // A key held down repeats itself: that is no second press.

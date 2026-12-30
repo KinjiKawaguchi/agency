@@ -42,19 +42,21 @@ export function SearchShape() {
   )
 }
 
-export function KindsShape() {
+export function KindsShape({ reserveRun = true }: { reserveRun?: boolean }) {
   const text = useI18n().t.desk.inbox
   return (
-    <div className="inbox-kinds" aria-hidden="true">
-      <span>{text.kinds.all}</span>
-      <span>
-        <Icon name="reply" />
-        {text.chips.request}
-      </span>
-      <span>
-        <Icon name="sign" />
-        {text.chips.sign}
-      </span>
+    <div className="inbox-tools" aria-hidden="true" data-reserve-run={reserveRun ? '' : undefined}>
+      <div className="inbox-kinds">
+        <span>{text.kinds.all}</span>
+        <span>
+          <Icon name="reply" />
+          {text.chips.request}
+        </span>
+        <span>
+          <Icon name="sign" />
+          {text.chips.sign}
+        </span>
+      </div>
     </div>
   )
 }
