@@ -1,7 +1,7 @@
 import { printable } from '../shared/printable'
+import { MAX_MESSAGE_CHARACTERS } from '../shared/messageLimit'
 
-/** The most characters of a message (the node's and the harness's rule, `testdata/conversation-text.json`). */
-export const MAX_MESSAGE_CHARACTERS = 4000
+export { MAX_MESSAGE_CHARACTERS }
 
 /** How many characters the trimmed text is past the limit, 0 within it: the count the node makes (Unicode scalar values), so the screen and the node agree at the edge. */
 export const charactersOver = (text: string): number => Math.max(0, [...text.trim()].length - MAX_MESSAGE_CHARACTERS)

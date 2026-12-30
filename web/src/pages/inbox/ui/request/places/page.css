@@ -67,6 +67,12 @@
   transition: scale var(--time-touch);
 }
 
+.page-quote {
+  position: absolute;
+  width: max-content;
+  pointer-events: auto;
+}
+
 .page-pin.is-mine {
   background: var(--flow);
 }

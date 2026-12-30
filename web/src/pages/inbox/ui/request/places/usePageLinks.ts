@@ -35,6 +35,7 @@ export function usePageLinks(onPicked: (place: Place) => boolean | void, onPickE
     if (news.kind === 'recommends') return setRecommended(news.option)
     // Only the boxes of places the relay listed are kept: a pin is drawn on a place of the list or nowhere.
     if (news.kind === 'boxes') return setBoxes(news.boxes.filter((box) => known.current?.some((place) => place.id === box.id) === true))
+    if (news.kind === 'selection') return
     if (news.kind !== 'picked') return endPicking()
     const place = known.current?.find((one) => one.id === news.id)
     if (place === undefined) return endPicking()

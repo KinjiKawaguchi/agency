@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Draft } from '@/entities/draft'
 import type { Place } from '@/entities/explanation'
 import type { SidebarControl } from '@/shared/sidebar'
+import { embeddedQuoteOf } from '../../model/placedComment'
 import { useDrawer } from './places/useDrawer'
 import { usePageLinks } from './places/usePageLinks'
 import { showWords } from './quotes'
@@ -15,6 +16,9 @@ interface CommentStart {
   startComment: () => void
   /** The section with an open composer, when it was picked from the header. */
   commentPlace: string | undefined
+  quotePrefix: string | undefined
+  isQuoteOnly: boolean
+  startQuoteAt: (id: string, quotePrefix: string) => void
   closeCommentAt: () => void
   /** Whether presses in the page choose what a comment is about, asked for from the head. */
   isCommentMode: boolean
@@ -39,13 +43,17 @@ interface OpenRequest extends CommentStart {
 }
 
 /** How a comment starts from what it is about: a place pressed in the page, or words chosen in the text. */
-function useCommentStart(onChange: (change: Partial<Draft>) => void, draftPlace: string | undefined, { isOpen: isDrawn, set: setDrawn, isPhone }: ReturnType<typeof useDrawer>, isDeciding: boolean): CommentStart {
+function useCommentStart(onChange: (change: Partial<Draft>) => void, draft: Draft, { isOpen: isDrawn, set: setDrawn, isPhone }: ReturnType<typeof useDrawer>, isDeciding: boolean): CommentStart {
   // stand-in-ok(device): how many times this page was asked for the box to write, before any
   const [focusAsked, setFocusAsked] = useState(0)
-  const [commentPlace, setCommentPlace] = useState<string>()
+  const [comment, setComment] = useState<{ id: string; quotePrefix?: string }>()
   const [isModeAsked, setIsModeAsked] = useState(false)
+  const commentPlace = comment?.id
+  const draftPlace = draft.place?.id
+  const quote = embeddedQuoteOf(draft.text, comment?.quotePrefix)
+  const isQuoteOnly = draftPlace === commentPlace && quote?.note.trim() === ''
   const endCommentMode = useCallback(() => {
-    setCommentPlace(undefined)
+    setComment(undefined)
     setIsModeAsked(false)
   }, [])
   const startComment = useCallback(() => {
@@ -58,7 +66,7 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draftPlace:
     (place: Place) => {
       onChange({ place })
       if (isModeAsked) {
-        setCommentPlace(place.id)
+        setComment({ id: place.id })
         return true
       }
       if (!isDeciding) startComment()
@@ -69,8 +77,10 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draftPlace:
   const pageLinks = usePageLinks(onPicked, endCommentMode)
   const { isPicking, pick, stopPicking } = pageLinks
   const closeCommentAt = useCallback(() => {
+    if (isQuoteOnly) onChange({ text: '' })
     if (isModeAsked) stopPicking()
-  }, [isModeAsked, stopPicking])
+    else endCommentMode()
+  }, [endCommentMode, isModeAsked, isQuoteOnly, onChange, stopPicking])
   // Sending clears the saved draft only after the comment is kept. A failed send leaves the section and its words open.
   useEffect(() => {
     if (commentPlace !== undefined && draftPlace !== commentPlace) closeCommentAt()
@@ -81,22 +91,28 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draftPlace:
   }, [isDrawn, isDeciding, isPicking, isModeAsked, stopPicking])
   const toggleCommentMode = (): void => {
     if (isModeAsked || isPicking) return stopPicking()
+    closeCommentAt()
     // Where the comments cover the page, they go, so that its parts can be pressed.
     if (isPhone) setDrawn(false)
     setIsModeAsked(true)
     pick()
   }
-  return { pageLinks, focusAsked, startComment, commentPlace, closeCommentAt, isCommentMode: isModeAsked && isPicking, toggleCommentMode }
+  return {
+    pageLinks, focusAsked, startComment, closeCommentAt, toggleCommentMode,
+    commentPlace, quotePrefix: comment?.quotePrefix, isQuoteOnly,
+    startQuoteAt: (id, quotePrefix) => setComment({ id, quotePrefix }),
+    isCommentMode: isModeAsked && isPicking,
+  }
 }
 
 /** What is open of a request (its comments, the menu to decide), and how what a comment is about and the comment lead to each other. */
-export function useOpenRequest(onChange: (change: Partial<Draft>) => void, draftPlace: string | undefined): OpenRequest {
+export function useOpenRequest(onChange: (change: Partial<Draft>) => void, draft: Draft): OpenRequest {
   const drawer = useDrawer()
   const { isOpen: isDrawn, set: setDrawer, sidebar, isPhone } = drawer
   const [isDeciding, setIsDeciding] = useState(false)
   const [marked, setMarked] = useState<string | undefined>(undefined)
   const [markedPlace, setMarkedPlace] = useState<string>()
-  const start = useCommentStart(onChange, draftPlace, drawer, isDeciding)
+  const start = useCommentStart(onChange, draft, drawer, isDeciding)
   const { closeCommentAt } = start
   const setDrawn = useCallback((isOpen: boolean) => {
     if (isOpen) closeCommentAt()

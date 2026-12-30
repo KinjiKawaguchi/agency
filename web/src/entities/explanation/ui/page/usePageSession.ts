@@ -47,6 +47,7 @@ export function usePageSession(frame: RefObject<HTMLIFrameElement | null>, html:
     let isStopped = false
     // Whether the page that was sent was drawn: news of the page is taken only after that.
     let hasDrawn = false
+    let runsScripts = false
     const stop = (next: PagePhase): void => {
       if (isStopped) return
       isStopped = true
@@ -60,7 +61,7 @@ export function usePageSession(frame: RefObject<HTMLIFrameElement | null>, html:
       else if (!hasDrawn || isStopped) waiting.get(event.data)?.()
       else {
         const news = newsOf(event.data)
-        if (news !== undefined) listener.current?.(news)
+        if (news !== undefined && (news.kind !== 'selection' || runsScripts)) listener.current?.(news)
       }
     }
     const word = (name: string, ms: number): Promise<boolean> =>
@@ -95,6 +96,7 @@ export function usePageSession(frame: RefObject<HTMLIFrameElement | null>, html:
       send({ kind: 'page', html, fallback, scripts, libraries })
       if (!(await isDrawn)) return stop({ name: 'ended', reason: 'slow' })
       if (isStopped) return
+      runsScripts = scripts
       hasDrawn = true
       if (scripts) startWatching()
       if (control !== undefined && scripts) control.current = send
