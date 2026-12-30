@@ -3,7 +3,6 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { DraftRow, OrgChange } from '@/rootchange/draft'
-import { PlainButton } from '@/shared/ui/plain-button'
 import { printable } from '@/shared/printable'
 import type { Row } from '../../model/unitModel'
 import type { RowEditor } from '../tree/Editable'
@@ -169,14 +168,4 @@ export const editRows: RowEditor = {
   grip: (row) => <Handle row={row} />,
   wrap: (row, children) => <EditedRow row={row}>{children}</EditedRow>,
   root: (children) => <Root>{children}</Root>,
-}
-
-export function DraftBar({ check }: { check: () => void }) {
-  const { rows } = useDraft()
-  const { t } = useI18n()
-  const w = t.chartEdit
-  if (!rows.length) return null
-  return <footer className="chart-draft">
-    <div><span role="status">{w.count(rows.length)}</span><PlainButton look="primary" aria-haspopup="dialog" onClick={check}>{w.check}</PlainButton></div>
-  </footer>
 }

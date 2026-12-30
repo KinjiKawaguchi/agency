@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DraftApproval } from '../../bindings/DraftApproval'
 import type { OrgDefinition } from '../../bindings/OrgDefinition'
 import { canonicalJson, type Json } from '../src/device/canonical'
@@ -7,6 +7,54 @@ import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './hel
 
 const canonical = (value: unknown) => canonicalJson(value as Json)
 const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
+const widths = [390, 1280, 1440] as const
+
+async function pressTarget(target: Locator) {
+  await target.scrollIntoViewIfNeeded()
+  await expect.poll(() => target.evaluate((button) => {
+    const bounds = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+  })).toBe(true)
+  await target.click()
+}
+
+async function exerciseTeamFooter(page: Page, width: number, contentHeight: number) {
+  const team = page.locator('.team-settings')
+  const list = team.locator('.team-content')
+  const chat = page.locator('.tw-pill')
+  const draft = page.locator('.team-slot .chart-draft')
+  const chatBox = (await chat.boundingBox())!
+  const draftBox = (await draft.boundingBox())!
+  expect(draftBox.x + draftBox.width).toBeLessThan(chatBox.x)
+  expect(Math.abs(draftBox.y + draftBox.height / 2 - chatBox.y - chatBox.height / 2)).toBeLessThan(5)
+  expect(await list.evaluate(el => el.clientHeight)).toBe(contentHeight)
+  await expect(team.getByRole('button', { name: 'Back to chart', exact: true })).toHaveCount(0)
+  if (width >= 720) await expect(page.locator('.unit-row[data-unit="app"] .chart-mark')).toHaveText('Changed')
+
+  await pressTarget(team.getByRole('button', { name: '1 change', exact: true }))
+  const changes = page.getByRole('dialog', { name: '1 change' })
+  await expect(changes).toContainText('Rename the team App (app) to Mobile.')
+  await expect(changes.getByRole('button', { name: 'Undo' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(changes).toBeHidden()
+
+  await list.evaluate(el => el.scrollTo({ top: el.scrollHeight }))
+  const last = list.getByRole('button', { name: /Why this team can.t be deleted/i })
+  await expect(last).toBeInViewport()
+  const lastRow = (await list.locator('.team-remove').boundingBox())!
+  expect(lastRow.y + lastRow.height).toBeLessThan(draftBox.y)
+  await pressTarget(last)
+  const why = page.getByRole('dialog', { name: /Why this team can.t be deleted/i })
+  await expect(why).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(why).toBeHidden()
+
+  await pressTarget(chat)
+  await expect(page.locator('.tw-frame:not(.is-closed)')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(chat).toBeVisible()
+  await expect.poll(() => chat.boundingBox()).toEqual(chatBox)
+}
 
 async function prompt(page: Page, settingsLine?: string) {
   const sent: DraftApproval[] = []
@@ -38,27 +86,26 @@ async function prompt(page: Page, settingsLine?: string) {
   return sent
 }
 
-for (const width of [390, 1280]) for (const kind of ['team', 'agent']) {
+for (const width of widths) for (const kind of ['team', 'agent']) {
   test(`send just one approval from ${kind} settings at ${width}px`, async ({ page, request }) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width, height: 900 })
-    await resetNode(request, { chart: 'sample' })
+    await resetNode(request, { chart: 'sample', conversations: true })
     await enrolBrowser(page, request)
     const team = kind === 'team'
     const expected = team ? 'units[app].label: "App" → "Mobile"' : 'agents[app-lead].job: add "Review"'
     const sent = await prompt(page, expected)
     await page.goto('/org/acme/app?lang=en' + (team ? '' : '&person=app-lead'))
+    await expect(page.locator('.tw-pill')).toBeVisible()
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button(team ? 'Settings of App' : 'Settings of App lead').click()
     if (!team) await button('Change job').click()
     const field = page.getByRole('textbox', { name: team ? 'Name' : 'Job', exact: true })
+    const contentHeight = team ? await page.locator('.team-content').evaluate(el => el.clientHeight) : 0
     await field.fill(team ? 'Mobile' : 'Review')
     if (!team) await field.press('Enter')
-    if (team && width === 390) {
-      const box = await button('Check').boundingBox()
-      expect(box!.y + box!.height).toBeLessThanOrEqual(900 - 56)
-    }
-    await button('Check').click()
+    if (team) await exerciseTeamFooter(page, width, contentHeight)
+    await pressTarget(button('Check'))
     const dialog = page.getByRole('dialog', { name: 'Check the changes' })
     await expect(dialog).toContainText(team ? 'Rename the team App (app) to Mobile.' : 'The new job takes effect the next time App lead starts.')
     await expect(button('Approve 1 change')).toBeVisible()
@@ -73,14 +120,15 @@ for (const width of [390, 1280]) for (const kind of ['team', 'agent']) {
   })
 }
 
-for (const width of [390, 1280]) {
+for (const width of widths) {
   test(`keep the approved draft and its code visible at ${width}px`, async ({ page, request }) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width, height: 900 })
-    await resetNode(request, { chart: 'sample' })
+    await resetNode(request, { chart: 'sample', conversations: true })
     await enrolBrowser(page, request)
     const sent = await prompt(page)
     await page.goto('/org?lang=en')
+    await expect(page.locator('.tw-pill')).toBeVisible()
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button('Change the organization').click()
     await button('Add to Development').click()
@@ -92,7 +140,7 @@ for (const width of [390, 1280]) {
     expect(finish!.y).toBeGreaterThanOrEqual(heading!.y)
     expect(finish!.y + finish!.height).toBeLessThanOrEqual(search!.y)
     await button('Add').click()
-    await button('Check').click()
+    await pressTarget(button('Check'))
     const dialog = page.getByRole('dialog', { name: 'Check the changes' })
     await expect(dialog.getByText(/After approving, allow/)).toBeVisible()
     await expect(button('Approve 1 change')).toBeInViewport()

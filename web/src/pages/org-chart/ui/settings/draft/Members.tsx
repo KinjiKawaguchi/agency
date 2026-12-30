@@ -11,7 +11,7 @@ import { Changed, Pick, Value, type Choice } from './Choice'
 import type { Panel } from './Basics'
 
 export function Delegations({ editor, unit }: Panel) {
-  const { base, org, changes, put, words, undo } = editor
+  const { base, org, changes, put, words, undo, onMember } = editor
   const { fmt } = useI18n()
   const { id } = unit
   const root = base.definition.root
@@ -31,11 +31,13 @@ export function Delegations({ editor, unit }: Panel) {
           : words.delegated(one.units, one.agents)
         const end = () => put({ kind: 'endDelegation', id, ...('agent' in one ? { agent: key } : { account: key }) })
         const holder = ('agent' in one ? 'agent-' : 'account-') + key
-        return <li key={holder} data-removed={index >= 0 || undefined}>
-          <div className="team-holder">
+        const value = <>
             <Value one={{ id: key, label: name, kind: 'agent' in one ? 'agent' : 'human', place }} />
             <small>{limits}</small>
-          </div>
+        </>
+        return <li key={holder} data-removed={index >= 0 || undefined}>
+          {who && onMember ? <PlainButton look="bare" className="team-holder" onClick={() => onMember(who.id, who.unit)}>{value}</PlainButton>
+            : <div className="team-holder">{value}</div>}
           {index >= 0 ? <><Changed /><IconButton icon="back" label={words.putBack(name)} onClick={() => undo(index)} /></>
             : <IconButton icon="close" label={words.end(name)} onClick={end} />}
         </li>
@@ -78,7 +80,7 @@ export function Agents({ editor, unit }: Panel) {
   const options = agents.filter((one) => !here.includes(one)).map((one): Choice => ({
     ...one, kind: 'agent', place: org.units?.find((team) => team.id === one.unit)?.label,
   }))
-  const add = <Pick title={words.addAgent} options={options} create="agent" taken={(label) => here.some((one) => one.label === label)}
+  const add = <Pick title={words.addAgent} options={options} units={entriesOf(org.units)} create="agent" taken={(label) => here.some((one) => one.label === label)}
     choose={(one) => put({ kind: 'moveAgent', id: one.id, unit: unit.id })}
     add={(label) => put({ kind: 'addAgent', id: idFor('agent', label), label, unit: unit.id })} />
   return <Part title={words.agents} icon="agent" about={words.agentsAbout} end={add}>

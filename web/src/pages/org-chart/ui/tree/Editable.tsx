@@ -20,7 +20,8 @@ export interface RowEditor {
   root: (children: ReactNode) => ReactNode
 }
 
-export type DrawTree = (edit?: RowEditor) => ReactNode
+export type UnitMarker = (unit: string) => string | undefined
+export type DrawTree = (edit?: RowEditor, mark?: UnitMarker) => ReactNode
 type Panel = { kind: 'team' | 'agent'; id: string; element: HTMLElement }
 
 /** The chart keeps one session. Its settings render at the open team's or agent's place. */
@@ -49,13 +50,13 @@ export function SettingsSlot({ kind, id }: Pick<Panel, 'kind' | 'id'>) {
   return <div className={kind === 'team' ? 'team-slot' : 'agent-slot'} ref={attach} />
 }
 
-export function EditButton({ finish, start }: { finish?: () => void; start?: () => void }) {
+export function EditButton({ finish, start, pending }: { finish?: () => void; start?: () => void; pending?: boolean }) {
   const { t } = useI18n()
   const words = t.orgUnits.edit
   const label = finish === undefined ? words.open : words.finish
   return (
     <PlainButton className="chart-edit" look={finish === undefined ? 'outline' : 'primary'} title={label} aria-label={label}
-      aria-pressed={finish !== undefined} onClick={finish ?? start}>
+      aria-pressed={finish !== undefined} aria-hidden={pending || undefined} disabled={pending} onClick={finish ?? start}>
       <Icon name={finish === undefined ? 'edit' : 'check'} /><span>{finish === undefined ? words.open : words.done}</span>
       {!finish && <span className="chart-short">{words.short}</span>}
     </PlainButton>

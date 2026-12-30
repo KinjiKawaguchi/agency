@@ -22,6 +22,7 @@ type RowOf<Kind extends Row['kind']> = Extract<Row, { kind: Kind }>
 /** What the rows of one tree share: what is open, and what a press on a row does. */
 export interface RowActions {
   edit?: import('./Editable').RowEditor | undefined
+  mark?: import('./Editable').UnitMarker | undefined
   /** Whether a search has narrowed the tree: all it left is open, and nothing folds. */
   isNarrowed: boolean
   /** The unit the tree shows alone, if it does. */
@@ -81,6 +82,7 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
   const unit = actions.tree.units.get(row.id)
   if (unit === undefined) return null
   const isOpen = row.isOpen && actions.closing !== row.id
+  const pending = actions.mark?.(row.id)
   return (
     <RowFrame depth={row.depth} underOrg={actions.root === undefined} lines={lines} unit={row.id} motion={actions.motionOf(row)}>
       {row.hasChildren ? (
@@ -90,9 +92,12 @@ function UnitRow({ row, lines, actions }: { row: RowOf<'unit'>; lines: readonly 
       )}
       {actions.edit?.grip(row)}
       {/* A page of someone under the unit is open with the unit in the address: only their row is the one that is open. */}
-      <PlainButton look="bare" className="unit-node" aria-current={actions.selected === row.id && actions.openedPerson === undefined && actions.openedSeat === undefined ? 'true' : undefined} title={unit.label} onClick={() => actions.onSelect(row.id)}>
+      <PlainButton look="bare" className="unit-node" title={unit.label} aria-description={pending}
+        aria-current={actions.selected === row.id && actions.openedPerson === undefined && actions.openedSeat === undefined ? 'true' : undefined}
+        onClick={() => actions.onSelect(row.id)}>
         <span className="unit-name">{unit.label}</span>
         <UnitMarks tree={actions.tree} unit={row.id} isFolded={!isOpen} isBroken={actions.marked?.has(row.id) === true} />
+        {pending && <small className="chart-mark" aria-hidden="true">{pending}</small>}
         {row.depth >= SAYS_LEVEL_FROM ? <span className="unit-level">{text.level(row.depth + 1)}</span> : null}
       </PlainButton>
       {!actions.edit && row.hasChildren && row.id !== actions.root ? <OnlyButton name={unit.label} onPress={() => actions.onOnly(row.id)} /> : null}

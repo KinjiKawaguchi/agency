@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { PartAbout } from '@/shared/PartAbout'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
 import { printable } from '@/shared/printable'
@@ -55,10 +56,10 @@ function Named({ unit, kind, close, seat }: NamedProps) {
   }
   return (
     <form onSubmit={(event) => { event.preventDefault(); if (!blocked && add()) close() }}>
-      {kind === 'seat' && !seat && <p>{w.seatHint}</p>}
       <label>{kind === 'team' ? <span className="chart-required">{w.teamName}</span> : kind === 'agent' ? w.name : w.seatName}
         <PlainInput autoFocus required value={text} onChange={(event) => setText(event.target.value)} />
       </label>
+      {kind === 'seat' && !seat && <PartAbout title={w.seat}>{w.seatHint}</PartAbout>}
       {kind === 'agent' && <>
         <label>{w.job}<PlainInput value={job} placeholder={w.jobHint} onChange={(event) => setJob(event.target.value)} /></label>
         <Runtime />
