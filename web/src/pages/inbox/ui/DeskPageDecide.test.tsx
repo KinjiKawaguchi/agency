@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled, openDecide, openMenu } from '@/test/inboxMenus'
+import { handled, openDecide, openFailedAnswer, openMenu } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
@@ -67,9 +67,7 @@ describe('what the desk sends of a decision', () => {
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const recent = await handled()
-    await waitFor(() => expect(recent.querySelector('.is-kept.is-failed')).not.toBeNull())
-    expect(recent.querySelector('.is-kept.is-failed')).toHaveTextContent('Chose “Reject”.')
+    expect(await openFailedAnswer(PROPOSAL)).toHaveTextContent('Chose “Reject”.')
   })
 
   it('signs a decision once when the button is pressed twice before the first is signed', async () => {

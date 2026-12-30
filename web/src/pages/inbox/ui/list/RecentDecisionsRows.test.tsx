@@ -5,6 +5,7 @@ import { createApiClient, SIGN_IN_AGAIN } from '@/api/client'
 import type { DecisionEntry, Envelope, Me, Message, Signed } from '@/api/clientApi'
 import { ApiProvider } from '@/api/context'
 import { createQueryClient } from '@/api/queryClient'
+import { isFailedAnswer } from '@/entities/request'
 import { I18nProvider } from '@/i18n'
 import type { KeptDecision, KeptMessage } from '@/outbox/entry'
 import { OutboxProvider } from '@/outbox/OutboxProvider'
@@ -12,6 +13,7 @@ import { loadOutbox, OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { decidedKeyOf } from '../../model/decided'
 import { NO_CONDITIONS, type Conditions } from '../../model/conditions'
 import { decisionRows, RecentDecisions } from './RecentDecisions'
+import { FailedAnswerRows } from './FailedAnswerRows'
 
 beforeAll(() => decisionRows.load())
 
@@ -112,6 +114,7 @@ interface Shown {
 /** The group over a node that answers the log and the viewer and holds every other call, with the outbox kept in the browser as the test says. Settled once the log has been read and drawn. */
 async function show(shown: Shown = {}): Promise<{ folds: () => boolean[]; opened: () => string[] }> {
   window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(shown.kept ?? []))
+  const failedAnswers = shown.kept?.filter(isFailedAnswer) ?? []
   const folds: boolean[] = []
   const opened: string[] = []
   const client = createApiClient(async (request) => {
@@ -129,6 +132,7 @@ async function show(shown: Shown = {}): Promise<{ folds: () => boolean[]; opened
       <ApiProvider client={client}>
         <I18nProvider initial="en">
           <OutboxProvider now={shown.now ?? Date.now}>
+            {failedAnswers.length === 0 ? null : <FailedAnswerRows me={ME} entries={failedAnswers} />}
             <RecentDecisions
               me={ME}
               conditions={{ ...NO_CONDITIONS, ...shown.conditions }}
@@ -243,9 +247,10 @@ describe('a decision of the log that answers a request', () => {
 })
 
 describe('a decision kept in this browser that the node has not taken', () => {
-  it('is a row of its own: the class of a kept one, and of a failed one when it cannot go', async () => {
+  it('keeps the answer on its way in Handled, and a stopped answer among what waits', async () => {
     await show({ kept: [kept('w'), failed('f', { status: 409, reason: 'Taken.' })] })
-    expect(rows().map((row) => row.className)).toEqual(['decided is-kept', 'decided is-kept is-failed'])
+    expect(titles()).toEqual(['Kept w'])
+    expect(document.querySelector('.failed-answer-rows summary')).toHaveTextContent('Kept f')
   })
 
   it('says when it is tried next, and that it is tried at once when that time has passed', async () => {
@@ -275,17 +280,22 @@ describe('a decision kept in this browser that the node has not taken', () => {
 
   it('tells a decision that was refused with the node’s lead, the node’s reason, and what discarding gives back', async () => {
     await show({ kept: [failed('a', { chosenLabel: 'Paid plan', status: 409, reason: 'Already decided.' })] })
-    expect(detailsOf(rows()[0] as HTMLElement)).toEqual([
+    const row = document.querySelector<HTMLElement>('.failed-answer-rows details') as HTMLElement
+    await userEvent.click(row.querySelector('summary') as HTMLElement)
+    expect(detailsOf(row)).toEqual([
       'The node refused the decision.',
       'The node did not accept it: “Already decided.”',
       'Discarding it puts the request back in the list, with what you wrote.',
     ])
-    expect(within(rows()[0] as HTMLElement).getByRole('button', { name: 'Discard: Kept a' })).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Discard: Kept a' })).toBeInTheDocument()
+    expect(group()).toBeNull()
   })
 
   it('tells one that is too old to send by that and by nothing of the node, and the answer it gives back', async () => {
     await show({ kept: [failed('a', { isExpired: true, status: 409, reason: 'Already decided.' })] })
-    expect(detailsOf(rows()[0] as HTMLElement)).toEqual([
+    const row = document.querySelector<HTMLElement>('.failed-answer-rows details') as HTMLElement
+    await userEvent.click(row.querySelector('summary') as HTMLElement)
+    expect(detailsOf(row)).toEqual([
       'This decision was signed more than seven days ago. Discard it and decide again.',
       'Discarding it gives back what you wrote.',
     ])
@@ -397,7 +407,7 @@ describe('the group of the recent decisions', () => {
   })
 
   it.each([
-    ['could not be sent', failed('f', { status: 403 })],
+    ['could not set a priority', failed('f', { kind: 'priority', status: 403 })],
     ['waits to be sent again', kept('w')],
   ])('is open as given while a decision of this browser %s, until the viewer folds it', async (_name, stuck) => {
     await show({ log: many(1), kept: [stuck], isFolded: undefined })
@@ -438,7 +448,7 @@ describe('the group of the recent decisions', () => {
     const rowsHere = vi.spyOn(decisionRows, 'now').mockReturnValue(undefined)
     const load = vi.spyOn(decisionRows, 'load').mockRejectedValue(new Error('Missing file'))
     try {
-      await show({ kept: [failed('f', { status: 403 }), sending], isFolded: undefined, isSignInGone: true })
+      await show({ kept: [failed('f', { kind: 'priority', status: 403 }), sending], isFolded: undefined, isSignInGone: true })
       expect(load).toHaveBeenCalledOnce()
       expect(screen.getByText('Could not be sent')).toBeInTheDocument()
       expect(screen.getByText('Your sign-in expired. Sign in again and this decision is sent.')).toBeInTheDocument()
@@ -454,7 +464,7 @@ describe('the group of the recent decisions', () => {
     await show({ log: [logged('r', { state: { kind: 'refused', message: 'Taken.' } })], isFolded: true })
     expect(said()).toBe(1)
     cleanup()
-    await show({ kept: [failed('f', { status: 403 })], isFolded: true })
+    await show({ kept: [failed('f', { kind: 'priority', status: 403 })], isFolded: true })
     expect(said()).toBe(1)
     cleanup()
     await show({ log: many(2), isFolded: true })
@@ -478,7 +488,8 @@ describe('the decisions the conditions of the inbox leave in', () => {
   it.each(NARROWINGS)('leaves out a decision kept and a decision of the log that went through, for %s, and keeps those that did not', async (_name, conditions) => {
     const refused = logged('r', { state: { kind: 'refused', message: 'Taken.' } })
     await show({ log: [logged('a'), refused], kept: [kept('w'), failed('f', { status: 409, reason: 'Taken.' })], conditions })
-    expect(titles()).toEqual(['Kept f', 'Title r'])
+    expect(titles()).toEqual(['Title r'])
+    expect(document.querySelector('.failed-answer-rows summary')).toHaveTextContent('Kept f')
   })
 
   it.each([

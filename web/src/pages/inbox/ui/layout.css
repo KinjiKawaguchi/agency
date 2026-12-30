@@ -1,6 +1,6 @@
 /*
  * How the list and the open request sit, by the width of the window: below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox fills the window
- * beside the main menu, edge to edge. With nothing open the list has the page; beside an open request it is as wide as it was left (296px at first) or folded to a column of numbers, and each
+ * beside the main menu, edge to edge. With nothing open the list has the page; beside an open request it is as wide as it was left (296px at first), and each
  * of the two scrolls by itself. An open request is decided from its head at every width; from 1400px what was decided of a past one stands in a column of its own beside its posts.
  */
 .desk {
@@ -117,11 +117,6 @@
     width: 100%;
     max-width: 768px;
     margin-inline: auto;
-  }
-
-  /* The list folded: a column of the requests' numbers. Shown, it is as wide as it was left (the shared sidebar). */
-  .desk[data-list='hidden'] > .desk-pile {
-    width: 52px;
   }
 
   .desk-pile,

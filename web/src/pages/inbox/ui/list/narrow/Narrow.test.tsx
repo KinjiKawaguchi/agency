@@ -146,7 +146,7 @@ describe('the tree of the filter', () => {
   it('is searched by a name, says when nothing is found, and starts anew the next time it is opened', () => {
     draw()
     const menu = openMenu('Filter')
-    const type = (value: string) => fireEvent.change(menu.getByRole('searchbox', { name: 'Search by name or team' }), { target: { value } })
+    const type = (value: string) => fireEvent.change(menu.getByRole('searchbox', { name: 'Name or team' }), { target: { value } })
     type(' CAROL ')
     expect(lines(menu)).toEqual(['Lab', '-Notebook', '--Carol'])
     type('zzzz')

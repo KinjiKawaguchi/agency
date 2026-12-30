@@ -6,7 +6,7 @@ const DIRECTORY = 'e2e-screenshots'
 const PROPOSAL = 'Add a second frontend agent'
 const NEXT = 'Drop support for the old export format?'
 const ENVELOPES = '**/api/orgs/*/teams/*/envelopes'
-const KEPT_FAILED = 'li.decided.is-kept.is-failed'
+const KEPT_FAILED = '.failed-answer-rows details'
 
 let errors: () => string[]
 
@@ -67,7 +67,7 @@ test('keeps a decision the node did not take, survives a reload, and sends the s
 })
 
 for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] as const) {
-  test(`shows a decision the node refused among the recent decisions, with the node’s reason and only discarding, in ${theme} at ${width}px`, async ({ page }) => {
+  test(`shows a stopped answer among the waiting items with its reason and discard action, in ${theme} at ${width}px`, async ({ page }) => {
     mkdirSync(DIRECTORY, { recursive: true })
     await page.setViewportSize({ width, height })
     await page.route(ENVELOPES, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'the team’s node refused: That request is not open.' }) }))
@@ -81,12 +81,14 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
       await paper.getByRole('button', { name: 'Inbox' }).click()
     }
     const failed = page.locator(KEPT_FAILED)
+    await failed.locator('summary').click()
     await expect(failed).toContainText('Could not be sent')
     await expect(failed).toContainText('The node refused the decision.')
     await expect(failed).toContainText('the team’s node refused: That request is not open.')
     await expect(failed.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toHaveCount(0)
     await expect(failed.getByRole('button', { name: `Discard: ${PROPOSAL}` })).toBeVisible()
-    await screenshot(page, { path: `${DIRECTORY}/recent-failed-${theme}-${width}.png`, animations: 'disabled' })
+    await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
+    await screenshot(page, { path: `${DIRECTORY}/waiting-failed-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     // Discarding gives the request back to the pile.
     await failed.getByRole('button', { name: `Discard: ${PROPOSAL}` }).click()

@@ -294,19 +294,16 @@ describe('an open request with a page', () => {
 })
 
 describe('the list beside an open request', () => {
-  it('folds to a column of numbers and unfolds again, and stays as it was left', async () => {
+  it('gives the opened request the whole window even with a kept folded setting', async () => {
     const user = userEvent.setup()
+    window.localStorage.setItem('agency.sidebar.inbox', JSON.stringify({ hidden: true, width: 340 }))
     await open()
-    await user.click(screen.getByRole('button', { name: 'Hide the list' }))
-    expect(document.querySelector('.desk')).toHaveAttribute('data-list', 'hidden')
-    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull()
-    const open1 = screen.getByRole('button', { name: PROPOSAL })
-    expect(open1).toHaveTextContent('1')
-    expect(open1).toHaveAttribute('aria-current', 'true')
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: true })
-    await user.click(screen.getByRole('button', { name: 'Show the list' }))
-    expect(document.querySelector('.desk')).not.toHaveAttribute('data-list')
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toMatchObject({ hidden: false })
+    expect(screen.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveAttribute('aria-selected', 'true')
+    await user.click(screen.getByRole('button', { name: 'Show this request in full screen' }))
+    expect(document.documentElement).toHaveAttribute('data-whole', 'page')
+    await user.keyboard('{Escape}')
+    expect(document.documentElement).not.toHaveAttribute('data-whole')
+    expect(screen.queryByRole('button', { name: 'Hide the list' })).not.toBeInTheDocument()
   })
 })
 
