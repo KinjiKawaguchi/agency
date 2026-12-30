@@ -138,6 +138,7 @@ describe('what each call of the client asks the node for', () => {
   const cases: ReadonlyArray<[string, (api: ReturnType<typeof createApiClient>) => Promise<unknown>, string]> = [
     ['me', (api) => api.me(), 'GET /api/me'],
     ['teamSnapshot', (api) => api.teamSnapshot('acme', 'app'), 'GET /api/orgs/acme/teams/app/view'],
+    ['draftAsked', async (api) => api.calls((await import('./calls/orgDraft')).draftCalls).draftAsked('acme', 'once', new AbortController().signal), 'GET /api/orgs/acme/draft/asked/once'],
     ['draftBase', async (api) => api.calls((await import('./calls/orgDraft')).draftCalls).draftBase('acme', new AbortController().signal), 'GET /api/orgs/acme/draft'],
     ['orgDefinition', (api) => api.orgDefinition('acme'), 'GET /api/orgs/acme'],
     ['usage', (api) => api.calls(usageCalls).usage('acme', 'app', 7), 'GET /api/orgs/acme/teams/app/usage?days=7'],

@@ -11,6 +11,7 @@ extension Ja {
             case .add: "追加"
             case .close: "閉じる"
             case .back: "戻る"
+            case .undo: "取り消す"
             case .open: "開く"
             case .more: "そのほか"
             case .send: "送る"

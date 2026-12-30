@@ -8,6 +8,7 @@ export const icons = {
     sort: 'Sort',
     add: 'Add',
     close: 'Close',
+    undo: 'Undo',
     back: 'Back',
     open: 'Expand',
     more: 'More',
