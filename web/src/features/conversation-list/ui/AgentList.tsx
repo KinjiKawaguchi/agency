@@ -51,12 +51,11 @@ export function AgentList({ access, title, end, current, onChoose, placeOf = NO_
   const shown = keptTo(matched)
   if (answer !== undefined && (search.status === 'found' || search.status === 'off')) lastRows.current = matched
   const isEmpty = answer !== undefined && answer.agents.length === 0
+  // A list that could not be read keeps the button in its place.
+  const filter = Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />
   return (
     <>
-      <ListHead title={title} end={end}>
-        {/* A list that could not be read keeps the button in its place. */}
-        {Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />}
-      </ListHead>
+      {title != null || end != null || filter !== null ? <ListHead title={title} end={end}>{filter}</ListHead> : null}
       {isEmpty ? null : <SearchField value={query} onChange={setQuery} isNodeSearch={isNodeSearch} />}
       <OpenAgent value={current === undefined ? undefined : agentKey(current)}>
         <ListBody access={access} shown={shown} search={search} query={query} isNodeSearch={isNodeSearch} chosen={chosen} onChange={choose} markOf={markOf} placeOf={placeOf} onChoose={onChoose} />

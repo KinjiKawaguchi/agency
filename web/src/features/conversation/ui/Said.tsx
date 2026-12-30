@@ -24,7 +24,7 @@ export function Said({ who, isMine, at, isAfterPause, note, unread, children }: 
   const { fmt, locale, t } = useI18n()
   const time = <time className="talk-time" dateTime={at}>{saidAt(at, { fmt, locale })}</time>
   return (
-    <>
+    <div className="talk-entry-content">
       {isAfterPause ? (
         <Marker className="talk-pause">
           <MarkerContent>{time}</MarkerContent>
@@ -44,7 +44,7 @@ export function Said({ who, isMine, at, isAfterPause, note, unread, children }: 
           {children}
         </MessageContent>
       </Message>
-    </>
+    </div>
   )
 }
 

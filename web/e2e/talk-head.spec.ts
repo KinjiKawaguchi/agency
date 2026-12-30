@@ -112,17 +112,21 @@ for (const { name, path, field } of TREES) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`draws the notice of teams that could not be read as a thin rule at the left, not a box, in ${theme}`, async ({ page, request }) => {
+  test(`names the unavailable team and offers to read the list again in ${theme}`, async ({ page, request }) => {
     await resetNode(request, { chart: 'sample', conversations: true })
+    let available = false
+    const agents = [{ org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', isAwaitingReply: false, takesCustody: ['browser'] }]
+    await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents, unavailable: available ? [] : [{ org: 'acme', team: 'site' }] } }))
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`/talk?theme=${theme}`)
-    const notice = page.getByRole('status').filter({ hasText: 'could not be read' })
-    await expect(notice).toBeVisible()
-    // The owner's rule for the screens of this epic: no card. A rule at the left only, as the custody note has, and no rounded corners.
-    const style = await notice.evaluate((element) => {
-      const computed = getComputedStyle(element)
-      return { left: computed.borderLeftWidth, top: computed.borderTopWidth, right: computed.borderRightWidth, bottom: computed.borderBottomWidth, radius: computed.borderTopLeftRadius }
-    })
-    expect(style).toEqual({ left: '3px', top: '0px', right: '0px', bottom: '0px', radius: '0px' })
+    const notice = page.getByRole('status').filter({ hasText: 'Could not read agents from Site' })
+    await expect(notice).toHaveCSS('border-width', '0px')
+    await expect(notice).not.toContainText('acme / site')
+    await expect(page.getByRole('link', { name: 'Open the conversation with Lead' })).toBeVisible()
+    available = true
+    await notice.getByRole('button', { name: 'Read again' }).click()
+    await expect(notice).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Open the conversation with Lead' })).toBeVisible()
   })
 }
 

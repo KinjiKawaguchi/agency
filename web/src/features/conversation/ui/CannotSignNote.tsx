@@ -28,7 +28,7 @@ export function CannotSignNote({ signing, org }: Props) {
   const words = t.talk.composer
   const labelOf = useOrgLabel()
   const hasAsked = useHasAskedToBeAdded()
-  if (signing === 'unsupported') return <DockNotice what={t.chatState.leads.unsupported} why={words.cannotUnsupported} isTrouble className="talk-cannot" />
+  if (signing === 'unsupported') return <DockNotice what={t.chatState.leads.unsupported} why={window.isSecureContext === false ? t.chatState.insecureWhy : t.chatState.unsupportedWhy} isTrouble className="talk-cannot" />
   if (signing === 'unknown') return (
     <DockNotice what={t.chatState.leads.unknown} isTrouble role="status" className="talk-cannot">
       <PlainButton look="outline" onClick={() => void queryClient.refetchQueries({ queryKey: devicesQuery(api).queryKey })}>{t.talk.readAgain}</PlainButton>

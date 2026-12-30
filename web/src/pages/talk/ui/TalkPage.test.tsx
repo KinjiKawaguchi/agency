@@ -71,18 +71,18 @@ describe('the agents one can talk to', () => {
     expect(screen.getByRole('link', { name: 'SWE 1とのチャットを開く' })).toHaveAccessibleDescription('起動していません')
   })
 
-  it('names the teams the node could not read, so that an agent missing from the list is not taken for one that does not exist', async () => {
-    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
-    expect(await screen.findByText('These teams could not be read, so their agents are not listed:')).toBeInTheDocument()
-    expect(screen.getByText('acme / ios')).toBeInTheDocument()
-  })
-
-  it('says it as a thin rule at the left with the text and the team list, the shape of the custody note and no box', async () => {
-    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
-    const sentence = await screen.findByText('These teams could not be read, so their agents are not listed:')
-    const notice = sentence.closest('[role="status"]')
-    expect(notice).toHaveClass('talk-rule')
-    expect(notice).toContainElement(screen.getByText('acme / ios'))
+  it('names a known unavailable team and retries the conversation list without clearing the other rows', async () => {
+    const user = userEvent.setup()
+    const available = listSample.agents.filter((agent) => agent.team !== 'app')
+    let restore = false
+    const { node, client } = answering(() => json(restore ? { ...listSample, unavailable: [] } : { agents: available, unavailable: [{ org: 'acme', team: 'app' }] }))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    expect(await screen.findByText('Could not read agents from App')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the conversation with Designer' })).toBeInTheDocument()
+    restore = true
+    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByRole('link', { name: 'Open the conversation with Lead' })).toBeInTheDocument()
+    expect(screen.queryByText('Could not read agents from App')).not.toBeInTheDocument()
   })
 
   it('says who turns messages on and where, in Japanese too, and names no settings screen', async () => {
@@ -98,7 +98,8 @@ describe('the agents one can talk to', () => {
     unmount()
     const unread = answering(() => json({ agents: [], unavailable: [{ org: 'acme', team: 'ios' }] }))
     renderApp({ path: '/talk', node: unread.node, client: unread.client, enrolled: true })
-    expect(await screen.findByText('acme / ios')).toBeInTheDocument()
+    expect(await screen.findByText('Could not read agents from some teams')).toBeInTheDocument()
+    expect(screen.queryByText(/acme \/ ios/)).not.toBeInTheDocument()
     expect(screen.queryByText(/No agent of your teams takes messages yet/)).not.toBeInTheDocument()
   })
 
@@ -340,7 +341,7 @@ describe('the list beside the open conversation', () => {
 
   it('lists the rows that were read when some teams could not be, and says which', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
-    expect(await screen.findByText('These teams could not be read, so their agents are not listed:')).toBeInTheDocument()
+    expect(await screen.findByText('Could not read agents from some teams')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('listitem').length).toBeGreaterThan(0)
   })
 
@@ -400,7 +401,7 @@ describe('the list beside the open conversation', () => {
 
   it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByText('次のチームを読めませんでした。そのエージェントは一覧にありません:')).toBeInTheDocument()
+    expect(await screen.findByText('一部のチームのエージェントを読み込めませんでした')).toBeInTheDocument()
   })
 })
 
