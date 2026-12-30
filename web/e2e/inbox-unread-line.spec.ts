@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resetNode, PROPOSAL_AT, settled, withLongText } from './helpers'
 import { FRAME, REQUEST } from './pageHarness'
+import { withStandInRecognition } from './standInRecognition'
 
 // The line about the teams that could not be read comes at a later read and goes at a later one. What a person is reading stays where it is: the open request, and the rows of a list
 // that has been scrolled past where the line stands.
@@ -8,15 +9,26 @@ import { FRAME, REQUEST } from './pageHarness'
 // The service worker would answer the reads itself, past what changes them here.
 test.use({ serviceWorkers: 'block', colorScheme: 'light' })
 
-test('keeps the phone tabs everyone can use while the offline viewer is being read', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/api/**', (route) => route.abort('connectionrefused'))
-  await page.goto('/desk')
-  await expect(page.getByText('The node cannot be reached. Try again in a moment.')).toBeVisible({ timeout: 15_000 })
-  const tabs = page.getByRole('navigation', { name: 'Main menu' }).getByRole('link')
-  await expect(tabs).toHaveText(['Inbox', 'Settings'])
-  for (const tab of await tabs.all()) await expect(tab).toBeInViewport()
-})
+for (const width of [390, 1280]) {
+  test(`keeps four destinations without loading dots during a first outage at ${width}px`, async ({ page }) => {
+    await withStandInRecognition(page)
+    await page.setViewportSize({ width, height: 844 })
+    await page.route('**/api/**', (route) => route.abort('connectionrefused'))
+    await page.goto('/desk')
+    await expect(page.getByText('Cannot connect to the home node.')).toBeVisible({ timeout: 15_000 })
+    const menu = page.getByRole('navigation', { name: 'Main menu' })
+    const links = menu.getByRole('link')
+    await expect(links).toHaveText(['Inbox', 'Talk', 'Organization', 'Settings'])
+    for (const link of await links.all()) await expect(link).toBeInViewport()
+    await expect(menu.locator('.nav-count')).toHaveCount(0)
+    for (const name of ['Talk', 'Organization', 'Settings']) {
+      await menu.getByRole('link', { name: new RegExp(`^${name}`) }).click()
+      await expect(page.locator('main .load-failed-mark')).toBeVisible()
+      await expect(page.getByText('Cannot connect to the home node.')).toBeVisible()
+      await expect(menu.locator('.nav-count')).toHaveCount(0)
+    }
+  })
+}
 
 const VIEWPORTS = [
   { width: 1280, height: 420 },
@@ -50,7 +62,8 @@ for (const viewport of VIEWPORTS) {
     await page.goto(viewport.width < 720 ? '/desk' : PROPOSAL_AT)
     const row = page.locator('.inbox').getByRole('option').last()
     await expect(row).toBeVisible()
-    await expect(page.locator('.device-notice')).toBeVisible()
+    if (viewport.width < 720) await expect(page.locator('.device-notice')).toBeVisible()
+    else await expect(page.locator('.device-notice')).toHaveCount(0)
     await scrollToRow(page)
     // What stands right over the line is out of sight, so the list is past where the line comes.
     await expect(page.locator('.inbox-top')).not.toBeInViewport()
@@ -82,7 +95,8 @@ for (const viewport of VIEWPORTS) {
     await page.locator('.inbox').getByRole('option').first().click()
     const open = page.getByRole('article')
     await expect(open).toBeVisible()
-    await expect(page.locator('.device-notice')).toBeVisible()
+    await expect(open.getByRole('link', { name: 'Add this device' })).toBeVisible()
+    await expect(page.locator('.device-notice')).toHaveCount(0)
     await settled(page)
     // Read some way into the request: the line comes at the top of the page, above what is out of sight.
     await page.mouse.move(viewport.width - 40, viewport.height - 80)

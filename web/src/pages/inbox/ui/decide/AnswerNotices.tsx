@@ -8,7 +8,7 @@ export function AnswerDraftNotice({ hasText }: { hasText: boolean }) {
   const { t } = useI18n()
   const { isKept } = useDraftStorage()
   return hasText && !isKept ? (
-    <FramedNotice className="draft-storage-note" title={t.requestText.box.draftNotStored} reason={t.desk.draftNotKept} isPolite />
+    <FramedNotice className="draft-storage-note" title={t.requestText.box.draftNotStored} reason={t.requestText.box.draftStorageUnavailable} isPolite />
   ) : <DraftStorageNote hasText={hasText} />
 }
 

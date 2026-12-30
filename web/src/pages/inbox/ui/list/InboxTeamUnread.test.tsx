@@ -10,7 +10,8 @@ import { filterTree } from './narrow/menus'
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
-const LIST_FAILED = 'Requests could not be read'
+const LIST_FAILED = 'The node could not answer just now. Try again in a moment.'
+const LIST_NOTICE = { selector: '.inbox .load-failed p' }
 const ONE_FAILED = 'The requests of Site could not be read'
 
 /** A node whose views of the teams matched by `fails` answer 503 (no replica) at every read while `isDown()` says so; the other teams answer. */
@@ -39,7 +40,7 @@ describe('the inbox with a team the node cannot read', () => {
     await waitFor(() => expect(teamLine('Site')).toHaveClass('framed-notice'))
     expect(within(teamLine('Site')).getByText(ONE_FAILED)).toBeInTheDocument()
     expect(within(teamLine('Site')).getByRole('button', { name: 'Read again' })).toBeInTheDocument()
-    expect(screen.queryByText(LIST_FAILED)).not.toBeInTheDocument()
+    expect(screen.queryByText(LIST_FAILED, LIST_NOTICE)).not.toBeInTheDocument()
     expect(document.querySelectorAll('.teams-unread')).toHaveLength(1)
   })
 
@@ -68,7 +69,7 @@ describe('the inbox with a team the node cannot read', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     await waitFor(() => teamLine('App'))
     expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
-    expect(screen.queryByText(LIST_FAILED)).not.toBeInTheDocument()
+    expect(screen.queryByText(LIST_FAILED, LIST_NOTICE)).not.toBeInTheDocument()
   })
 
   it('reads the team again from its own button, and lists its requests once it answers', async () => {
@@ -89,8 +90,8 @@ describe('the inbox with a team the node cannot read', () => {
     const { node, client } = teamsDown(/./)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     // The list is drawn once every read has ended, and it is there that the failure must be said. With nothing read there is nothing to narrow.
-    expect(await screen.findByText(LIST_FAILED, {}, { timeout: 2000 })).toBeInTheDocument()
-    expect(screen.getAllByText(LIST_FAILED)).toHaveLength(1)
+    expect(await screen.findByText(LIST_FAILED, LIST_NOTICE, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getAllByText(LIST_FAILED, LIST_NOTICE)).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(document.querySelector('.teams-unread')).toBeNull()

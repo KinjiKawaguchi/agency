@@ -46,7 +46,7 @@ export function PlaceComposer({ box, onClose, ...props }: PlaceComposerProps) {
           <span className={quote === undefined ? undefined : 'place-composer-quote'} title={heading}>{quote?.prefix.trimEnd() ?? heading}</span>
           <Info label={t.pagePlaces.commentCustody}>
             {t.requestText.box.wordsCustody}
-            {signing === 'not-added' || signing === 'unsupported' ? <CannotSign signing={signing} org={props.item.view.org} /> : null}
+            {signing === 'not-added' || signing === 'unsupported' ? <CannotSign signing={signing} org={props.item.view.org} isInInfo /> : null}
           </Info>
           <IconButton icon="close" className="place-composer-close" label={t.pagePlaces.close} onClick={onClose} />
         </header>

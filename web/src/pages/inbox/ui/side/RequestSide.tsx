@@ -22,6 +22,7 @@ import { ExplanationChanged } from '../request/explanation/ExplanationChanged'
 import { FirstPost } from '../request/FirstPost'
 import { MissingRequest } from '../request/MissingRequest'
 import { WhoAnswers } from '../request/RequestHead'
+import { useRequestRead } from '../request/useRequestRead'
 import { ViaLine, ViaMark } from '../ViaMark'
 import '../request/item.css'
 import './side.css'
@@ -51,7 +52,7 @@ function AnswerHere({ item, decision }: { item: DeskItem; decision: ReturnType<t
   )
 }
 
-function RequestBody({ item, answer, decision }: { item: DeskItem; answer: Answer | undefined; decision: ReturnType<typeof useDecision> }) {
+function RequestBody({ item, answer, decision, isCurrent }: { item: DeskItem; answer: Answer | undefined; decision: ReturnType<typeof useDecision>; isCurrent: boolean }) {
   const { t, fmt } = useI18n()
   const { request, drafter } = item
   const author = drafter?.label ?? printable(request.from)
@@ -73,7 +74,7 @@ function RequestBody({ item, answer, decision }: { item: DeskItem; answer: Answe
         <p role="status" className="beside-answer">
           <Icon name="check" />{answer.choice === undefined ? t.openRequest.replied : t.openRequest.decided(answer.choice)}
         </p>
-      ) : canDecide(item) ? <AnswerHere item={item} decision={decision} /> : null}
+      ) : isCurrent && canDecide(item) ? <AnswerHere item={item} decision={decision} /> : null}
     </div>
   )
 }
@@ -101,12 +102,13 @@ export default function RequestSide({ selected }: { selected: string }) {
   const steps = useSteps()
   const close = () => steps.isStep ? steps.back() : void navigate({ to: '.', search: (prev) => ({ ...prev, request: undefined }), replace: true, resetScroll: false })
   const panel = usePanel(close)
-  const { teams, isLoading, error, failing } = useTeams()
-  const current = openItems(teams).find((item) => item.key === selected)
+  const read = useTeams()
+  const current = openItems(read.teams).find((item) => item.key === selected)
+  const requestRead = useRequestRead(selected, read, current)
   const [answer, setAnswer] = useState<Answer>()
   const made = (item: DeskItem, draft: Draft) => setAnswer({ item, choice: item.request.options.find((one) => one.key === draft.choice)?.text })
   const decision = useDecision(current, made)
-  const item = answer?.item ?? current
+  const item = answer?.item ?? current ?? requestRead.reported ?? requestRead.previous
   return (
     <DraftStorageProvider value={decision.draftStorage}>
       <aside className="request-side" ref={panel} tabIndex={-1} aria-label={item?.request.title ?? words.request}>
@@ -115,7 +117,7 @@ export default function RequestSide({ selected }: { selected: string }) {
           {current === undefined ? null : <Link to="/desk" search={{ item: selected }}><Icon name="outside" />{words.openInInbox}</Link>}
           <IconButton icon="close" label={words.closeRequest} onClick={close} />
         </header>
-        {item !== undefined ? <RequestBody item={item} answer={answer} decision={decision} /> : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={error !== null || failing !== null} />}
+        {item !== undefined ? <RequestBody item={item} answer={answer} decision={decision} isCurrent={current !== undefined} /> : requestRead.waitingForSignIn ? null : read.isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={!requestRead.isGone} />}
       </aside>
       {decision.confirm === null ? null : <ConfirmPlace {...decision.confirm} />}
     </DraftStorageProvider>

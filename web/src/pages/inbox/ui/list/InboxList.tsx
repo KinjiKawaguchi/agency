@@ -4,6 +4,7 @@ import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { Me } from '@/api/clientApi'
 import type { UnreadTeam } from '@/teams/useTeams'
+import { SignInExpiredError } from '@/api/session'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
 import { rootChangesOf } from '@/rootchange/changes'
@@ -11,7 +12,6 @@ import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { LoadFailed, OnDemandPart, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import { isWaiting, waitingForViewer, type DeskItem, type FailedAnswer, type StoppedRequests } from '@/entities/request'
-import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
@@ -26,7 +26,9 @@ import { isToAnswer } from '../../model/toAnswer'
 import { unreadOf, useSeen } from './seen'
 import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
 import { useSaysHere } from '@/shared/saidByPage'
+import { ReadFailed } from '@/shared/ui/read-failed'
 import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
@@ -95,14 +97,13 @@ function NothingWaits() {
 }
 
 /** The requests could not be read: said, and offered again. */
-export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; onRetry: () => void; isSeen?: boolean }) {
+export function InboxFailed({ error, onRetry, isSeen = true, isListLost = true }: { error: Error; onRetry: () => void; isSeen?: boolean; isListLost?: boolean }) {
   const { t } = useI18n()
-  // A node that cannot be reached is said here, with the button to try again, and not a second time at the top of the pane.
-  useSaysHere('node', isSeen)
-  const title = t.inboxPage.failed.title
-  const reason = failureText(t, error)
-  const retry = <PlainButton look="outline" onClick={onRetry}>{t.inboxPage.failed.retry}</PlainButton>
-  return <DeferredFramedNotice className="inbox-failed" title={title} reason={reason} actions={retry} />
+  useSaysHere('node', isSeen && !(error instanceof SignInExpiredError))
+  if (error instanceof SignInExpiredError) return null
+  if (isListLost) return <ReadFailed error={error} onRetry={onRetry} />
+  const { title, retry } = t.inboxPage.failed
+  return <DeferredFramedNotice className="inbox-failed" title={title} reason={failureText(t, error)} actions={<PlainButton look="outline" onClick={onRetry}>{retry}</PlainButton>} />
 }
 
 /** Before the viewer is known there is nothing of the inbox to draw but its shape; if the viewer cannot be read, that is said instead. */
@@ -207,7 +208,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
       {error === null ? (
         <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />
       ) : (
-        <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
+        <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} isListLost={isListLost} />
       )}
       {needsWords && (wordFailures ? <LoadFailed isPart failures={wordFailures} onTryAgain={askWords} waiting={<Skeleton kind="line" />} /> : <Loading quiet><Skeleton kind="line" /></Loading>)}
       {waiting.length === 0 && disclosures.length === 0 ? null : (

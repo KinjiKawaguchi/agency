@@ -49,7 +49,7 @@ for (const width of WIDTHS) {
       // The runtime replaces the explanation; the page reads the team again at its next poll.
       isReplaced = true
       await page.clock.fastForward(31_000)
-      const note = page.getByText('The explanation was rewritten. Read it again before you decide.')
+      const note = page.getByText('The contents differ from what you read. Read them again to be able to decide.')
       await expect(note).toBeVisible()
       await expect(page.getByText('The second agent now starts only after the release.')).toBeVisible()
       // The menu closed under the owner; opened again, it sends nothing until the explanation is read.

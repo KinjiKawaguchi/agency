@@ -4,7 +4,7 @@ import { createApiClient } from '../api/client'
 import { handled, openDecide } from '@/test/inboxMenus'
 import { createTestNode } from '../test/testDevice'
 import { loadOutbox } from '../outbox/storage'
-import { renderApp } from '../test/render'
+import { refreshQueries, renderApp } from '../test/render'
 import { warmInbox } from '../test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'
 
@@ -38,6 +38,27 @@ describe('an expired sign-in', () => {
     const reload = await screen.findByRole('button', { name: 'Sign in' })
     expect(reload.closest('[role="alert"]')).toHaveTextContent(EXPIRED)
     expect(screen.queryByText(/Could not reach the node/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the last open request when a fresh team read needs sign-in', async () => {
+    const { client, state, node } = clientWithSignIn()
+    renderApp({ path: PROPOSAL_OPEN, client, node, enrolled: true })
+    const title = 'Add a second frontend agent'
+    expect(await screen.findByRole('article', { name: title })).toBeVisible()
+    state.isExpired = true
+    await refreshQueries(['team', 'acme', 'app'])
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.getByRole('article', { name: title })).toBeVisible()
+    expect(screen.queryByText('This request is not in the inbox')).not.toBeInTheDocument()
+  })
+
+  it('shows only the sign-in notice in place of an open request it could not read on reload', async () => {
+    const { client, state } = clientWithSignIn()
+    state.isExpired = true
+    renderApp({ path: PROPOSAL_OPEN, client })
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Back to the Inbox' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
   })
 
   it('tells the installed app’s worker to forget the files it kept', async () => {
@@ -89,7 +110,7 @@ describe('an expired sign-in', () => {
     const { client, state } = clientWithSignIn({ hostname: () => 'localhost', isOnline: () => true })
     state.isExpired = true
     renderApp({ client })
-    expect(await screen.findByText('The node cannot be reached. Try again in a moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Cannot connect to the home node.')).toBeInTheDocument()
     expect(screen.queryByText(EXPIRED)).not.toBeInTheDocument()
   })
 

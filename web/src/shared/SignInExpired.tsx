@@ -33,5 +33,5 @@ export function SignInExpiredBanner() {
   if (!useSignInExpired()) return null
   const words = t.app.signInExpired
   const action = <button className="btn" type="button" onClick={() => window.location.reload()}>{words.signIn}</button>
-  return <DeferredFramedNotice className="signin-notice" title={words.title} reason={words.message} actions={action} />
+  return <DeferredFramedNotice className="signin-notice" title={words.title} reason={<><p>{words.resume}</p><p>{words.message}</p></>} actions={action} />
 }

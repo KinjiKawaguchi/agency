@@ -22,7 +22,7 @@ function Unplugged() {
 }
 
 interface LoadNoticeProps {
-  className?: string
+  className?: string | undefined
   /** The one sentence that says what happened. */
   line: string
   /** The way to ask again. */

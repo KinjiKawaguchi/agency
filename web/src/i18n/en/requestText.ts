@@ -9,6 +9,7 @@ export const requestText = {
     reduceBy: (over: string) => `Remove ${over} ${over === '1' ? 'character' : 'characters'}`,
     characterLimit: (most: string) => `You can send at most ${most} characters.`,
     draftNotStored: 'The draft could not be kept',
+    draftStorageUnavailable: 'Browser storage is unavailable. If you close this tab, what you wrote is lost.',
     keys: (key: string) => `Choose an option with a number key, and send with ${key} + Enter.`,
     /** A button's title: what it does, and the keys that do it from the box of words. */
     withSendKey: (action: string, key: string) => `${action} (${key} Enter)`,
@@ -44,6 +45,7 @@ export const requestText = {
     done: '(done)',
     todo: '(to do)',
     changed: 'The explanation was rewritten. Read it again before you decide.',
+    changedBeforeDecision: 'The contents differ from what you read. Read them again to be able to decide.',
     changedTitle: 'The content changed',
     changedRead: 'I have read it',
   },

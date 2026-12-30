@@ -229,8 +229,8 @@ describe('a new reply', () => {
 describe('a read that fails', () => {
   it('says so, and offers to read again', async () => {
     renderApp({ path: '/desk', failWith: 500 })
-    expect(await screen.findByText('Requests could not be read')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+    expect(await screen.findByText('The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
     expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

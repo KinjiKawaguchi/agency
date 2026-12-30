@@ -107,7 +107,7 @@ export function Receipt({ item, me, id, choice, note, onNext, ...frame }: Receip
   const recordedRefusal = entry?.state.kind === 'refused' ? entry.state.message : undefined
   const showsLog = entry !== undefined && (recordedRefusal === undefined || kept?.phase !== 'failed')
   const card = showsLog ? decidedCard(t, entry, action) : isUnsent ? (
-    <UnsentReceipt entry={kept} choice={choice} note={note} isPaused={outbox.isPaused} recordedRefusal={recordedRefusal} answeredFor={answeredFor(t, entry)} onRetry={() => outbox.sendAgain(id)} onDiscard={(choiceOnly) => outbox.discard(id, choiceOnly)} />
+    <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={item.view.label} isPaused={outbox.isPaused} recordedRefusal={recordedRefusal} answeredFor={answeredFor(t, entry)} onRetry={() => outbox.sendAgain(id)} onDiscard={(choiceOnly) => outbox.discard(id, choiceOnly)} />
   ) : <SentCard title={title} action={action}>{note === '' ? null : <small>{note}</small>}</SentCard>
   const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />
   return <Decided {...frame} id={id} me={me} item={item} title={item.request.title} meta={meta} card={card} />

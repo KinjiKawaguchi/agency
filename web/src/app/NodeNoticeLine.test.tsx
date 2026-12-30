@@ -92,13 +92,14 @@ describe('the strip at the top of the pane', () => {
     const { client, state } = clientOfNode()
     state.isDown = true
     renderApp({ path: ELSEWHERE, client })
-    await waitFor(() => expect(strip()).toHaveTextContent('The node cannot be reached'))
-    expect(strip().querySelector('use')).toHaveAttribute('href', '#i-plug')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Cannot connect to the home node.'))
+    expect(document.querySelector('main .load-failed-mark')).toBeVisible()
+    expect(strip()).toBeEmptyDOMElement()
     await refreshQueries()
-    expect(strip()).toHaveTextContent('The node cannot be reached')
+    expect(screen.getByRole('alert')).toHaveTextContent('Cannot connect to the home node.')
     state.isDown = false
     await refreshQueries()
-    await waitFor(() => expect(strip()).not.toHaveTextContent('The node cannot be reached'))
+    await waitFor(() => expect(screen.queryByText('Cannot connect to the home node.')).not.toBeInTheDocument())
   })
 
   it('does not take the line away while a read that has never worked is tried again', async () => {
@@ -111,16 +112,16 @@ describe('the strip at the top of the pane', () => {
       { confirmAfterMs: 0 },
     )
     renderApp({ path: ELSEWHERE, client })
-    await waitFor(() => expect(strip()).toHaveTextContent('The node cannot be reached'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Cannot connect to the home node.'))
     isHeld = true
     void currentQueryClient().refetchQueries({ type: 'active' })
     await waitFor(() => expect(held.length).toBeGreaterThan(0))
-    expect(strip()).toHaveTextContent('The node cannot be reached')
+    expect(screen.getByRole('alert')).toHaveTextContent('Cannot connect to the home node.')
     await act(async () => {
       isHeld = false
       held.forEach((release) => release())
     })
-    await waitFor(() => expect(strip()).toHaveTextContent('The node cannot be reached'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Cannot connect to the home node.'))
   })
 
   it('says nothing about an expired sign-in, which has its own banner', async () => {
@@ -147,9 +148,9 @@ describe('the strip on a page that says the same by itself', () => {
     const { client, state } = clientOfNode()
     state.isDown = true
     renderApp({ client, retryDelays: [5, 5, 5, 5, 5] })
-    expect(await screen.findByRole('alert')).toHaveTextContent('The node cannot be reached')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot connect to the home node')
     await waitFor(() => expect(strip()).toBeEmptyDOMElement())
-    expect(screen.getAllByText(/The node cannot be reached/)).toHaveLength(1)
+    expect(screen.getAllByText(/Cannot connect to the home node/)).toHaveLength(1)
   })
 
   it('says it once, in the list, when the node goes away after a first read and the requests stay', async () => {
