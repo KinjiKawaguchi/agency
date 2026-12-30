@@ -86,6 +86,20 @@ describe('what waits under the entries of the main menu', () => {
     expect(within(await menu()).getByRole('link', { name: conversationUnread ? 'Talk, 3 new replies' : 'Talk' })).toBeInTheDocument()
   })
 
+  it('keeps the unread count and shows no delivery warning when a last message has no delivery state', async () => {
+    const agents = complete.agents.map((agent) => agent.talkWith !== 'lead' ? agent : {
+      ...agent, last: { kind: 'message', at: '2026-11-29T12:01:30Z' },
+    })
+    const node = talkNode({ unreadCounts: { lead: 3 }, conversationAnswers: { list: { ...complete, agents } } })
+    renderApp({ path: '/talk', node, enrolled: true })
+    const main = within(await menu())
+    expect(await main.findByRole('link', { name: 'Talk, 3 new replies' })).toBeInTheDocument()
+    const agentsList = await screen.findByRole('list', { name: 'Agents' })
+    const row = within(agentsList).getByRole('link', { name: 'Open the conversation with Lead' }).closest('li')
+    expect(row?.querySelector('.talk-unread')).toHaveTextContent('3 new replies')
+    expect(screen.queryByRole('img', { name: 'A message was not delivered' })).toBeNull()
+  })
+
   it('has as many requests under the inbox as its badge counts, and a press opens one', async () => {
     renderApp({ path: '/org', enrolled: true })
     const main = await menu()

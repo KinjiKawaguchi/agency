@@ -26,6 +26,15 @@ struct ConversationWireTests {
         #expect(answer.agents.map(\.id) == ["acme/app/lead", "acme/app/swe-1", "acme/web/designer"])
     }
 
+    @Test("a last message with delivery state keeps its place in the conversation list")
+    func lastMessageDeliveryState() throws {
+        let row = agent("lead", extra: #","unread":2,"last":{"at":"2026-11-29T12:00:00Z","kind":"message","state":"refused"}"#)
+        let answer = try list(#"{"agents":[\#(row)],"unavailable":[]}"#)
+        let shown = try #require(answer.agents.first)
+        #expect(shown.talkWith == "lead" && shown.unread == 2 && shown.last?.kind == .message)
+        #expect(shown.last?.at.text == "2026-11-29T12:00:00Z")
+    }
+
     @Test("the custodies a team takes are read in the node's words, a newer release's custody is left out, and none named is none")
     func takesCustody() throws {
         func custodies(_ field: String) throws -> [Custody] {
@@ -80,6 +89,22 @@ struct ConversationWireTests {
         let (text, inReplyTo) = (reply.text, reply.inReplyTo)
         #expect(text == "The sign-in page is in review (app#12).\nI expect it on main this afternoon." && inReplyTo == ["a0b1c2d3e4f5061728394a5b6c7d8e9f"])
         #expect(answer.entries.map(\.at.text) == answer.entries.map(\.at.text).sorted(), "the node's order is kept")
+    }
+
+    @Test("new reply fields and a refusal code leave the conversation readable")
+    func conversationWithUnreadFields() throws {
+        let answer = try JSONDecoder().decode(ConversationAnswer.self, from: Fixtures.sample("conversation.unread"))
+        #expect(answer.talkWith == "lead" && !answer.isAwaitingReply)
+        #expect(answer.entries.map(\.id) == [
+            "a0b1c2d3e4f5061728394a5b6c7d8e9f", "c-0002", "c-0003", "c-0004", "0123456789abcdef0123456789abcdef",
+        ])
+        let last = try #require(answer.entries.last)
+        guard case .message(_, _, let text, let state, let reason) = last else {
+            Issue.record("the last entry is a refused message")
+            return
+        }
+        #expect(state == .refused && text == "Send me the link.")
+        #expect(reason == "no agent of this team takes messages at that target")
     }
 
     @Test("a conversation the node has not read yet has no read time, which is not an empty conversation")
