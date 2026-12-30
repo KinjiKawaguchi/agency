@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::node::Node;
 use crate::push::{
     is_hiding_titles, record_changed_baseline, send_to_all, waiting_in_hosted, Candidate, Pass,
-    CHANGED_MARKER, NOTIFIED_KEPT,
+    WaitingRequests, CHANGED_MARKER, NOTIFIED_KEPT,
 };
 use agency_proto::client::GuestRef;
 
@@ -38,7 +38,7 @@ async fn waiting_for(
     node: &Node,
     guest: &GuestRef,
     is_hidden: bool,
-) -> Result<Option<Vec<Candidate>>> {
+) -> Result<Option<WaitingRequests>> {
     let Some(doc) = node.store().load_org(&guest.org)? else {
         return Ok(None);
     };
@@ -50,7 +50,7 @@ async fn waiting_for(
     if !is_guest {
         return Ok(None);
     }
-    let mut all = vec![];
+    let mut all = WaitingRequests::default();
     for place in doc.body.teams() {
         if let Some(hosted) = node.hosted(&guest.org, &place.id) {
             all.extend(waiting_in_hosted(node, &doc.body, &hosted, &guest.member, is_hidden).await);
@@ -67,15 +67,16 @@ async fn notify_guest(
     is_hidden: bool,
     pass: &mut Pass,
 ) -> Result<()> {
-    let Some(requests) = waiting_for(node, guest, is_hidden).await? else {
+    let Some(waiting_requests) = waiting_for(node, guest, is_hidden).await? else {
         return Ok(());
     };
+    let badge = waiting_requests.badge();
+    let requests = waiting_requests.candidates;
     let Some(mut notified) = node.store().guest_notified(guest)? else {
         let keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
         return keep_notified(node, guest, keys);
     };
     record_changed_baseline(&requests, &mut notified);
-    let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
     let fresh: Vec<Candidate> = requests
         .into_iter()
         .filter(|one| !notified.contains(&one.key))

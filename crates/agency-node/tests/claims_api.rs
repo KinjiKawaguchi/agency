@@ -295,7 +295,7 @@ async fn root_sign_names_the_claim_and_makes_the_seat_a_member_with_the_persons_
     assert_eq!(prompts.len(), 1);
     assert!(
         prompts[0].contains(
-            "host seat dave (Dave (finance)) as a member, with device Firefox on Windows"
+            r#"host seat dave ("Dave (finance)") as a member, with device Firefox on Windows"#
         ),
         "{prompts:?}"
     );

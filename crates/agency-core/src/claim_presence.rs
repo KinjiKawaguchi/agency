@@ -42,9 +42,12 @@ fn words(current: &SignedOrg, change: &PendingRootChange) -> Option<String> {
     else {
         return None;
     };
-    let label_words = |label: &str| serde_json::Value::String(printable(label)).to_string();
-    let place = pending_root::seat_words(&current.body, seat, label_words)
-        .unwrap_or_else(|| format!("seat {seat} ({}) as a member", label_words(seat_label)));
+    let place = pending_root::seat_words(&current.body, seat).unwrap_or_else(|| {
+        format!(
+            "seat {seat} ({}) as a member",
+            pending_root::quoted_label(seat_label)
+        )
+    });
     Some(format!(
         "Sign 1 change for {}: host {} (pairing code {})",
         current.body.org,

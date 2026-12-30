@@ -16,13 +16,13 @@ use crate::screen_prompts::{self, locked, Prompt};
 use agency_proto::claim::ScreenPrompt;
 use agency_proto::client::home_node_origin;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
-use agency_proto::org::{printable, Custody, SignedOrg};
+use agency_proto::org::{printable, SignedOrg};
 use agency_proto::refusal::RefusalCode;
 use agency_proto::root_approval::{
     draft_code, draft_digest, DraftApproval, DraftAsked, DraftAskedState, DraftPresence,
+    DraftPromptWords, PROMPT_LINE_CHARS,
 };
 use agency_proto::{Id, Timestamp};
-use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -30,7 +30,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 pub const MOST_LINES: usize = 3;
 
 /// The most characters of one change a prompt says.
-pub const MOST_LINE_CHARS: usize = 120;
+pub const MOST_LINE_CHARS: usize = PROMPT_LINE_CHARS;
 
 /// How long a client may ask where an approved draft stands: longer than an approval lives.
 const KEPT_MINUTES: i64 = 15;
@@ -115,18 +115,15 @@ fn timestamp(at: OffsetDateTime) -> Option<Timestamp> {
     Timestamp::parse(&clock::format(at)).ok()
 }
 
-/// The words of the prompt for a draft: how many changes it makes, its code, then the changes that need the hardware
-/// before the others, as many as a prompt may say, and how many it leaves out.
-fn words(org: &Id, code: &str, mut lines: Vec<(String, Custody)>) -> String {
-    let count = lines.len();
+/// The draft's canonical change count, its code, and as many of the ordered descriptions as a prompt may say.
+fn words(org: &Id, code: &str, count: usize, lines: &[String]) -> String {
     let changes = if count == 1 { "change" } else { "changes" };
-    lines.sort_by_key(|(_, custody)| Reverse(custody.rank()));
     let said: Vec<String> = lines
         .iter()
         .take(MOST_LINES)
-        .map(|(line, _)| cut(line))
+        .map(|line| cut(line))
         .collect();
-    let left = match count.saturating_sub(MOST_LINES) {
+    let left = match lines.len().saturating_sub(MOST_LINES) {
         0 => String::new(),
         left => format!("; and {left} more, which the app shows"),
     };
@@ -150,10 +147,11 @@ pub(crate) fn raise(
     current: &SignedOrg,
     input: &DraftApproval,
     draft: &str,
-    lines: Vec<(String, Custody)>,
+    prompt_words: DraftPromptWords,
 ) -> Result<Prompt> {
     let org = &current.body.org;
-    let purpose = words(org, &draft_code(draft), lines);
+    let (count, lines) = prompt_words.ordered();
+    let purpose = words(org, &draft_code(draft), count, &lines);
     if let Some(prompt) = screen_prompts::raise(node, current, &input.approval.body.once, purpose) {
         return Ok(prompt);
     }

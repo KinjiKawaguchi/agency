@@ -419,7 +419,7 @@ pub(crate) async fn on_push(
     listing: Listing<'_>,
     requests: &[Request],
     candidates: Vec<Candidate>,
-) -> Vec<Candidate> {
+) -> crate::push::WaitingRequests {
     let scope = scope(member, org, team);
     let holds = node
         .store()
@@ -432,30 +432,50 @@ pub(crate) async fn on_push(
     let comments = changed::comments(node, member, org, team, requests);
     let prefix = format!("{org}/{team}/");
     let now = node.now();
-    candidates
-        .into_iter()
-        .filter_map(|one| {
-            let id = one.key.strip_prefix(&prefix)?;
-            let request = requests.iter().find(|request| request.id == id)?;
-            let held = holds.as_ref().and_then(|of_team| of_team.get(id));
-            if held.is_some_and(|kept| kept.changed(request)) {
-                return Some(updated(one, request));
-            }
-            if held.is_some_and(|kept| is_holding(&kept.hold, now)) {
-                return None;
-            }
-            if let Some(until) = held.and_then(|kept| kept.hold.until.as_ref()) {
-                return Some(Candidate {
-                    key: format!("{}@{}", one.key, until.as_str()),
-                    ..one
-                });
-            }
-            if changed::since_comment(&comments, request) {
-                return Some(updated(one, request));
-            }
-            (!crate::request_talk::in_talk(request, member)).then_some(one)
-        })
-        .collect()
+    let mut waiting = crate::push::WaitingRequests::default();
+    for (one, waits_in_inbox) in candidates.into_iter().filter_map(|one| {
+        let id = one.key.strip_prefix(&prefix)?;
+        let request = requests.iter().find(|request| request.id == id)?;
+        let held = holds.as_ref().and_then(|of_team| of_team.get(id));
+        request_notice(one, request, held, &comments, member, now)
+    }) {
+        waiting.add(one, waits_in_inbox);
+    }
+    waiting
+}
+
+fn request_notice(
+    one: Candidate,
+    request: &Request,
+    held: Option<&KeptHold>,
+    comments: &BTreeMap<String, String>,
+    member: &Id,
+    now: OffsetDateTime,
+) -> Option<(Candidate, bool)> {
+    if held.is_some_and(|kept| kept.changed(request)) {
+        return Some((updated(one, request), true));
+    }
+    if held.is_some_and(|kept| is_holding(&kept.hold, now)) {
+        return None;
+    }
+    let revised = changed::since_comment(comments, request);
+    if revised && held.is_some_and(|kept| kept.proposal.is_none()) {
+        return Some((updated(one, request), true));
+    }
+    let in_talk = !revised && crate::request_talk::in_talk(request, member);
+    if let Some(until) = held.and_then(|kept| kept.hold.until.as_ref()) {
+        return Some((
+            Candidate {
+                key: format!("{}@{}", one.key, until.as_str()),
+                ..one
+            },
+            !in_talk,
+        ));
+    }
+    if revised {
+        return Some((updated(one, request), true));
+    }
+    (!in_talk).then_some((one, true))
 }
 
 fn updated(one: Candidate, request: &Request) -> Candidate {

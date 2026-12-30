@@ -133,6 +133,50 @@ fn a_draft_no_device_approves_has_no_lines() {
     );
 }
 
+#[test]
+fn a_delegation_to_a_person_names_the_unit_and_holder() {
+    let before = newest();
+    let mut after = before.clone();
+    after.root.delegations.push(crate::unit_keys::Delegation {
+        unit: id("app"),
+        account: id("alice"),
+        public_key: AccountKey::from_seed([5; 32]).public(),
+        units: 2,
+        agents: 2,
+    });
+    let words = draft_prompt_words(&before, &after, &OrgPast::of([&before])).unwrap();
+    assert_eq!(
+        words.ordered(),
+        (
+            1,
+            vec!["add person delegation: unit app, holder alice; terms in the app".into()],
+        )
+    );
+}
+
+#[test]
+fn a_draft_names_each_revoked_key_in_the_prompt() {
+    let mut before = newest();
+    let agent_key = AccountKey::from_seed([6; 32]).public();
+    let other_key = AccountKey::from_seed([7; 32]).public();
+    before
+        .root
+        .agent_delegations
+        .push(crate::agent_unit_keys::AgentDelegation::new(
+            id("app"),
+            id("scout"),
+            agent_key.clone(),
+        ));
+    let mut after = before.clone();
+    after.root.agent_delegations.clear();
+    after.revoked = vec![agent_key, other_key.clone()];
+    let (_, lines) = draft_prompt_words(&before, &after, &OrgPast::of([&before]))
+        .unwrap()
+        .ordered();
+    assert!(lines.contains(&"revoke agent key: unit app, holder scout".to_owned()));
+    assert!(lines.contains(&format!("revoke key {}", String::from(other_key))));
+}
+
 proptest! {
     /// The lines are those of `draft_words`, in their order, and some line needs what the whole draft needs: sorting them
     /// by custody never hides that the hardware is asked for.

@@ -12,6 +12,32 @@ use ts_rs::TS;
 
 mod delegations;
 
+pub const PROMPT_LINE_CHARS: usize = 120;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Impact {
+    Gives,
+    Changes,
+    Takes,
+}
+
+pub struct DraftPromptWords {
+    change_count: usize,
+    lines: Vec<(Impact, Custody, String)>,
+}
+
+impl DraftPromptWords {
+    /// The canonical count and the prompt's lines, most consequential first.
+    pub fn ordered(mut self) -> (usize, Vec<String>) {
+        self.lines
+            .sort_by_key(|(impact, custody, _)| (*impact, std::cmp::Reverse(custody.rank())));
+        (
+            self.change_count,
+            self.lines.into_iter().map(|(_, _, line)| line).collect(),
+        )
+    }
+}
+
 /// The short code of a draft, which the prompt and the app both show, for the owner to compare: the first 12 characters
 /// of `draft_digest`, written as a pairing code is.
 pub fn draft_code(digest: &str) -> String {
@@ -28,6 +54,19 @@ pub fn draft_words_by_custody(
     draft: &OrgDefinition,
     past: &OrgPast,
 ) -> Result<Vec<(String, Custody)>, NeverApproved> {
+    let prompt = draft_prompt_words(newest, draft, past)?;
+    Ok(prompt
+        .lines
+        .into_iter()
+        .map(|(_, custody, line)| (line, custody))
+        .collect())
+}
+
+pub fn draft_prompt_words(
+    newest: &OrgDefinition,
+    draft: &OrgDefinition,
+    past: &OrgPast,
+) -> Result<DraftPromptWords, NeverApproved> {
     let whole = approval_custody_needed(newest, draft, past)?;
     let custody_of = |alone: Option<OrgDefinition>| {
         alone
@@ -35,28 +74,38 @@ pub fn draft_words_by_custody(
             .filter(|custody| custody.rank() < whole.rank())
             .unwrap_or(whole)
     };
-    Ok(differences(newest, draft)
+    let changes = differences(newest, draft);
+    let change_count = changes.len();
+    let lines = changes
         .into_iter()
         .flat_map(|one| {
             let custody = custody_of(one.alone(newest));
             let words = if one.at(&["root", "agentDelegations"]) {
-                delegations::changes(
+                delegations::agents(
                     &newest.root.agent_delegations,
                     &draft.root.agent_delegations,
                 )
+            } else if one.at(&["root", "delegations"]) {
+                delegations::people(&newest.root.delegations, &draft.root.delegations)
             } else if one.at(&["revoked"]) {
                 delegations::revocations(newest, draft)
             } else {
                 vec![]
             };
             let words = if words.is_empty() {
-                vec![one.line]
+                vec![(Impact::Changes, one.line)]
             } else {
                 words
             };
-            words.into_iter().map(move |line| (line, custody))
+            words
+                .into_iter()
+                .map(move |(impact, line)| (impact, custody, line))
         })
-        .collect())
+        .collect();
+    Ok(DraftPromptWords {
+        change_count,
+        lines,
+    })
 }
 
 /// Where the owner allows a draft, for a root key that asks for presence on its machine's screen: told before a device

@@ -16,7 +16,7 @@ use agency_proto::{Id, Signed};
 use serde::{Deserialize, Serialize};
 
 mod seat_words;
-pub(crate) use seat_words::seat_words;
+pub(crate) use seat_words::{quoted_label, seat_words};
 
 /// A change someone asked the root to sign, checked and held.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -135,7 +135,7 @@ impl PendingRootChange {
         let RootChange::ClaimSeat { seat, device, .. } = &self.change else {
             return self.what();
         };
-        let Some(place) = seat_words(current, seat, str::to_owned) else {
+        let Some(place) = seat_words(current, seat) else {
             return self.what();
         };
         printable(&format!(
@@ -220,10 +220,7 @@ impl PendingRootChange {
                 seat,
                 seat_label,
                 device,
-            } => format!(
-                "host seat {seat} ({seat_label}) as a member, with device {} ({})",
-                device.label, device.id
-            ),
+            } => seat_words::unplaced_claim(seat, seat_label, device),
             RootChange::Unit { held, changes } => format!(
                 "sign what the agent {} changed in unit {}: {}",
                 held.signer,

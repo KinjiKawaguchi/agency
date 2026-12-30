@@ -1,40 +1,133 @@
 //! The short words for a machine's prompt. The device still gets every field in the draft's canonical lines.
+use super::{Impact, PROMPT_LINE_CHARS};
 use crate::agent_unit_keys::AgentDelegation;
 use crate::org::OrgDefinition;
+use crate::unit_keys::Delegation;
+use crate::Id;
 
-pub(super) fn changes(before: &[AgentDelegation], after: &[AgentDelegation]) -> Vec<String> {
+type Line = (Impact, String);
+
+pub(super) fn agents(before: &[AgentDelegation], after: &[AgentDelegation]) -> Vec<Line> {
+    changes(
+        before,
+        after,
+        "agent",
+        |one| (&one.unit, &one.agent),
+        agent_change,
+    )
+}
+
+pub(super) fn people(before: &[Delegation], after: &[Delegation]) -> Vec<Line> {
+    changes(
+        before,
+        after,
+        "person",
+        |one| (&one.unit, &one.account),
+        |old, new| {
+            let names = (&new.unit, &new.account);
+            if old.public_key != new.public_key {
+                (
+                    Impact::Gives,
+                    named(
+                        "new key for person delegation",
+                        "new person key",
+                        names,
+                        true,
+                    ),
+                )
+            } else if new.units > old.units || new.agents > old.agents {
+                (
+                    Impact::Gives,
+                    named("widen person delegation", "widen person", names, true),
+                )
+            } else {
+                (
+                    Impact::Changes,
+                    named("change person delegation", "change person", names, true),
+                )
+            }
+        },
+    )
+}
+
+fn changes<T: PartialEq>(
+    before: &[T],
+    after: &[T],
+    kind: &str,
+    names: impl Fn(&T) -> (&Id, &Id),
+    change: impl Fn(&T, &T) -> Line,
+) -> Vec<Line> {
     let mut words = Vec::new();
     for old in before {
-        let current = after
-            .iter()
-            .find(|new| new.unit == old.unit && new.agent == old.agent);
+        let current = after.iter().find(|new| names(new) == names(old));
         match current {
-            None => words.push(format!(
-                "remove agent delegation: unit {}, holder {}",
-                old.unit, old.agent
+            None => words.push((
+                Impact::Takes,
+                named(
+                    &format!("remove {kind} delegation"),
+                    &format!("remove {kind} grant"),
+                    names(old),
+                    false,
+                ),
             )),
-            Some(new) if new != old => {
-                let verb = if widens(old, new) { "widen" } else { "change" };
-                words.push(format!(
-                    "{verb} agent delegation: unit {}, holder {}",
-                    new.unit, new.agent
-                ));
-            }
+            Some(new) if new != old => words.push(change(old, new)),
             Some(_) => {}
         }
     }
     for new in after {
-        if !before
-            .iter()
-            .any(|old| old.unit == new.unit && old.agent == new.agent)
-        {
-            words.push(format!(
-                "add agent delegation: unit {}, holder {}",
-                new.unit, new.agent
+        if !before.iter().any(|old| names(old) == names(new)) {
+            words.push((
+                Impact::Gives,
+                named(
+                    &format!("add {kind} delegation"),
+                    &format!("add {kind} grant"),
+                    names(new),
+                    true,
+                ),
             ));
         }
     }
     words
+}
+
+fn agent_change(old: &AgentDelegation, new: &AgentDelegation) -> Line {
+    let new_key = old.public_key != new.public_key;
+    let new_giver = old.under != new.under;
+    let grows = widens(old, new);
+    let (impact, full, short) = match (new_key, new_giver, grows) {
+        (true, true, _) => (
+            Impact::Gives,
+            "new key and giver for agent delegation",
+            "new key and giver",
+        ),
+        (true, false, _) => (
+            Impact::Gives,
+            "new key for agent delegation",
+            "new agent key",
+        ),
+        (false, true, true) => (
+            Impact::Gives,
+            "widen and change who gives agent delegation",
+            "wider, new giver",
+        ),
+        (false, true, false) => (
+            Impact::Changes,
+            "change who gives agent delegation",
+            "new agent giver",
+        ),
+        (false, false, true) => (Impact::Gives, "widen agent delegation", "widen agent grant"),
+        (false, false, false) => (Impact::Changes, "change agent delegation", "change agent"),
+    };
+    (impact, named(full, short, (&new.unit, &new.agent), true))
+}
+
+fn named(action: &str, short: &str, (unit, holder): (&Id, &Id), has_terms: bool) -> String {
+    let terms = if has_terms { "; terms in the app" } else { "" };
+    let full = format!("{action}: unit {unit}, holder {holder}{terms}");
+    if full.chars().count() <= PROMPT_LINE_CHARS {
+        return full;
+    }
+    format!("{short}: {unit} → {holder}{terms}")
 }
 
 fn widens(old: &AgentDelegation, new: &AgentDelegation) -> bool {
@@ -58,32 +151,51 @@ fn widens(old: &AgentDelegation, new: &AgentDelegation) -> bool {
         || old_end.is_some_and(|was| new_end.is_none_or(|is| is > was))
 }
 
-/// Revoked keys already named by a delegation can be named by their unit and holder. Other keys keep their full line.
-pub(super) fn revocations(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
-    if before
-        .revoked
-        .iter()
-        .any(|key| !after.revoked.contains(key))
-    {
-        return vec![];
+/// Names every key that moves in or out of the revoked list.
+pub(super) fn revocations(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for key in &after.revoked {
+        if before.revoked.contains(key) {
+            continue;
+        }
+        let line = if let Some(one) = before
+            .root
+            .agent_delegations
+            .iter()
+            .find(|one| &one.public_key == key)
+        {
+            named(
+                "revoke agent key",
+                "revoke agent key",
+                (&one.unit, &one.agent),
+                false,
+            )
+        } else if let Some(one) = before
+            .root
+            .delegations
+            .iter()
+            .find(|one| &one.public_key == key)
+        {
+            named(
+                "revoke person key",
+                "revoke person key",
+                (&one.unit, &one.account),
+                false,
+            )
+        } else {
+            format!("revoke key {}", String::from(key.clone()))
+        };
+        lines.push((Impact::Takes, line));
     }
-    after
-        .revoked
-        .iter()
-        .filter(|key| !before.revoked.contains(key))
-        .map(|key| {
-            let one = before
-                .root
-                .agent_delegations
-                .iter()
-                .find(|one| &one.public_key == key)?;
-            Some(format!(
-                "revoke agent key: unit {}, holder {}",
-                one.unit, one.agent
-            ))
-        })
-        .collect::<Option<Vec<_>>>()
-        .unwrap_or_default()
+    for key in &before.revoked {
+        if !after.revoked.contains(key) {
+            lines.push((
+                Impact::Gives,
+                format!("restore key {}", String::from(key.clone())),
+            ));
+        }
+    }
+    lines
 }
 
 #[cfg(test)]
@@ -102,17 +214,18 @@ mod tests {
         );
         let widened = delegated.clone().with_ceiling(100);
         for (lines, verb) in [
-            (changes(&[], std::slice::from_ref(&delegated)), "add"),
-            (changes(std::slice::from_ref(&delegated), &[]), "remove"),
-            (changes(&[delegated], &[widened]), "widen"),
+            (agents(&[], std::slice::from_ref(&delegated)), "add"),
+            (agents(std::slice::from_ref(&delegated), &[]), "remove"),
+            (
+                agents(std::slice::from_ref(&delegated), &[widened]),
+                "widen",
+            ),
         ] {
-            assert_eq!(
-                lines,
-                [format!(
-                    "{verb} agent delegation: unit {unit}, holder {holder}"
-                )]
-            );
-            assert!(lines[0].len() <= 120);
+            let (_, line) = &lines[0];
+            assert!(line.starts_with(verb));
+            assert!(line.contains(unit.as_str()) && line.contains(holder.as_str()));
+            assert!(line.chars().count() <= PROMPT_LINE_CHARS);
+            assert_eq!(line.ends_with("; terms in the app"), verb != "remove");
         }
     }
 }

@@ -213,7 +213,7 @@ pub struct Candidate {
 mod requests;
 mod revisions;
 use requests::waiting_for_owner;
-pub(crate) use requests::waiting_in_hosted;
+pub(crate) use requests::{waiting_in_hosted, WaitingRequests};
 pub(crate) use revisions::{record_changed_baseline, CHANGED_MARKER};
 
 /// What one pass sent, and the failures to report.
@@ -564,8 +564,9 @@ pub async fn notify_waiting(node: &Node) -> Result<Pass> {
 /// so nothing old is sent.
 async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_hidden = is_hiding_titles(node);
-    let requests = waiting_for_owner(node, is_hidden).await?;
-    let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
+    let waiting_requests = waiting_for_owner(node, is_hidden).await?;
+    let badge = waiting_requests.badge();
+    let requests = waiting_requests.candidates;
     let mut waiting: Vec<String> = requests.iter().map(|one| one.key.clone()).collect();
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);

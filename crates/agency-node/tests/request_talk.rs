@@ -518,7 +518,8 @@ async fn an_expired_hold_reminds_the_reader_once_after_the_revision_notice() {
     memory.lock().unwrap().asked[0].options[0].text = "Another option".into();
     notify_waiting(&home.node).await.unwrap();
     assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
-    let until = agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
     put_off(&home, json!({ "until": until })).await;
     notify_waiting(&home.node).await.unwrap();
     assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
@@ -538,14 +539,20 @@ async fn a_timed_hold_reminds_the_reader_of_a_request_in_talk() {
     notify_waiting(&home.node).await.unwrap();
     decide_as(&home, &key, "a-1", comment()).await.unwrap();
     reply(&home).await;
-    let until = agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
     put_off(&home, json!({ "until": until })).await;
     notify_waiting(&home.node).await.unwrap();
     assert!(home.notifier.0.lock().unwrap().sent.is_empty());
     home.clock.advance(agency_proto::clock::Duration::hours(1));
     notify_waiting(&home.node).await.unwrap();
     notify_waiting(&home.node).await.unwrap();
-    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
+    let sent = &home.notifier.0.lock().unwrap().sent;
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0].1.badge, 1,
+        "only the ordinary waiting request counts"
+    );
 }
 
 #[tokio::test]
@@ -554,21 +561,123 @@ async fn a_timed_hold_reminds_a_guest_of_their_request_in_talk() {
     let (home, _) = with_finance_talk(&["carol"]).await;
     let token = "ab12".repeat(16);
     let input = json!({ "token": token, "environment": "sandbox", "label": "Phone" });
-    assert_eq!(call(&home, Method::POST, "/api/push/tokens", CAROL, Some(input)).await.0, 200);
+    assert_eq!(
+        call(&home, Method::POST, "/api/push/tokens", CAROL, Some(input))
+            .await
+            .0,
+        200
+    );
     reply(&home).await;
     notify_waiting(&home.node).await.unwrap();
-    let until = agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::minutes(5));
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::minutes(5));
     let hold = "/api/orgs/acme/teams/app/requests/a-1/hold";
-    assert_eq!(call(&home, Method::POST, hold, CAROL, Some(json!({ "until": until }))).await.0, 200);
+    assert_eq!(
+        call(
+            &home,
+            Method::POST,
+            hold,
+            CAROL,
+            Some(json!({ "until": until }))
+        )
+        .await
+        .0,
+        200
+    );
     notify_waiting(&home.node).await.unwrap();
     assert!(home.notifier.0.lock().unwrap().sent.is_empty());
-    home.clock.advance(agency_proto::clock::Duration::minutes(5));
+    home.clock
+        .advance(agency_proto::clock::Duration::minutes(5));
     notify_waiting(&home.node).await.unwrap();
     notify_waiting(&home.node).await.unwrap();
     let sent = &home.notifier.0.lock().unwrap().sent;
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].0, token);
+    assert_eq!(
+        sent[0].1.badge, 1,
+        "only the guest's ordinary waiting request counts"
+    );
     assert!(matches!(&sent[0].1.kind, NoticeKind::Request { request, .. } if request == "a-1"));
+}
+
+#[tokio::test]
+async fn an_upgrade_records_the_owners_existing_proposal_revision() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone" });
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    memory.lock().unwrap().asked[0].options[0].text = "An existing revision".into();
+    home.node
+        .store()
+        .save_notified(&["acme/app/r-1".into()])
+        .unwrap();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 0);
+    memory.lock().unwrap().asked[0].options[0].text = "A later revision".into();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+}
+
+#[tokio::test]
+async fn an_upgrade_records_the_guests_existing_proposal_revision() {
+    use agency_core::push::notify_waiting;
+    let (home, memory) = with_finance_talk(&[]).await;
+    reply(&home).await;
+    let hold = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    assert_eq!(
+        call(&home, Method::POST, hold, CAROL, Some(json!({})))
+            .await
+            .0,
+        200
+    );
+    let input = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone" });
+    assert_eq!(
+        call(&home, Method::POST, "/api/push/tokens", CAROL, Some(input))
+            .await
+            .0,
+        200
+    );
+    memory.lock().unwrap().asked[0].options[0].text = "An existing revision".into();
+    let guest = agency_proto::client::GuestRef {
+        org: id("acme"),
+        member: id("carol"),
+    };
+    home.node
+        .store()
+        .save_guest_notified(&guest, &["acme/app/r-2".into()])
+        .unwrap();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 0);
+    memory.lock().unwrap().asked[0].options[0].text = "A later revision".into();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+}
+
+#[tokio::test]
+async fn a_revision_is_told_after_a_reminder_from_an_older_hold_record() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone" });
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    put_off(&home, json!({ "until": until })).await;
+    let mut holds = home.node.store().request_holds().unwrap();
+    holds
+        .teams
+        .get_mut("alice/acme/app")
+        .unwrap()
+        .get_mut("a-1")
+        .unwrap()
+        .proposal = None;
+    home.node.store().save_request_holds(&holds).unwrap();
+    home.clock.advance(agency_proto::clock::Duration::hours(1));
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+    memory.lock().unwrap().asked[0].options[0].text = "A later revision".into();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
 }
 
 #[tokio::test]

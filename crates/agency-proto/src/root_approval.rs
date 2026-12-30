@@ -29,7 +29,8 @@ pub use custody::{approval_custody_needed, NeverApproved};
 pub use draft::{DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase};
 pub use past::OrgPast;
 pub use presence::{
-    draft_code, draft_words_by_custody, DraftAsked, DraftAskedState, DraftPresence,
+    draft_code, draft_prompt_words, draft_words_by_custody, DraftAsked, DraftAskedState,
+    DraftPresence, DraftPromptWords, PROMPT_LINE_CHARS,
 };
 pub use words::draft_words;
 

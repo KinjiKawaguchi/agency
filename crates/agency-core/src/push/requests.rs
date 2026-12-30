@@ -6,6 +6,28 @@ use crate::Result;
 use agency_proto::view::Request;
 use agency_proto::{Id, OrgDefinition};
 
+#[derive(Default)]
+pub(crate) struct WaitingRequests {
+    pub(crate) candidates: Vec<Candidate>,
+    badge: u32,
+}
+
+impl WaitingRequests {
+    pub(crate) fn add(&mut self, notice: Candidate, waits_in_inbox: bool) {
+        self.candidates.push(notice);
+        self.badge = self.badge.saturating_add(u32::from(waits_in_inbox));
+    }
+
+    pub(crate) fn badge(&self) -> u32 {
+        self.badge
+    }
+
+    pub(crate) fn extend(&mut self, other: Self) {
+        self.badge = self.badge.saturating_add(other.badge);
+        self.candidates.extend(other.candidates);
+    }
+}
+
 /// The team's label as the org's signed definition gives it (`TeamPlace.label`: 1 to 80 characters, no control
 /// character), or `<org>/<team>` when it names no such team. Never the label of a runtime's view, which for a team on
 /// another node is that node's word, only length-checked, and a notice reaches a lock screen.
@@ -38,10 +60,10 @@ async fn waiting_in(
     definition: &OrgDefinition,
     team: &Id,
     is_hidden: bool,
-) -> Result<Vec<Candidate>> {
+) -> Result<WaitingRequests> {
     let org = &definition.org;
     let Some(person) = definition.member(&node.account()) else {
-        return Ok(vec![]);
+        return Ok(WaitingRequests::default());
     };
     if let Some(hosted) = node.hosted(org, team) {
         return Ok(waiting_in_hosted(node, definition, &hosted, &person.id, is_hidden).await);
@@ -56,7 +78,7 @@ async fn waiting_in(
             ..
         } = replica;
         let Some(view) = view else {
-            return Ok(vec![]);
+            return Ok(WaitingRequests::default());
         };
         let reader = Reader::remote(viewer.as_deref(), &answers_for, is_not_found);
         let mine = mine(&view, &reader);
@@ -88,9 +110,9 @@ pub(crate) async fn waiting_in_hosted(
     hosted: &crate::config::HostedTeam,
     person: &Id,
     is_hidden: bool,
-) -> Vec<Candidate> {
+) -> WaitingRequests {
     let Ok(view) = runtime_view(node, hosted).await else {
-        return vec![];
+        return WaitingRequests::default();
     };
     let reader = Reader::Hosted {
         hosted,
@@ -110,8 +132,8 @@ pub(crate) async fn waiting_in_hosted(
     crate::holds::on_push(node, person, org, team, listing, &view.requests, waiting).await
 }
 
-pub(super) async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
-    let mut all = vec![];
+pub(super) async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<WaitingRequests> {
+    let mut all = WaitingRequests::default();
     for doc in node.store().read_orgs()? {
         for place in doc.body.teams() {
             all.extend(waiting_in(node, &doc.body, &place.id, is_hidden).await?);
