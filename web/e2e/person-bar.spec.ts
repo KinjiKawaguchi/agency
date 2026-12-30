@@ -2,6 +2,9 @@ import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpers'
 
+const executablePath = process.env.AGENCY_CHROMIUM_PATH
+test.use({ launchOptions: { ...(executablePath === undefined ? {} : { executablePath }), ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
 const DIRECTORY = 'e2e-screenshots'
 
 /** The team's view says its agent at work, `lead`, is this agent of the org, and the node lists a conversation with it: the bar then holds all it can. */
@@ -47,13 +50,13 @@ test('the head badge stays beside a short name and path at both widths', async (
   const badge = bar.locator('.unit-badge')
   await expect(badge).toBeVisible()
   await expect(bar.locator('.place-line')).toBeVisible()
-  await expect(bar.getByRole('button', { name: 'A member’s state is shown only when the team’s runtime gives it.' })).toBeVisible()
+  await expect(bar.locator('[data-slot="info"]')).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
     const name = await bar.locator('.unit-title').evaluate((title) => {
       const { top, height } = title.getBoundingClientRect()
-      const right = Math.max(...Array.from(title.querySelectorAll('h2, .place-line, [data-slot="info"]'), (line) => {
+      const right = Math.max(...Array.from(title.querySelectorAll('h2, .place-line'), (line) => {
         const range = document.createRange()
         range.selectNodeContents(line)
         return range.getBoundingClientRect().right
@@ -108,6 +111,29 @@ test('the agent settings button wraps a name with no spaces on a narrow phone', 
   await page.evaluate(() => document.fonts.ready)
   expect(await pageScrollsSideways(page)).toBe(false)
   expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
+})
+
+test('keeps the nearest team and both states at 390px', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await atWorkWithAChat(page, 'app-lead', 'App lead', true)
+  await page.route('**/api/orgs/acme/chart', async (route) => {
+    const chart = await (await route.fetch()).json()
+    const units = chart.units.map((unit: { id: string }) => unit.id === 'product' ? { ...unit, label: 'プロダクト' } : unit)
+    await route.fulfill({ json: { ...chart, units } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/org/acme/app?person=app-lead&lang=ja')
+  await expect(page.locator('.person-state')).toHaveText(['エージェント · あなたの返信待ち', '作業中'])
+  await page.evaluate(() => document.fonts.ready)
+  const team = page.locator('.person-where .place-end')
+  await expect(team).toHaveText('App')
+  expect(await team.evaluate((node) => {
+    const bounds = node.getBoundingClientRect()
+    const link = node.closest('.place-line')!.getBoundingClientRect()
+    return node.scrollWidth <= node.clientWidth && bounds.right <= link.right
+  })).toBe(true)
+  expect(await isStateWhole(page)).toBe(true)
+  expect(await pageScrollsSideways(page)).toBe(false)
 })
 
 test('the path gives way to both states in the English agent bar at 320px', async ({ page, request }) => {

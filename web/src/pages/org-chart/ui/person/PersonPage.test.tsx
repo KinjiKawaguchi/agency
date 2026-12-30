@@ -62,11 +62,9 @@ describe('the page of a person or an agent', () => {
     expect(section.textContent).toContain('Head')
   })
 
-  it('says a state it cannot read for an agent the node gives no participant for, and a person’s state is shown only when the runtime gives it', async () => {
+  it('explains an unread state for an agent the node gives no participant for', async () => {
     open('/org/acme/dev?person=dev-lead')
     expect(await screen.findByText('The team does not report its state.')).toBeInTheDocument()
-    open('/org/acme/product?person=alice')
-    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
   })
 
   describe('the tasks an agent holds', () => {
@@ -108,6 +106,28 @@ describe('the page of a person or an agent', () => {
       expect(backlog.getAttribute('href')).toContain('assignee=lead')
       // The link says what it is for, in no sentence of its own: nothing else is in its line.
       expect(backlog.parentElement?.textContent).toBe('See 2 tasks in the backlog of App')
+    })
+
+    it('shows the board’s progress and priority on an intermediate assigned task', async () => {
+      const teams = held.teams.map((team) => ({
+        ...team,
+        epics: team.epics.map((epic) => ({
+          ...epic,
+          children: epic.children.map((child) => {
+            if (child.ref === 'app#12') return { ...child, parent: 'app#13', assignee: 'alice' }
+            if (child.ref === 'site#7') return { ...child, status: 'next', effectivePriority: undefined, priority: undefined }
+            return child
+          }),
+        })),
+      }))
+      openWith(ok({ ...held, teams }))
+
+      const middle = await screen.findByRole('link', { name: 'Ask for a passkey on the sign-in page' })
+      const row = within(middle.parentElement!)
+      expect(row.getByRole('img', { name: '1 of 2 tasks under it done' })).toHaveTextContent('1/2')
+      expect(row.getByRole('img', { name: 'Priority High (from the parent)' })).toBeInTheDocument()
+      const leaf = within(screen.getByRole('link', { name: 'Explain passkeys on the help page' }).parentElement!)
+      expect(leaf.queryByRole('img', { name: /tasks under it done|Priority/ })).not.toBeInTheDocument()
     })
 
     it('opens a task from its line on the tasks tab of its team, and the way back, named for them, returns to their page', async () => {
@@ -209,7 +229,6 @@ describe('the page of a person or an agent', () => {
     const now = (await screen.findByText('Requests for you')).closest('section') as HTMLElement
     await waitFor(() => expect(now.textContent).toContain('3 requests are waiting for your answer (3 in App).'))
     expect(within(now).getByRole('link', { name: 'See them in the Inbox' })).toHaveAttribute('href', '/desk')
-    expect(now.textContent).not.toContain('A member’s state is shown only')
     expect(screen.queryByRole('region', { name: 'What you are doing now' })).not.toBeInTheDocument()
   })
 
@@ -290,7 +309,8 @@ describe('the page of a person or an agent', () => {
 
   it('has no recent activity and no live mark for a person, who has no events by a runtime name', async () => {
     open('/org/acme/product?person=alice')
-    await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
+    await screen.findByRole('heading', { level: 2, name: 'Alice' })
+    expect(document.querySelector('.unit-head [data-slot="info"]')).toBeNull()
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
     expect(within(document.querySelector('.person-body') as HTMLElement).queryByText('Live')).not.toBeInTheDocument()
   })

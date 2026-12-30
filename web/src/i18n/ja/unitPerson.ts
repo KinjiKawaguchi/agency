@@ -7,6 +7,7 @@ export const unitPerson: Messages['unitPerson'] = {
     titleYou: 'いまやっていること',
     live: 'ライブ',
     unreadable: 'チームは、状態を知らせていません。',
+    // The native apps show this sentence for members without a reported state.
     human: 'メンバーの状態は、チームのランタイムが返すときだけ出ます。',
     teamFailed: 'チームを読めませんでした。状態は分かりません。',
     waiting: {

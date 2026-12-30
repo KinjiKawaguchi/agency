@@ -18,15 +18,18 @@
 @media (max-width: 719px) { .person-also { display: none; } }
 /* The path gives up width before the states. */
 @container (max-width: 480px) {
+  .unit-head:has(.person-state + .person-state) { column-gap: var(--space-4); }
+  .person-where:has(.person-state + .person-state) { column-gap: var(--space-4); }
   .unit-title:has(.person-state) > .unit-badge { grid-area: 1 / 2; }
   .unit-title:has(.person-state) > .person-where { grid-column: 1 / -1; }
   .person-where .place-above { flex: 0 0 auto; max-width: 100%; }
   .person-where .place-name:first-child { flex-shrink: 0; max-width: 6em; }
   .person-where .place-end { flex: 0 1 auto; min-width: 0; }
   .person-where .place-mark + .place-end { max-width: 45%; }
+  .person-where:has(.person-state + .person-state) .place-above { flex-shrink: 1; }
+  .person-where:has(.person-state + .person-state) .place-end { flex-shrink: 0; }
 }
 @container (max-width: 340px) {
-  .unit-head:has(.person-state + .person-state) { column-gap: var(--space-4); }
   .person-where:has(.person-state + .person-state) { flex-wrap: wrap; gap: 0 var(--space-4); padding-inline: var(--space-4) 0; }
   .person-where:has(.person-state + .person-state) > .person-state { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
   .person-where:has(.person-state + .person-state) > .place-line { flex: none; margin: 0; padding-inline: 0; font-size: var(--text-note); }
