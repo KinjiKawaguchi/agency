@@ -1,6 +1,6 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/openRequest'
-import { lazy, Suspense, type Ref } from 'react'
+import { lazy, Suspense, type ReactNode, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
@@ -24,6 +24,8 @@ import { useRichRequests } from './explanation/useRichRequests'
 import { commentDrawer } from './parts'
 import { placedPostsOf } from './places/posts'
 import { withQuote } from './quotes'
+import { ConfirmPlace } from '../decide/ConfirmPlace'
+import type { ConfirmSendProps } from '../decide/ConfirmSend'
 import { RequestDecide } from '../decide/RequestDecide'
 import { RequestHead } from './RequestHead'
 import { RequestText } from './RequestText'
@@ -35,6 +37,13 @@ import './item.css'
 import './request.css'
 import './requestWhole.css'
 
+/** What else can be done with a request than answer it, for where its foot draws it; and the option that its page recommends. */
+export interface DockActs {
+  talk: ReactNode
+  later: ReactNode
+  recommendedByPage: string | undefined
+}
+
 export interface InboxItemProps {
   me: Me
   item: DeskItem
@@ -42,7 +51,7 @@ export interface InboxItemProps {
   signing: SigningState
   /** What narrows the inbox: the team's tag under the title narrows it to this team, and takes that off again. */
   conditions: Conditions
-  onConditionsChange: (next: Conditions) => void
+  onConditionsChange: ((next: Conditions) => void) | undefined
   onChange: (change: Partial<Draft>) => void
   onSend: (asComment: boolean) => void
   /** The explanation is not the one the owner was shown (the runtime replaced it): the note says so, and what sends waits until the owner has read it. */
@@ -53,7 +62,13 @@ export interface InboxItemProps {
   /** Told what the request has in view of what the key that sends would send. */
   sendPlaces: Ref<SendPlaces>
   /** Opens the next request that waits, from one that was put off; none where none waits. */
-  onNext: (() => void) | undefined
+  onNext?: (() => void) | undefined
+  /** A thread covered by One by one cannot count as read. */
+  isCovered?: boolean
+  /** Draws what one can answer at the foot of the request, in place of the buttons of its head. */
+  dock?: ((acts: DockActs) => ReactNode) | undefined
+  /** Told once the node has put the request off from its foot. */
+  onPutOff?: ((until: Date | undefined, takeBack: () => void) => void) | undefined
   /** Goes back to the list, where the list and the open request are not side by side (a phone). */
   onBack?: (() => void) | undefined
 }
@@ -61,36 +76,54 @@ export interface InboxItemProps {
 /** The page is loaded when it is drawn: the script every page loads does not carry it. */
 const PageMain = lazy(() => askAgain(() => import('./places/PageMain')))
 
-interface ToolsProps extends Pick<InboxItemProps, 'item' | 'draft' | 'signing' | 'isHeld' | 'onChange' | 'onSend' | 'whole'> {
+interface TalkProps extends Pick<InboxItemProps, 'item' | 'draft'> {
   open: ReturnType<typeof useOpenRequest>
   links: PageLinks | undefined
   drawerId: string
-  menuId: string
   canComment: boolean
 }
 
-/** The buttons of the head: the whole window, a comment on a part of the page, the comments, and to decide. */
-function Tools({ whole, open, links, drawerId, menuId, canComment, ...box }: ToolsProps) {
-  const { t } = useI18n()
-  const text = t.openRequest
-  const { item } = box
+/** The ways to comment: on a part of the page, and beside the request. */
+function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = false }: TalkProps & { /** In the dock, where the button beside it adds a comment to the answer. */ isBesideNote?: boolean }) {
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   return (
     <>
-      <WholeButton isWhole={whole.whole === 'page'} words={{ enter: text.whole, leave: text.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} />
-      <PutOff item={item} look="head" />
       {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
-      <CommentsButton count={count} canComment={canComment} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, box.draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
-      {canDecide(item) ? <RequestDecide id={menuId} {...box} isOpen={open.isDeciding} onOpenChange={open.setDeciding} links={links} /> : null}
+      <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
     </>
   )
 }
 
-/**
- * One open request. What the author wrote has the room: the request's page, which fills it, or the explanation as it is read. The head over it has the two things that can be done: to comment, in a
- * drawer beside it, and to decide, in a menu. Each comment about a place of the page is a numbered pin there, and the pin and the comment lead to each other.
- */
-export function InboxItem({ me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, sendPlaces, onNext, onBack }: InboxItemProps) {
+interface ToolsProps extends TalkProps, Pick<InboxItemProps, 'signing' | 'isHeld' | 'onChange' | 'onSend' | 'whole'> {
+  menuId: string
+}
+
+/** The buttons of the head: the whole window, a comment on a part of the page, the comments, and to decide. */
+function Tools({ whole, menuId, ...props }: ToolsProps) {
+  const { t } = useI18n()
+  const text = t.openRequest
+  const { item, draft, signing, isHeld, onChange, onSend, open, links } = props
+  return (
+    <>
+      <WholeButton isWhole={whole.whole === 'page'} words={{ enter: text.whole, leave: text.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} />
+      <PutOff item={item} look="head" />
+      <Talk {...props} />
+      {canDecide(item) ? <RequestDecide id={menuId} item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} isOpen={open.isDeciding} onOpenChange={open.setDeciding} links={links} /> : null}
+    </>
+  )
+}
+
+/** A confirmation can only stand while the request it asks about is open. */
+export function InboxItem({ confirm, ...props }: InboxItemProps & { confirm?: ConfirmSendProps | null }) {
+  return (
+    <>
+      <InboxDocument {...props} />
+      {confirm ? <ConfirmPlace {...confirm} /> : null}
+    </>
+  )
+}
+
+function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered }: InboxItemProps) {
   const { t } = useI18n()
   const { request } = item
   // Stryker disable next-line ConditionalExpression,EqualityOperator: the desk page asks the same question of the same cache for the open request before this is drawn, so the answer is there whether or not this asks
@@ -100,8 +133,8 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
   const drawerId = `item-drawer-${item.key}`
   const bodyId = `item-text-${item.key}`
   const open = useOpenRequest(onChange)
-  const { pageLinks, isDrawn, setDrawn, marked, setMarked } = open
-  useMarkSeen(item, isDrawn)
+  const { pageLinks, isDrawn, setDrawn } = open
+  useMarkSeen(item, isDrawn && !isCovered)
   const menuId = `item-decide-${item.key}`
   // The menu lies over the comments on a phone: it goes, so that what the next press sends is seen.
   const openComments = (): void => {
@@ -124,18 +157,29 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
     </>
   )
   const placed = hasPage ? placedPostsOf(item, me.account.id) : []
+  const talk = { item, draft, open, links, drawerId, canComment }
+  return { titleId, bodyId, menuId, wholeTitle, over, placed, author, hasPage, commentOn, talk }
+}
+
+/**
+ * One open request. What the author wrote has the room: the request's page, which fills it, or the explanation as it is read. The head over it has the two things that can be done: to comment, in a
+ * drawer beside it, and to decide, in a menu. Each comment about a place of the page is a numbered pin there, and the pin and the comment lead to each other.
+ */
+function InboxDocument(props: InboxItemProps) {
+  const { me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, onBack, dock, onPutOff } = props
+  const { t } = useI18n()
+  const { request } = item
+  const { titleId, bodyId, menuId, wholeTitle, over, placed, author, hasPage, commentOn, talk } = useDocument(props)
+  const { open, links, drawerId, canComment } = talk
+  const { pageLinks, isDrawn, setDrawn, marked, setMarked } = open
   return (
     <article className="inbox-item is-request" aria-labelledby={titleId}>
       <div className="request-mid">
         <RequestHead me={me} item={item} titleId={titleId} titleRef={wholeTitle.heading} conditions={conditions} onConditionsChange={onConditionsChange} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
-          <Tools item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} open={open} links={links} drawerId={drawerId} menuId={menuId} canComment={canComment} />
+          {dock === undefined ? <Tools {...talk} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} menuId={menuId} /> : null}
         </RequestHead>
         <CannotSignLine item={item} draft={draft} signing={signing} isDeciding={open.isDeciding} isDrawn={open.isDrawn} />
-        {open.isCommentMode ? (
-          <p className="request-pointing" role="status">
-            {t.openRequest.commentModeIsOn}
-          </p>
-        ) : null}
+        {open.isCommentMode ? <p className="request-pointing" role="status">{t.openRequest.commentModeIsOn}</p> : null}
         {hasPage ? (
           <div className="page-pane">
             {over}
@@ -146,6 +190,7 @@ export function InboxItem({ me, item, draft, signing, conditions, onConditionsCh
         ) : (
           <RequestText id={bodyId} request={request} author={author} title={over} onComment={canComment ? commentOn : undefined} />
         )}
+        {dock?.({ talk: <Talk {...talk} isBesideNote />, later: <PutOff item={item} look="dock" onPutOff={onPutOff} />, recommendedByPage: links?.recommended })}
       </div>
       <Sidebar sidebar={open.sidebar} id={`${drawerId}-side`} folded={null} hasOwnHide>
         {isDrawn ? (

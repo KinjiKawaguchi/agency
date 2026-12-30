@@ -3,11 +3,8 @@ import type { StepOptions } from '@/shared/lib/steps'
 import { useMediaQuery } from '@/shared/useMediaQuery'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { writeFailureText } from '@/api/writeFailure'
-import { CannotSignError, useSignDecision, useSigningState } from '@/device/useDecide'
-import type { Messages } from '@/i18n/en'
+import { useSigningState } from '@/device/useDecide'
 import { useTeams } from '@/teams/useTeams'
-import { requestKey } from '@/api/teams'
 import { behaviorOf } from '@/outbox/kinds'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { useI18n } from '@/i18n'
@@ -17,23 +14,24 @@ import { useToast } from '@/shared/Toasts'
 import { choiceAfterPress, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, DraftStorageProvider, useStoredDrafts } from '@/entities/draft'
 import { canDecide, isWaiting, openItems, stepKey, stepSelection, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
-import { ConfirmPlace } from './decide/ConfirmPlace'
+import type { ConfirmSendProps } from './decide/ConfirmSend'
+import { sendFailureText, useSendAnswer } from './decide/useSendAnswer'
 import { decidedDetail, openRequest, signDetail } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { explanationKey } from './request/explanation/explanationKey'
 import { useExplanationWatch } from './request/explanation/useExplanationWatch'
 import { useRichRequests } from './request/explanation/useRichRequests'
 import { useRequestAhead } from './request/useRequestAhead'
-import { sentTextOf } from '../model/placedComment'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from '../model/entries'
+import type { RunPlace } from './run/RunPlace'
+import { takeUnsent, unsentNotice } from './run/unsent'
 import { rootChangesOf } from '@/rootchange/changes'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
 import { MissingRequest } from './request/MissingRequest'
 import { decidedIdOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
-import { asGiven } from '@/shared/printable'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useWhole } from '@/shared/whole'
 import { useDeskKeys } from './useDeskKeys'
@@ -42,21 +40,6 @@ import { OnDemandPart } from '@/shared/lib/loading'
 import './request/item.css'
 import './desk.css'
 import './layout.css'
-
-/** The option the draft picked, with its label as the node gave it (what is sent back is never the shown form). */
-function chosenOf(item: DeskItem, draft: Draft): { choice?: string; choiceLabel?: string } {
-  if (draft.choice === null) return {}
-  const option = item.request.options.find((one) => one.key === draft.choice)
-  // Stryker disable next-line ConditionalExpression: a draft holds a key of the request's own options (the box offers no other), so the option is always found
-  const label = option === undefined ? undefined : asGiven(option, 'text')
-  // Stryker disable next-line ConditionalExpression: an `undefined` label and an absent one are the same to what signs it
-  return { choice: draft.choice, ...(label === undefined ? {} : { choiceLabel: label }) }
-}
-
-function sendFailureText(t: Messages, failure: unknown): string {
-  if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
-  return writeFailureText(t, t.desk.paper.sendFailed, failure)
-}
 
 interface DeskPageProps {
   /** The open item's key, kept in the address so a link opens the same document. */
@@ -71,7 +54,7 @@ const NO_SIGNS: readonly SignEntry[] = []
 export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const { t } = useI18n()
   const { me, teams, isLoading, error, failing, unreadTeams, listError } = useTeams()
-  const sign = useSignDecision()
+  const sendAnswer = useSendAnswer()
   const queryClient = useQueryClient()
   // Stryker disable next-line ArrayDeclaration,ObjectLiteral,StringLiteral: the query client is the same for the page's life, so a callback that depends on it is made once either way; which queries are read again (the ones with a screen, or every one kept) shows on no screen, as a kept one is read when its screen opens
   const retry = useCallback(() => void queryClient.refetchQueries({ type: 'active' }), [queryClient])
@@ -155,30 +138,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       if (signingNow.current.has(item.key)) return
       signingNow.current.add(item.key)
       try {
-        const chosen = chosenOf(item, draft)
-        const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen })
-        // Stryker disable next-line ConditionalExpression,OptionalChaining: a key that is not an option's finds none, as an absent key does, and a chosen key is always an option's
-        const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
         // The decision is signed and kept: the request leaves the pile and the next one is open at once, and it is sent in the background.
-        outbox.enqueue({
-          kind: 'answer',
-          id: signed.envelope.body.id,
-          org: item.view.org,
-          team: item.view.team,
-          itemKey: requestKey(item.view, item.request),
-          itemTitle: item.request.title,
-          // Stryker disable next-line ConditionalExpression: a key with no value and no key read the same, as the entry is kept as JSON
-          ...(chosenLabel === undefined ? {} : { chosenLabel }),
-          text: sentTextOf(draft),
-          draft: kept,
-          envelope: signed.envelope,
-          title: signed.title,
-          // Stryker disable next-line ConditionalExpression: a key with no value and no key read the same, as the entry is kept as JSON
-          ...(signed.choiceLabel === undefined ? {} : { choiceLabel: signed.choiceLabel }),
-          createdAt: new Date().toISOString(),
-          attempts: 0,
-          phase: 'sending',
-        })
+        await sendAnswer(item, draft, kept)
         setDrafts((current) => withoutDraft(current, item.key))
         // On a phone the list is where a decision goes back to; wider, the next request opens at once.
         if (isPhone) onSelect(undefined)
@@ -194,7 +155,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         signingNow.current.delete(item.key)
       }
     },
-    [drafts, isPhone, offered, onSelect, outbox, sign, t, toast],
+    [drafts, isPhone, offered, onSelect, sendAnswer, t, toast],
   )
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
@@ -207,6 +168,19 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(item, asComment)
     watching.confirmationAsked()
     setConfirming({ key: item.key, asComment })
+  }
+
+  // Going through the requests one after another, over the whole window: which ones, as the list showed them, and the one that is open there.
+  const [running, setRunning] = useState<{ Place: typeof RunPlace; keys: readonly string[] }>()
+  const [openInRun, setOpenInRun] = useState<string>()
+  // A page that was reloaded or left while answers were held back did not send them.
+  const [unsent, setUnsent] = useState<readonly string[]>()
+  useEffect(() => setUnsent(takeUnsent()), [])
+  const endRun = (settled: readonly string[]): void => {
+    setRunning(undefined)
+    setOpenInRun(undefined)
+    // The request that is open behind may have been answered there: it is no longer here to be read.
+    if (requested !== undefined && settled.includes(requested)) onSelect(undefined)
   }
 
   // What the open request has in view of what the key would send: only a key pressed reads it.
@@ -240,7 +214,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
       if (!watching.isHeld && sendPlaces.current?.bringIntoView(asComment) !== true) return
       requestSend(current, asComment)
     },
-  })
+  }, running !== undefined)
 
   // What is open can have the whole window, which it keeps as the next one opens in its place.
   const whole = useWhole(current !== undefined || selectedSign !== undefined || decidedId !== undefined)
@@ -248,6 +222,17 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
   const isListHidden = list.isHidden && !isPhone && !isListAlone
   const isConfirmingComment = confirming?.asComment === true
+  const confirm: ConfirmSendProps | null = confirming === null || current === undefined || watching.isHeld ? null : {
+    item: current,
+    draft: isConfirmingComment ? { ...draftOf(drafts, current.key), choice: null } : draftOf(drafts, current.key),
+    onCancel: () => setConfirming(null),
+    onSend: (skipNext) => {
+      setConfirming(null)
+      if (watching.isHeld) return
+      if (skipNext) setConfirmBefore(false)
+      void send(current, isConfirmingComment)
+    },
+  }
   // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
   // Read only where no request, change or decision is drawn.
   const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={isPhone ? () => onSelect(undefined) : undefined} />
@@ -267,7 +252,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
   const pile = (
     <div className="desk-pile">
-      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={requested} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+      {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={openInRun ?? requested} onStart={setRunning} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
     </div>
   )
 
@@ -295,6 +280,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 key={current.key}
                 me={me}
                 item={current}
+                confirm={confirm}
                 draft={draftOf(drafts, current.key)}
                 signing={signing}
                 conditions={conditions}
@@ -305,6 +291,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
                 onReadExplanation={watching.read}
                 whole={whole}
                 sendPlaces={sendPlaces}
+                isCovered={running !== undefined}
                 onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)}
                 onBack={isPhone ? () => onSelect(undefined) : undefined}
               />
@@ -312,19 +299,23 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
           </OnDemandPart>
         )}
       </div>
-      {confirming === null || current === undefined ? null : (
-        <ConfirmPlace
-          item={current}
-          draft={isConfirmingComment ? { ...draftOf(drafts, current.key), choice: null } : draftOf(drafts, current.key)}
-          onCancel={() => setConfirming(null)}
-          onSend={(skipNext) => {
-            setConfirming(null)
-            // An explanation replaced while the confirmation was up is not signed on: the dialog closes and the note is what is left.
-            // Stryker disable next-line ConditionalExpression: the effect above closes the confirmation as the explanation turns held, so its button is not pressed then; this line is the stop if it were
-            if (watching.isHeld) return
-            if (skipNext) setConfirmBefore(false)
-            void send(current, isConfirmingComment)
-          }}
+      {unsent === undefined || unsent.length === 0 ? null : (
+        <OnDemandPart source={unsentNotice} shape={null}>
+          {(UnsentNotice) => <UnsentNotice titles={unsent} />}
+        </OnDemandPart>
+      )}
+      {running === undefined ? null : (
+        <running.Place
+          me={me}
+          conditions={conditions}
+          keys={running.keys}
+          items={items}
+          signs={signs}
+          draftOf={(key) => draftOf(drafts, key)}
+          onDraft={(key, change) => setDrafts((now) => withDraft(now, key, change))}
+          onSent={(key) => setDrafts((now) => withoutDraft(now, key))}
+          onOpen={setOpenInRun}
+          onClose={endRun}
         />
       )}
     </DraftStorageProvider>

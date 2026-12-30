@@ -22,6 +22,8 @@ import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
 import { InboxSkeleton, NarrowShape } from '../InboxSkeleton'
 import { raisersOf } from './narrow/people'
+import type { RunPlace } from '../run/RunPlace'
+import { isToAnswer } from '../../model/toAnswer'
 import { unreadOf, useSeen } from './seen'
 import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
 import { useSaysHere } from '@/shared/saidByPage'
@@ -42,6 +44,8 @@ interface InboxListProps {
   onConditionsChange: (next: Conditions) => void
   /** The keys of what waits for the viewer, in the order the list shows it, for the keys that move through it. */
   onOrder: (keys: readonly string[]) => void
+  /** Goes through the requests with these keys, in this order, one after another. */
+  onStart: (run: { Place: typeof RunPlace; keys: readonly string[] }) => void
   /** Some team has not answered yet: what is told of them all is not known. */
   isLoading: boolean
   /** No request could be read: the list says so in place of itself. */
@@ -146,7 +150,7 @@ function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: Readon
   )
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, isLoading, error, unreadTeams, copies, isSeen, onRetry, fold }: InboxListProps) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, onStart, isLoading, error, unreadTeams, copies, isSeen, onRetry, fold }: InboxListProps) {
   const { t } = useI18n()
   const text = t.inboxPage
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({ talk: true, held: true })
@@ -201,6 +205,8 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   // What waits for the viewer is one list: answers and signatures together.
   const waiting = sortedEntries<InboxEntry>([...visibleMine, ...visibleSigns], conditions.sort)
   const orderKeys = waiting.map((entry) => entry.key)
+  // Requests with the most people waiting come first, followed by changes to sign.
+  const runKeys = [...visibleMine.filter((entry) => isToAnswer(entry.item)).sort((one, other) => other.waiting - one.waiting), ...visibleSigns].map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
@@ -222,7 +228,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         {isListLost ? null : head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
         {fold === undefined ? null : <IconButton icon="dock" label={text.sidebar.hide} aria-expanded onClick={() => fold.onFold(true)} />}
       </header>
-      {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
+      {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} onStart={runKeys.length < 2 ? undefined : (Place) => onStart({ Place, keys: runKeys })} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
         <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />

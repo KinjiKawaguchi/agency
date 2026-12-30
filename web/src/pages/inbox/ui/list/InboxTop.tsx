@@ -82,6 +82,8 @@ interface InboxTopProps extends AppliedProps {
   /** How many times in a row the files did not come. */
   failures: number
   onTryAgain: () => void
+  /** Goes through what the list shows one after another; none where fewer than two wait. */
+  onStart: SearchAndKindsProps['onStart']
   /** A pointer came to the place of the controls, while it is held for them. */
   onPointerEnter?: (() => void) | undefined
 }
@@ -90,16 +92,17 @@ interface InboxTopProps extends AppliedProps {
  * What narrows the inbox and is always in view: the search, the kinds, and what is in force. What is in force stands with the list from its first draw, as an org that was chosen is kept between
  * visits; the search and the kinds are shapes of their size until their files are here.
  */
-export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, ...applied }: InboxTopProps) {
+export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, onStart, ...applied }: InboxTopProps) {
   return (
     <div className="inbox-top" onPointerEnter={onPointerEnter}>
       {SearchAndKinds === undefined ? (
         <>
           {failures > 0 ? <NotLoaded failures={failures} onTryAgain={onTryAgain} /> : <SearchShape />}
           <KindsShape />
+          {onStart === undefined ? null : <span className="run-start-shape" aria-hidden="true" />}
         </>
       ) : (
-        <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} />
+        <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} onStart={onStart} />
       )}
       <Applied {...applied} />
     </div>

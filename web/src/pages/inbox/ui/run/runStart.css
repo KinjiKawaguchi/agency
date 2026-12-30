@@ -1,0 +1,36 @@
+/* The kinds, and beside them the way to go through the requests one after another; under them on a phone. */
+.inbox-tools {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.inbox-tools > .inbox-kinds {
+  flex: 1;
+}
+
+.run-start[data-slot='button'] {
+  flex: none;
+  height: var(--height-small);
+  padding-inline: var(--space-12);
+  font-size: var(--text-support);
+}
+
+.run-start .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 719px) {
+  .inbox-tools {
+    flex-direction: column;
+    gap: var(--space-4);
+    align-items: stretch;
+  }
+
+  .run-start[data-slot='button'],
+  .run-start-shape {
+    height: var(--height-large);
+  }
+}

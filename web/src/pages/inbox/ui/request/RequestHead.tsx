@@ -24,7 +24,8 @@ interface RequestHeadProps {
   titleRef: (heading: HTMLElement | null) => void
   /** What narrows the inbox: the team's tag narrows it to this team, and takes that off again. */
   conditions: Conditions
-  onConditionsChange: (next: Conditions) => void
+  /** Nothing where the list is not in sight: the tag is words there. */
+  onConditionsChange: ((next: Conditions) => void) | undefined
   isHeld: boolean
   onReadExplanation: () => void
   /** Goes back to the list, on a phone. */
@@ -86,9 +87,13 @@ function RequestMeta({ me, item, conditions, onConditionsChange }: Pick<RequestH
       <CardOf isPressed who={namedIn(item.view, item.drafter)}>
         <b className="request-from">{entry.raisedBy}</b>
       </CardOf>
-      <PlainButton look="bare" className="request-team" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
-        {placeOf(entry, me.orgs.length > 1)}
-      </PlainButton>
+      {onConditionsChange === undefined ? (
+        <span className="request-team">{placeOf(entry, me.orgs.length > 1)}</span>
+      ) : (
+        <PlainButton look="bare" className="request-team" aria-pressed={isOnlyHere} title={text.detail.onlyThisTeam} onClick={() => onConditionsChange({ ...conditions, places: isOnlyHere ? conditions.places.filter((one) => one !== place) : [...conditions.places.filter((one) => one !== entry.org), place] })}>
+          {placeOf(entry, me.orgs.length > 1)}
+        </PlainButton>
+      )}
       <span className="request-when">{fmt.isTime(item.request.createdAt) ? fmt.relative(item.request.createdAt, t.time.justNow) : t.time.unknown}</span>
       <ViaMark request={item.request} />
     </>

@@ -17,7 +17,7 @@ function draw(conditions: Partial<Conditions> = {}, me: Me = meOf(orgOf('acme', 
   const changed: Conditions[] = []
   render(
     <I18nProvider initial="en">
-      <InboxTop SearchAndKinds={SearchAndKinds} failures={0} onTryAgain={() => undefined} me={me} raisers={raisers} conditions={{ ...NO_CONDITIONS, ...conditions }} onChange={(next) => void changed.push(next)} shownCount={1} allCount={3} />
+      <InboxTop SearchAndKinds={SearchAndKinds} failures={0} onTryAgain={() => undefined} onStart={undefined} me={me} raisers={raisers} conditions={{ ...NO_CONDITIONS, ...conditions }} onChange={(next) => void changed.push(next)} shownCount={1} allCount={3} />
     </I18nProvider>,
   )
   return changed
