@@ -1,6 +1,7 @@
 import '@/i18n/areas/talk'
 import { ApiError } from '@/api/errors'
 import { useI18n } from '@/i18n'
+import { IconButton } from '@/icons/IconButton'
 import { ReadingShape } from './ReadingShape'
 import { NotThere, ReadFailed } from './states'
 
@@ -26,7 +27,10 @@ export function Unread({ label, isInWindow, error, onAgain }: Props) {
       {label === undefined ? null : (
         // Out of the accessibility tree too, as an inert box is in a browser: the box to write in is the one that comes with the chat.
         <div className="talk-dock" inert aria-hidden="true">
-          <div className="talk-composer-row"><span className="muted talk-field">{t.talk.composer.field(label)}</span></div>
+          <div className="talk-composer-row">
+            <span className="muted talk-field">{t.talk.composer.field(label)}</span>
+            {error === undefined ? <><IconButton icon="mic" disabled /><IconButton icon="send" className="talk-send" disabled /></> : null}
+          </div>
         </div>
       )}
     </>

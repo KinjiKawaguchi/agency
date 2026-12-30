@@ -30,6 +30,8 @@ export const settingsSigners = {
   countsAs: (where: string) => `counts as “${where}”`,
   code: 'Pairing code',
   id: 'Id',
+  clearingSiteData: 'Clearing the site data also removes the key. Then register this browser again.',
+  keyMayBeRemoved: 'This browser may also remove the key when it runs short of space. The key cannot be copied.',
   /** One that asks to be added. */
   asks: (label: string) => `${label} asks to be added`,
   aboutRequest: (label: string) => `About the request of ${label}`,

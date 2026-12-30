@@ -51,8 +51,7 @@ export function AgentList({ access, title, end, current, onChoose, placeOf = NO_
   const shown = keptTo(matched)
   if (answer !== undefined && (search.status === 'found' || search.status === 'off')) lastRows.current = matched
   const isEmpty = answer !== undefined && answer.agents.length === 0
-  // A list that could not be read keeps the button in its place.
-  const filter = Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />
+  const filter = Filter === undefined || isEmpty ? null : <Filter isLoading={access.status === 'loading'} agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />
   return (
     <>
       {title != null || end != null || filter !== null ? <ListHead title={title} end={end}>{filter}</ListHead> : null}
