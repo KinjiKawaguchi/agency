@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import type { DecisionEntry, TeamSnapshot } from '@/api/clientApi'
+import type { DecisionEntry, Envelope, Signed, TeamSnapshot } from '@/api/clientApi'
 import { DECISIONS_KEY } from '@/api/queries'
-import { loadOutbox } from '@/outbox/storage'
+import { loadOutbox, OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { openDecide } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -11,6 +11,28 @@ import { PROPOSAL_OPEN } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
 
 beforeAll(() => warmInbox())
+
+it('reopens the request when another tab gives up its refused answer', async () => {
+  const node = createTestNode()
+  const client = createApiClient(async (request) => {
+    if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+    const { envelope: { body } } = await request.json() as { envelope: Signed<Envelope> }
+    return Response.json({ error: `the team's node refused: no request ${body.target} waits for a decision from ${body.account}` }, { status: 409 })
+  })
+  renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+  const user = userEvent.setup()
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+  await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Keep while reading.')
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+  await screen.findByText('The decision was not accepted')
+  act(() => {
+    const oldValue = window.localStorage.getItem(OUTBOX_STORAGE_KEY)
+    window.localStorage.removeItem(OUTBOX_STORAGE_KEY)
+    window.dispatchEvent(new StorageEvent('storage', { key: OUTBOX_STORAGE_KEY, oldValue, storageArea: window.localStorage }))
+  })
+  expect(screen.queryByText('Decided on “Approve”')).not.toBeInTheDocument()
+  expect((await openDecide()).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Keep while reading.')
+})
 
 it.each(['refused', 'applied'] as const)('shows the matching %s log alongside the state of the kept answer', async (status) => {
   const node = createTestNode()
@@ -93,14 +115,21 @@ it('retries the same signed answer and gives it up before reopening the decision
   expect(node.decisions()).toHaveLength(0)
 })
 
-it('gives back only the choice when the team refuses the browser’s custody for words', async () => {
+it.each(['response', 'log'] as const)('gives back only the choice when the team reports its refusal in the %s', async (from) => {
   const node = createTestNode()
   const user = userEvent.setup()
   let posts = 0
-  const client = createApiClient((request) => {
+  let logged: DecisionEntry | undefined
+  const message = 'this device cannot write to agents: its key is not kept as this team takes'
+  const client = createApiClient(async (request) => {
+    if (logged !== undefined && new URL(request.url).pathname === '/api/decisions') return Response.json({ entries: [logged] })
     if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
     posts += 1
-    return Promise.resolve(Response.json({ error: 'this device cannot write to agents: its key is not kept as this team takes' }, { status: 403 }))
+    if (from === 'response') return Response.json({ error: `the team's node refused: ${message}` }, { status: 409 })
+    const { envelope: { body } } = await request.json() as { envelope: Signed<Envelope> }
+    if (body.kind !== 'answer') throw new Error('Expected an answer')
+    logged = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: body.payload.text, choice: 'approve', choiceLabel: 'Approve', state: { kind: 'refused', message } }
+    return Response.json({ outcome: 'queued' }, { status: 202 })
   })
   renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
   await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
@@ -117,21 +146,29 @@ it('gives back only the choice when the team refuses the browser’s custody for
   expect(node.decisions()).toHaveLength(0)
 })
 
-it.each(['present', 'gone', 'unreadable'] as const)('reads the team before giving up an answer when the request is %s', async (result) => {
+it.each([
+  ['present', 'response'], ['present', 'log'], ['gone', 'response'], ['gone', 'log'], ['unreadable', 'response'], ['unreadable', 'log'],
+] as const)('reads the %s request again when the refusal arrives in the %s', async (result, from) => {
   const node = createTestNode()
   const user = userEvent.setup()
   let posts = 0
   let reads = 0
   let inspect = false
+  let log: DecisionEntry | undefined
   const id = 'r-20261124-113000-c3d4'
   const client = createApiClient(async (request) => {
     if (request.method === 'POST' && request.url.endsWith('/envelopes')) {
       posts += 1
-      const { envelope } = await request.json() as { envelope: { body: { target: string; account: string } } }
-      const { target, account } = envelope.body
-      return Response.json({ error: `no request ${target} waits for a decision from ${account}` }, { status: 403 })
+      const { envelope: { body } } = await request.json() as { envelope: Signed<Envelope> }
+      if (body.kind !== 'answer') throw new Error('Expected an answer')
+      const message = `no request ${body.target} waits for a decision from ${body.account}`
+      if (from === 'response') return Response.json({ error: `the team's node refused: ${message}` }, { status: 409 })
+      log = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: body.payload.text, choice: 'approve', state: { kind: 'refused', message } }
+      return Response.json({ outcome: 'queued' }, { status: 202 })
     }
-    if (!inspect || !new URL(request.url).pathname.endsWith('/teams/app/view')) return node.handle(request)
+    const path = new URL(request.url).pathname
+    if (log !== undefined && path === '/api/decisions') return Response.json({ entries: [log] })
+    if (!inspect || !path.endsWith('/teams/app/view')) return node.handle(request)
     reads += 1
     if (result === 'unreadable') return Response.json({ error: 'The team is unavailable.' }, { status: 503 })
     const answer = await (await node.handle(request)).json() as TeamSnapshot
@@ -140,6 +177,7 @@ it.each(['present', 'gone', 'unreadable'] as const)('reads the team before givin
   })
   renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
   await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+  await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Please keep this note.')
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
   const see = await screen.findByRole('button', { name: 'See the current request' })
   inspect = true
@@ -148,13 +186,17 @@ it.each(['present', 'gone', 'unreadable'] as const)('reads the team before givin
   if (result === 'unreadable') {
     expect(await screen.findByText('The team’s requests could not be read. The answer is still kept.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'See the current request' })).toBeEnabled()
-    expect(loadOutbox()).toHaveLength(1)
+    if (from === 'response') expect(loadOutbox()).toHaveLength(1)
+    expect(within(see.closest('article')!).getByText('Please keep this note.')).toBeVisible()
   } else {
     if (result === 'gone') {
       await waitFor(() => expect(screen.getByText('This request is not in the inbox')).toBeVisible())
       expect(screen.getByRole('button', { name: 'Back to the Inbox' })).toBeVisible()
     }
-    else expect(await screen.findByRole('heading', { name: 'The current request' })).toBeVisible()
+    else {
+      expect(await screen.findByRole('heading', { name: 'The current request' })).toBeVisible()
+      expect((await openDecide()).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Please keep this note.')
+    }
     expect(loadOutbox()).toEqual([])
   }
   expect(reads).toBe(1)

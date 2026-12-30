@@ -21,6 +21,10 @@ export const withDraft = (drafts: Drafts, key: string, change: Partial<Draft>): 
 
 export const withoutDraft = (drafts: Drafts, key: string): Drafts => new Map([...drafts].filter(([one]) => one !== key))
 
+/** Clear the draft that went to the outbox while keeping any edits made during signing. */
+export const afterDraftSent = (drafts: Drafts, key: string, sent: Draft): Drafts =>
+  isSameDraft(draftOf(drafts, key), sent) ? withoutDraft(drafts, key) : drafts
+
 const STORAGE_KEY = 'agency.drafts'
 
 const isPlace = (value: unknown): value is Place =>

@@ -165,6 +165,30 @@ describe('going through the requests one after another', () => {
     await waitFor(() => expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull())
   })
 
+  it('keeps the unsent note while signing and removes it once the answer reaches the outbox', async () => {
+    const { user, node } = await start()
+    const signWith = envelope.signEnvelope
+    let release: () => void = () => undefined
+    const device = new Promise<void>((resolve) => { release = resolve })
+    const sign = vi.spyOn(envelope, 'signEnvelope').mockImplementationOnce(async (...args) => {
+      await device
+      return signWith(...args)
+    })
+    try {
+      await user.click(await option(/Approve/))
+      await pass(PRESSED + HELD_MS)
+      expect(sign).toHaveBeenCalledOnce()
+      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBe(JSON.stringify([PROPOSAL]))
+      expect(node.decisions()).toEqual([])
+      await act(async () => release())
+      await waitFor(() => expect(node.decisions()).toHaveLength(1))
+      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull()
+    } finally {
+      release()
+      sign.mockRestore()
+    }
+  })
+
   it.each([
     ['while pressed', { context: 'It costs twice as much.' }],
     ['during undo', { context: 'It costs twice as much.' }],
@@ -284,7 +308,8 @@ describe('going through the requests one after another', () => {
     }
     expect(await screen.findByRole('heading', { level: 2, name: '3 requests handled' })).toBeInTheDocument()
     expect(within(await run()).getByText('Done')).toBeInTheDocument()
-    expect(within(await run()).getByText('decided')).toHaveTextContent('3decided')
+    expect(within(await run()).getByText('awaiting confirmation')).toHaveTextContent('3awaiting confirmation')
+    expect(within(await run()).queryByText('decided')).not.toBeInTheDocument()
     await pass(HELD_MS)
     await waitFor(() => expect(node.decisions()).toHaveLength(3))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'One by one' })).not.toBeInTheDocument())
@@ -303,6 +328,35 @@ describe('going through the requests one after another', () => {
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ text: 'The one we run now.' })
     expect(node.decisions()[0]).not.toHaveProperty('choice')
+  })
+
+  it('counts the accepted answers and reports the refused one in the summary', async () => {
+    const node = createTestNode()
+    const answering = {
+      ...node,
+      handle: async (request: Request) => {
+        if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+        const { envelope: { body } } = await request.clone().json() as { envelope: { body: { target: string; account: string } } }
+        if (body.target !== 'r-20261124-113000-c3d4') return node.handle(request)
+        return Response.json({ error: `the team's node refused: no request ${body.target} waits for a decision from ${body.account}` }, { status: 409 })
+      },
+    }
+    const { user } = await start(PROPOSAL, answering)
+    await user.click(await option(/Approve/))
+    await pass(PRESSED)
+    for (let turn = 0; turn < 2; turn += 1) {
+      const answer = (await run()).querySelector<HTMLElement>('.dock-option')
+      if (answer !== null) await user.click(answer)
+      else {
+        await user.type(within(await run()).getByRole('textbox', { name: 'Reply' }), 'My answer.')
+        await user.click(await option(/^Reply$/))
+      }
+      await pass(PRESSED)
+    }
+    await pass(HELD_MS)
+    await waitFor(() => expect(node.decisions()).toHaveLength(2))
+    expect((await run()).querySelector('.run-end')).toHaveTextContent('1not sent')
+    expect((await run()).querySelector('.run-end')).toHaveTextContent('2decided')
   })
 
   it('keeps Undo available for a pending reply while reporting a comment on the next request', async () => {

@@ -9,20 +9,13 @@ import type { KeptDecision } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { asGiven } from '@/shared/printable'
 import { sentTextOf } from '../../model/placedComment'
-
-/** The option the draft picked, with its label as the node gave it (what is sent back is never the shown form). */
-function chosenOf(item: DeskItem, draft: Draft): { choice?: string; choiceLabel?: string } {
-  if (draft.choice === null) return {}
-  const option = item.request.options.find((one) => one.key === draft.choice)
-  // Stryker disable next-line ConditionalExpression: a draft holds a key of the request's own options (the box offers no other), so the option is always found
-  const label = option === undefined ? undefined : asGiven(option, 'text')
-  // Stryker disable next-line ConditionalExpression: an `undefined` label and an absent one are the same to what signs it
-  return { choice: draft.choice, ...(label === undefined ? {} : { choiceLabel: label }) }
-}
+import { optionOf } from './actions'
+import { AnswerCheckError, useCheckAnswer } from './useCheckAnswer'
 
 /** Why an answer was not signed or not kept to be sent. */
 export function sendFailureText(t: Messages, failure: unknown): string {
   if (failure instanceof CannotSignError) return failure.reason === 'unsupported' ? t.desk.paper.cannotSign.unsupported : t.desk.paper.cannotSign.prompt
+  if (failure instanceof AnswerCheckError) return t.desk.paper.answerCheck[failure.reason]
   return writeFailureText(t, t.desk.paper.sendFailed, failure)
 }
 
@@ -30,15 +23,17 @@ export function sendFailureText(t: Messages, failure: unknown): string {
  * Signs an answer to a request on this device and hands it to the outbox, which sends it in the background: the request leaves the pile at once. `kept` is the whole draft, which comes back if the
  * answer is given up before the node took it. It fails, and nothing is sent, where this device does not sign it.
  */
-export function useSendAnswer(): (item: DeskItem, draft: Draft, kept: Draft) => Promise<KeptDecision> {
+export function useSendAnswer(): (item: DeskItem, draft: Draft, kept: Draft, canAnswer?: (item: DeskItem) => boolean) => Promise<KeptDecision> {
   const sign = useSignDecision()
+  const checkAnswer = useCheckAnswer()
   const outbox = useOutbox()
   return useCallback(
-    async (item, draft, kept) => {
-      const chosen = chosenOf(item, draft)
-      const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen })
-      // Stryker disable next-line ConditionalExpression,OptionalChaining: a key that is not an option's finds none, as an absent key does, and a chosen key is always an option's
-      const chosenLabel = chosen.choice === undefined ? undefined : item.request.options.find((one) => one.key === chosen.choice)?.text
+    async (item, draft, kept, canAnswer) => {
+      const option = optionOf(item, draft)
+      const choiceLabel = option === undefined ? undefined : asGiven(option, 'text')
+      const chosen = option === undefined ? {} : { choice: option.key, ...(choiceLabel === undefined ? {} : { choiceLabel }) }
+      const signed = await sign({ org: item.view.org, team: item.view.team, answerWith: item.request.answerWith, title: asGiven(item.request, 'title') ?? item.request.title, text: sentTextOf(draft), ...chosen }, checkAnswer(item, canAnswer))
+      const chosenLabel = option?.text
       const decision: KeptDecision = {
         kind: 'answer',
         id: signed.envelope.body.id,
@@ -61,6 +56,6 @@ export function useSendAnswer(): (item: DeskItem, draft: Draft, kept: Draft) => 
       outbox.enqueue(decision)
       return decision
     },
-    [outbox, sign],
+    [checkAnswer, outbox, sign],
   )
 }

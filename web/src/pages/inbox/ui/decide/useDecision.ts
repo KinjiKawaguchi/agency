@@ -2,7 +2,7 @@ import type { KeptDecision } from '@/outbox/entry'
 import { useSendAnswer, sendFailureText } from './useSendAnswer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n'
-import { EMPTY_DRAFT, draftFromKept, givenBack, draftOf, withDraft, withoutDraft, type Draft, useStoredDrafts } from '@/entities/draft'
+import { EMPTY_DRAFT, afterDraftSent, draftFromKept, givenBack, draftOf, withDraft, type Draft, useStoredDrafts } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
 import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/confirm-before'
 import { useSigningState } from '@/device/useDecide'
@@ -14,6 +14,8 @@ import { explanationKey } from '../request/explanation/explanationKey'
 import { useExplanationWatch } from '../request/explanation/useExplanationWatch'
 import { useRichRequests } from '../request/explanation/useRichRequests'
 import { stopListening } from '@/shared/voice'
+import { requestWords } from '../../model/requestWords'
+import { actionsOf, optionOf } from './actions'
 
 function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
@@ -33,16 +35,14 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
       if (!canDecide(item)) return
       // A comment decides nothing: what was picked is left out of it, and stays in the draft.
       const kept = draftOf(drafts, item.key)
-      const draft = asComment ? { ...kept, choice: null } : kept
-      // Stryker disable next-line all: the box's buttons and the keys send only what `actionsOf` says is ready, so nothing reaches this last guard
-      const hasAnswer = draft.text.trim() !== '' || draft.choice !== null
-      // Stryker disable next-line all: the box's buttons and the keys send only what `actionsOf` says is ready, so nothing reaches this last guard
-      if (!hasAnswer) return toast(item.request.kind === 'pendingDecision' ? t.desk.paper.needDecision : t.desk.paper.needAnswer, 'error')
+      const draft = asComment || optionOf(item, kept) === undefined ? { ...kept, choice: null } : kept
+      const actions = actionsOf(item, draft)
+      if (!(asComment ? actions.isCommentReady : actions.isPrimaryReady)) return toast(item.request.kind === 'pendingDecision' ? t.desk.paper.needDecision : t.desk.paper.needAnswer, 'error')
       if (signingNow.current.has(item.key)) return
       signingNow.current.add(item.key)
       try {
         const decision = await sendAnswer(item, draft, kept)
-        setDrafts((current) => withoutDraft(current, item.key))
+        setDrafts((current) => afterDraftSent(current, item.key, kept))
         onMade(item, draft, decision, asComment)
       } catch (failure) {
         toast(sendFailureText(t, failure), 'error')
@@ -66,16 +66,24 @@ function useShownExplanation(current: DeskItem | undefined) {
 
 /** One draft and one confirmation for the request on screen, whether it stands in the inbox or beside another page. */
 export function useDecision(current: DeskItem | undefined, onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
+  const { t } = useI18n()
+  const toast = useToast()
   const { drafts, setDrafts, draftStorage, send } = useSend(onMade)
-  const draft = current === undefined ? EMPTY_DRAFT : draftOf(drafts, current.key)
+  const stored = current === undefined ? EMPTY_DRAFT : draftOf(drafts, current.key)
+  const draft = current === undefined || stored.choice === null || optionOf(current, stored) !== undefined ? stored : { ...stored, choice: null }
   const isConfirmBefore = useConfirmBefore()
-  const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
+  const [confirming, setConfirming] = useState<{ key: string; words: string; asComment: boolean } | null>(null)
   // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
   const watching = useShownExplanation(current)
-  const isCurrent = current !== undefined && confirming?.key === current.key && canDecide(current) && !watching.isHeld
-  if (confirming !== null && !isCurrent) setConfirming(null)
+  const wordsChanged = current !== undefined && confirming?.key === current.key && confirming.words !== requestWords(current.request)
+  const isCurrent = current !== undefined && confirming?.key === current.key && canDecide(current) && !watching.isHeld && !wordsChanged
+  useEffect(() => {
+    if (confirming === null || isCurrent) return
+    setConfirming(null)
+    if (wordsChanged && !watching.isHeld) toast(t.desk.paper.answerCheck.changed, 'error')
+  }, [confirming, isCurrent, t, toast, watching.isHeld, wordsChanged])
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
   const requestSend = (asComment: boolean): void => {
@@ -87,7 +95,7 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
     // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
     if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(current, asComment)
     watching.confirmationAsked()
-    setConfirming({ key: current.key, asComment })
+    setConfirming({ key: current.key, words: requestWords(current.request), asComment })
   }
 
   const isConfirmingComment = confirming?.asComment === true

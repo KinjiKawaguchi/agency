@@ -1,6 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
 import { PROPOSAL_OPEN, withRequestFor } from '@/test/views'
 
@@ -21,6 +23,24 @@ async function confirm() {
 }
 
 describe('one request beside a page', () => {
+  it('shows the receipt when the team refuses an answer and offers to read the current request', async () => {
+    const node = createTestNode()
+    const client = createApiClient(async (request) => {
+      if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+      const { envelope: { body } } = await request.json() as { envelope: { body: { target: string; account: string } } }
+      return Response.json({ error: `the team's node refused: no request ${body.target} waits for a decision from ${body.account}` }, { status: 409 })
+    })
+    renderApp({ path: address(proposal), node, client, enrolled: true })
+    const user = userEvent.setup()
+    const side = within(await panel())
+    await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(side.getByRole('button', { name: 'Decide with “Approve”' }))
+    expect(await side.findByText('The decision was not accepted')).toBeVisible()
+    expect(side.queryByText('Decided on “Approve”')).not.toBeInTheDocument()
+    await user.click(side.getByRole('button', { name: 'See the current request' }))
+    expect(await side.findByRole('checkbox', { name: /Approve/ })).toBeChecked()
+  })
+
   it('closes a direct link in place, preserving the rest of the address', async () => {
     const { history } = renderApp({ path: address(proposal) + '&lang=en' })
     const side = within(await panel())

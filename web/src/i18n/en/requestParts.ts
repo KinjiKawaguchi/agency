@@ -37,7 +37,10 @@ export const requestParts = {
   receipt: {
     sending: 'Sending the decision',
     failed: 'The decision could not be sent',
-    noDecision: 'No decision has been made yet.',
+    queued: 'Waiting for the team',
+    queuedWhy: 'The home node has the answer. The team has yet to confirm it.',
+    unconfirmed: 'Waiting for a receipt',
+    unconfirmedWhy: 'The delivery result is still unknown.',
     automaticRetry: 'It will be sent automatically once the home node is reachable.',
     expired: 'The signature expired',
     expiryReason: 'It did not arrive within seven days of signing.',

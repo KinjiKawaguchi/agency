@@ -32,7 +32,10 @@ export const requestParts: Messages['requestParts'] = {
   receipt: {
     sending: '決定を送っています',
     failed: '決定を送れませんでした',
-    noDecision: 'まだ決まっていません。',
+    queued: 'チームの確認待ち',
+    queuedWhy: 'ホームノードは回答を受け取りました。チームの確認を待っています。',
+    unconfirmed: '送信結果を確認中',
+    unconfirmedWhy: '回答が届いたかどうかは、まだ分かりません。',
     automaticRetry: 'ホームノードにつながりしだい、自動で送ります。',
     expired: '署名の期限が切れました',
     expiryReason: '署名してから7日のあいだに届きませんでした。',

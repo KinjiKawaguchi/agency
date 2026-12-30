@@ -5,13 +5,15 @@ import { createApiClient } from '../api/client'
 import type { Envelope, Signed } from '../api/clientApi'
 import { ApiProvider } from '../api/context'
 import { createQueryClient } from '../api/queryClient'
+import { createMockNode } from '../mock/node'
 import { dueEntries, nextDueAt, type KeptDecision } from './entry'
 import { OutboxProvider, useOutbox, type Outbox } from './OutboxProvider'
+import { loadOutbox, saveOutbox } from './storage'
 
 const NOW = Date.parse('2026-11-27T01:00:00Z')
 
 const answer = (id: string, overrides: Partial<KeptDecision> = {}): KeptDecision => ({
-  kind: 'answer', id, org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope: { body: { id, at: new Date().toISOString(), payload: {} }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
+  kind: 'answer', id, org: 'acme', team: 'app', itemKey: 'acme:app:r-1', itemTitle: 'Ship it?', text: 'Go.', draft: { text: 'Go.', choice: null }, envelope: { body: { id, account: 'alice', at: new Date().toISOString(), payload: {} }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>, createdAt: '2026-11-27T01:00:00Z', attempts: 0, phase: 'sending', ...overrides,
 })
 
 const due = (entries: KeptDecision[], inFlight: string[] = []): string[] => dueEntries(entries, new Set(inFlight), NOW).map((one) => one.id)
@@ -43,10 +45,11 @@ describe('an answer behind an earlier one on the same request', () => {
 
 /** The outbox alone, over a node whose answers to the posts are given by hand. */
 function overANodeAnsweringByHand() {
+  const node = createMockNode()
   const current: { outbox: Outbox | undefined } = { outbox: undefined }
   const posts: { id: string; take: (status?: number) => void }[] = []
   const client = createApiClient(async (request) => {
-    if (request.method !== 'POST') return new Promise<Response>(() => undefined)
+    if (request.method !== 'POST') return node.handle(request)
     const sent = (await request.json()) as { envelope: { body: { id: string } } }
     return new Promise<Response>((resolve) => posts.push({ id: sent.envelope.body.id, take: (status = 200) => resolve(new Response('{"error":"no"}', { status, headers: { 'content-type': 'application/json' } })) }))
   })
@@ -69,6 +72,28 @@ function overANodeAnsweringByHand() {
 describe('the outbox', () => {
   beforeEach(() => window.localStorage.clear())
   afterEach(() => window.localStorage.clear())
+
+  it('shows, sends and discards only the current account’s answers', async () => {
+    const foreign = answer('other-account', { itemKey: 'acme:app:r-2' })
+    const other = { ...foreign, envelope: { ...foreign.envelope, body: { ...foreign.envelope.body, account: 'another-account' } } }
+    const stopped = { ...other, id: 'other-stopped', phase: 'failed' as const, envelope: { ...other.envelope, body: { ...other.envelope.body, id: 'other-stopped' } } }
+    saveOutbox([other, stopped])
+    const { outbox, posts } = overANodeAnsweringByHand()
+    act(() => outbox().enqueue(answer('mine')))
+    await waitFor(() => expect(posts.map((post) => post.id)).toContain('mine'))
+    expect(posts.map((post) => post.id)).toEqual(['mine'])
+    expect(outbox().entries.map((entry) => entry.id)).toEqual(['mine'])
+    act(() => outbox().discard(stopped.id))
+    expect(loadOutbox().slice(0, 2)).toEqual([other, stopped])
+  })
+
+  it('keeps an answer another tab wrote before its storage event arrived', async () => {
+    const { outbox } = overANodeAnsweringByHand()
+    const otherTab = answer('other-tab', { phase: 'failed' })
+    saveOutbox([otherTab])
+    act(() => outbox().enqueue(answer('this-tab')))
+    expect(loadOutbox().map((entry) => entry.id)).toEqual(['other-tab', 'this-tab'])
+  })
 
   it('posts the next answer to a request once the node has taken the one before it', async () => {
     const { outbox, posts } = overANodeAnsweringByHand()

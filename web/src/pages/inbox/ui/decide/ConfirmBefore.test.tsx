@@ -1,11 +1,15 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createApiClient } from '@/api/client'
+import type { TeamSnapshot } from '@/api/clientApi'
+import type { TeamRequest } from '@/api/teamview'
 import { requestParts } from '@/i18n/en/requestParts'
 import { settingsLook } from '@/i18n/en/settingsLook'
 import { requestParts as jaRequestParts } from '@/i18n/ja/requestParts'
 import { settingsLook as jaSettingsLook } from '@/i18n/ja/settingsLook'
 import { openComments, openDecide } from '@/test/inboxMenus'
-import { renderApp } from '@/test/render'
+import { refreshQueries, renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'
 
@@ -17,7 +21,38 @@ const QUESTION = 'Which database should the app use in production?'
 
 const dialog = (name = 'Decide on “Approve”?') => screen.findByRole('alertdialog', { name })
 
+const revisions: Record<string, (item: TeamRequest) => TeamRequest> = {
+  title: (item) => ({ ...item, title: 'The revised proposal' }),
+  context: (item) => ({ ...item, context: 'The proposal now has a different cost.' }),
+  document: (item) => ({ ...item, document: '# Revised proposal' }),
+  option: (item) => ({ ...item, options: item.options.map((choice) => choice.key === 'approve' ? { ...choice, text: 'Approve for one month' } : choice) }),
+}
+
 describe('the confirmation before deciding', () => {
+  it.each(Object.entries(revisions))('closes the confirmation if the request changes its %s and keeps the draft', async (_field, revise) => {
+    const user = userEvent.setup()
+    const node = createTestNode()
+    let changed = false
+    const client = createApiClient(async (request) => {
+      const response = await node.handle(request)
+      if (!changed || !new URL(request.url).pathname.endsWith('/teams/app/view')) return response
+      const snapshot = await response.json() as TeamSnapshot
+      return Response.json({ ...snapshot, view: { ...snapshot.view, requests: snapshot.view.requests.map((item) => item.title === PROPOSAL ? revise(item) : item) } })
+    })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true, confirmBefore: true })
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Read before sending.')
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    await dialog()
+    changed = true
+    await refreshQueries(['team'])
+
+    expect(await screen.findByText('The request has changed. Read it again before sending.')).toBeVisible()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect((await openDecide(_field === 'title' ? 'The revised proposal' : PROPOSAL)).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Read before sending.')
+    expect(node.decisions()).toEqual([])
+  })
+
   it('says back what is about to be signed, and sends it only when it is confirmed', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: true })

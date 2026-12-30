@@ -35,7 +35,7 @@ export const oneByOne = {
   handled: (count: number) => (count === 1 ? '1 request handled' : `${count} requests handled`),
   goesOn: (count: number) => (count === 1 ? 'Work that 1 waited with goes on' : `Work that ${count} waited with goes on`),
   count: (count: number) => String(count),
-  tally: { decided: 'decided', putOff: 'put off', inTalk: 'wait for a reply' },
+  tally: { decided: 'decided', putOff: 'put off', inTalk: 'wait for a reply', waiting: 'awaiting confirmation', failed: 'not sent' },
 } as const
 
 // This file's area of the catalog, added to the type of the whole of it where it is written.

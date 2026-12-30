@@ -6,16 +6,17 @@ interface SentCardProps {
   /** What was sent, or that it could not be. */
   title: string
   isFailed?: boolean
+  isWaiting?: boolean
   action?: ReactNode
   /** The words sent with it, or why it could not be sent. */
   children?: ReactNode
 }
 
 /** What came of what the viewer sent, over what it was about: a green check that draws itself, or the mark of what went wrong. */
-export function SentCard({ title, isFailed = false, children, action }: SentCardProps) {
+export function SentCard({ title, isFailed = false, isWaiting = false, children, action }: SentCardProps) {
   return (
-    <div className={`sent-card${isFailed ? ' is-failed' : ''}`} role={isFailed ? undefined : 'status'}>
-      {isFailed ? (
+    <div className={`sent-card${isFailed ? ' is-failed' : isWaiting ? ' is-waiting' : ''}`} role={isFailed ? undefined : 'status'}>
+      {isFailed || isWaiting ? (
         <AlertMark />
       ) : (
         <svg className="sent-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

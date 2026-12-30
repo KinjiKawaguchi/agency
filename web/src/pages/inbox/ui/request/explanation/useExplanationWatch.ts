@@ -14,14 +14,16 @@ export interface ExplanationWatching {
 
 /**
  * What the owner has been shown of the open request's explanation. `id` names what is watched (the request, and whether its explanation is drawn at all): when it changes, the watch
- * starts again from what is shown then, as when a request is opened. `key` is the key of the explanation as it is shown now (`explanationKey`).
+ * starts from what is shown the first time. `key` is the explanation as it is shown now (`explanationKey`).
  */
 export function useExplanationWatch(id: string, key: string): ExplanationWatching {
-  const [state, setState] = useState<{ id: string; watch: ExplanationWatch }>(() => ({ id, watch: watchSeeing(key) }))
-  // Another request, or the same one drawn differently: a new watch, in the same render.
-  const watch = state.id === id ? state.watch : watchSeeing(key)
-  if (state.id !== id) setState({ id, watch })
-  const update = useCallback((change: (now: ExplanationWatch) => ExplanationWatch) => setState((now) => (now.id === id ? { id, watch: change(now.watch) } : now)), [id])
+  const [state, setState] = useState<ReadonlyMap<string, ExplanationWatch>>(() => new Map())
+  const watch = state.get(id) ?? watchSeeing(key)
+  if (!state.has(id)) setState(new Map([...state, [id, watch]]))
+  const update = useCallback((change: (now: ExplanationWatch) => ExplanationWatch) => setState((now) => {
+    const previous = now.get(id)
+    return previous === undefined ? now : new Map([...now, [id, change(previous)]])
+  }), [id])
   return {
     isHeld: isHeld(watch, key),
     isConfirmationForced: watch.isConfirmationForced,

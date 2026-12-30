@@ -4,15 +4,13 @@ import '@/i18n/areas/requestParts'
 import '@/i18n/areas/putOff'
 import type { ReactNode } from 'react'
 import type { DeskItem } from '@/entities/request'
-import { useOutbox } from '@/outbox/OutboxProvider'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { DecisionEntry, Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { failureText } from '@/api/failure'
-import { decisionQuery, decisionsQuery } from '@/api/queries'
+import { decisionQuery } from '@/api/queries'
 import type { TeamView } from '@/api/teamview'
-import { writeTail } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import { personOf } from '@/people/viewer'
 import { errorOf } from '@/reading/reading'
@@ -29,10 +27,9 @@ import { CommentsButton } from './CommentsButton'
 import { Feed, type FeedItem } from './Feed'
 import { FirstPost } from './FirstPost'
 import { HeadBar } from './HeadBar'
-import { UnsentReceipt } from './UnsentReceipt'
+import { LoggedReceipt, ReceiptCard, type RecoverAnswer } from './ReceiptCard'
 import { DrawerFrame } from './places/DrawerFrame'
 import { useDrawer } from './places/useDrawer'
-import { SentCard } from './SentCard'
 import { useWholeTitle } from './useWholeTitle'
 import './item.css'
 import './request.css'
@@ -46,10 +43,10 @@ interface DecidedDetailProps {
   /** Whether what is open has the whole window, kept by the page from one to the next. */
   whole: Whole
   onBack?: (() => void) | undefined
+  onRecover: RecoverAnswer
 }
-
 /** A recent decision, opened: what was decided, over the request it answered as it was then, read only; the comments are beside it, as an open request's are. */
-export function DecidedDetail({ me, id, views, whole, onBack }: DecidedDetailProps) {
+export function DecidedDetail({ me, id, views, whole, onBack, onRecover }: DecidedDetailProps) {
   const { t } = useI18n()
   const text = t.inboxPage.decided
   const api = useApi()
@@ -73,7 +70,7 @@ export function DecidedDetail({ me, id, views, whole, onBack }: DecidedDetailPro
   if (reading.status !== 'complete') return <InboxItemSkeleton />
   const entry = reading.value
   const item = answeredOf(entry, views)
-  return <Decided me={me} id={id} item={item} title={titleOf(entry)} whole={whole} onBack={onBack} meta={<DecidedMeta me={me} entry={entry} item={item} />} card={decidedCard(t, entry)} />
+  return <Decided me={me} id={id} item={item} title={titleOf(entry)} whole={whole} onBack={onBack} meta={<DecidedMeta me={me} entry={entry} item={item} />} card={<LoggedReceipt entry={entry} me={me} onRecover={onRecover} />} />
 }
 
 /** The request a decision answered, as the posts are drawn from it; none where the node did not keep it. */
@@ -84,31 +81,21 @@ function answeredOf(entry: DecisionEntry, views: readonly TeamView[]): FeedItem 
   return { key: decidedKeyOf(entry.id), request, view, drafter: view === undefined ? undefined : personOf(view, request.from /* shown-ok(lookup): the name whose person is looked for */) }
 }
 
-type AnswerProps = Omit<DecidedDetailProps, 'views'>
+type AnswerProps = Omit<DecidedDetailProps, 'views' | 'onRecover'>
 
 interface ReceiptProps extends AnswerProps {
   item: DeskItem
   choice: string | undefined
   note: string
   onNext: (() => void) | undefined
+  onRecover: DecidedDetailProps['onRecover']
 }
 
 /** The signed answer stays beside its request while the outbox and the inbox's own log report where it stands. */
-export function Receipt({ item, me, id, choice, note, onNext, ...frame }: ReceiptProps) {
+export function Receipt({ item, me, id, choice, note, onNext, onRecover, ...frame }: ReceiptProps) {
   const { t } = useI18n()
-  const api = useApi()
-  const outbox = useOutbox()
-  const kept = outbox.entries.find((entry) => entry.id === id && entry.kind === 'answer')
-  const log = useRead({ ...decisionsQuery(api), enabled: false })
-  const entry = log.status === 'complete' ? log.value.entries.find((one) => one.id === id) : undefined
   const action = onNext === undefined ? null : <PlainButton look="outline" onClick={onNext}>{t.putOff.next}</PlainButton>
-  const title = choice === undefined ? t.requestParts.replied : t.requestParts.decidedOn(choice)
-  const isUnsent = kept !== undefined && (kept.phase !== 'sending' || kept.attempts > 0 || outbox.isPaused)
-  const recordedRefusal = entry?.state.kind === 'refused' ? entry.state.message : undefined
-  const showsLog = entry !== undefined && (recordedRefusal === undefined || kept?.phase !== 'failed')
-  const card = showsLog ? decidedCard(t, entry, action) : isUnsent ? (
-    <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={item.view.label} isPaused={outbox.isPaused} recordedRefusal={recordedRefusal} answeredFor={answeredFor(t, entry)} onRetry={() => outbox.sendAgain(id)} onDiscard={(choiceOnly) => outbox.discard(id, choiceOnly)} />
-  ) : <SentCard title={title} action={action}>{note === '' ? null : <small>{note}</small>}</SentCard>
+  const card = <ReceiptCard id={id} me={me} choice={choice} note={note} teamLabel={item.view.label} onRecover={onRecover} action={action} />
   const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />
   return <Decided {...frame} id={id} me={me} item={item} title={item.request.title} meta={meta} card={card} />
 }
@@ -172,28 +159,5 @@ function DecidedMeta({ me, entry, item }: { me: Me; entry: Pick<DecisionEntry, '
         {fmt.relative(entry.decidedAt, t.time.justNow)}
       </time>
     </>
-  )
-}
-
-/** What was decided, with the words sent with it and whom it was given for; or that the node refused it, and why. */
-function answeredFor(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry | undefined): string | undefined {
-  const label = entry?.relayedFor?.label
-  return label === undefined || label.trim() === '' ? undefined : t.desk.recent.answeredFor(printable(label))
-}
-
-function decidedCard(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry, action?: ReactNode) {
-  const text = t.requestParts
-  const option = entry.choice === undefined ? undefined : (entry.choiceLabel ?? entry.request?.options.find((one) => one.key === entry.choice)?.text ?? entry.choice)
-  const { state } = entry
-  const isRefused = state.kind === 'refused'
-  const sent = option !== undefined ? text.decidedOn(option) : entry.kind === 'answer' ? text.replied : text.commented
-  const refused = option !== undefined ? text.notDecidedOn(option) : text.notSent
-  const forWhom = answeredFor(t, entry)
-  return (
-    <SentCard title={isRefused ? refused : sent} isFailed={isRefused} action={action}>
-      {isRefused ? <small>{writeTail(t, 409, state.message)}</small> : null}
-      {entry.text === '' ? null : <small>{entry.text}</small>}
-      {forWhom === undefined ? null : <small>{forWhom}</small>}
-    </SentCard>
   )
 }
