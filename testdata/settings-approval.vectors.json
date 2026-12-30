@@ -1,0 +1,218 @@
+{
+  "cases": [
+    {
+      "changes": [
+        {
+          "id": "apps",
+          "kind": "renameTeam",
+          "label": "制作"
+        }
+      ],
+      "words": [
+        "units[apps].label: \"Apps\" → \"制作\""
+      ]
+    },
+    {
+      "changes": [
+        {
+          "id": "apps",
+          "kind": "setTeamNode",
+          "node": "https://b.example"
+        }
+      ],
+      "words": [
+        "units[apps].team.node: \"https://a.example\" → \"https://b.example\""
+      ]
+    },
+    {
+      "changes": [
+        {
+          "id": "apps",
+          "kind": "removeBrowserAccess"
+        }
+      ],
+      "words": [
+        "units[apps].team.talk.custody: [\"hardware\",\"browser\"] → [\"hardware\"]"
+      ]
+    },
+    {
+      "changes": [
+        {
+          "account": "lead",
+          "id": "apps",
+          "kind": "endDelegation"
+        }
+      ],
+      "words": [
+        "root.delegations: [{\"account\":\"lead\",\"agents\":2,\"publicKey\":\"gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=\",\"unit\":\"apps\",\"units\":2},{\"account\":\"other\",\"agents\":1,\"publicKey\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY/k2NsFGFKyHN9E=\",\"unit\":\"ops\",\"units\":1}] → [{\"account\":\"other\",\"agents\":1,\"publicKey\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY/k2NsFGFKyHN9E=\",\"unit\":\"ops\",\"units\":1}]"
+      ]
+    },
+    {
+      "changes": [
+        {
+          "agent": "runner",
+          "id": "ops",
+          "kind": "endDelegation"
+        }
+      ],
+      "words": [
+        "root.agentDelegations: remove [{\"agent\":\"runner\",\"agents\":[],\"externals\":[],\"publicKey\":\"ypOsFwUYcHHWe4PH/w7+gQjo7EUwV113JoeTM9vavnw=\",\"unit\":\"ops\",\"units\":[],\"weeklyBudgetCeilingUsd\":40}]"
+      ]
+    },
+    {
+      "changes": [
+        {
+          "id": "empty",
+          "kind": "deleteEmptyTeam"
+        }
+      ],
+      "words": [
+        "units[empty]: remove {\"id\":\"empty\",\"label\":\"Empty\"}"
+      ]
+    },
+    {
+      "changes": [
+        {
+          "id": "runner",
+          "job": "Inspect",
+          "kind": "setAgentJob"
+        }
+      ],
+      "words": [
+        "agents[runner].job: \"Check\" → \"Inspect\""
+      ]
+    },
+    {
+      "changes": [
+        {
+          "id": "apps",
+          "kind": "renameTeam",
+          "label": "制作"
+        },
+        {
+          "id": "apps",
+          "kind": "setTeamNode",
+          "node": "https://b.example"
+        },
+        {
+          "id": "apps",
+          "kind": "removeBrowserAccess"
+        },
+        {
+          "account": "lead",
+          "id": "apps",
+          "kind": "endDelegation"
+        },
+        {
+          "agent": "runner",
+          "id": "ops",
+          "kind": "endDelegation"
+        },
+        {
+          "id": "empty",
+          "kind": "deleteEmptyTeam"
+        },
+        {
+          "id": "runner",
+          "job": "Inspect",
+          "kind": "setAgentJob"
+        }
+      ],
+      "words": [
+        "agents[runner].job: \"Check\" → \"Inspect\"",
+        "root.agentDelegations: remove [{\"agent\":\"runner\",\"agents\":[],\"externals\":[],\"publicKey\":\"ypOsFwUYcHHWe4PH/w7+gQjo7EUwV113JoeTM9vavnw=\",\"unit\":\"ops\",\"units\":[],\"weeklyBudgetCeilingUsd\":40}]",
+        "root.delegations: [{\"account\":\"lead\",\"agents\":2,\"publicKey\":\"gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=\",\"unit\":\"apps\",\"units\":2},{\"account\":\"other\",\"agents\":1,\"publicKey\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY/k2NsFGFKyHN9E=\",\"unit\":\"ops\",\"units\":1}] → [{\"account\":\"other\",\"agents\":1,\"publicKey\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY/k2NsFGFKyHN9E=\",\"unit\":\"ops\",\"units\":1}]",
+        "units[apps].label: \"Apps\" → \"制作\"",
+        "units[apps].team.node: \"https://a.example\" → \"https://b.example\"",
+        "units[apps].team.talk.custody: [\"hardware\",\"browser\"] → [\"hardware\"]",
+        "units[empty]: remove {\"id\":\"empty\",\"label\":\"Empty\"}"
+      ]
+    }
+  ],
+  "definition": {
+    "agents": [
+      {
+        "id": "runner",
+        "job": "Check",
+        "label": "Runner",
+        "unit": "ops"
+      }
+    ],
+    "at": "2026-12-21T12:00:00Z",
+    "departments": [],
+    "label": "Studio",
+    "org": "studio",
+    "people": [
+      {
+        "account": "lead",
+        "department": null,
+        "id": "lead",
+        "label": "Lead",
+        "role": "member"
+      }
+    ],
+    "prev": null,
+    "revoked": [],
+    "root": {
+      "account": "owner",
+      "agentDelegations": [
+        {
+          "agent": "runner",
+          "agents": [],
+          "externals": [],
+          "publicKey": "ypOsFwUYcHHWe4PH/w7+gQjo7EUwV113JoeTM9vavnw=",
+          "unit": "ops",
+          "units": [],
+          "weeklyBudgetCeilingUsd": 40
+        }
+      ],
+      "delegations": [
+        {
+          "account": "lead",
+          "agents": 2,
+          "publicKey": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q=",
+          "unit": "apps",
+          "units": 2
+        },
+        {
+          "account": "other",
+          "agents": 1,
+          "publicKey": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY/k2NsFGFKyHN9E=",
+          "unit": "ops",
+          "units": 1
+        }
+      ],
+      "publicKey": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w="
+    },
+    "shape": 2,
+    "teams": [],
+    "units": [
+      {
+        "id": "apps",
+        "label": "Apps",
+        "team": {
+          "node": "https://a.example",
+          "owner": "lead",
+          "talk": {
+            "custody": [
+              "hardware",
+              "browser"
+            ]
+          }
+        }
+      },
+      {
+        "id": "ops",
+        "label": "Ops",
+        "team": {
+          "node": "https://b.example"
+        }
+      },
+      {
+        "id": "empty",
+        "label": "Empty"
+      }
+    ],
+    "version": 1
+  }
+}

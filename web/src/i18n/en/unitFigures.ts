@@ -11,7 +11,6 @@ export const unitFigures = {
   worse: 'Worse',
   same: 'No change',
   since: (date: string) => `Since ${date}`,
-  targetLine: (value: string) => `Target ${value}`,
   works: 'What finished work changed',
   worksAboutLabel: 'About what finished work changed',
   worksAbout: 'The numbers before the work was finished and 14 days after it. They moved over the same time, so the work may not be the reason.',

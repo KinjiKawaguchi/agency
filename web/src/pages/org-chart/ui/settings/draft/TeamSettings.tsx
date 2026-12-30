@@ -11,7 +11,7 @@ import { useTeamDraft, type Editor, type TeamSettingsProps } from './useTeamDraf
 import '@/i18n/areas/teamSettings'
 import './teamSettings.css'
 
-const Confirm = lazy(() => askAgain(() => import('@/shared/ui/confirm-dialog')).then(({ ConfirmDialog }) => ({ default: ConfirmDialog })))
+const DiscardTeamEdits = lazy(() => askAgain(() => import('./DiscardTeamEdits')))
 
 function Changes({ editor }: { editor: Editor }) {
   const { locale } = useI18n()
@@ -85,8 +85,7 @@ export default function TeamSettings(props: TeamSettingsProps) {
     {error && <p role="alert">{error}</p>}
     <Changes editor={editor} />
     {asking && <Suspense fallback={null}>
-      <Confirm isOpen title={words.leave} words={{ confirm: words.discard, cancel: words.cancel, pending: words.discard }}
-        onConfirm={editor.discard} isPending={false} onClose={() => ask(false)}>{words.leaving}</Confirm>
+      <DiscardTeamEdits keep={() => ask(false)} discard={editor.discard} />
     </Suspense>}
   </article>
 }

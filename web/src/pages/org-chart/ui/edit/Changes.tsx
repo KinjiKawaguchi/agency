@@ -27,9 +27,15 @@ export function Counts() {
   </div>
 }
 
-function teamOf(before: OrgDefinition, change: OrgChange) {
+function teamOf(before: OrgDefinition, after: OrgDefinition, change: OrgChange) {
   switch (change.kind) {
+    case 'renameTeam':
+    case 'setTeamNode':
+    case 'removeBrowserAccess':
+    case 'endDelegation':
+    case 'deleteEmptyTeam':
     case 'setHead': return change.id
+    case 'setAgentJob': return after.agents?.find(agent => agent.id === change.id)?.unit
     case 'moveTeam':
     case 'addTeam': return change.parent
     case 'moveAgent':
@@ -47,9 +53,14 @@ function After() {
   const notes = changes.flatMap((change) => {
     if (change.kind === 'addAgent') return w.start(printable(change.label))
     if (change.kind === 'addSeat') return w.invite(printable(change.label))
-    if (change.kind === 'takeOut') {
+    if (change.kind === 'setTeamNode') {
+      const team = definition.units?.find(item => item.id === change.id)
+      return team ? w.run(printable(team.label), printable(change.node)) : []
+    }
+    if (change.kind === 'setAgentJob' || change.kind === 'takeOut') {
       const agent = definition.agents?.find((item) => item.id === change.id)
-      return w.tasks(printable(agent?.label ?? change.id))
+      const name = printable(agent?.label ?? change.id)
+      return change.kind === 'setAgentJob' ? w.nextStart(name) : w.tasks(name)
     }
     return []
   })
@@ -75,14 +86,15 @@ function Detail({ row, drop, browser }: { row: DraftRow; browser: boolean; drop:
 
 export function Changes({ close, browser }: { browser: boolean; close: (() => void) | undefined }) {
   const { base, rows, definition, undo } = useDraft()
-  const teamFor = (row: DraftRow) => teamOf(base.definition, row.change)
+  const teamFor = (row: DraftRow) => teamOf(base.definition, definition, row.change)
   const groups = new Set(rows.map(teamFor))
-  const label = (team?: string) => team === undefined ? definition.label : definition.units?.find((item) => item.id === team)?.label ?? team
+  const label = (team?: string) => team === undefined ? definition.label
+    : definition.units?.find(item => item.id === team)?.label ?? base.definition.units?.find(item => item.id === team)?.label ?? team
   return <>
     {[...groups].map((team) => (
       <section key={team === undefined ? 'org' : 'unit-' + team}>
         <h3><Icon name="org" />{printable(label(team))}</h3>
-        <ul>{rows.filter((row) => teamFor(row) === team).map((row) => <Detail browser={browser} key={row.change.kind + row.change.id} row={row}
+        <ul>{rows.filter((row) => teamFor(row) === team).map(row => <Detail browser={browser} key={JSON.stringify(row.change)} row={row}
           drop={close && (() => { undo(row.change); close() })} />)}</ul>
       </section>
     ))}

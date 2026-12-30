@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { completeOf } from '@/reading/reading'
 import { useReadDetail } from '@/reading/useRead'
@@ -13,7 +13,8 @@ import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { DecideSheet } from '@/shared/sheet'
-import { EditButton, type DrawTree } from '../tree/Editable'
+import { EditButton, Editing, type DrawTree } from '../tree/Editable'
+import { BaseNotice, SettingsPort } from './SettingsPort'
 import { Context, useLocalDraft } from './localDraft'
 import { editRows, DraftBar, newPlace } from './Rows'
 import '@/i18n/areas/chartEdit'
@@ -29,6 +30,7 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   const [base, replace] = useState(initial)
   const [checking, check] = useState(false)
   const draft = useLocalDraft(base)
+  const panel = useContext(Editing)?.panel
   const [leaving, setLeaving] = useState(false)
   const dirty = draft.changes.length > 0
   const stale = chart.org !== org || chart.version !== base.definition.version || (initial.definition.version >= base.definition.version && initial.digest !== base.digest) || chart.shape !== 2
@@ -52,7 +54,7 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
         newPlace: (agent, unit) => newPlace(draft, agent, unit),
         replacedHead: (unit) => draft.changes.some((change) => change.kind === 'setHead' && change.id === unit),
       })}
-      <DraftBar check={() => check(true)} />
+      {panel ? <SettingsPort stale={stale} check={() => check(true)} /> : <DraftBar check={() => check(true)} />}
       {checking && <OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}
         around={(notice) => <>{notice}<PlainButton look="ghost" onClick={() => check(false)}>{words.keep}</PlainButton></>}>
         {({ Review }) => <Review canWait={canWait} stale={stale} close={() => check(false)} done={leave} replace={replace} />}
@@ -89,12 +91,12 @@ export function ChartEdit(props: Props) {
   return (
     <>
       <EditButton finish={leave} />
-      {reading.status === 'loading' ? <Loading><Skeleton kind="short" /></Loading> : (
+      <BaseNotice leave={leave} chart={props.chart} failure={failure}>{reading.status === 'loading' ? <Loading><Skeleton kind="short" /></Loading> : (
         <div role="alert" className="chart-issue">
           {failure ? writeFailureText(t, t.chartEdit.unavailable, failure) : t.chartEdit.unavailable}
           <PlainButton look="ghost" onClick={() => retry(attempt + 1)}>{t.chartEdit.again}</PlainButton>
         </div>
-      )}
+      )}</BaseNotice>
       {children()}
     </>
   )

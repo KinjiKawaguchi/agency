@@ -1,5 +1,6 @@
 /* The page of a person or an agent: the bar over it, as a unit's page has (bar/bar.css), then its parts one under the other (shared/part.css), told apart by space. */
 .person-body p { margin: 0; overflow-wrap: anywhere; }
+.person-body .agent-settings-button { max-width: 100%; height: auto; min-height: 2rem; padding-block: var(--space-4); white-space: normal; overflow-wrap: anywhere; }
 
 /* The head badge follows the wider of the two lines. A short name and path need none of the space a unit reserves beside its controls. */
 .unit-head:has(.person-where) { gap: 10px; }

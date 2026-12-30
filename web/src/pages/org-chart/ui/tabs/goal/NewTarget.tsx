@@ -14,9 +14,6 @@ import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitGoalAdd'
 import '@/i18n/areas/unitTargetEditor'
 
-/** How many days of a number's course stand over the fields: the days the tab reads. */
-const DAYS = 90
-
 interface Props {
   kpi: Kpi
   numbers: Numbers
@@ -41,7 +38,7 @@ export function NewTarget({ kpi, numbers, request, onBack }: Props) {
         <h3>{kpi.label}</h3>
         {last === undefined || series === undefined ? null : <small>{text.now(formatKpiValue(last.value, series.kpi, locale, t.durationUnits))}</small>}
       </div>
-      {series === undefined || series.points.length === 0 || numbers.state !== 'ready' ? null : <KpiTrend series={series} until={numbers.outcomes.until} days={DAYS} />}
+      {series === undefined ? null : <KpiTrend series={series} />}
       <div className="goal-new-fields">
         <TargetFields draft={draft} valueLabel={text.target} after={kpi.goodWhen === 'lower' ? text.atMost(unit) : text.atLeast(unit)}
           placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} isLocked={request.isLocked} isRequired />

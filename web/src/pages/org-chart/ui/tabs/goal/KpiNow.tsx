@@ -9,7 +9,7 @@ import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitPlugins'
 
 /** Where the org's number of a KPI stands: its latest number, how it moved from the number before the period (the baseline), better or worse by the way the KPI says, and why its plugin has none to give. */
-export function KpiNow({ series }: { series: KpiSeries }) {
+export function KpiNow({ series, withChart = false }: { series: KpiSeries; withChart?: boolean }) {
   const { t, locale, fmt } = useI18n()
   const latest = series.points.at(-1)
   const show = (value: number) => formatKpiValue(value, series.kpi, locale, t.durationUnits)
@@ -25,7 +25,7 @@ export function KpiNow({ series }: { series: KpiSeries }) {
         <>
           <p className="kpi-value">{show(latest.value)}</p>
           {series.before === undefined ? null : <Movement series={series} from={series.before} to={latest.value} />}
-          <p className="muted kpi-date">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>
+          {withChart ? null : <p className="muted kpi-date">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>}
         </>
       )}
       <KpiGap series={series} words={t.unitPlugins.panel} />
