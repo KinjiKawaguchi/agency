@@ -36,8 +36,8 @@ export const agentPermissions: OrgPermissions = {
       { action: 'answerRequest', level: 'cannot', rule: 'memberDevice', scope: { team: 'app' } },
     ] },
     { id: 'change', units: [{
-      kind: 'agent', unit: 'app', wholeSubtree: true, units: ['app-ios'], agents: [], additionalUnits: 50, additionalAgents: 200,
-      removableAgents: [], removableSeats: [], retirementSlots: 30, until: '2027-03-31T14:59:59Z',
+      kind: 'agent', unit: 'app', wholeSubtree: true, units: ['app-ios'], agents: ['editor', 'tester'], additionalUnits: 50, additionalAgents: 200,
+      removableAgents: ['editor', 'tester'], removableSeats: ['design', 'support'], retirementSlots: 30, until: '2027-03-31T14:59:59Z',
       perHour: null, perDay: 20, removalsPerVersion: 3, removalsPerHour: null,
       weeklyBudgetCeilingUsd: 80, weeklyBudgetLimitUsd: 80, weeklyBudgetTotalUsd: 50,
     }], lines: [
@@ -45,6 +45,8 @@ export const agentPermissions: OrgPermissions = {
       { action: 'armUnitChange', scope: { unit: 'app' }, rule: 'arming', level: 'needsApproval' },
       { action: 'setWeeklyBudget', scope: { unit: 'app' }, rule: 'agentUnitKey', level: 'can' },
       { action: 'exceedBudgetLimit', scope: { unit: 'app' }, rule: 'budgetLimit', level: 'cannot' },
+      { action: 'removeWithinReach', scope: { unit: 'app', minimum: 1, maximum: 3 }, rule: 'agentUnitKey', level: 'can' },
+      { action: 'removeWithinReach', scope: { unit: 'app', minimum: 4, maximum: 4 }, rule: 'removalLimit', level: 'needsApproval' },
       { action: 'changeDelegatedUnit', scope: { unit: 'app' }, rule: 'agentUnitKey', level: 'cannot' },
     ] },
     { id: 'org', lines: [] },

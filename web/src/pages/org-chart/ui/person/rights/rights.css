@@ -23,5 +23,11 @@ small.may-level { font-size: 12px; max-width: 100%; min-width: 0; }
 .may-fold li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .may-fold li:last-child { margin-bottom: 8px; }
 .may-fold li small { display: block; color: var(--ink-2); font-size: 12px; }
+.may-fold .may-limits { display: block; padding: 0; }
+.may-limits .may-head { min-height: 44px; justify-content: space-between; }
+.may-limits dl { display: grid; margin: 0 0 12px; gap: 6px; font-size: 13px; }
+.may-limits dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.may-limits dt { color: var(--ink-2); }
+.may-limits dd { margin: 0; max-width: 56%; text-align: right; font-variant-numeric: tabular-nums; }
 .may-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .may-fold, .may-head > .icon:last-child { transition: none; } }
