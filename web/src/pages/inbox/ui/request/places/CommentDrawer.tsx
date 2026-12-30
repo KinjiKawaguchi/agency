@@ -24,6 +24,8 @@ interface CommentDrawerProps {
   placed: readonly PlacedPost[]
   /** The comment whose pin was pressed or is pointed at. */
   marked: string | undefined
+  /** The section whose comments were opened from its pin. */
+  markedPlace: string | undefined
   onMark: (key: string | undefined) => void
   /** Shows a place in the page. */
   onShow: (place: string) => void
@@ -34,25 +36,27 @@ interface CommentDrawerProps {
   onClose: () => void
   /** How many times the box to write was asked for by what a comment is about; each takes the focus to it. */
   focusAsked: number
+  /** The draft is being written beside a section of the page. */
+  isComposingAtPlace: boolean
 }
 
 /**
  * The comments of the open request, at its right (over it, on a phone): what was said of it, oldest first, and the box to write one more. It opens at the newest. Nothing here decides. Beside a request's page the list
  * begins with the rest of its explanation, for the page has the room of the request.
  */
-export default function CommentDrawer({ id, item, viewerId, draft, signing, isHeld, links, placed, marked, onMark, onShow, quotedBody, onChange, onSend, onClose, focusAsked }: CommentDrawerProps) {
+export default function CommentDrawer({ id, item, viewerId, draft, signing, isHeld, links, placed, marked, markedPlace, onMark, onShow, quotedBody, onChange, onSend, onClose, focusAsked, isComposingAtPlace }: CommentDrawerProps) {
   const hasPage = links !== undefined
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   const foot =
-    !canDecide(item) || !actionsOf(item, draft).hasComment ? null : (
+    isComposingAtPlace || !canDecide(item) || !actionsOf(item, draft).hasComment ? null : (
       <DrawerFoot>
-        {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${id}-place`} />}
+        {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${id}-place`} isDrawer />}
         <CommentComposer item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} id={`${id}-words`} focusAsked={focusAsked} />
       </DrawerFoot>
     )
   return (
     <DrawerFrame id={id} count={count} isNewestMine={item.request.thread?.at(-1)?.by === viewerId} hasMarked={marked !== undefined} onClose={onClose} foot={foot}>
-      {count === 0 && !hasPage ? null : <Feed item={item} viewerId={viewerId} places={links?.places} onShow={links?.canPickInPage === true ? onShow : undefined} quotedBody={quotedBody} isPageApart={hasPage} hasFirst={hasPage} placed={placed} marked={marked} onMark={onMark} />}
+      {count === 0 && !hasPage ? null : <Feed item={item} viewerId={viewerId} places={links?.places} onShow={links?.canPickInPage === true ? onShow : undefined} quotedBody={quotedBody} isPageApart={hasPage} hasFirst={hasPage} placed={placed} marked={marked} markedPlace={markedPlace} onMark={onMark} />}
     </DrawerFrame>
   )
 }

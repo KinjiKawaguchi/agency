@@ -5,6 +5,15 @@
   gap: var(--space-4);
 }
 
+.inbox-place-picker.is-focus-only:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .inbox-place-row {
   display: flex;
   flex-wrap: wrap;

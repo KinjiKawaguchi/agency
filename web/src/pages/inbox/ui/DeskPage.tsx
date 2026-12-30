@@ -10,7 +10,7 @@ import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { choiceAfterPress, DraftStorageProvider, draftOf, withDraft, withoutDraft } from '@/entities/draft'
 import { canDecide, isWaiting, openItems, stepKey, type DeskItem } from '@/entities/request'
 import { actionsOf } from './decide/actions'
-import { decidedDetail, openRequest, receipt, signDetail } from './request/parts'
+import { deskDocument } from './request/parts'
 import type { SendPlaces } from './request/useSendPlaces'
 import { useRequestAhead } from './request/useRequestAhead'
 import { NO_CONDITIONS, type Conditions } from '../model/conditions'
@@ -20,7 +20,6 @@ import type { RunPlace } from './run/RunPlace'
 import { takeUnsent, unsentNotice } from './run/unsent'
 import { rootChangesOf } from '@/rootchange/changes'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
-import { MissingRequest } from './request/MissingRequest'
 import { decidedIdOf, decidedKeyOf } from '../model/decided'
 import { InboxList, InboxUnread } from './list/InboxList'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
@@ -91,9 +90,10 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   if (answer !== undefined && answer.item.key !== requested) setAnswer(undefined)
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
   const current = answer === undefined ? items.find((item) => item.key === requested) : undefined
-  const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching, signing } = useDecision(current, (item, _draft, kept, asComment) => {
+  const decision = useDecision(current, (item, _draft, kept, asComment) => {
     if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text })
   })
+  const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching } = decision
 
   // Going through the requests one after another, over the whole window: which ones, as the list showed them, and the one that is open there.
   const [running, setRunning] = useState<{ Place: typeof RunPlace; keys: readonly string[] }>()
@@ -144,9 +144,6 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // What is open can have the whole window, which it keeps as the next one opens in its place.
   const whole = useWhole(current !== undefined || answer !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
-  // A request that is named and is not on the desk is not replaced by another: it is waited for while a team is still being read, and then it is said that it is not there.
-  // Read only where no request, change or decision is drawn.
-  const openPlace = isListAlone ? null : isLoading ? <InboxItemSkeleton /> : <MissingRequest isUnread={unreadTeams.length > 0} onBack={() => onSelect(undefined)} />
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
   if (me === undefined) {
@@ -178,43 +175,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         <Sidebar sidebar={{ ...list, isHidden: false }} id="desk-list" isAlone={isListAlone} hasOwnHide onHide={() => whole.toggle('page')}>
           {pile}
         </Sidebar>
-        {selectedSign !== undefined ? (
-          <OnDemandPart key="sign" source={signDetail} shape={<InboxItemSkeleton />}>
-            {(SignDetail) => <SignDetail key={selectedSign.key} me={me} entry={selectedSign} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
-          </OnDemandPart>
-        ) : decidedId !== undefined ? (
-          <OnDemandPart key="decided" source={decidedDetail} shape={<InboxItemSkeleton />}>
-            {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
-          </OnDemandPart>
-        ) : answer !== undefined ? (
-          <OnDemandPart key="receipt" source={receipt} shape={<InboxItemSkeleton />}>
-            {(Receipt) => <Receipt {...answer} me={me} whole={whole} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={isPhone ? () => onSelect(undefined) : undefined} />}
-          </OnDemandPart>
-        ) : current === undefined ? (
-          openPlace
-        ) : (
-          <OnDemandPart key="request" source={openRequest} shape={<InboxItemSkeleton />}>
-            {(InboxItem) => (
-              <InboxItem
-                key={current.key}
-                me={me}
-                item={current}
-                draft={draft}
-                confirm={confirm}
-                signing={signing}
-                conditions={conditions}
-                onConditionsChange={setConditions}
-                onChange={change}
-                onSend={requestSend}
-                isHeld={watching.isHeld}
-                onReadExplanation={watching.read}
-                whole={whole}
-                sendPlaces={sendPlaces}
-                isCovered={running !== undefined}
-                onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)}
-                onBack={isPhone ? () => onSelect(undefined) : undefined}
-              />
-            )}
+        {isListAlone ? null : (
+          <OnDemandPart source={deskDocument} shape={<InboxItemSkeleton />}>
+            {(DeskDocument) => <DeskDocument me={me} current={current} answer={answer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} hasUnreadTeams={unreadTeams.length > 0} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} isPhone={isPhone} />}
           </OnDemandPart>
         )}
       </div>

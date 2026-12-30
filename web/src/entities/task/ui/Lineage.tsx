@@ -7,7 +7,7 @@ import { ProgressRing } from '@/shared/ui/progress-ring'
 import { pathTo, type LineageNode } from '../model/lineage'
 import { PriorityIcon, StateIcon } from './icons'
 import '@/shared/ui/theme.css'
-import './lineage.css'
+import '@/shared/ui/lineage.css'
 import '@/i18n/areas/unitTasks'
 
 interface LineageProps {

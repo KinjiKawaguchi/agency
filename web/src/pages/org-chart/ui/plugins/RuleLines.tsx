@@ -42,9 +42,10 @@ export function BrokenRule({ one }: { one: RuleToKeep }) {
   return (
     <p className="unit-plugin-broken">
       <AlertMark />
-      <span>
+      <span className="unit-plugin-broken-lines">
         {/* The mark and the colour say it to the eye alone. */}
-        <span className="sr-only">{t.unitPlugins.rules.states.broken}</span> <strong>{one.rule.label}</strong> <Figures rule={one.rule} />
+        <span><span className="sr-only">{t.unitPlugins.rules.states.broken}</span> <strong>{one.rule.label}</strong></span>
+        <span><Figures rule={one.rule} /></span>
         {beyond === undefined ? null : <BeyondLine beyond={beyond} />}
       </span>
     </p>

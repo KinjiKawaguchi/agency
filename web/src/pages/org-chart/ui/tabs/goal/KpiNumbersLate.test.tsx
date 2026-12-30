@@ -43,7 +43,7 @@ describe('what the owner opens on a KPI', () => {
   it('is not asked for with the tab, but once its button is pointed at, and once for both buttons', async () => {
     const { kpi, user } = await open()
     expect(held.loads).toHaveLength(0)
-    await user.hover(kpi.getByRole('button', { name: 'Show history' }))
+    await user.hover(kpi.getByRole('button', { name: 'Show history for Activation' }))
     await user.hover(kpi.getByRole('button', { name: 'Enter a number' }))
     expect(held.loads).toHaveLength(1)
   })
@@ -66,7 +66,7 @@ describe('what the owner opens on a KPI', () => {
 
   it('has its place held until the numbers entered are here', async () => {
     const { article, kpi, user } = await open()
-    await user.click(kpi.getByRole('button', { name: 'Show history' }))
+    await user.click(kpi.getByRole('button', { name: 'Show history for Activation' }))
     expect(article.querySelector('[aria-busy="true"] .skeleton')).not.toBeNull()
     await act(async () => last().arrive())
     expect(await kpi.findByRole('list', { name: 'History: Activation' })).toBeInTheDocument()
@@ -74,7 +74,7 @@ describe('what the owner opens on a KPI', () => {
 
   it.each([
     ['Enter a number', 'form'],
-    ['Show history', 'list'],
+    ['Show history for Activation', 'list'],
   ] as const)('says after a press of "%s" that it did not come, and is asked for again at a press', async (name, role) => {
     const { kpi, user } = await open()
     await user.hover(kpi.getByRole('button', { name }))

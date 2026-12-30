@@ -65,6 +65,20 @@ describe('the tree of units', () => {
     expect(within(tree()).getAllByRole('button', { name: /^Unit / }).map((button) => button.textContent)).toEqual(['Unit a', 'Unit b', 'Unit d', 'Unit c', 'Unit e'])
   })
 
+  it('shows the team queue on its lead and the complete queue on a folded unit', async () => {
+    const team = { node: 'https://node.example.test' }
+    show({
+      ...chartOf({ ...unit('a'), team, head: 'lead', waiting: 5 }, { ...unit('b', 'a'), team, waiting: 3 }, unit('c', 'a')),
+      members: [{ id: 'lead', label: 'Lead', kind: 'agent', heads: ['a'], unit: 'a' }],
+    })
+    const lead = screen.getByRole('button', { name: 'Lead' }).closest('[data-row]') as HTMLElement
+    expect(within(lead).getByRole('img', { name: 'Awaiting an answer: 2' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Awaiting an answer: 3' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Awaiting an answer: 0' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Fold Unit a' }))
+    expect(screen.getByRole('img', { name: 'Awaiting an answer: 5' })).toBeInTheDocument()
+  })
+
   it('reveals search matches in a folded organization and restores the fold when cleared', async () => {
     const user = userEvent.setup()
     show(chart)
