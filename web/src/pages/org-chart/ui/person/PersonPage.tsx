@@ -93,12 +93,12 @@ function StateLine({ head, isAgent, isStateAwaited, isTeamFailed }: StateProps) 
   const kind = isAgent ? t.orgUnits.personHeader.kinds.agent : t.orgUnits.personHeader.kinds.person
   if (head === undefined) {
     const text = t.unitPerson.now
-    const reason = isTeamFailed ? text.teamFailed : isAgent ? text.unreadable : text.human
+    const reason = isTeamFailed ? text.teamFailed : text.unreadable
     const unknown = t.unitParticipants.person.unknown
     return (
       <>
         <span className="sr-only">{kind}</span>
-        {isStateAwaited ? <Skeleton kind="short" /> : isAgent || isTeamFailed ? <Info label={unknown} said={unknown}>{reason}</Info> : <Info label={reason}>{reason}</Info>}
+        {isStateAwaited ? <Skeleton kind="short" /> : isAgent || isTeamFailed ? <Info label={unknown} said={unknown}>{reason}</Info> : null}
       </>
     )
   }
