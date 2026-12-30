@@ -5,7 +5,7 @@ import type { Me } from '@/api/clientApi'
 import type { SigningState } from '@/device/useDecide'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
-import { askAgain, OnDemandPart } from '@/shared/lib/loading'
+import { askAgain, onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Sidebar } from '@/shared/sidebar'
 import { WholeButton, type Whole } from '@/shared/whole'
 import type { Draft } from '@/entities/draft'
@@ -21,7 +21,6 @@ import { HeldCard } from './HeldCard'
 import type { Conditions } from '../../model/conditions'
 import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
-import { commentDrawer } from './parts'
 import { placedPostsOf } from './places/posts'
 import { withQuote } from './quotes'
 import { ConfirmPlace } from '../decide/ConfirmPlace'
@@ -75,6 +74,8 @@ export interface InboxItemProps {
 
 /** The page is loaded when it is drawn: the script every page loads does not carry it. */
 const PageMain = lazy(() => askAgain(() => import('./places/PageMain')))
+export const commentDrawer = onDemand(async () => (await import('./places/CommentDrawer')).default)
+const placeComposer = onDemand(async () => (await import('./places/PlaceComposer')).PlaceComposer)
 
 interface TalkProps extends Pick<InboxItemProps, 'item' | 'draft'> {
   open: ReturnType<typeof useOpenRequest>
@@ -88,8 +89,8 @@ function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = f
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   return (
     <>
-      {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
       <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
+      {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
     </>
   )
 }
@@ -131,17 +132,19 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   const hasPage = isRich && hasPageIn(request.explanation)
   const titleId = `item-title-${item.key}`
   const drawerId = `item-drawer-${item.key}`
+  const composerId = `item-compose-${item.key}`
   const bodyId = `item-text-${item.key}`
-  const open = useOpenRequest(onChange)
+  const open = useOpenRequest(onChange, draft.place?.id)
   const { pageLinks, isDrawn, setDrawn } = open
   useMarkSeen(item, isDrawn && !isCovered)
+  const isAtPlace = !isCovered && hasPage && pageLinks.canPickInPage && open.commentPlace !== undefined && open.commentPlace === draft.place?.id
   const menuId = `item-decide-${item.key}`
   // The menu lies over the comments on a phone: it goes, so that what the next press sends is seen.
   const openComments = (): void => {
     open.setDeciding(false)
     setDrawn(true)
   }
-  useSendPlaces(sendPlaces, { menuId, drawerId, openMenu: () => open.setDeciding(true), openComments })
+  useSendPlaces(sendPlaces, { menuId, drawerId: isAtPlace ? composerId : drawerId, openMenu: () => open.setDeciding(true), openComments })
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment
@@ -158,20 +161,27 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   )
   const placed = hasPage ? placedPostsOf(item, me.account.id) : []
   const talk = { item, draft, open, links, drawerId, canComment }
-  return { titleId, bodyId, menuId, wholeTitle, over, placed, author, hasPage, commentOn, talk }
+  return { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk }
 }
 
 /**
  * One open request. What the author wrote has the room: the request's page, which fills it, or the explanation as it is read. The head over it has the two things that can be done: to comment, in a
- * drawer beside it, and to decide, in a menu. Each comment about a place of the page is a numbered pin there, and the pin and the comment lead to each other.
+ * drawer or beside a section, and to decide, in a menu. Each section with comments has a pin that leads to them.
  */
 function InboxDocument(props: InboxItemProps) {
   const { me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, onBack, dock, onPutOff } = props
   const { t } = useI18n()
   const { request } = item
-  const { titleId, bodyId, menuId, wholeTitle, over, placed, author, hasPage, commentOn, talk } = useDocument(props)
+  const { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk } = useDocument(props)
   const { open, links, drawerId, canComment } = talk
   const { pageLinks, isDrawn, setDrawn, marked, setMarked } = open
+  const composer = canComment && isAtPlace ? (
+    <OnDemandPart source={placeComposer} shape={null}>
+      {(Composer) => (
+        <Composer id={composerId} item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} onClose={open.closeCommentAt} box={pageLinks.boxes?.find((one) => one.id === open.commentPlace)} />
+      )}
+    </OnDemandPart>
+  ) : null
   return (
     <article className="inbox-item is-request" aria-labelledby={titleId}>
       <div className="request-mid">
@@ -184,7 +194,7 @@ function InboxDocument(props: InboxItemProps) {
           <div className="page-pane">
             {over}
             <Suspense fallback={<p className="muted page-drawing">{t.requestText.explanation.pageDrawing}</p>}>
-              <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} />
+              <PageMain request={request} author={author} binding={pageLinks.binding} posts={placed} boxes={pageLinks.boxes} marked={marked} onMark={setMarked} onPin={open.openComment} composer={composer} />
             </Suspense>
           </div>
         ) : (
@@ -207,7 +217,7 @@ function InboxDocument(props: InboxItemProps) {
             }
           >
             {(CommentDrawer) => (
-              <CommentDrawer id={drawerId} item={item} viewerId={me.account.id} draft={draft} signing={signing} isHeld={isHeld} links={links} placed={placed} marked={marked} onMark={setMarked} onShow={open.showPlace} quotedBody={hasPage ? undefined : { id: bodyId, onShow: (words) => open.showWordsOf(bodyId, words) }} onChange={onChange} onSend={onSend} onClose={() => setDrawn(false)} focusAsked={open.focusAsked} />
+              <CommentDrawer id={drawerId} item={item} viewerId={me.account.id} draft={draft} signing={signing} isHeld={isHeld} links={links} placed={placed} marked={marked} markedPlace={open.markedPlace} onMark={setMarked} onShow={open.showPlace} quotedBody={hasPage ? undefined : { id: bodyId, onShow: (words) => open.showWordsOf(bodyId, words) }} onChange={onChange} onSend={onSend} onClose={() => setDrawn(false)} focusAsked={open.focusAsked} isComposingAtPlace={composer !== null} />
             )}
           </OnDemandPart>
         ) : null}

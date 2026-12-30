@@ -12,10 +12,12 @@ interface PlacePickerProps {
   place: Place | undefined
   onChange: (place: Place | undefined) => void
   id: string
+  /** In the comments drawer, the page's own mode is the visible control when it can take a press. */
+  isDrawer?: boolean
 }
 
 /** Which place of the page the words are about: chosen from the page's places here (always), or pressed in the page while it runs its scripts. */
-export function PlacePicker({ links, place, onChange, id }: PlacePickerProps) {
+export function PlacePicker({ links, place, onChange, id, isDrawer = false }: PlacePickerProps) {
   const { t } = useI18n()
   const text = t.pagePlaces
   // stand-in-ok(device): the places this device's relay listed of the page; none listed yet adds none to the list
@@ -24,7 +26,7 @@ export function PlacePicker({ links, place, onChange, id }: PlacePickerProps) {
   const shown = place === undefined || places.some((one) => one.id === place.id) ? places : [...places, place]
   if (shown.length === 0) return null
   return (
-    <div className="inbox-place-picker">
+    <div className={isDrawer && links.canPickInPage ? 'inbox-place-picker is-focus-only' : 'inbox-place-picker'}>
       <label htmlFor={id}>{text.placeLabel}</label>
       <div className="inbox-place-row">
         {/* stand-in-ok(routing): the empty value is the option of the whole request, never a value that is shown */}
@@ -36,7 +38,7 @@ export function PlacePicker({ links, place, onChange, id }: PlacePickerProps) {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        {!links.canPickInPage ? null : links.isPicking ? (
+        {isDrawer || !links.canPickInPage ? null : links.isPicking ? (
           <PlainButton look="outline" onClick={links.stopPicking}>
             {text.stopPicking}
           </PlainButton>
@@ -46,7 +48,7 @@ export function PlacePicker({ links, place, onChange, id }: PlacePickerProps) {
           </PlainButton>
         )}
       </div>
-      {links.isPicking ? (
+      {!isDrawer && links.isPicking ? (
         <p className="hint" role="status">
           {text.picking}
         </p>

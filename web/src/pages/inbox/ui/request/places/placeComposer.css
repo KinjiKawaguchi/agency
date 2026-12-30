@@ -1,0 +1,52 @@
+.place-composer-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.place-composer-outline {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed var(--flow);
+  border-radius: var(--radius-row);
+}
+
+.place-composer {
+  --composer-width: min(320px, calc(100% - 16px));
+  --composer-top: clamp(8px, var(--section-top, 8px), max(8px, calc(100% - 172px)));
+  position: absolute;
+  top: var(--composer-top);
+  left: clamp(8px, var(--section-right, 8px), calc(100% - var(--composer-width) - 8px));
+  box-sizing: border-box;
+  width: var(--composer-width);
+  max-height: calc(100% - var(--composer-top) - 8px);
+  overflow-y: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--bg);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+
+.place-composer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 32px;
+  padding-inline-start: 4px;
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+.place-composer-head > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.place-composer .place-composer-close {
+  margin-inline-start: auto;
+}
