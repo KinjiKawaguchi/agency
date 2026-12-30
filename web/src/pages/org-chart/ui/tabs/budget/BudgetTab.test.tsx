@@ -55,8 +55,10 @@ describe('the budget tab', () => {
   it('draws the node’s week, subtree totals, exact mock words and only the home threshold', async () => {
     const { calls } = show()
     expect(await screen.findByText('$100')).toBeInTheDocument()
-    expect(screen.getByText('このチームの週次予算は、まだ決まっていません。')).toBeInTheDocument()
-    expect(screen.getByText(/11月30日 から/)).toBeInTheDocument()
+    expect(screen.getByText('予算は未設定です')).toBeInTheDocument()
+    const since = await screen.findByText(/11月30日 から/)
+    expect(since.closest('[popover]')).toHaveAttribute('aria-label', '「週次予算」について')
+    expect(screen.getByRole('button', { name: '「週次予算」について' })).toBeInTheDocument()
     expect(screen.getByText('使った金額の内訳')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '調査' })).toHaveAttribute('href', '/org/acme/research?tab=budget')
     const home = (await screen.findByRole('heading', { name: '制作チームの契約' })).closest('.sub-card') as HTMLElement
@@ -80,7 +82,7 @@ describe('the budget tab', () => {
     let release!: () => void
     const wait = new Promise<void>(resolve => { release = resolve })
     show({ wait, zero: true })
-    expect(await screen.findByRole('heading', { name: '週次予算と使った金額' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '週次予算' })).toBeInTheDocument()
     expect(screen.queryByText('$0')).toBeNull()
     release()
     await waitFor(() => expect(document.querySelector('.budget-number')).toHaveTextContent('$0'))
@@ -190,7 +192,7 @@ describe('the budget tab', () => {
       const { calls, client } = show({ budgetStatus, deniedChild: true })
       await waitFor(() => expect(client.getQueryData(['unit-budget', 'acme', budgetChart.version, 'design'])).toEqual({ status: 'none' }))
       await act(async () => { await vi.advanceTimersByTimeAsync(500) })
-      await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算' })).toBeNull())
       expect(screen.queryByRole('alert')).toBeNull()
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 3) })
       expect(calls.filter(path => path.endsWith('/budget'))).toHaveLength(3)
@@ -295,30 +297,34 @@ it.each([
   ['within its budget', withDesign({}), '$200'],
   ['over its budget', withDesign({ spentUsd: 250, state: 'over' }), '$200'],
   ['having given more than its budget', withDesign({ capUsd: 100, givenUsd: 150, exceeded: true }), '$100'],
-] as const)('says the budget once at its bar, for a unit %s (%s)', async (_state, allocation, amount) => {
+] as const)('says the budget once with spend above its bar, for a unit %s (%s)', async (_state, allocation, amount) => {
   for (const locale of ['ja', 'en'] as const) {
     cleanup()
     show({ allocation, capabilities: ['budget', 'unitBudgets', 'orgProgress'], locale })
     await screen.findByRole('heading', { name: '制作チームの契約' })
-    const bars = [...document.querySelectorAll('.gauge-box')].filter(box => box.querySelector('.gauge-limit-label') !== null && box.closest('.sub-card') === null)
-    expect(bars).toHaveLength(1)
-    for (const bar of bars) expect((bar.textContent ?? '').split(amount)).toHaveLength(2)
+    const weekly = screen.getByRole('region', { name: locale === 'ja' ? '週次予算' : 'Weekly budget' })
+    const spent = allocation.units.find(row => row.unit === 'design')!.spentUsd
+    const label = locale === 'ja' ? `予算 ${amount} に対して $${spent} を使用` : `$${spent} spent against a budget of ${amount}`
+    expect(within(weekly).getByRole('meter', { name: label })).toHaveAttribute('aria-valuenow', String(spent))
+    expect(within(weekly).getAllByText(`/ ${amount}`)).toHaveLength(1)
+    expect(weekly.querySelector('.gauge-limit-label, .limit')).toBeNull()
+    expect(weekly.querySelector('.gauge-box')).toHaveTextContent(/^$/)
   }
 })
 it('orders weekly spend, the one breakdown and subscriptions, with the unit’s own line from its team', async () => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'] })
   await screen.findByRole('heading', { name: '制作チームの契約' })
-  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算と使った金額', '内訳', '契約', '制作チームの契約', '調査チームの契約'])
+  expect(screen.getAllByRole('heading', { level: 3 }).map(one => one.textContent)).toEqual(['週次予算', '内訳', '契約', '制作チームの契約', '調査チームの契約'])
   expect(await screen.findByText('デザインに直接所属')).toBeInTheDocument()
   expect([...document.querySelectorAll('.share-row')].at(-1)).toHaveTextContent('$10')
-  expect(screen.getByText('予算 $200')).toBeInTheDocument()
-  expect(screen.queryByText('このチームの週次予算は、まだ決まっていません。')).toBeNull()
+  expect(screen.getByText('/ $200')).toBeInTheDocument()
+  expect(screen.queryByText('予算は未設定です')).toBeNull()
   expect(screen.queryByRole('button', { name: /予算を決める|編集/ })).toBeNull()
 })
 it.each([403, 404])('keeps readable allocation when spend and subscriptions are refused (%s)', async status => {
   show({ allocation: allocations, capabilities: ['budget', 'unitBudgets', 'orgProgress'], budgetStatus: status, accessStatus: status })
   expect(await screen.findByText('配っていない予算 $50')).toBeInTheDocument()
-  await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算と使った金額' })).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('heading', { name: '週次予算' })).toBeNull())
   expect(screen.queryByText(/に直接所属$/)).toBeNull()
   expect(screen.queryByRole('heading', { name: '契約' })).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
@@ -355,28 +361,38 @@ it('marks partial unit spend and never calls the remaining amount exact', async 
   expect(document.querySelector('.budget-number')).toHaveTextContent('$100')
   expect(screen.queryByText('残り $100')).toBeNull()
 })
+it('says no amount past the budget where the spend could be read only in part', async () => {
+  const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd: 125, partial: true, exceeded: true, state: 'over' as const } : row) }
+  show({ allocation, capabilities: ['budget', 'unitBudgets'] })
+  expect(await screen.findByText('予算を超えています')).toBeInTheDocument()
+  expect(screen.queryByText(/\$25/)).toBeNull()
+})
 it('uses the node spend state rather than deriving it from money', async () => {
   const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, state: 'over' as const } : row) }
   show({ allocation, capabilities: ['budget', 'unitBudgets'] })
   expect(await screen.findByText('予算を超えています')).toBeInTheDocument()
 })
 
-it('puts the unset-budget sentence before the spend number', async () => {
+it('says under the spend that no budget is set, with no button where the budget cannot be set', async () => {
   show()
-  const sentence = await screen.findByText('このチームの週次予算は、まだ決まっていません。')
+  const sentence = await screen.findByText('予算は未設定です')
   await screen.findByText('$100')
-  expect(sentence.compareDocumentPosition(document.querySelector('.budget-number')!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  expect(sentence.compareDocumentPosition(document.querySelector('.budget-number')!) & Node.DOCUMENT_POSITION_PRECEDING).not.toBe(0)
+  expect(screen.queryByRole('button', { name: '予算を決める' })).toBeNull()
 })
 
 it.each([100, 99, 100.0001])('keeps the node notice without a zero excess for spend %s', async spentUsd => {
   const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd, exceeded: true, state: 'over' as const } : row) }
   show({ allocation, capabilities: ['budget', 'unitBudgets'] })
   expect(await screen.findByText('予算を超えています')).toBeInTheDocument()
-  expect(screen.queryByText(/^超えた /)).toBeNull()
+  expect(screen.queryByText(/^予算を \$/)).toBeNull()
 })
 it.each([[100.4, '$0.4'], [125, '$25']])('shows a positive unrounded excess for spend %s', async (spentUsd, excess) => {
   const allocation = { ...allocations, units: allocations.units.map(row => row.unit === 'design' ? { ...row, capUsd: 100, spentUsd, exceeded: true, state: 'over' as const } : row) }
   show({ allocation, capabilities: ['budget', 'unitBudgets'] })
-  expect(await screen.findByText(`超えた ${excess}`)).toBeInTheDocument()
+  expect(await screen.findByText(`予算を ${excess} 超えています`)).toBeInTheDocument()
+  // One line says it: the plain sentence does not stand beside it. The other line is of what was given to the units below.
+  expect([...document.querySelectorAll('.budget-over')].map(line => line.textContent)).toEqual([`予算を ${excess} 超えています`, '配った予算の合計が、$50 多くなっています'])
+  expect(screen.queryByText('予算を超えています')).toBeNull()
   expect(document.querySelector('.budget-number')).toHaveTextContent(`$${spentUsd}`)
 })
