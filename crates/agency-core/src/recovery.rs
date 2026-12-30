@@ -24,15 +24,23 @@ pub enum Recovering {
 /// words (`start` with `Recovering::RecoveryKey`), never with the root key.
 pub fn add(node: &Node, org: &Id, key: PublicKey) -> Result<SignedOrg> {
     amend(node, org, |body| {
-        if body.root.recovery.is_some() {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("org {org} has a recovery key; replace it with its words"),
-            ));
-        }
+        check_first(body)?;
         body.root.recovery = Some(key);
         Ok(())
     })
+}
+
+pub(crate) fn check_first(body: &OrgDefinition) -> Result<()> {
+    if body.root.recovery.is_some() {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            format!(
+                "org {} has a recovery key; replace it with its words",
+                body.org
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// Names, as the recovery key of `org`, the one `other` already has, once its words prove it: one set of words

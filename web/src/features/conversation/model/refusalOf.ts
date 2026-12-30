@@ -3,7 +3,7 @@
  * refusal has a kind, and anything that is not on the list is the team node's own, with no reason given. A message the node holds as expired has no refusal word and is `expired`.
  */
 export type Refusal =
-  | { kind: 'custody' | 'expired' | 'takesNone' | 'ownerOnly' | 'noAgent' | 'runtime' | 'node' }
+  | { kind: 'agentGone' | 'custody' | 'expired' | 'takesNone' | 'ownerOnly' | 'noAgent' | 'runtime' | 'node' }
   | { kind: 'runtime'; reason: RuntimeReason }
 
 /** The reasons a runtime gives that have no line of their own: custody, owner and expired are said as the kinds they are. */

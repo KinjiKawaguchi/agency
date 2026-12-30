@@ -13,9 +13,10 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   conversation: ['/talk/acme/app/lead'],
   orgTickets: ['/org/acme/product?tab=tasks'],
   orgChart: ['/org/acme/app'],
+  orgPermissions: ['/org/acme/app?person=app-lead'],
   orgDefinition: ['/org?page=plugins'],
   budget: ['/org/acme/app?tab=budget'],
-  activity: ['/org/acme/app?person=app-lead'],
+  activity: ['/org/acme/app?tab=tasks&task=app%2Fapp%2313&heldBy=app-lead&via=app'],
   timelines: ['/org/acme/app?person=app-lead'],
   metrics: ['/latency'],
   orgMembers: ['/org?page=members'],
@@ -34,6 +35,8 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
 
 /** The calls whose answer no address of the node's own screens draws in the test's setting, each with why. */
 export const NOT_SHOWN: Readonly<Record<string, string>> = {
+  claimLinkStatus: 'the mock node does not serve the invitation status. SeatDetails.test.tsx supplies a matching chart, seat and status to exercise the page',
+  draftAsked: 'Only a confirmed change that raised a prompt asks where it stands.',
   draftBase: 'Only pressing Change the organization asks for this, never opening an address.',
   numberHistory: 'opened by a click on a KPI of the goals tab, which an address does not say, and the mock node does not serve it',
   unitBudgets: 'the mock node does not serve it (a 404 is no access, which the budget tab hides): `unitBudgets.test.ts` and the budget page tests drive it with a client of their own',

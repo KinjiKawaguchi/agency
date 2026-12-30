@@ -14,7 +14,7 @@ use crate::ports::UnitMark;
 use crate::unit_delegations::suspended_by;
 use crate::unseen;
 use agency_proto::about::Capability;
-use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict};
+use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict, AgentDelegation};
 use agency_proto::org::{verify_successor, OrgDefinition, SignedOrg};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::signed::Sequence;
@@ -127,13 +127,10 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     };
     let (unit, change) = verdict(current, doc).map_err(Error::bad_request)?;
     let removals = change.removals;
-    let is_past = |limit: Option<u32>, count: usize| limit.is_some_and(|one| count > one as usize);
-    let is_over_the_limits = is_past(delegation.removals_per_version, removals)
-        || is_past(
-            delegation.removals_per_hour,
-            removed_this_hour(node, org, &unit)? + removals,
-        );
-    let is_for_the_owner = !change.arming.is_empty() || is_over_the_limits;
+    let is_for_the_owner =
+        needs_owner_signature(delegation, !change.arming.is_empty(), removals, || {
+            removed_this_hour(node, org, &unit)
+        })?;
     Ok(Judged {
         unit,
         removals,
@@ -141,17 +138,36 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     })
 }
 
+/// Only exceeding the per-version limit skips the fallible count, even when the version arms
+/// or the delegation has no hourly limit.
+pub(crate) fn needs_owner_signature(
+    delegation: &AgentDelegation,
+    arms: bool,
+    removals: usize,
+    removed_this_hour: impl FnOnce() -> Result<usize>,
+) -> Result<bool> {
+    let is_past = |limit: Option<u32>, count: usize| limit.is_some_and(|one| count > one as usize);
+    let is_over_the_limits = is_past(delegation.removals_per_version, removals)
+        || is_past(
+            delegation.removals_per_hour,
+            removed_this_hour()? + removals,
+        );
+    Ok(arms || is_over_the_limits)
+}
+
 /// How many things the marks this node made for `unit` in the last hour removed.
 fn removed_this_hour(node: &Node, org: &Id, unit: &Id) -> Result<usize> {
     let now = node.now();
-    Ok(node
-        .store()
-        .unit_marks(org)?
+    Ok(removed(&node.store().unit_marks(org)?, now, unit))
+}
+
+pub(crate) fn removed(marks: &[UnitMark], now: clock::OffsetDateTime, unit: &Id) -> usize {
+    marks
         .iter()
         .filter(|one| &one.unit == unit)
         .filter(|one| clock::parse(&one.at).is_some_and(|at| (now - at).whole_seconds() <= 60 * 60))
         .map(|one| one.removals as usize)
-        .sum())
+        .sum()
 }
 
 /// The body the owner's root key signs for a held version of an agent's key: the holder's, as it was signed, while it is
@@ -197,7 +213,7 @@ pub(crate) fn held_body(
 /// How many versions of `unit`'s key this node marks in an hour and in a day: the limits an agent's delegation sets,
 /// each one left out being none. A person's key has none: a delegation carries no limit on counts unless the one who
 /// delegates sets it (the owner, 12/11).
-fn rate_limits(current: &OrgDefinition, unit: &Id) -> Rates {
+pub(crate) fn rate_limits(current: &OrgDefinition, unit: &Id) -> Rates {
     delegation_of(current, unit).map_or((None, None), |one| {
         (
             one.per_hour.map(|limit| limit as usize),
@@ -346,10 +362,19 @@ fn day_ago(node: &Node) -> String {
 
 /// The rates, counted from this node's index of the marks it made (`UnitMark`), by when this node marked each: the
 /// signer's own `at` counts for nothing here, and nothing is read but a small file. A limit left out is never reached.
-fn check_rates(node: &Node, org: &Id, unit: &Id, (per_hour, per_day): Rates) -> Result<()> {
+fn check_rates(node: &Node, org: &Id, unit: &Id, limits: Rates) -> Result<()> {
     let now = node.now();
+    check_mark_count(&node.store().unit_marks(org)?, now, unit, limits)
+}
+
+pub(crate) fn check_mark_count(
+    marks: &[UnitMark],
+    now: clock::OffsetDateTime,
+    unit: &Id,
+    (per_hour, per_day): Rates,
+) -> Result<()> {
     let (mut hour, mut day) = (0, 0);
-    for one in node.store().unit_marks(org)? {
+    for one in marks {
         let Some(age) = clock::parse(&one.at).map(|at| (now - at).whole_seconds()) else {
             continue;
         };

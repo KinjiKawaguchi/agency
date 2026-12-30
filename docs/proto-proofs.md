@@ -26,6 +26,17 @@ checks #1740 names, not a proof of the whole protocol:
 | The definition names as a node's proof keys one or two keys, none twice and none that stands for something else in it (agency#5153) | `a_proofs_keys_are_taken_exactly_when_they_are_one_or_two_distinct_and_unreserved` |
 | A claim link's redeem takes the device key it names only with that key's signature over the link's code, under its own kind line | `a_redeem_proves_its_key_only_with_that_keys_signature_over_its_code` |
 
+The display of permissions has a separate exhaustive unit test,
+`only_a_pass_is_shown_as_can_and_neither_result_offers_approval`. It runs
+`PermissionLevel::of` over both possible booleans for seeing and working.
+For unit changes, `every_hold_capacity_and_mark_result_has_one_display_decision`
+checks all eight combinations of the hold decision, evidence of room for
+a hold and permission to mark. A hold uses only the waiting list result,
+an uncertain place gives no answer and a mark uses only the mark result.
+These tests cover translation. The integration tests compare displayed
+scopes with actual signed handlers, including generated removal counts,
+allowances and versions that also arm.
+
 ## Properties
 
 | Harness | Symbolic inputs | Assertion |

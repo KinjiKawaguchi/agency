@@ -182,6 +182,10 @@ mod tests {
                     numbers
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                (
+                    "GET /api/orgs/{org}/permissions/{kind}/{id}".to_owned(),
+                    "only the node's owner may read permissions"
+                ),
                 ("GET /api/orgs/{org}/plugins".to_owned(), plugins),
                 (
                     "GET /api/orgs/{org}/progress".to_owned(),

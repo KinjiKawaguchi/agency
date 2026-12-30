@@ -1,4 +1,4 @@
-import { selectionFor } from '@/shared/lib/treeSelection'
+import { selectionFor } from '@/shared/ui/pick-tree-selection'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { agentKey, orgKey, unitKey, type Choice, type PlaceOf } from '@/features/conversation-list'
 
@@ -42,5 +42,5 @@ export function treeOf(agents: readonly ShownAgent[], placeOf: PlaceOf, orgs: re
   return under(spots, 0)
 }
 
-export { standOf, type Stand } from '@/shared/lib/treeSelection'
+export { standOf, type Stand } from '@/shared/ui/pick-tree-selection'
 export const { taking, leavingOut } = selectionFor<Choice, Node>(({ key, name, kind }) => ({ key, name, kind }))

@@ -30,6 +30,8 @@ interface DecideBoxProps {
   onSend: (asComment: boolean) => void
   /** The explanation is not the one the owner was shown: nothing sends until they have read it (picking and typing stay). */
   isHeld?: boolean
+  /** Beside a page, the note and reason to add a device are visible before an option is picked. */
+  showNote?: boolean
   /** The request's page, when it has one: the words may be about a place of it, and the option it recommends is marked as the page's, which picks nothing. */
   links?: PageLinks | undefined
 }
@@ -167,7 +169,7 @@ function ChoiceFirstBox(props: DecideBoxProps) {
   return (
     <div className="inbox-box is-choice-first">
       <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} />
-      {chosen === undefined ? null : (
+      {chosen === undefined && !props.showNote ? null : (
         <div className="inbox-chosen">
           {placePickerOf(props)}
           <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={text.noteWithDecision} hint={t.requestParts.note} />

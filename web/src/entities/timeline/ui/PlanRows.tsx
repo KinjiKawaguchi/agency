@@ -1,6 +1,8 @@
 // The steps of a plan as one line from top to bottom, with the steps a step is made of branching off it.
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
+import { useRequestLink } from '@/shared/lib/requestLink'
+import { RequestLine, type DeskItem } from '@/entities/request-link/@x/timeline'
 import { requestKey } from '@/api/teams'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/timeline'
@@ -12,6 +14,7 @@ import { Chevron, StepMark } from './TimelineIcons'
 export interface PlanTeam {
   org: string
   team: string
+  requests?: readonly DeskItem[] | undefined
 }
 
 const MINUTE = 60_000
@@ -77,6 +80,14 @@ function StepWords({ step, isOpen }: { step: ShownStep; isOpen: boolean }) {
   )
 }
 
+function StepLink({ id, team }: { id: string; team: PlanTeam }) {
+  const { t } = useI18n()
+  const key = requestKey(team, { id })
+  const link = useRequestLink(key)
+  const item = team.requests?.find((one) => one.key === key)
+  return item === undefined ? <Link className="tl-request" {...link}>{t.timeline.openRequest}</Link> : <RequestLine item={item} />
+}
+
 function StepRow({ step, team }: { step: ShownStep; team: PlanTeam }) {
   const { t } = useI18n()
   const lasted = useLasted()
@@ -92,9 +103,7 @@ function StepRow({ step, team }: { step: ShownStep; team: PlanTeam }) {
         {step.ms === undefined ? null : <span className="tl-took">{lasted(step.ms)}</span>}
       </RowHead>
       {step.requests.map((id) => (
-        <Link key={id} className="tl-request" to="/desk" search={{ item: requestKey(team, { id }) }}>
-          {t.timeline.openRequest}
-        </Link>
+        <StepLink key={id} id={id} team={team} />
       ))}
       {hasSteps ? <Branch rows={step.steps} team={team} /> : null}
     </li>

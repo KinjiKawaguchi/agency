@@ -15,7 +15,7 @@ export const chartEdit = {
   check: 'Check', hardware: 'You may need a device that keeps its key in hardware.',
   discardTitle: 'Discard the changes?', discard: 'Discard changes', keep: 'Keep editing',
   unsaved: 'These changes are only in this browser. Leaving will lose them.',
-  stale: 'The organization has changed. Finish editing and start again on the new version.',
+  stale: 'The organization has changed. If you have edits, choose Check to rebuild the draft.',
   conflict: (what: string) => `Undo this change first. ${what}`,
 }
 

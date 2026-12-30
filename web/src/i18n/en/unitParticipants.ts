@@ -12,6 +12,7 @@ export const unitParticipants = {
     more: (count: number) => `Show ${count} more`,
   },
   person: {
+    unknown: 'State unknown',
     states: { 'needs-you': 'Needs your answer', waiting: 'Waiting' },
   },
 } as const

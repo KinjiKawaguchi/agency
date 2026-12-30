@@ -1,4 +1,4 @@
-import type { ConversationListAnswer, ShownAgent } from '@/api/conversationAnswers'
+import type { ShownAgent } from '@/api/conversationAnswers'
 import { foldText, wordsOf } from '@/shared/textMatch'
 import { NO_PLACE, keysOf, type Choice, type PlaceOf } from './place'
 import type { NodeSearch } from './useNodeSearch'
@@ -39,21 +39,4 @@ export function matchedOf({ agents, search, isNodeSearch, query, last }: {
   if (!isNodeSearch) return agentsNamed(agents, query)
   if (search.status === 'found') return search.answer.agents
   return search.status === 'off' ? agents : last ?? agents
-}
-
-/** How many agents, and how many of them wait for a reply: numbers the node gave about the agents it listed. */
-export const countsOf = (agents: readonly ShownAgent[]): { agents: number; waiting: number } => ({
-  agents: agents.length,
-  waiting: agents.filter((agent) => agent.isAwaitingReply).length,
-})
-
-/**
- * The replies not read in the whole list, as the node counts them. It is the sum over every agent listed, not over what a search or a chosen team leaves, and only when the node gave a
- * number for every one of them (0 is a number) and every team was read: a partial sum is a lower bound, which must not look like the total. The head draws none for 0.
- */
-export function totalUnread(list: ConversationListAnswer): number | undefined {
-  if (list.unavailable.length > 0) return undefined
-  const counts = list.agents.map((agent) => agent.unread)
-  if (counts.length === 0 || !counts.every((count): count is number => count !== undefined)) return undefined
-  return counts.reduce((sum, count) => sum + count, 0)
 }

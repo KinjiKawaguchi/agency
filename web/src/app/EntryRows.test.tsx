@@ -49,6 +49,43 @@ describe('the card of an agent under talk', () => {
 })
 
 describe('what waits under the entries of the main menu', () => {
+  it('removes names and marks under Talk when the node refuses the list after a successful read', async () => {
+    const agents = complete.agents.map((agent) => ({ ...agent, last: { kind: 'message', at: '2026-11-29T12:01:30Z', state: 'refused' } }))
+    const node = talkNode({ conversationAnswers: { list: { ...complete, agents } } })
+    let allowed = true
+    const client = createApiClient(async (request) => !allowed && request.url.endsWith('/api/conversations')
+      ? new Response(JSON.stringify({ error: 'No access' }), { status: 403 })
+      : node.handle(request))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    const main = within(await menu())
+    const rows = await main.findByRole('list', { name: /^Talk/ })
+    expect(rows).toHaveTextContent('Lead')
+    expect(within(rows).getAllByRole('img', { name: 'A message was not delivered' })).toHaveLength(agents.length)
+    allowed = false
+    await refreshQueries(['conversations'])
+    await waitFor(() => expect(rows).not.toBeInTheDocument())
+    expect(main.queryByRole('list', { name: /^Talk/ })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'A message was not delivered' })).toBeNull()
+  })
+
+  it.each([
+    ['expired', false],
+    ['refused', true],
+  ] as const)('marks an %s last message in both lists independently of unread counts', async (state, conversationUnread) => {
+    const agents = complete.agents.map((agent) => agent.talkWith !== 'lead' ? agent : {
+      ...agent, last: { kind: 'message', at: '2026-11-29T12:01:30Z', state },
+    })
+    const node = talkNode({ conversationUnread, unreadCounts: { lead: 3 }, conversationAnswers: { list: { ...complete, agents } } })
+    renderApp({ path: '/talk', node, enrolled: true })
+    const mark = { name: 'A message was not delivered' }
+    expect(await within(await menu()).findByRole('img', mark)).toBeInTheDocument()
+    const agentsList = await screen.findByRole('list', { name: 'Agents' })
+    const row = within(agentsList).getByRole('img', mark).closest('li') as HTMLElement
+    expect(row).toHaveTextContent('Lead')
+    expect(row.querySelector('.talk-unread, .talk-ago')).toBeNull()
+    expect(within(await menu()).getByRole('link', { name: conversationUnread ? 'Talk, 3 new replies' : 'Talk' })).toBeInTheDocument()
+  })
+
   it('has as many requests under the inbox as its badge counts, and a press opens one', async () => {
     renderApp({ path: '/org', enrolled: true })
     const main = await menu()

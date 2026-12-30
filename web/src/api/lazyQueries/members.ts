@@ -8,6 +8,17 @@ import { POLL_MS } from '../queries'
 /** How long between two reads of the claims while the node has its prompt up, so that the screen follows what is done at the node. */
 export const PROMPT_POLL_MS = 2_000
 
+/** A seat that was open may be awaiting approval or gone on return. Read it afresh whenever the page opens. */
+export const invitationQuery = (api: ApiClient, org: string, seat: string) =>
+  queryOptions({
+    queryKey: ['invitation', org, seat],
+    queryFn: () => api.calls(seatClaimsCalls).claimLinkStatus(org, seat),
+    gcTime: 0,
+    staleTime: 0,
+    refetchInterval: 2 * POLL_MS,
+    retry: false,
+  })
+
 /** The people who opened a claim link and wait for the owner. Read again while the screen is shown: someone may open a link at any time. Several parts of one screen read them, and one that comes just after the read does not make another. */
 export const waitingClaimsQuery = (api: ApiClient) =>
   queryOptions({

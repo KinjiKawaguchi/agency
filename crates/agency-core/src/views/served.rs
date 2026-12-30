@@ -127,6 +127,13 @@ pub(crate) async fn runtime_view_within(
     }
 }
 
+pub(crate) fn reads_full_view(role: Role) -> bool {
+    match role {
+        Role::Member => true,
+        Role::Answerer => false,
+    }
+}
+
 /// The TeamView of a team this node hosts, for a signed read by a member of its org, with the reader's
 /// name in the team. `path` is the path the request was made to, which the signature covers.
 pub async fn hosted_view(
@@ -143,12 +150,10 @@ pub async fn hosted_view(
     let hosted =
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
     let view = runtime_view(node, &hosted).await?;
-    let view = match (reader.role, definition) {
-        (Role::Member, _) => view,
-        (Role::Answerer, Some(definition)) => answerer_view(view, &hosted, &reader.id, definition),
-        (Role::Answerer, None) => {
-            return Err(unseen::refused("a read in an org this node does not have"))
-        }
+    let view = match (reads_full_view(reader.role), definition) {
+        (true, _) => view,
+        (false, Some(definition)) => answerer_view(view, &hosted, &reader.id, definition),
+        (false, None) => return Err(unseen::refused("a read in an org this node does not have")),
     };
     let answers_for = match definition {
         Some(definition) => answers_for(definition, &hosted, &reader.id),
@@ -161,8 +166,8 @@ pub async fn hosted_view(
         false => vec![],
     };
     // A guest answerer's view is cut to what it answers: who the org's people are is not part of it.
-    let person_parties = match (reader.role, definition) {
-        (Role::Member, Some(definition)) => super::parties::person_parties(definition, &hosted),
+    let person_parties = match (reads_full_view(reader.role), definition) {
+        (true, Some(definition)) => super::parties::person_parties(definition, &hosted),
         _ => vec![],
     };
     // The join of the participants this answer carries; the reader joins them again by its own definition.

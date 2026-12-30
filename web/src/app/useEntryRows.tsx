@@ -8,6 +8,7 @@ import { isWaiting, lastAtOf, openItems } from '../entities/request'
 import { compareNewestFirst } from '../i18n/instant'
 import { useCapability } from '../reading/useCapability'
 import { useTalkAccess } from '@/entities/conversation'
+import { hasUndelivered } from '@/entities/message-delivery'
 import { useTeams } from '../teams/useTeams'
 import type { ShownAgent } from '@/api/conversationAnswers'
 
@@ -57,7 +58,8 @@ function TalkRows({ location, ...props }: RowsProps & { location: Place }) {
 }
 
 /** A conversation that is open has its row with no new reply too; the next visit does not find it there. */
-const lastingRows = (entry: string, rows: readonly EntryRow[]): readonly EntryRow[] => (entry === 'talk' ? rows.filter((row) => row.unread !== undefined) : rows)
+const lastingRows = (entry: string, rows: readonly EntryRow[]): readonly EntryRow[] =>
+  entry === 'talk' ? rows.filter((row) => row.unread !== undefined || (row.agent !== undefined && hasUndelivered(row.agent))) : rows
 
 /**
  * What waits under an entry. While it is read, the room it took the last time is held, so that the entries below stay where they are when it comes. Where a part of it cannot be read, that room
@@ -113,15 +115,16 @@ function useInboxRows({ pathname, search }: Place): readonly EntryRow[] | undefi
 
 function useTalkRows({ pathname }: Place): readonly EntryRow[] | undefined {
   const access = useTalkAccess()
-  // A node that keeps no read marks says nothing of what is unread, so there is no row; it is asked only once the list is there, as the count is (`useEntryCounts`).
+  // Delivery is independent of read marks: a node that keeps none can still report a message that did not arrive.
   const marks = useCapability('conversationUnread', { enabled: access.status === 'available' })
   if (access.status === 'loading' || (access.status === 'available' && marks.status === 'loading')) return undefined
-  if (access.status !== 'available' || marks.status !== 'complete' || !marks.value) return []
+  if (access.status !== 'available') return []
+  const canCount = marks.status === 'complete' && marks.value
   const rows = access.list.agents.flatMap((agent) => {
     const { org, team, teamLabel, talkWith, label, unread } = agent
     const isOpen = pathname === `/talk/${[org, team, talkWith].map(encodeURIComponent).join('/')}`
-    const hasUnread = unread !== undefined && unread > 0
-    if (!hasUnread && !isOpen) return []
+    const hasUnread = canCount && unread !== undefined && unread > 0
+    if (!hasUndelivered(agent) && !hasUnread && !(canCount && isOpen)) return []
     const link = <Link to="/talk/$org/$team/$talkWith" params={{ org, team, talkWith }} />
     return [{ teamLabel, row: { key: `${org}/${team}/${talkWith}`, name: label, title: `${label} · ${teamLabel}`, link, isOpen, agent, ...(hasUnread ? { unread } : {}) } }]
   })
