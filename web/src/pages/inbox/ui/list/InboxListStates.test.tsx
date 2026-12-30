@@ -98,6 +98,7 @@ function list(shown: Shown, seen = spies()) {
               me={shown.me ?? meOf()}
               items={items}
               selected={shown.selected}
+              onStart={() => undefined}
               onSelect={(key) => void seen.selected.push(key)}
               conditions={{ ...NO_CONDITIONS, hasOthers: true, ...shown.conditions }}
               onConditionsChange={(next) => void seen.changed.push(next)}

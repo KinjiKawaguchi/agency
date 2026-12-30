@@ -12,7 +12,7 @@ import { WholeButton, type Whole } from '@/shared/whole'
 import { placeLabelOf, type SignEntry } from '../../model/entries'
 import { ChangeCard } from './ChangeCard'
 import { HeadBar } from './HeadBar'
-import { WithHeldApproval } from './held/WithHeldApproval'
+import { WithHeldApproval, type ApprovalParts } from './held/WithHeldApproval'
 import './item.css'
 import './request.css'
 import './requestWhole.css'
@@ -23,6 +23,10 @@ interface SignDetailProps {
   /** Whether what is open has the whole window, kept by the page from one to the next. */
   whole: Whole
   onBack?: (() => void) | undefined
+  /** Draws the button that approves at the foot of the change, in place of the buttons of its head; it is given none where this browser cannot approve it. */
+  dock?: ((approve: ReactNode) => ReactNode) | undefined
+  /** Told once this browser has approved the change. */
+  onApproved?: (() => void) | undefined
 }
 
 /**
@@ -30,17 +34,17 @@ interface SignDetailProps {
  * the owner's devices, the approval of it from this browser, in the head.
  */
 export function SignDetail(props: SignDetailProps) {
-  const { me, entry } = props
-  if (!Array.isArray(me.rootApprovals)) return <Change {...props} act={null} said={<NotFromHere />} isCommandNeeded />
+  const { me, entry, onApproved } = props
+  if (!Array.isArray(me.rootApprovals)) return <Change {...props} act={null} button={null} said={<NotFromHere />} isCommandNeeded />
   return (
-    <WithHeldApproval me={me} change={entry.change} orgLabel={entry.orgLabel}>
+    <WithHeldApproval me={me} change={entry.change} orgLabel={entry.orgLabel} onApproved={onApproved}>
       {(parts) => <Change {...props} {...parts} />}
     </WithHeldApproval>
   )
 }
 
 /** The change; `act` is the button that approves it, `said` what came of approving it, or why it cannot be approved here. */
-function Change({ entry, whole, onBack, act, said, isCommandNeeded }: SignDetailProps & { act: ReactNode; said: ReactNode; isCommandNeeded: boolean }) {
+function Change({ entry, whole, onBack, dock, act, button, said, isCommandNeeded }: SignDetailProps & ApprovalParts) {
   const { t, fmt } = useI18n()
   const { change } = entry
   const names = useHeldNames([change])
@@ -56,8 +60,8 @@ function Change({ entry, whole, onBack, act, said, isCommandNeeded }: SignDetail
       <div className="request-mid">
         <header className="request-head">
           <HeadBar titleId={titleId} title={titleOfChange(change, t.rootChanges, names)} meta={meta} onBack={onBack}>
-            <WholeButton isWhole={whole.whole === 'page'} words={{ enter: t.openRequest.whole, leave: t.openRequest.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} />
-            {act}
+            {dock === undefined ? <WholeButton isWhole={whole.whole === 'page'} words={{ enter: t.openRequest.whole, leave: t.openRequest.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} /> : null}
+            {dock === undefined ? act : null}
           </HeadBar>
         </header>
         <div className="request-scroll pane-scroll">
@@ -68,6 +72,7 @@ function Change({ entry, whole, onBack, act, said, isCommandNeeded }: SignDetail
             {isCommandNeeded ? <Command /> : null}
           </div>
         </div>
+        {dock?.(button)}
       </div>
     </article>
   )

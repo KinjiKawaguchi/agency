@@ -1,9 +1,11 @@
 import { useId, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { DeskItem } from '@/entities/request'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { onDemand, OnDemandPart } from '@/shared/lib/loading'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainPopover } from '@/shared/ui/plain-popover'
 import { useHold } from './useHold'
 import '@/i18n/areas/putOff'
@@ -26,23 +28,33 @@ export function placeBy(button: Pick<DOMRect, 'right' | 'top' | 'bottom'>, page:
   return { inset: isUnder ? `${button.bottom + GAP}px auto auto ${left}px` : `auto auto ${page.height - button.top + GAP}px ${left}px` }
 }
 
-interface PutOffProps {
+export interface PutOffProps {
   item: DeskItem
-  /** In the head of the open request, or on its row in the list. */
-  look: 'head' | 'row'
+  /** In the head of the open request, on its row in the list, or at the foot of the one that is gone through. */
+  look: 'head' | 'row' | 'dock'
+  /** Told once the node has put it off: until when, and the way to take it back. */
+  onPutOff?: ((until: Date | undefined, takeBack: () => void) => void) | undefined
 }
 
-export function PutOffButton({ item, look }: PutOffProps) {
+export function PutOffButton({ item, look, onPutOff }: PutOffProps) {
   const { t } = useI18n()
   const id = useId()
-  const { isBusy, putOff } = useHold(item)
+  const { isBusy, putOff, takeBack } = useHold(item)
   const [place, setPlace] = useState<CSSProperties>()
   const [isOpen, setOpen] = useState(false)
   const press = (event: MouseEvent<HTMLButtonElement>): void => setPlace(placeBy(event.currentTarget.getBoundingClientRect(), { width: document.documentElement.clientWidth, height: window.innerHeight }))
   const close = (): void => document.getElementById(id)?.hidePopover()
+  const opens = { 'aria-haspopup': 'dialog', 'aria-expanded': isOpen, popoverTarget: id, 'aria-disabled': isBusy, onPointerEnter: warm, onFocus: warm, onClick: press } as const
   return (
     <>
-      <IconButton icon="clock" label={look === 'row' ? t.putOff.row(item.request.title) : t.putOff.button} className={look === 'head' ? 'request-icon' : 'put-off-row'} aria-haspopup="dialog" aria-expanded={isOpen} popoverTarget={id} aria-disabled={isBusy} onPointerEnter={warm} onFocus={warm} onClick={press} />
+      {look === 'dock' ? (
+        <PlainButton look="ghost" className="dock-later" {...opens}>
+          <Icon name="clock" />
+          {t.putOff.button}
+        </PlainButton>
+      ) : (
+        <IconButton icon="clock" label={look === 'row' ? t.putOff.row(item.request.title) : t.putOff.button} className={look === 'head' ? 'request-icon' : 'put-off-row'} {...opens} />
+      )}
       <PlainPopover id={id} className="put-off-menu" style={place} aria-label={t.putOff.menu} onToggle={(event) => setOpen(event.newState === 'open')}>
         {isOpen ? (
           <OnDemandPart source={putOffMenu} shape={<MenuShape />}>
@@ -50,7 +62,7 @@ export function PutOffButton({ item, look }: PutOffProps) {
               <PutOffMenu
                 onChoose={(until) => {
                   close()
-                  putOff(until)
+                  void putOff(until).then((isTaken) => (isTaken ? onPutOff?.(until, takeBack) : undefined))
                 }}
               />
             )}

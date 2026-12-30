@@ -1,5 +1,5 @@
 /* The open request: its head over what the author wrote, which has the room, and the comments beside it. Each scrolls by itself; the request does not. */
-.desk > .inbox-item.is-request {
+:is(.desk, .run-one) > .inbox-item.is-request {
   display: flex;
   flex-direction: row;
   gap: 0;
