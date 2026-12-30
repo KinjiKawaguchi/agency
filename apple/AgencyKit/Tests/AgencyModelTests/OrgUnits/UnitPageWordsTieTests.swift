@@ -29,6 +29,11 @@ struct UnitPageWordsTieTests {
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 
+    @Test("the wide page prompts the viewer to choose a team")
+    func choose() {
+        #expect(Ja.OrgUnits.Page.choose == "チームを選んでください。")
+    }
+
     @Test("the tabs are named in the order the page draws them")
     func order() {
         #expect(UnitTab.allCases.map(\.title) == ["状態", "タスク", "予算", "目標", "成果"])
