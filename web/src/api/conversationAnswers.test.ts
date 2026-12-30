@@ -6,6 +6,41 @@ type Raw = Record<string, unknown>
 const list = (): { agents: Raw[]; unavailable: Raw[] } & Raw => structuredClone(listSample) as unknown as { agents: Raw[]; unavailable: Raw[] } & Raw
 const conversation = (): { entries: Raw[] } & Raw => structuredClone(conversationSample) as unknown as { entries: Raw[] } & Raw
 
+describe('what a node can say about delivery and the first new reply', () => {
+  it('reads a known state only for a last message', () => {
+    const last = (kind: string, state?: unknown) => readConversationList({
+      agents: [{ ...listSample.agents[0], last: { kind, state, at: '2026-11-29T12:01:30Z' } }], unavailable: [],
+    }).agents[0]?.last
+    for (const state of ['expired', 'refused', 'queued', 'delivered']) expect(last('message', state)?.state).toBe(state)
+    expect(last('message')).not.toHaveProperty('state')
+    expect(last('message', 'later')).not.toHaveProperty('state')
+    expect(last('reply', 'expired')).not.toHaveProperty('state')
+  })
+
+  it('distinguishes a missing count from zero, and accepts only ids of replies or held replies in the answer', () => {
+    const entries = [
+      { kind: 'message', id: 'm', at: 'a', state: 'delivered', text: 'hello' },
+      { kind: 'reply', id: 'r', at: 'b', inReplyTo: ['m'], text: 'hi' },
+      { kind: 'held', id: 'h', at: 'c', inReplyTo: ['m'] },
+    ]
+    const read = (unread?: unknown, firstUnread?: unknown) => readConversation({ ...conversationSample, entries, unread, firstUnread })
+    expect(read()).not.toHaveProperty('unread')
+    expect(read(0)).toHaveProperty('unread', 0)
+    for (const id of ['r', 'h']) expect(read(7, id)).toMatchObject({ unread: 7, firstUnread: id })
+    for (const count of [undefined, -1, 0, '1', 0.5]) expect(read(count, 'r')).not.toHaveProperty('firstUnread')
+    for (const id of [undefined, 'm', 1, 'missing']) expect(read(1, id)).not.toHaveProperty('firstUnread')
+  })
+
+  it('reads agentGone only on a refused message', () => {
+    const read = (state: string, code?: unknown) => readConversation({
+      ...conversationSample, entries: [{ kind: 'message', state, code, id: 'm', at: 'a', text: 'hello' }],
+    }).entries[0]
+    expect(read('refused', 'agentGone')).toHaveProperty('code', 'agentGone')
+    expect(read('expired', 'agentGone')).not.toHaveProperty('code')
+    for (const code of [undefined, 'teamGone', 'messageNotAllowed', 'later', {}]) expect(read('refused', code)).not.toHaveProperty('code')
+  })
+})
+
 describe('the list of agents one can talk to', () => {
   it('reads the node’s sample as it is, with no custody for the team that takes none', () => {
     const read = readConversationList(listSample)

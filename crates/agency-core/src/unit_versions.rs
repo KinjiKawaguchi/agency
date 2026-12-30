@@ -14,7 +14,7 @@ use crate::ports::UnitMark;
 use crate::unit_delegations::suspended_by;
 use crate::unseen;
 use agency_proto::about::Capability;
-use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict};
+use agency_proto::agent_unit_keys::{check_agent_change, delegation_of, verdict, AgentDelegation};
 use agency_proto::org::{verify_successor, OrgDefinition, SignedOrg};
 use agency_proto::root_change::RootAnswer;
 use agency_proto::signed::Sequence;
@@ -127,18 +127,32 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     };
     let (unit, change) = verdict(current, doc).map_err(Error::bad_request)?;
     let removals = change.removals;
-    let is_past = |limit: Option<u32>, count: usize| limit.is_some_and(|one| count > one as usize);
-    let is_over_the_limits = is_past(delegation.removals_per_version, removals)
-        || is_past(
-            delegation.removals_per_hour,
-            removed_this_hour(node, org, &unit)? + removals,
-        );
-    let is_for_the_owner = !change.arming.is_empty() || is_over_the_limits;
+    let is_for_the_owner =
+        needs_owner_signature(delegation, !change.arming.is_empty(), removals, || {
+            removed_this_hour(node, org, &unit)
+        })?;
     Ok(Judged {
         unit,
         removals,
         changes: is_for_the_owner.then(|| every_change_leading_first(&current.body, &doc.body)),
     })
+}
+
+/// Only exceeding the per-version limit skips the fallible count, even when the version arms
+/// or the delegation has no hourly limit.
+pub(crate) fn needs_owner_signature(
+    delegation: &AgentDelegation,
+    arms: bool,
+    removals: usize,
+    removed_this_hour: impl FnOnce() -> Result<usize>,
+) -> Result<bool> {
+    let is_past = |limit: Option<u32>, count: usize| limit.is_some_and(|one| count > one as usize);
+    let is_over_the_limits = is_past(delegation.removals_per_version, removals)
+        || is_past(
+            delegation.removals_per_hour,
+            removed_this_hour()? + removals,
+        );
+    Ok(arms || is_over_the_limits)
 }
 
 /// How many things the marks this node made for `unit` in the last hour removed.

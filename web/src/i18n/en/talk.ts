@@ -51,6 +51,7 @@ export const talk = {
   toFirst: 'Go to the first entry',
   seeInOrg: 'See in the org',
   youWrote: 'You',
+  newReplies: (count: number) => count === 1 ? '1 new reply' : `${count} new replies`,
   replyFrom: (label: string) => label,
   writtenAgain: 'Written again after a held reply',
   message: {

@@ -254,7 +254,7 @@ function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson,
       {me.orgs.length === 0 ? (
         <NoUnits />
       ) : hasTrees ? (
-        <Editing value={{ org: editing, choose }}>
+        <Editing value={{ org: editing, choose, canWait: about.capabilities.includes('draftPresence') }}>
           <Forest over={over} orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person: textOf(namedPerson), seat: textOf(namedSeat) }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
         </Editing>
       ) : (

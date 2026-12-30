@@ -23,6 +23,28 @@ function answering(answer: (request: Request) => Response | Promise<Response>) {
 }
 
 describe('a conversation with an agent', () => {
+  it.each([
+    ['agentGone', 'This agent is no longer in the organization.'],
+    ['teamGone', 'This team is no longer in the organization.'],
+  ])('explains a 404 with the node’s %s code', async (code, words) => {
+    renderApp({ path: PATH, ...answering(() => json({ error: 'Not found', code }, 404)), enrolled: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
+  })
+
+  it('offers to resend a refusal for a missing agent only when the node has not confirmed the agent left', async () => {
+    const refused = { kind: 'message', state: 'refused', at: sample.readAt, reason: 'no agent of this team takes messages at that target' }
+    const entries = [
+      { ...refused, id: 'a', text: 'Kept refusal', code: 'agentGone' },
+      { ...refused, id: 'b', text: 'Earlier node' },
+    ]
+    renderApp({ path: PATH, ...answering(() => json({ ...sample, entries })), enrolled: true })
+    const thread = await detail()
+    const row = (text: string) => within(thread).getByText(text).closest('li') as HTMLElement
+    expect(row('Kept refusal')).toHaveTextContent('This agent is no longer in the organization.')
+    expect(within(row('Kept refusal')).queryByRole('button', { name: /Send again|Discard/ })).toBeNull()
+    expect(within(row('Earlier node')).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+  })
+
   it('shows the owner’s messages with where each stands, the agent’s replies, and a reply that was held, oldest first', async () => {
     renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()

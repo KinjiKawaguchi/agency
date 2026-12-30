@@ -7,10 +7,19 @@ import { useOutbox } from '@/outbox/OutboxProvider'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { SignIn } from './DockNotice'
 import '@/i18n/areas/chatState'
+import '@/i18n/areas/talkRefusal'
 import { RequestMentions } from './RequestMentions'
 import { NotGone, OwnText, Said } from './Said'
 import './thread.css'
 import '@/i18n/areas/talk'
+
+/** A status by itself can be a stale write token or an unknown target. Only the matching code rules out a retry. */
+function permanentReason(t: Messages, { status, code }: KeptMessage): string | undefined {
+  if (status === 403 && code === 'messageNotAllowed') return t.talkRefusal.messageNotAllowed
+  if (status === 404 && code === 'agentGone') return t.talkRefusal.agentGone
+  if (status === 404 && code === 'teamGone') return t.talkRefusal.teamGone
+  return undefined
+}
 
 /** Why a message was not sent, as what follows the few words of its line. */
 function whyNotSent(t: Messages, entry: KeptMessage): string {
@@ -30,6 +39,7 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
   const row = useRef<HTMLLIElement>(null)
   const words = t.talk.keptState
   const isStopped = entry.phase === 'failed'
+  const permanent = permanentReason(t, entry)
   const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
   // Sending the same signed message again can fail afresh.
   if (wasStopped && !isStopped) setWasStopped(false)
@@ -55,14 +65,12 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
         ) : null}
         {isStopped ? (
           <div className="talk-refusal">
-            <NotGone announce={!wasStopped} state="failed" what={words.failed}>
-              {whyNotSent(t, entry)}
+            <NotGone announce={!wasStopped} state="failed" what={permanent === undefined ? words.failed : t.talkRefusal.notSent}>
+              {permanent ?? whyNotSent(t, entry)}
             </NotGone>
             <span className="talk-actions">
-              <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>
-                {t.chatState.sendAgain}
-              </PlainButton>
-              <PlainButton look="ghost" onClick={() => outbox.discard(entry.id)}>
+              {permanent === undefined ? <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>{t.chatState.sendAgain}</PlainButton> : null}
+              <PlainButton look={permanent === undefined ? 'ghost' : 'outline'} onClick={() => outbox.discard(entry.id)}>
                 {t.desk.tray.discard}
               </PlainButton>
             </span>

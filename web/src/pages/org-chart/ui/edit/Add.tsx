@@ -54,7 +54,7 @@ function Named({ unit, kind, close, seat }: NamedProps) {
   return (
     <form onSubmit={(event) => { event.preventDefault(); if (!blocked && add()) close() }}>
       {kind === 'seat' && !seat && <p>{w.seatHint}</p>}
-      <label>{kind === 'team' ? w.teamName : kind === 'agent' ? w.name : w.seatName}
+      <label>{kind === 'team' ? <span className="chart-required">{w.teamName}</span> : kind === 'agent' ? w.name : w.seatName}
         <PlainInput autoFocus required value={text} onChange={(event) => setText(event.target.value)} />
       </label>
       {kind === 'agent' && <>

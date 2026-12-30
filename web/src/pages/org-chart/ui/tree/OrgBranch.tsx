@@ -38,7 +38,7 @@ export function OrgBranch({ edit, name, searching, folded, onToggle, children }:
     <>
       {edit ? edit.root(button) : button}
       <div id={id} className="org-branch" inert={!expanded} aria-hidden={!expanded}>
-        <div>{children}</div>
+        <div>{children}{edit?.end()}</div>
       </div>
     </>
   )

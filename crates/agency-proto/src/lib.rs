@@ -48,6 +48,7 @@ pub mod org_chart;
 pub mod org_members;
 pub mod org_model;
 pub mod org_nodes;
+pub mod org_permissions;
 pub mod org_units;
 pub mod outcome;
 pub mod page;
