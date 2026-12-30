@@ -58,13 +58,14 @@ function ProgressRead({ org, projects, teams, teamName, selected, onSelect, deta
 	const { answer, rows } = shown
 	// Stryker disable next-line ArrayDeclaration: a team not of the unit is dropped, so another default list of such teams says the same
 	const cut = (answer.cut ?? []).filter((team) => teams.includes(team)) // stand-in-ok(optional): the node leaves `cut` out when no team was cut
-  const bars = <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} detail={detail} />
-  if (detail) return bars
+  if (detail) return <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} detail />
+  const first = rows.find((row) => row.key === historyFor)
+  const ordered = first === undefined ? rows : [first, ...rows.filter((row) => row !== first)]
   const history = {
     open: historyFor,
-    label: t.projectProgress.label,
+    label: t.projectProgress.historyOf,
     toggle: (key: string) => setHistoryFor((open) => open === key ? undefined : key),
-    content: bars,
+    content: <ProgressBars rows={ordered} answer={answer} cut={cut} selected={historyFor} onSelect={onSelect} />,
   }
   return <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} childrenOf={childrenOf} history={history} />
 }

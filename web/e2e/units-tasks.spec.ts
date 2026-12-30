@@ -116,7 +116,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-projects-${theme}-${width.name}.png`, animations: 'disabled' })
 
-      await list.getByRole('button', { name: /Sign in with a passkey/ }).click()
+      await project.getByRole('button', { name: /^Sign in with a passkey(?!の進みの推移)/ }).click()
       await expect(side.getByRole('meter')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-project-detail-${theme}-${width.name}.png`, animations: 'disabled' })

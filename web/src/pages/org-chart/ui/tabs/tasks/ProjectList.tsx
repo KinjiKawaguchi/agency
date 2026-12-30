@@ -9,7 +9,7 @@ import '@/i18n/areas/unitTasks'
 
 interface History {
   open: string | undefined
-  label: string
+  label: (project: string) => string
   toggle: (key: string) => void
   content: ReactNode
 }
@@ -30,6 +30,7 @@ export function ProjectList({ projects, teamName, selected, onSelect, childrenOf
     <div className="ut-projects" role="group" aria-label={t.unitTasks.projectHeads.project}>
       {projectRows(projects).map((project) => {
         const { epic } = project
+        const title = shortTitle(epic.title)
         const { done, total } = progressOf(epic)
         const person = epic.assignee ?? t.unitTasks.row.unassigned
         const team = teamName === undefined ? undefined : t.unitTasks.row.team(teamName(project.teams))
@@ -41,13 +42,13 @@ export function ProjectList({ projects, teamName, selected, onSelect, childrenOf
             <div className="ut-project-heading">
               <PlainButton look="bare" className="ut-project ut-row" aria-current={selected === project.key ? 'true' : undefined} onClick={() => onSelect(project.key)}>
                 <ViewIcon view="projects" />
-                <span className="ut-title">{shortTitle(epic.title)}</span>
+                <span className="ut-title">{title}</span>
                 <PriorityIcon priority={epic.effectivePriority} />
                 <span className="ut-tag" title={person}>{person}</span>
                 {team === undefined ? null : <span className="ut-tag" title={team}>{team}</span>}
               </PlainButton>
               {history === undefined ? ring : (
-                <PlainButton look="bare" className="ut-project-ring" aria-label={history.label} aria-description={completion} aria-expanded={expanded} onClick={() => history.toggle(project.key)}>
+                <PlainButton look="bare" className="ut-project-ring" aria-label={history.label(title)} aria-description={completion} aria-expanded={expanded} onClick={() => history.toggle(project.key)}>
                   {ring}
                 </PlainButton>
               )}
