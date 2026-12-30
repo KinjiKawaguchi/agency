@@ -34,13 +34,25 @@ describe('the menu that opens from the person’s name', () => {
     const personal = menu.getByRole('heading', { name: 'Personal plan' }).parentElement as HTMLElement
     expect(within(personal).getAllByRole('img').map((meter) => meter.getAttribute('aria-label'))).toEqual(['1 week: 52% used', '5 hours: 74% used'])
     const [weekly, short] = within(personal).getAllByText(/^Resets /)
-    expect(weekly).toHaveTextContent(/^Resets [A-Za-z]+ \d+,? (at )?\d+ [AP]M$/)
-    expect(short).toHaveTextContent(/^Resets \d+ [AP]M$/)
+    expect(weekly).toHaveTextContent(/^Resets [A-Za-z]+ \d+,? (at )?\d+(?::\d{2})? [AP]M$/)
+    expect(short).toHaveTextContent(/^Resets \d+(?::\d{2})? [AP]M$/)
     expect(within(personal).getByText(/^Runs out around /)).toHaveTextContent(/^Runs out around \d+ [AP]M$/)
     expect(within(personal).getByText(/^Runs out around /).closest('.account-window')).toHaveTextContent('5 hours')
     const lab = menu.getByRole('heading', { name: 'Lab plan' }).parentElement as HTMLElement
     expect(within(lab).getAllByRole('img')).toHaveLength(1)
     expect(within(lab).queryByText(/^Runs out/)).not.toBeInTheDocument()
+  })
+
+  it('shows the actual minute of a plan reset that falls between hours', async () => {
+    const reset = new Date(Date.now() + 3_600_000)
+    reset.setMinutes(45, 0, 0)
+    const plans = withFunding(([first]) => [
+      { ...first, windows: [{ name: 'fiveHour', lengthHours: 5, utilization: 74, resetsAt: reset.toISOString() }] },
+    ])
+    renderApp({ path: '/desk', enrolled: true, ...plans })
+    const time = await within(await open()).findByText(/^Resets /)
+    expect(time).toHaveAttribute('datetime', reset.toISOString())
+    expect(time).toHaveTextContent(/^Resets \d+:45 [AP]M$/)
   })
 
   it('has the way out where the node says it is, and none where the node says there is none', async () => {

@@ -21,12 +21,7 @@ export function EntryRecord({ entry, signer }: { entry: HistoryEntry; signer: Si
         <b>{text.record}</b>
         {signer === undefined ? null : <span>{text.valid}</span>}
         {signer === undefined || isKeyShown ? null : <span>{text.signedBy(signer.said)}</span>}
-        {entry.comparedWith === undefined ? null : (
-          <>
-            <span>{text.countedFrom.what(entry.comparedWith)}</span>
-            <span>{text.countedFrom.why}</span>
-          </>
-        )}
+        {entry.comparedWith === undefined ? null : <span>{text.compared(entry.comparedWith, entry.version)}</span>}
         {sentences.map((said, at) => (
           <span key={`${at}:${said}`} lang="en">
             {said}

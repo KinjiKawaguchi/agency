@@ -22,7 +22,7 @@ export const chatState = {
   reconnect: 'It will be sent when the connection returns.',
   homeNotReached: 'The home node could not take the message within an hour.',
   checking: 'Checking delivery',
-  checkingWhy: (name: string) => `Waiting for ${name}. Delivery has not been confirmed yet.`,
+  checkingWhy: 'Delivery has not been confirmed yet.',
   unknownWhy: 'This browser does not recognize the delivery state reported by the node.',
   noReplyWhy: 'It was delivered. Sending again sends the same text as a new message.',
   register: 'Register this browser',

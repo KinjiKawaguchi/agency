@@ -125,7 +125,7 @@ describe('the add sheet', () => {
     expect(screen.getByText('App に付けます。下のチームにも出ます。')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: /B（付いています）/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: '追加' })).toBeInTheDocument()
-    expect(screen.getByText('このノードにまだないプラグインは、ここでは追加できません。ノードのマシンで config.json の「plugins」に追加し、ノードを起動し直すと、設定の「入れられるもの」に出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても追加されません。')).toBeInTheDocument()
+    expect(screen.getByText('このノードにまだないプラグインは、ここでは追加できません。ノードのマシンで config.json の「plugins」に追加し、ノードを起動し直すと、組織の「プラグイン」ページに出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても追加されません。')).toBeInTheDocument()
   })
 })
 

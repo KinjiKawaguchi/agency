@@ -25,8 +25,8 @@ export const history = {
   invalid: { what: 'The signature is not valid', why: 'It was changed after it was signed, or was signed by someone who may not change the organization. If you do not know why, tell whoever runs the node.' },
   notChecked: { what: 'The signature cannot be checked', why: 'The change before it is not kept on this node, so there was nothing to check it against.' },
   fork: { what: 'It does not follow the change before it', why: 'It was made from something else than the change before it: the history forks here.' },
-  countedFrom: { what: (number: number) => `Everything changed since #${number}`, why: 'The changes between are not kept on this node, so they are listed here together.' },
-  notKept: { what: (from: number, to: number) => (from === to ? `No record of #${to}` : `No record of #${from} to #${to}`), why: 'These changes never reached this node.', summedUp: (number: number) => `What they changed is listed together at #${number}.` },
+  compared: (from: number, to: number) => `Record #${to} compares versions #${from} and #${to}.`,
+  notKept: { what: (from: number, to: number) => (from === to ? `No record of #${to}` : `No record of #${from} to #${to}`), why: 'This node does not keep this record.' },
   noChanges: 'Nothing changed',
   /** The first entry a node keeps, when it is not the first of all. */
   nothingBefore: 'Nothing from before this is kept on this node, so what changed is not known.',

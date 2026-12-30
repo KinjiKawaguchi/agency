@@ -42,3 +42,57 @@ test('has no row in the menu, and opens the chart, on a node that does not repor
   await expect(page.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0)
 })
+
+test('shows and searches a department from a node that lists members without units', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {
+    org: 'acme',
+    members: [{ id: 'auditor', label: 'Stock auditor', role: 'member', isHosted: false, department: 'inventory', devices: [] }],
+    seats: [], externals: [],
+  } }))
+  await page.goto('/org?page=members&lang=en')
+  const row = page.getByRole('button', { name: /Stock auditor/ })
+  await expect(page.getByText('Department inventory', { exact: true })).toBeVisible()
+  const filter = page.getByRole('searchbox')
+  await filter.fill('not a department')
+  await expect(row).toHaveCount(0)
+  await filter.fill('inventory')
+  await expect(row).toBeVisible()
+})
+
+test('prefers a named chart path and shows and searches departments when the chart lacks one', async ({ page, request }) => {
+  await resetNode(request, { members: true, chart: 'sample' })
+  const details = { role: 'member', isHosted: false, devices: [] }
+  await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {
+    org: 'acme',
+    members: [
+      { ...details, id: 'auditor', label: 'Stock auditor', department: 'inventory' },
+      { ...details, id: 'planner', label: 'Space planner', unit: 'gone', department: 'facilities' },
+      { ...details, id: 'developer', label: 'Web developer', department: 'dev' },
+    ],
+    seats: [], externals: [],
+  } }))
+  await page.goto('/org?page=members&lang=en')
+  const row = (name: string) => page.getByRole('list', { name: 'People' }).getByRole('listitem').filter({
+    has: page.getByRole('button', { name, exact: true }),
+  })
+  const named = row('Web developer')
+  const auditor = row('Stock auditor')
+  const planner = row('Space planner')
+  await expect(named.getByTitle('Product › Development')).toBeVisible()
+  await expect(named.getByText('Department dev', { exact: true })).toHaveCount(0)
+  await expect(auditor.getByText('Department inventory', { exact: true })).toBeVisible()
+  await expect(planner.getByText('Department facilities', { exact: true })).toBeVisible()
+
+  const filter = page.getByRole('searchbox')
+  await filter.fill('inventory')
+  await expect(auditor).toBeVisible()
+  await expect(named).toHaveCount(0)
+  await expect(planner).toHaveCount(0)
+  await filter.fill('facilities')
+  await expect(planner).toBeVisible()
+  await expect(auditor).toHaveCount(0)
+  await filter.fill('Product')
+  await expect(named).toBeVisible()
+  await expect(planner).toHaveCount(0)
+})

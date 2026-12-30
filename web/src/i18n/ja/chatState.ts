@@ -24,7 +24,7 @@ export const chatState: Messages['chatState'] = {
   reconnect: 'つながりしだい送ります。',
   homeNotReached: 'ホームノードが1時間以内にメッセージを受け取りませんでした。',
   checking: '届いたか確認しています',
-  checkingWhy: () => 'メッセージが届いたかどうか、まだ確認できていません。',
+  checkingWhy: 'メッセージが届いたかどうか、まだ確認できていません。',
   unknownWhy: 'このブラウザでは、ノードが返したメッセージの状態を読み取れません。',
   noReplyWhy: 'メッセージは届いています。もう一度送ると、同じ文を新しいメッセージとして送ります。',
   register: 'ブラウザを登録する',

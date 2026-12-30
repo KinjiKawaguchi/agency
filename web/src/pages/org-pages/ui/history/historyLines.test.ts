@@ -4,7 +4,11 @@ import { signerOf } from './signer'
 
 const kept = (version: number, more: Partial<HistoryEntry> = {}): HistoryEntry => ({ version, changes: [], isKept: true, ...more })
 const gone = (version: number): HistoryEntry => ({ version, changes: [], isKept: false })
-const own: OwnWords = { sayingOf: ({ about, name }) => (about === 'member' ? { name: name ?? '', rest: ' put in or out', aside: 'Member' } : undefined), recovery: 'recovery key used' }
+const own: OwnWords = {
+  sayingOf: ({ about, name, member }) => about === 'member' ? { name: name ?? '', rest: ' put in or out', aside: member ?? 'Member' } : undefined,
+  subjectOf: (about) => about === 'member' ? 'Member' : undefined,
+  recovery: 'recovery key used',
+}
 const looking = (words: string, kind: Looked['kind'] = 'all'): Looked => ({ words, kind })
 const dayOf = (at: string) => at.slice(0, 10)
 
@@ -13,9 +17,9 @@ describe('the lines of a history', () => {
     expect(linesOf([kept(6), gone(5), gone(4), kept(3), gone(2), kept(1)])).toEqual([{ entry: kept(6) }, { gap: { first: 4, last: 5 } }, { entry: kept(3) }, { gap: { first: 2, last: 2 } }, { entry: kept(1) }])
   })
 
-  it('say of a gap where its changes are listed, only where the entry right after it was counted from before it', () => {
+  it('names the comparison across a gap if the next kept entry gives it', () => {
     const gapIn = (after: Partial<HistoryEntry>) => linesOf([kept(4, after), gone(3), gone(2), kept(1)])[1]
-    expect(gapIn({ comparedWith: 1 })).toEqual({ gap: { first: 2, last: 3, summedUpAt: 4 } })
+    expect(gapIn({ comparedWith: 1 })).toEqual({ gap: { first: 2, last: 3, comparison: { priorVersion: 1, version: 4 } } })
     expect(gapIn({})).toEqual({ gap: { first: 2, last: 3 } })
     expect(linesOf([gone(3), gone(2), kept(1)])[0]).toEqual({ gap: { first: 2, last: 3 } })
     // Entries that a search left out stand between: the one above the gap is then another.
@@ -120,6 +124,12 @@ describe('the changes that fit', () => {
     expect(found(looking('#7'))).toEqual(['one', 'two', 'three'])
     expect(found(looking('ALICE', 'removed'))).toEqual(['two'])
     expect(fits(entry, looking('alice', 'changed'), own)).toBe(false)
+  })
+
+  it('matches the category and the holder independently', () => {
+    const named = kept(1, { changes: ['A change'], changeDetails: [{ ...told('added', 'member-one'), id: 'id-1', member: 'holder' }] })
+    expect(fittingOf(named, looking('Member'), own)).toHaveLength(1)
+    expect(fittingOf(named, looking('holder'), own)).toHaveLength(1)
   })
 
   it('are none of any kind where the node gave no fields', () => {
