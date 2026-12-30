@@ -28,6 +28,8 @@ export const settingsSigners: Messages['settingsSigners'] = {
   countsAs: (where) => `「${where}」として扱う`,
   code: '照合コード',
   id: 'ID',
+  clearingSiteData: 'サイトのデータを消すと、鍵も消えます。そのときは、登録し直してください。',
+  keyMayBeRemoved: '空き容量が足りなくなると、ブラウザが鍵を消すこともあります。鍵は複製できません。',
   asks: (label) => `${label}が登録を待っています`,
   aboutRequest: (label) => `${label}のリクエストについて`,
   cannotApprove: 'この画面からは承認できません。',

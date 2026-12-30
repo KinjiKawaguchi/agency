@@ -117,7 +117,9 @@ it('brings an agent, adds one and takes one out, each with its own undo', () => 
   fireEvent.click(tab('Agents'))
   fireEvent.click(pick('Add an agent').getByText('Writer'))
   const add = pick('Add an agent')
-  type(add.getByRole('searchbox'), 'Tester')
+  const search = add.getByRole('searchbox', { name: 'Search by name or enter a new name' })
+  expect(search).toHaveAttribute('placeholder', 'Search by name or enter a new name')
+  type(search, 'Tester')
   fireEvent.click(add.getByText(/Tester/))
   fireEvent.click(button('Take Designer out of the team'))
   expect(changed).toHaveBeenLastCalledWith([

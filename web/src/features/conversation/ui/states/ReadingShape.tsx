@@ -9,11 +9,13 @@ export function ReadingShape() {
     <div className="talk-shape">
       <Loading>
         <span className="sr-only">{t.talk.reading}</span>
-        <Skeleton />
-        <Skeleton />
-        <Skeleton />
-        <Skeleton />
-        <Skeleton />
+        <div className="talk-shape-lines">
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+        </div>
       </Loading>
     </div>
   )

@@ -1,4 +1,5 @@
 import { useI18n } from '@/i18n'
+import { IconButton } from '@/icons/IconButton'
 import { LoadNotice, onDemand } from '@/shared/lib/loading'
 import { NarrowMenu } from '@/shared/ui/narrow-menu'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -11,10 +12,12 @@ const tree = onDemand(() => import('./TalkFilterTree'))
 export function Narrow(props: FilterProps) {
   const { t } = useI18n()
   const count = props.chosen.length
+  const label = count === 0 ? t.talk.head.narrow : t.talk.head.narrowCount(count)
+  if (props.isLoading) return <IconButton icon="filter" label={label} className="narrow-button" disabled />
   return (
     <NarrowMenu
       icon="filter"
-      label={count === 0 ? t.talk.head.narrow : t.talk.head.narrowCount(count)}
+      label={label}
       isOn={count > 0}
       part={tree}
       failed={(_, onTryAgain) => (

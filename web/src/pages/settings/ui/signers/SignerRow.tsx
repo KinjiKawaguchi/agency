@@ -6,7 +6,6 @@ import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { Badge } from '@/shared/ui/badge'
 import { Info } from '@/shared/ui/info'
-import { KeepingWords } from './OwnBrowser'
 import { PairingCode } from './PairingCode'
 import { RemoveDevice } from './RemoveDevice'
 import { RenameDevice } from './RenameDevice'
@@ -37,7 +36,8 @@ export function SignerRow({ device, list, ownKey, keeping }: { device: Device; l
           {isHere ? (
             <span className="signers-said">
               <PairingCode code={ownKey.pairingCode} label={t.devicesPage.codeLabel} />
-              <KeepingWords keeping={keeping} />
+              <span>{text.clearingSiteData}</span>
+              {keeping === 'kept' ? null : <span>{text.keyMayBeRemoved}</span>}
             </span>
           ) : null}
         </Info>
