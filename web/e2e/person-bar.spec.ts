@@ -70,15 +70,19 @@ test('the head badge stays beside a short name and path at both widths', async (
   }
 })
 
-test('a long name gives way before the badge and the chat button on a phone', async ({ page, request }) => {
-  const label = 'Application development and operations lead'
-  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
-  await atWorkWithAChat(page, 'app-lead', label)
+async function nameAppLead(page: Page, label: string) {
   await page.route('**/api/orgs/acme/chart', async (route) => {
     const chart = await (await route.fetch()).json()
     const members = chart.members.map((member: { id: string }) => member.id === 'app-lead' ? { ...member, label } : member)
     await route.fulfill({ json: { ...chart, members } })
   })
+}
+
+test('a long name gives way before the badge and the chat button on a phone', async ({ page, request }) => {
+  const label = 'Application development and operations lead'
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await atWorkWithAChat(page, 'app-lead', label)
+  await nameAppLead(page, label)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/org/acme/app?person=app-lead&lang=ja')
   const bar = page.locator('.unit-head')
@@ -91,6 +95,19 @@ test('a long name gives way before the badge and the chat button on a phone', as
   expect(await badge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   expect(await overlaps(page)).toEqual([])
   expect(await pageScrollsSideways(page)).toBe(false)
+})
+
+test('the agent settings button wraps a name with no spaces on a narrow phone', async ({ page, request }) => {
+  const label = 'ApplicationDevelopmentAndOperationsLead'
+  await resetNode(request, { chart: 'sample' })
+  await nameAppLead(page, label)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/org/acme/app?person=app-lead&lang=en')
+  const button = page.getByRole('button', { name: `Settings of ${label}`, exact: true })
+  await expect(button).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  expect(await pageScrollsSideways(page)).toBe(false)
+  expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
 })
 
 for (const one of CASES) {

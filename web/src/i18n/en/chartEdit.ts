@@ -1,4 +1,5 @@
 export const chartEdit = {
+  doneSettings: 'Back to chart',
   add: 'Add', addTo: (name: string) => `Add to ${name}`, team: 'Subteam', teamName: 'Team name',
   seat: 'Member', seatName: 'Name or role', seatHint: 'After approval the chart shows this seat as not joined. You can send an invitation link from there.',
   agent: 'Agent', name: 'Name', job: 'Job', jobHint: 'Review', product: 'Product', model: 'Model', effort: 'Reasoning', brief: 'Instructions', unset: 'Not set',

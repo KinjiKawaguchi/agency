@@ -1,6 +1,7 @@
 import type { Messages } from '../en'
 
 export const chartEdit: Messages['chartEdit'] = {
+  doneSettings: '組織図に戻る',
   add: '追加', addTo: (name) => `${name}に追加`, team: 'サブチーム', teamName: 'チームの名前',
   seat: 'メンバー', seatName: '名前か役割', seatHint: '変更を承認すると、「未参加」として組織図に出ます。そこから、本人に招待リンクを送れます。',
   agent: 'エージェント', name: '名前', job: '担当', jobHint: 'レビュー', product: '製品', model: 'モデル', effort: '推論の強さ', brief: '指示書', unset: '未設定',
