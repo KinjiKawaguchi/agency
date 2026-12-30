@@ -124,7 +124,7 @@ test.describe('the places of a request’s page', () => {
     const pin = page.getByRole('button', { name: '1 comment on “Approve”' })
     // The place is out of sight: its pin is clipped away with it.
     await expect(pin).not.toBeInViewport()
-    await page.getByRole('button', { name: '“Approve”' }).click()
+    await page.getByRole('button', { name: '“Approve”', exact: true }).click()
     await expect(nested(page).locator('#far')).toBeInViewport()
     // The guard says where the place is now, and the app's pin stands at its top right corner, over the frame and outside it.
     await expect(pin).toBeInViewport()
