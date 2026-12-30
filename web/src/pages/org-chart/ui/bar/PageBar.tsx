@@ -13,6 +13,8 @@ interface PageBarProps {
   title?: string | undefined
   /** Where that is in the org, under the name. */
   place?: ReactNode
+  /** A mark belonging to the named participant. */
+  titleMark?: ReactNode
   /** What stands right after the name. */
   beside?: ReactNode
   /** What stands at the end, before the button that the screen lays over the bar's own end (UnitsPage.tsx). */
@@ -22,7 +24,7 @@ interface PageBarProps {
 }
 
 /** The bar over the page of what is open on the chart. It stays in sight while the page scrolls under it. */
-export const PageBar = ({ org, back, face, title, place, beside, end, children }: PageBarProps) => (
+export const PageBar = ({ org, back, face, title, place, titleMark, beside, end, children }: PageBarProps) => (
   <div className="unit-top">
     <header className="unit-head">
       <Link className="icon-button unit-back" to="/org/{-$org}/{-$unit}" params={{ org, unit: back.unit }} title={back.label} aria-label={back.label}>
@@ -32,6 +34,7 @@ export const PageBar = ({ org, back, face, title, place, beside, end, children }
       <div className="unit-title">
         {title === undefined ? null : <h2 title={title}>{title}</h2>}
         {place}
+        {titleMark}
       </div>
       {beside}
       <div className="unit-head-end">{end}</div>

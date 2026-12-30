@@ -23,7 +23,6 @@ import type { Conditions } from '../../model/conditions'
 import { sentTextOf } from '../../model/placedComment'
 import { hasPageIn } from './explanation/hasPage'
 import { useRichRequests } from './explanation/useRichRequests'
-import { commentDrawer } from './parts'
 import { placedPostsOf } from './places/posts'
 import type { PrepareQuote } from './places/PageQuote'
 import { withQuote } from './quotes'
@@ -78,6 +77,7 @@ export interface InboxItemProps {
 
 /** The page is loaded when it is drawn: the script every page loads does not carry it. */
 const PageMain = lazy(() => askAgain(() => import('./places/PageMain')))
+export const commentDrawer = onDemand(async () => (await import('./places/CommentDrawer')).default)
 const placeComposer = onDemand(async () => (await import('./places/PlaceComposer')).PlaceComposer)
 
 interface TalkProps extends Pick<InboxItemProps, 'item' | 'draft'> {
@@ -92,8 +92,8 @@ function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = f
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   return (
     <>
-      {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
       <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
+      {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
     </>
   )
 }
@@ -137,7 +137,7 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   const drawerId = `item-drawer-${item.key}`
   const composerId = `item-compose-${item.key}`
   const bodyId = `item-text-${item.key}`
-  const open = useOpenRequest(onChange)
+  const open = useOpenRequest(onChange, draft.place?.id)
   const { pageLinks, isDrawn, setDrawn } = open
   useMarkSeen(item, isDrawn && !isCovered)
   const isAtPlace = !isCovered && hasPage && pageLinks.canPickInPage && open.commentPlace !== undefined && open.commentPlace === draft.place?.id

@@ -2,6 +2,7 @@ import type { Messages } from '../en'
 export const unitTargetEditor: Messages['unitTargetEditor'] = {
   setTarget: '目標を決める',
   editTarget: '編集',
+  editTargetFor: (name) => `${name}の目標を編集`,
   sheetTitle: unit => `${unit}の目標`,
   kpiInput: 'KPI',
   valueInput: '値',

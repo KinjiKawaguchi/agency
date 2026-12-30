@@ -7,7 +7,9 @@ import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 import { confirmSend, decideBox } from './decide/parts'
-import { commentDrawer, decidedDetail, openRequest } from './request/parts'
+import { decidedDetail } from './request/documentParts'
+import { commentDrawer } from './request/InboxItem'
+import { openRequest } from './request/parts'
 import { PROPOSAL_OPEN } from '@/test/views'
 
 vi.mock('@/shared/lib/loading/servedBuild', () => ({ servedBuild: () => Promise.resolve('same') }))

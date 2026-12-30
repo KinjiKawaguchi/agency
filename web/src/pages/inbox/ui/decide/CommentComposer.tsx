@@ -30,6 +30,8 @@ interface CommentComposerProps {
   focusAsked?: number
   /** The quote and its trailing newline, as stored at the start of the draft. */
   quotePrefix?: string | undefined
+  /** A section composer has the place and its information in its own first line. */
+  isAtPlace?: boolean
 }
 
 /**
@@ -42,7 +44,7 @@ export function CommentComposer(props: CommentComposerProps) {
   return actionsOf(props.item, props.draft).hasComment ? <Composer {...props} /> : null
 }
 
-function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix }: CommentComposerProps) {
+function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix, isAtPlace = false }: CommentComposerProps) {
   const { t, fmt } = useI18n()
   const words = t.pagePlaces
   const box = t.requestText.box
@@ -74,7 +76,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   }
   return (
     <div className="page-composer">
-      {draft.place === undefined ? null : (
+      {isAtPlace || draft.place === undefined ? null : (
         <p className="page-composer-place">
           <span>{words.commentAbout(printable(draft.place.heading))}</span>
           <PlainButton look="ghost" onClick={() => onChange({ place: undefined })}>
@@ -91,6 +93,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
       <p id={reachesId} className="sr-only">
         {words.commentReaches(author)}
       </p>
+      {isAtPlace && !canSign ? <p className="hint is-over" role="status">{words.commentUnavailable}</p> : null}
       <div className="page-composer-row">
         <Textarea
           id={id}
@@ -118,13 +121,13 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
       </div>
       {voice.interim}
       <DraftStorageNote hasText={draft.text !== ''} />
-      {draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}
+      {isAtPlace || draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}
       {over > 0 ? (
         <p id={overId} className="hint is-over" role="status">
           {box.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
         </p>
       ) : null}
-      {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
+      {isAtPlace || canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
     </div>
   )
 }

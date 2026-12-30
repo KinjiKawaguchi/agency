@@ -8,6 +8,8 @@ export const pagePlaces: Messages['pagePlaces'] = {
   commentLabel: 'コメント',
   quoteSelection: '選んだ文にコメント',
   removeQuote: '引用を外す',
+  commentCustody: 'コメントを送れる端末について',
+  commentUnavailable: 'このブラウザではコメントを送れません。',
   commentReaches: (from) => `決めずに送ると、${from} に届き、返信を待ちます。`,
   commentAbout: (heading) => `「${heading}」について`,
   dropPlace: '箇所を外す',

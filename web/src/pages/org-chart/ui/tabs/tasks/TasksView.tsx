@@ -19,7 +19,7 @@ import { choicesOf, periodsOf } from './periodModel'
 import { DETAIL_SHAPE, DetailWaiting, RowsShape } from './shapes'
 import { TaskList } from './TaskList'
 import { TasksHead } from './TasksHead'
-import { TaskTree } from './TaskTree'
+import { TaskBranches, TaskTree } from './TaskTree'
 import { rootsOf, statesOf, tasksInState, type StateChoice } from './treeModel'
 import { useAskedTasks } from './useAskedTasks'
 import { assigneesOf, hasFilters, NO_FILTERS, projectRows, projectsMatching, tasksMatching, type Filters, type TaskView } from './taskModel'
@@ -153,6 +153,11 @@ export function TasksView({ requests, chart, unit, answer, assignee, onAssignee,
   const usesTree = isTree || periods !== undefined
   const treeTasks = useMemo(() => tasksInState(shownTasks, stateChoice), [shownTasks, stateChoice])
   const roots = useMemo(() => rootsOf(projects, treeTasks, allTasks), [projects, treeTasks, allTasks])
+  const projectBranches = useMemo(() => new Map(
+    (view === 'projects' ? rootsOf(shownProjects, shownTasks, allTasks) : []).flatMap((root) =>
+      root.kind === 'project' ? [[root.key, root.branches] as const] : [],
+    ),
+  ), [view, shownProjects, shownTasks, allTasks])
   const shown = usesTree ? treeTasks.length : view === 'projects' ? shownProjects.length : shownTasks.length
   const isNarrowed = hasFilters(filters) || (usesTree && stateChoice !== 'all')
   const widen = (): void => {
@@ -262,6 +267,14 @@ export function TasksView({ requests, chart, unit, answer, assignee, onAssignee,
                     teamName={teamName}
                     selected={selected}
                     onSelect={(key) => open({ kind: 'project', key }, 'list')}
+                    childrenOf={(key) => {
+                      const branches = projectBranches.get(key)
+                      return branches === undefined ? null : (
+                        <div className="ut-project-children">
+                          <TaskBranches parent={key} branches={branches} selected={selected} onOpenTask={(task) => open({ kind: 'task', key: task }, 'list')} />
+                        </div>
+                      )
+                    }}
                   />
                 )}
               </OnDemandPart>

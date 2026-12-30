@@ -40,6 +40,7 @@ async function showProjects(options: Parameters<typeof createTestNode>[0], progr
 
 const BARS = 'Progress of each project in the last 24 hours'
 const bars = () => screen.findByRole('region', { name: BARS })
+const projectRow = (region: HTMLElement) => within(region.querySelector('.pp-rows > .pp-row') as HTMLElement)
 
 afterEach(cleanup)
 
@@ -48,12 +49,13 @@ describe('the progress of each project on the tasks tab', () => {
     await showProjects({ projectProgress: true, projectDoneWindows: true })
     const region = await bars()
     expect(within(region).getByText('1 project')).toBeInTheDocument()
-    const row = within(within(region).getByRole('listitem'))
+    const row = projectRow(region)
     expect(row.getByText('Sign in with a passkey')).toBeInTheDocument()
     expect(row.getByText('app#10')).toBeInTheDocument()
     expect(row.getByText('1 of 3 done')).toBeInTheDocument()
     expect(row.getByText('20m ago')).toBeInTheDocument()
     expect(row.getByLabelText('Pull requests waiting: 1')).toBeInTheDocument()
+    expect(row.getByRole('button', { name: /Ask for a passkey on the sign-in page/ })).toBeInTheDocument()
     const bar = row.getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done, 1 of them in the last 24 hours' })
     expect(within(bar).getAllByRole('button').map((part) => part.getAttribute('aria-label'))).toEqual(['3–5 hours ago: 1 task done'])
     expect(row.queryByRole('button', { name: 'No progress for 3 hours' })).not.toBeInTheDocument()
@@ -107,7 +109,7 @@ describe('the progress of each project on the tasks tab', () => {
   it('draws a project that did not move as its frame with the done tasks before the windows, and no last move in them', async () => {
     const still = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [] }
     await showProjects({ projectProgress: true }, () => json(still))
-    const row = within(within(await bars()).getByRole('listitem'))
+    const row = projectRow(await bars())
     expect(row.getByRole('group', { name: 'Sign in with a passkey: 1 of 3 tasks done, 0 of them in the last 24 hours' })).toBeInTheDocument()
     expect(row.getByRole('img', { name: 'Before the last 24 hours: 1 task done' })).toBeInTheDocument()
     expect(row.getByText('More than 24 hours ago')).toHaveClass('pp-late')
@@ -116,7 +118,7 @@ describe('the progress of each project on the tasks tab', () => {
   it('says a team whose progress was not read, and draws no count for it', async () => {
     const unread = { org: 'acme', generatedAt: NOW.toISOString(), windowHours: [1, 3, 5, 12, 24], projects: [], unavailable: [{ team: 'app', reason: 'the team node did not answer' }] }
     await showProjects({ projectProgress: true }, () => json(unread))
-    const row = within(within(await bars()).getByRole('listitem'))
+    const row = projectRow(await bars())
     expect(row.getByText('Its team’s progress could not be read.')).toBeInTheDocument()
     expect(row.queryByRole('group')).not.toBeInTheDocument()
     expect(row.queryByRole('button', { name: 'No progress for 3 hours' })).not.toBeInTheDocument()
