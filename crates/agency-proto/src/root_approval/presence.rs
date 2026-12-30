@@ -10,6 +10,8 @@ use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod delegations;
+
 /// The short code of a draft, which the prompt and the app both show, for the owner to compare: the first 12 characters
 /// of `draft_digest`, written as a pairing code is.
 pub fn draft_code(digest: &str) -> String {
@@ -35,9 +37,24 @@ pub fn draft_words_by_custody(
     };
     Ok(differences(newest, draft)
         .into_iter()
-        .map(|one| {
+        .flat_map(|one| {
             let custody = custody_of(one.alone(newest));
-            (one.line, custody)
+            let words = if one.at(&["root", "agentDelegations"]) {
+                delegations::changes(
+                    &newest.root.agent_delegations,
+                    &draft.root.agent_delegations,
+                )
+            } else if one.at(&["revoked"]) {
+                delegations::revocations(newest, draft)
+            } else {
+                vec![]
+            };
+            let words = if words.is_empty() {
+                vec![one.line]
+            } else {
+                words
+            };
+            words.into_iter().map(move |line| (line, custody))
         })
         .collect())
 }

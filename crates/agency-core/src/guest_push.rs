@@ -6,7 +6,8 @@
 use crate::error::Result;
 use crate::node::Node;
 use crate::push::{
-    is_hiding_titles, send_to_all, waiting_in_hosted, Candidate, Pass, NOTIFIED_KEPT,
+    is_hiding_titles, record_changed_baseline, send_to_all, waiting_in_hosted, Candidate, Pass,
+    CHANGED_MARKER, NOTIFIED_KEPT,
 };
 use agency_proto::client::GuestRef;
 
@@ -71,8 +72,9 @@ async fn notify_guest(
     };
     let Some(mut notified) = node.store().guest_notified(guest)? else {
         let keys: Vec<String> = requests.into_iter().map(|one| one.key).collect();
-        return node.store().save_guest_notified(guest, &keys);
+        return keep_notified(node, guest, keys);
     };
+    record_changed_baseline(&requests, &mut notified);
     let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
     let fresh: Vec<Candidate> = requests
         .into_iter()
@@ -87,7 +89,7 @@ async fn notify_guest(
             Ok(delivery) => delivery,
             Err(error) => {
                 // What was sent before this notice is kept, so the next pass does not send it again.
-                keep_notified(node, guest, &notified)?;
+                keep_notified(node, guest, notified)?;
                 return Err(error);
             }
         };
@@ -96,11 +98,13 @@ async fn notify_guest(
             notified.push(one.key);
         }
     }
-    keep_notified(node, guest, &notified)
+    keep_notified(node, guest, notified)
 }
 
-fn keep_notified(node: &Node, guest: &GuestRef, notified: &[String]) -> Result<()> {
+fn keep_notified(node: &Node, guest: &GuestRef, mut notified: Vec<String>) -> Result<()> {
+    notified.retain(|one| one != CHANGED_MARKER);
     let start = notified.len().saturating_sub(NOTIFIED_KEPT);
+    notified.push(CHANGED_MARKER.to_owned());
     node.store().save_guest_notified(guest, &notified[start..])
 }
 

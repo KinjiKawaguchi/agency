@@ -3,11 +3,16 @@
 mod common;
 
 use agency_core::{claim_presence, claims, orgs, pending_root, seats};
+use agency_core::agent_unit_changes::apply_as_agent;
+use agency_core::reorganize::Reorganization;
+use agency_core::unit_changes::Sent;
+use agency_core::ErrorKind;
 use agency_proto::claim::ClaimInput;
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
 use common::claims::{owner, phone, version, with_a_waiting_claim, DAVE};
+use common::agent_unit::{agent_key, delegated_on_two_nodes, take_from};
 use common::{body, get, id, post, Running, TOKEN};
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -69,7 +74,7 @@ async fn a_confirm_by_the_owners_sign_in_asks_on_the_screen_and_signs_once_allow
     assert_eq!(
         alice.root_keys.prompts(),
         [format!(
-            "Sign 1 change for acme: host seat dave (Dave (finance)) as a member (pairing code {code})"
+            r#"Sign 1 change for acme: host seat dave ("Dave (finance)") as a member (pairing code {code})"#
         )]
     );
     gate.send(()).unwrap();
@@ -115,11 +120,12 @@ async fn the_node_goes_on_writing_while_its_prompt_is_up() {
     assert_eq!(waiting_claims(&alice).await[0]["screenPrompt"], "up");
     assert_eq!(alice.root_keys.prompts().len(), 1, "one at a time");
     gate.send(()).unwrap();
+    assert_eq!(after_the_prompt(&alice).await[0]["screenPrompt"], "ready");
+    assert!(!is_a_member(&alice));
+    assert_eq!(held(&alice), 1);
+    assert_eq!(confirm(&alice).await.0, 202);
     assert!(after_the_prompt(&alice).await.is_empty());
-    assert!(
-        is_a_member(&alice),
-        "signed on top of the version made meanwhile"
-    );
+    assert!(is_a_member(&alice));
 }
 
 #[tokio::test]
@@ -189,6 +195,60 @@ async fn what_the_owner_allowed_signs_nothing_once_the_root_key_has_moved() {
         .is_err());
     assert_eq!(version(&alice), moved);
     assert!(!is_a_member(&alice));
+}
+
+async fn hold_delegated_claim(alice: &Running) -> String {
+    let browser = AccountKey::from_seed([0x72; 32]);
+    let org = id("acme");
+    let seat = id("dave");
+    let invite = claims::seat_invite(&alice.node, &org, seat.clone(), DAVE).unwrap();
+    let link_code = invite.link.split("code=").nth(1).unwrap();
+    claims::redeem(
+        &alice.node,
+        &ClaimInput::signed(link_code, &browser, "Browser"),
+        DAVE,
+    )
+    .await
+    .unwrap();
+    alice.root_keys.ask_presence(true);
+    alice.root_keys.prompt_on_screen(true);
+    let code = browser.public().pairing_code();
+    claims::confirm_from_client(&alice.node, &org, &seat, &code)
+        .await
+        .unwrap();
+    pending_root::waiting(&alice.node).unwrap()[0].id.clone()
+}
+
+#[tokio::test]
+async fn a_changed_seat_waits_for_confirmation_of_its_current_details() {
+    let (alice, agent_home) = delegated_on_two_nodes(5, 0).await;
+    let org = id("acme");
+    let dev = id("dev");
+    seats::add_seat_in(
+        &alice.node,
+        &org,
+        Seat::new(id("dave"), "Finance seat").with_relays(vec![id("alice")]),
+        Some(dev.clone()),
+    )
+    .unwrap();
+    take_from(&alice, &agent_home).await;
+    let handle = hold_delegated_claim(&alice).await;
+    let mut prompt = claim_presence::raise(&alice.node, &org, &handle).unwrap().unwrap();
+    let change: Reorganization = serde_json::from_value(json!({
+        "units": [{"id": "qa", "label": "QA", "parent": "dev"}],
+        "seats": [{"id": "dave", "label": "QA seat", "unit": "qa"}]
+    })).unwrap();
+    let updated = apply_as_agent(&agent_home.node, &org, &dev, &id("scout"), &agent_key(), None, &change)
+        .await
+        .unwrap();
+    assert!(matches!(updated, Sent::Marked(_)));
+    let before = version(&alice);
+    let signer = claim_presence::answer(&alice.node, &mut prompt).unwrap();
+    let error = claim_presence::sign(&alice.node, prompt, signer).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Conflict);
+    assert_eq!(version(&alice), before);
+    assert!(!is_a_member(&alice));
+    assert_eq!(held(&alice), 1);
 }
 
 #[tokio::test]

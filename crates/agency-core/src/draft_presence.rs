@@ -292,8 +292,9 @@ pub async fn settle(
 /// longer knows: a node that started again waits for nobody, and signs nothing on that approval.
 pub fn asked(node: &Node, org: &Id, once: &str) -> Result<DraftAsked> {
     let kept = asked_of(node.drafts_asked()).0.get(once).cloned();
+    let now = node.now();
     let one = kept
-        .filter(|one| &one.org == org)
+        .filter(|one| &one.org == org && now - one.at < Duration::minutes(KEPT_MINUTES))
         .ok_or_else(|| Error::not_found("no such approved draft is waited for here"))?;
     let current = load(node, org)?;
     let (state, version, message) = match &one.outcome {
@@ -310,7 +311,7 @@ pub fn asked(node: &Node, org: &Id, once: &str) -> Result<DraftAsked> {
         Outcome::Waiting => (DraftAskedState::Waiting, None, None),
         Outcome::Failed(why) => (DraftAskedState::Failed, None, Some(why.clone())),
     };
-    let next_at = locked(node.screen_prompts()).next_at(org, node.now());
+    let next_at = locked(node.screen_prompts()).next_at(org, now);
     Ok(DraftAsked {
         org: org.clone(),
         once: once.to_owned(),

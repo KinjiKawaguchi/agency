@@ -506,6 +506,72 @@ async fn removing_all_options_also_changes_a_commented_proposal() {
 }
 
 #[tokio::test]
+async fn an_expired_hold_reminds_the_reader_once_after_the_revision_notice() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({"token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone"});
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    memory.lock().unwrap().asked[0].options[0].text = "Another option".into();
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
+    let until = agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    put_off(&home, json!({ "until": until })).await;
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
+    home.clock.advance(agency_proto::clock::Duration::hours(1));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 2);
+}
+
+#[tokio::test]
+async fn a_timed_hold_reminds_the_reader_of_a_request_in_talk() {
+    use agency_core::push::notify_waiting;
+    let (home, _, key) = with_proposal().await;
+    let input = json!({"token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone"});
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    let until = agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    put_off(&home, json!({ "until": until })).await;
+    notify_waiting(&home.node).await.unwrap();
+    assert!(home.notifier.0.lock().unwrap().sent.is_empty());
+    home.clock.advance(agency_proto::clock::Duration::hours(1));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
+}
+
+#[tokio::test]
+async fn a_timed_hold_reminds_a_guest_of_their_request_in_talk() {
+    use agency_core::push::{notify_waiting, NoticeKind};
+    let (home, _) = with_finance_talk(&["carol"]).await;
+    let token = "ab12".repeat(16);
+    let input = json!({ "token": token, "environment": "sandbox", "label": "Phone" });
+    assert_eq!(call(&home, Method::POST, "/api/push/tokens", CAROL, Some(input)).await.0, 200);
+    reply(&home).await;
+    notify_waiting(&home.node).await.unwrap();
+    let until = agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::minutes(5));
+    let hold = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    assert_eq!(call(&home, Method::POST, hold, CAROL, Some(json!({ "until": until }))).await.0, 200);
+    notify_waiting(&home.node).await.unwrap();
+    assert!(home.notifier.0.lock().unwrap().sent.is_empty());
+    home.clock.advance(agency_proto::clock::Duration::minutes(5));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    let sent = &home.notifier.0.lock().unwrap().sent;
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].0, token);
+    assert!(matches!(&sent[0].1.kind, NoticeKind::Request { request, .. } if request == "a-1"));
+}
+
+#[tokio::test]
 async fn only_the_hosted_member_gets_the_group_capability_with_their_account() {
     let (home, _) = with_guest().await;
     let (status, owner) = call(&home, Method::GET, "/api/me", OWNER, None).await;

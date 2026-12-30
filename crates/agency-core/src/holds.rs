@@ -444,19 +444,16 @@ pub(crate) async fn on_push(
             if held.is_some_and(|kept| is_holding(&kept.hold, now)) {
                 return None;
             }
+            if let Some(until) = held.and_then(|kept| kept.hold.until.as_ref()) {
+                return Some(Candidate {
+                    key: format!("{}@{}", one.key, until.as_str()),
+                    ..one
+                });
+            }
             if changed::since_comment(&comments, request) {
                 return Some(updated(one, request));
             }
-            if crate::request_talk::in_talk(request, member) {
-                return None;
-            }
-            match held.and_then(|kept| kept.hold.until.as_ref()) {
-                Some(until) => Some(Candidate {
-                    key: format!("{}@{}", one.key, until.as_str()),
-                    ..one
-                }),
-                None => Some(one),
-            }
+            (!crate::request_talk::in_talk(request, member)).then_some(one)
         })
         .collect()
 }
