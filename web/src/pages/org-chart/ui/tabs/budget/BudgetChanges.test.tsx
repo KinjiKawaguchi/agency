@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Me, RootChangeRef, UnitBudgets } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
@@ -51,7 +51,7 @@ function show(options: { cap?: number | null; root?: boolean; guest?: boolean; c
 async function open(locale: 'en' | 'ja' = 'en') {
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: locale === 'ja' ? /^(編集|予算を決める)$/ : /^(Edit|Set budget)$/ }))
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await screen.findByRole('dialog', { name: /調査/ })
   return { user, dialog, input: within(dialog).getByRole('textbox'), submit: within(dialog).getByRole('button', { name: locale === 'ja' ? '変更を送る' : 'Ask for the change' }) }
 }
 
@@ -64,7 +64,7 @@ describe('the budget change sheet', () => {
   afterAll(() => { Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal'); Reflect.deleteProperty(HTMLDialogElement.prototype, 'close') })
   it.each([{ root: false }, { guest: true }, { capability: false }, { meStatus: 403 }, { meStatus: 404 }])('offers no write without owner, root and capability %j', async options => {
     const { client, writes } = show(options)
-    await screen.findByText('Budget $50')
+    await screen.findByText('/ $50')
     await waitFor(() => expect(client.isFetching()).toBe(0))
     // Settle the lazy controls too: a premature absence assertion would miss an incorrectly admitted reader.
     await act(async () => { await import('./OwnerBudgetActions') })
@@ -77,7 +77,7 @@ describe('the budget change sheet', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const { client, meReads } = show({ meStatus: 503 })
-      await screen.findByText('Budget $50')
+      await screen.findByText('/ $50')
       await waitFor(() => expect(client.isFetching()).toBe(0))
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
       expect(meReads.count).toBe(1)
@@ -89,7 +89,7 @@ describe('the budget change sheet', () => {
     await act(view.disableWriteCapability)
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull())
     expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
-    expect(screen.getByText('Budget $50')).toBeInTheDocument()
+    expect(screen.getByText('/ $50')).toBeInTheDocument()
   })
   it('keeps the current value while held, then reads the signed value', async () => {
     const view = show()
@@ -98,12 +98,12 @@ describe('the budget change sheet', () => {
     expect(submit).toBeDisabled()
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
     expect(await screen.findByRole('status')).toHaveTextContent("A change of the weekly budget to $80 waits for the root key's signature. Until it is signed, the budget stays $50.")
-    expect(screen.getByText('Budget $50')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('/ $50')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()
     expect(view.writes).toEqual([{ path: '/api/orgs/acme/units/research/budget', body: { weeklyBudgetUsd: 80 }, token: expect.any(String) }])
     await act(view.sign)
-    expect(await screen.findByText('Budget $80')).toBeInTheDocument()
+    expect(await screen.findByText('/ $80')).toBeInTheDocument()
     expect(screen.queryByRole('status')).toBeNull()
   })
   it('keeps the receipt and disables Edit while the next identity read is unanswered', async () => {
@@ -113,7 +113,7 @@ describe('the budget change sheet', () => {
     const { user, input, submit } = await open()
     try {
       await user.clear(input); await user.type(input, '80'); await user.click(submit)
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull())
       expect(screen.getByRole('status')).toHaveTextContent('A change of the weekly budget to $80 waits')
       expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()
       expect(view.client.isFetching({ queryKey: ['me'] })).toBe(1)
@@ -127,29 +127,76 @@ describe('the budget change sheet', () => {
     expect(notice).toHaveTextContent(signed ? "More is given than this unit's budget" : "Once signed, more is given than this unit's budget")
     expect(notice).toHaveTextContent(signed ? "The units below have $50 in total; this unit's budget is $40." : "The units below have $50 in total; this unit's budget will be $40.")
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(await screen.findByText(signed ? 'Budget $40' : 'Budget $50')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull()
+    expect(await screen.findByText(signed ? '/ $40' : '/ $50')).toBeInTheDocument()
   })
   it('sends clear with an empty body and keeps the budget until signed', async () => {
     const { writes } = show()
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Remove the budget' }))
+    const { user, dialog, input, submit } = await open()
+    await user.clear(input); await user.type(input, '80')
+    expect(submit).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Remove the budget' }))
+    expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull()
     expect(await screen.findByRole('status')).toHaveTextContent("Taking the weekly budget off waits for the root key's signature. Until it is signed, the budget stays $50.")
-    expect(writes[0]).toEqual({ path: '/api/orgs/acme/units/research/budget/clear', body: {}, token: expect.any(String) })
+    expect(writes).toEqual([{ path: '/api/orgs/acme/units/research/budget/clear', body: {}, token: expect.any(String) }])
   })
-  it('puts the removal beside the amount, and not in the sheet', async () => {
+  it('puts the button that sets a budget on the line that says there is none, and the one that edits it in the heading', async () => {
+    show({ cap: null })
+    const set = await screen.findByRole('button', { name: 'Set budget' })
+    expect(set.closest('.budget-unset')).toHaveTextContent('No budget is set')
+    expect(document.querySelector('.part-head')).not.toContainElement(set)
+    cleanup()
     show()
-    const remove = await screen.findByRole('button', { name: 'Remove the budget' })
-    expect(remove.closest('.budget-amount')).toHaveTextContent('Budget $50')
-    const { dialog } = await open()
-    expect(within(dialog).queryByRole('button', { name: 'Remove the budget' })).toBeNull()
+    const edit = await screen.findByRole('button', { name: 'Edit' })
+    expect(document.querySelector('.part-head')).toContainElement(edit)
+    expect(document.querySelector('.budget-unset')).toBeNull()
+  })
+  it('offers removal only in Edit and clears a signed budget immediately', async () => {
+    const { writes } = show({ signed: true })
+    await screen.findByRole('button', { name: 'Edit' })
+    expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
+    const { user, dialog } = await open()
+    const remove = within(dialog).getByRole('button', { name: 'Remove the budget' })
+    expect(remove).toHaveAttribute('type', 'button')
+    await user.click(remove)
+    expect(await screen.findByText('No budget is set')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(writes).toHaveLength(1)
+  })
+  it.each([403, 404])('prevents both writes after refusal of a removal (%i)', async writeStatus => {
+    const { writes } = show({ writeStatus })
+    const { user, input, submit, dialog } = await open()
+    const remove = within(dialog).getByRole('button', { name: 'Remove the budget' })
+    await user.type(input, '1')
+    expect(submit).toBeEnabled()
+    await user.click(remove)
+    await within(dialog).findByRole('alert')
+    expect(remove).toBeDisabled()
+    expect(submit).toBeDisabled()
+    expect(writes).toHaveLength(1)
+  })
+  it('allows just one request while removal is in flight', async () => {
+    let release!: () => void
+    const { writes } = show({ wait: new Promise<void>(resolve => { release = resolve }) })
+    const { user, input, submit, dialog } = await open()
+    const remove = within(dialog).getByRole('button', { name: 'Remove the budget' })
+    try {
+      await user.type(input, '1')
+      await user.click(remove)
+      expect(remove).toBeDisabled()
+      expect(submit).toBeDisabled()
+      await user.click(submit)
+      await user.click(remove)
+      expect(writes).toHaveLength(1)
+    } finally { await act(async () => { release() }) }
   })
   it('does not offer another removal while a change waits for the root key', async () => {
     show()
     const { user, input, submit } = await open()
     await user.clear(input); await user.type(input, '80'); await user.click(submit)
     await screen.findByRole('status')
-    expect(screen.getByRole('button', { name: 'Remove the budget' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
   })
   it('allows zero, never invents a cap while unset, and offers no removal', async () => {
     show({ cap: null })
@@ -160,7 +207,7 @@ describe('the budget change sheet', () => {
     expect(screen.queryByRole('button', { name: 'Remove the budget' })).toBeNull()
     await user.type(input, '0'); await user.click(submit)
     expect(await screen.findByRole('status')).toHaveTextContent('Until it is signed, this unit has no weekly budget.')
-    expect(screen.getByText('This unit’s weekly budget has not been set yet.')).toBeInTheDocument()
+    expect(screen.getByText('No budget is set')).toBeInTheDocument()
   })
   it('prevents invalid drafts and describes their error', async () => {
     const { writes } = show()
@@ -185,7 +232,7 @@ describe('the budget change sheet', () => {
     // The node's own sentence is on the screen only as the reason of a 400 and a 409.
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(new RegExp(`^${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`))
     expect(input).toHaveValue('1000001')
-    expect(screen.getByText('Budget $50')).toBeInTheDocument()
+    expect(screen.getByText('/ $50')).toBeInTheDocument()
     if (writeStatus === 403 || writeStatus === 404) expect(submit).toBeDisabled()
   })
   it.each(['en', 'ja'] as const)('localizes a 503 and keeps the draft available to send again (%s)', async locale => {
@@ -210,8 +257,8 @@ describe('the budget change sheet', () => {
   })
   it.each(['en', 'ja'] as const)('keeps removal available after a 503 (%s)', async locale => {
     const { writes } = show({ locale, writeStatus: 503, writeError: 'private node diagnostic' })
-    const user = userEvent.setup()
-    const remove = await screen.findByRole('button', { name: locale === 'ja' ? '予算を外す' : 'Remove the budget' })
+    const { user, dialog } = await open(locale)
+    const remove = within(dialog).getByRole('button', { name: locale === 'ja' ? '予算を外す' : 'Remove the budget' })
     await user.click(remove)
     await screen.findByRole('status')
     expect(document.body).not.toHaveTextContent('private node diagnostic')
@@ -252,9 +299,9 @@ describe('the budget change sheet', () => {
     await user.clear(input); await user.type(input, '80')
     expect(screen.getByText(/This value gives \$110 in total, above the parent unit's budget of \$100/)).toBeInTheDocument()
     expect(submit).toBeEnabled(); await user.click(submit)
-    expect(await screen.findByText('Budget $80')).toBeInTheDocument()
+    expect(await screen.findByText('/ $80')).toBeInTheDocument()
     expect(screen.queryByRole('status')).toBeNull()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull()
   })
   it('shows a previously held change only for this org and unit, in the approved Japanese words', async () => {
     show({ locale: 'ja', held: [pending(800)] })
