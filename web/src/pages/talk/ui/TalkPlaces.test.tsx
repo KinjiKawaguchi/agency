@@ -1,4 +1,5 @@
 import listSample from '../../../../../testdata/conversation-list.sample.json' with { type: 'json' }
+import chartSample from '../../../../../testdata/orgchart.sample.json' with { type: 'json' }
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
@@ -39,6 +40,20 @@ describe('the groups of the list', () => {
 })
 
 describe('where an agent is in the organization', () => {
+  it.each([
+    ['en', 'Product', 'Open the conversation with Lead'],
+    ['ja', 'プロダクト', 'Leadとのチャットを開く'],
+  ] as const)('uses the same chart path below the name in the list and open chat in %s', async (locale, label, openLabel) => {
+    const units = chartSample.units.map((unit) => unit.id === 'app' ? { ...unit, parent: 'product' } : unit.id === 'product' ? { ...unit, label } : unit)
+    const asked = open({ chart: 'sample' }, (path) => isChart(path) ? json({ ...chartSample, units }) : undefined, locale, '/talk/acme/app/lead')
+    const row = await screen.findByRole('link', { name: openLabel })
+    const path = `${label} › App`
+    await waitFor(() => expect(row.querySelector('.talk-under .participant-way')).toHaveAttribute('title', path))
+    expect(row.querySelector('.talk-under')).toHaveTextContent(`${label}›App`)
+    await waitFor(() => expect(document.querySelector('.talk-head .participant-way')).toHaveAttribute('title', path))
+    expect(asked.filter(isChart)).toEqual(['/api/orgs/acme/chart'])
+  })
+
   it('is said from the chart: the units above the team, then the team', async () => {
     open({ chart: 'sample' })
     await waitFor(async () => expect((await placeOf('Lead'))?.firstElementChild).toHaveAttribute('title', 'Product › Development › App'))
