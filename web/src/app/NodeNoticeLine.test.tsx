@@ -131,7 +131,7 @@ describe('the strip at the top of the pane', () => {
       { confirmAfterMs: 0 },
     )
     renderApp({ client, node })
-    await screen.findByRole('button', { name: 'Reload' })
+    await screen.findByRole('button', { name: 'Sign in' })
     expect(strip()).toBeEmptyDOMElement()
   })
 })
@@ -168,7 +168,7 @@ describe('the strip on a page that says the same by itself', () => {
 
 describe('where the strip is, and how tall', () => {
   it('is the first thing in the pane, above the menu of the page, and not in the rail or the bar of the entries', () => {
-    expect(source('app/router.tsx')).toMatch(/<div className="shell-body">\s*<NodeNoticeLine \/>\s*<ShellTop \/>/)
+    expect(source('app/router.tsx')).toMatch(/<div className="shell-body">\s*<NodeNoticeLine notice=\{notice\} \/>\s*<ShellTop \/>/)
   })
 
   it('takes one line of a fixed height when it has words, and no height and no padding when it is empty, with no border or background of its own', () => {

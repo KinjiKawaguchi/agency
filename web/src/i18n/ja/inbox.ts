@@ -41,6 +41,8 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
     revokedAgentKey: 'エージェントの鍵（取り消し済み）',
     agentKeyTitle: 'エージェントが自分の鍵で、ノードとは別のマシンから起案したリクエストです。',
     revokedAgentKeyTitle: 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。',
+    senderUnverified: '送った人を確認できません',
+    checkBeforeDeciding: '決める前に、チームに確かめてください。',
   },
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。', line: '返信が必要なリクエストはありません' },
   noMatch: { title: '条件に合うリクエストはありません', line: '見つかりませんでした', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
@@ -54,6 +56,7 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
   detail: {
     gone: 'このリクエストはありません',
     goneWhy: 'ほかの場所で決めたか、送った人が取り下げました。',
+    notFound: 'このリクエストは見つかりません',
     backToList: '一覧に戻る',
     back: 'インボックス',
     from: (name, when) => `${name} から · ${when}`,

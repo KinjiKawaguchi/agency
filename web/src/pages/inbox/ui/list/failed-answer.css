@@ -9,13 +9,6 @@
   background: var(--accent-soft);
 }
 
-.failed-answer-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  color: var(--seal);
-}
-
 .failed-answer-details {
   padding: 0 var(--space-12) var(--space-12);
 }

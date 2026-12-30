@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
-import { handled, openComments, openDecide, openFailedAnswer } from '@/test/inboxMenus'
+import { handled, openComments, openDecide } from '@/test/inboxMenus'
 import { memoryKeyStore, renderApp } from '../test/render'
 import { settledDeviceKey } from './useDeviceKey'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
@@ -131,7 +131,7 @@ describe('deciding with the device key', () => {
       renderApp({ path: PROPOSAL_OPEN, node: createMockNode(), enrolled: false })
       const user = userEvent.setup()
       await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
-      const prompt = await screen.findByText(/This browser cannot make the key that signs decisions\./, { selector: '.doc-cannot-sign p' })
+      const prompt = await screen.findByText(/This browser cannot make the key that signs decisions\./, { selector: '.doc-cannot-sign .framed-notice-reason' })
       expect(prompt.closest('.doc-cannot-sign')?.querySelector('a')).toBeNull()
       // The shortcut says the same thing, not that the device should be added.
       await user.keyboard('{Meta>}{Enter}{/Meta}')
@@ -149,8 +149,7 @@ describe('deciding with the device key', () => {
     renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await approve(user)
     const refusal = /The team’s node says no\./
-    const failed = await openFailedAnswer('Add a second frontend agent')
-    expect(within(failed).getByText(refusal)).toBeInTheDocument()
+    const failed = await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })
     await waitFor(() => expect(screen.getByRole('article')).toHaveTextContent(refusal))
     expect(failed).toHaveTextContent('Could not be sent')
     expect(node.envelopes()).toHaveLength(0)

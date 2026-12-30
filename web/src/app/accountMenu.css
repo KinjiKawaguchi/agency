@@ -163,10 +163,11 @@
   }
 }
 
-/* On a phone, the account menu reaches the window edge, including the reserved scrollbar space. */
+/* The menu fits the space left by the scrollbar, with a gap at either edge. */
 .account-menu[data-under] {
   position: absolute;
-  inset: auto auto auto max(8px, calc(var(--account-viewport, 100vw) - 20rem - 8px));
+  inset: auto auto auto max(8px, calc(100% - 20rem - 8px));
+  max-inline-size: calc(100% - 16px);
   max-height: calc(100dvh - var(--under, 0px) - var(--tabbar-h) - 12px);
   box-shadow: 0 0 0 1px var(--border), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   transform-origin: top right;

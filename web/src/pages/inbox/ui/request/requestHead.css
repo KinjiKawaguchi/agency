@@ -209,6 +209,19 @@
     gap: var(--space-4);
   }
 
+  .request-meta [data-slot='hover-card-trigger'] > .request-from {
+    display: block;
+  }
+
+  /* The warning below has the full wording. Leave room beside the time for the icon. */
+  .request-meta > .inbox-via.is-revoked {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0;
+  }
+
   /* A phone has room for two lines of a title, and none beside it. */
   .request-head-text h2 {
     display: -webkit-box;

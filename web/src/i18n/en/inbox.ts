@@ -48,6 +48,8 @@ const inboxDetails = {
     revokedAgentKey: 'Agent key (revoked)',
     agentKeyTitle: 'Raised by an agent with its own key, from another machine than the node.',
     revokedAgentKeyTitle: 'Raised with an agent key that has been revoked since. The request is still open.',
+    senderUnverified: 'The sender could not be verified',
+    checkBeforeDeciding: 'Check with the team before deciding.',
   },
   empty: { title: 'No requests', text: 'New ones from your teams appear here.', line: 'No request needs your reply.' },
   noMatch: { title: 'No request matches', line: 'No request matches', text: 'Change the words or the filters, or remove them.', clear: 'Remove all conditions' },
@@ -64,6 +66,7 @@ const inboxDetails = {
   detail: {
     gone: 'This request is not in the inbox',
     goneWhy: 'It was decided elsewhere or the sender withdrew it.',
+    notFound: 'This request was not found',
     backToList: 'Back to the Inbox',
     back: 'Inbox',
     from: (name: string, when: string) => `From ${name} · ${when}`,

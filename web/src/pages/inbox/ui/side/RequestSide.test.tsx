@@ -72,7 +72,7 @@ describe('one request beside a page', () => {
 
   it('reports a missing request without substituting the first', async () => {
     renderApp({ path: address('acme:app:gone') })
-    expect(await screen.findByText(/^This request is not in the inbox/)).toBeVisible()
+    expect(await screen.findByText(/^This request is not in the inbox\./, { selector: '.framed-notice-reason' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: title })).toBeNull()
   })
 })

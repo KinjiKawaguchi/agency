@@ -2,7 +2,7 @@ import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
 import type { IconName } from '../icons/names'
 import { useSaidByPage } from '../shared/saidByPage'
-import { useNodeNotice, type NodeNotice } from './nodeNotice'
+import type { NodeNotice } from './nodeNotice'
 
 const ICONS: Record<NodeNotice['kind'], IconName> = { offline: 'plug', copy: 'copy', unread: 'clock' }
 
@@ -13,9 +13,8 @@ const ICONS: Record<NodeNotice['kind'], IconName> = { offline: 'plug', copy: 'co
  * the page on screen says the same by itself (`saidByPage`): which teams could not be read stands for a copy and for a team not read yet, and a list that says the node cannot be reached
  * stands for that.
  */
-export function NodeNoticeLine() {
+export function NodeNoticeLine({ notice: trouble }: { notice: NodeNotice | undefined }) {
   const { t, fmt } = useI18n()
-  const trouble = useNodeNotice()
   const said = useSaidByPage()
   // A node answers with a copy only once it holds one, so a team not read yet is one the page's line names.
   const isSaidByPage = trouble !== undefined && (trouble.kind === 'offline' ? said.node > 0 : said.teams > 0)

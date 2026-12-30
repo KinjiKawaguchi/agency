@@ -3,6 +3,10 @@
   margin: var(--space-8) 0;
 }
 
+.teams-unread.framed-notice {
+  padding: var(--space-12);
+}
+
 /* The words are red, as the mark is: what stopped is said once, by these two. */
 .teams-unread [data-slot='info'] {
   overflow-wrap: anywhere;

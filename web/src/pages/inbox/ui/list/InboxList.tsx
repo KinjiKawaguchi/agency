@@ -9,9 +9,8 @@ import { useI18n } from '@/i18n'
 import { rootChangesOf } from '@/rootchange/changes'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { LoadNotice, LoadFailed, OnDemandPart, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
-import { isFailedAnswer, isWaiting, waitingForViewer, type DeskItem } from '@/entities/request'
-import { useOutbox } from '@/outbox/OutboxProvider'
+import { LoadFailed, OnDemandPart, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
+import { isWaiting, waitingForViewer, type DeskItem, type FailedAnswer, type StoppedRequests } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
@@ -27,6 +26,7 @@ import { isToAnswer } from '../../model/toAnswer'
 import { unreadOf, useSeen } from './seen'
 import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
 import { useSaysHere } from '@/shared/saidByPage'
+import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
 import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
@@ -37,11 +37,13 @@ type InboxEntry = RequestEntry | (SignEntry & { title: string })
 /** The wording of root changes is only needed when one waits for a signature. */
 export const signWords = onDemand(() => import('./signatureRows'))
 const failedAnswers = onDemand(() => import('./FailedAnswerRows').then((module) => module.FailedAnswerRows))
+const NO_FAILURES: ReadonlyMap<string, FailedAnswer> = new Map()
 
 interface InboxListProps {
   me: Me
   /** Every open request of the teams read so far, the viewer's and the others'. */
   items: readonly DeskItem[]
+  stopped?: StoppedRequests
   selected: string | undefined
   onSelect: (key: string) => void
   /** What narrows the inbox, kept by the page so that the open request can narrow it too (its team's tag). */
@@ -97,15 +99,10 @@ export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; o
   const { t } = useI18n()
   // A node that cannot be reached is said here, with the button to try again, and not a second time at the top of the pane.
   useSaysHere('node', isSeen)
-  return (
-    <LoadNotice className="inbox-failed" line={failureText(t, error)}>
-      {/* What could not be read, for who does not see the list's place. */}
-      <span className="sr-only">{t.inboxPage.failed.title}</span>
-      <PlainButton look="outline" onClick={onRetry}>
-        {t.inboxPage.failed.retry}
-      </PlainButton>
-    </LoadNotice>
-  )
+  const title = t.inboxPage.failed.title
+  const reason = failureText(t, error)
+  const retry = <PlainButton look="outline" onClick={onRetry}>{t.inboxPage.failed.retry}</PlainButton>
+  return <DeferredFramedNotice className="inbox-failed" title={title} reason={reason} actions={retry} />
 }
 
 /** Before the viewer is known there is nothing of the inbox to draw but its shape; if the viewer cannot be read, that is said instead. */
@@ -125,28 +122,29 @@ export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: 
   )
 }
 
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, onStart, isLoading, error, unreadTeams, copies, isSeen, onRetry }: InboxListProps) {
+export function InboxList({ me, items, stopped, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, onStart, isLoading, error, unreadTeams, copies, isSeen, onRetry }: InboxListProps) {
   const { t } = useI18n()
-  const { entries: outbox } = useOutbox()
+  const failed = stopped?.backed ?? NO_FAILURES
   const text = t.inboxPage
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({ talk: true, held: true })
   const isManyOrgs = me.orgs.length > 1
   const inOrg = (one: TroubledTeam): TroubledTeam => (isManyOrgs ? { ...one, label: `${me.orgs.find((org) => org.id === one.org)?.label ?? one.org} / ${one.label}` } : one)
   const troubled = [...unreadTeams.map(({ org, team, label, failure }) => ({ org, team, label, error: failure.error })), ...copies].map(inOrg)
   // Nothing of a team's requests is known while it could not be read, or is a copy that was never read.
-  const isSomeUnknown = unreadTeams.length > 0 || copies.some((one) => 'source' in one && one.source.fetchedAt === undefined)
+  const isSomeUnknown = stopped?.isUnknown === true || unreadTeams.length > 0 || copies.some((one) => 'source' in one && one.source.fetchedAt === undefined)
   // The controls over the list are asked for once the list has been painted and the browser is idle, so that no request waits for them, or at once when a pointer or the focus comes to their place.
   const head = useOnDemand(controls)
   const { ask } = head
   const isHeadHeld = head.part === undefined && head.failures === 0
   useEffect(() => (isHeadHeld ? whenIdle(ask) : undefined), [isHeadHeld, ask])
   const atTheirPlace = isHeadHeld ? { onPointerEnter: ask } : undefined
-  const requests = useMemo(() => items.map((item) => requestEntryOf(me, item)), [me, items])
+  const rowsToShow = stopped?.rows ?? items
+  const requests = useMemo(() => rowsToShow.map((item) => requestEntryOf(me, item)), [me, rowsToShow])
   const signs = useMemo(() => rootChangesOf(me).map((change) => signEntryOf(me, change)), [me])
   const names = useHeldNames(signs.map((entry) => entry.change))
   const seen = useSeen(requests, selected, !isLoading)
   const needle = needleOf(conditions.query)
-  const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
+  const visible = sortedEntries(requests.filter((entry) => failed.has(entry.key) || matchesRequest(entry, conditions)), conditions.sort)
   const { part: words, ask: askWords, failures: wordFailures } = useOnDemand(signWords)
   const needsWords = signs.length > 0 && words === undefined
   useEffect(() => {
@@ -154,21 +152,23 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   }, [needsWords, askWords])
   // stand-in-ok(routing): delay drawing signature rows until their words arrive. A loading or retry notice takes their place.
   const visibleSigns = words?.signatureRows(signs, t, names, conditions) ?? []
-  const failed = outbox.filter(isFailedAnswer)
-  const waiting = sortedEntries<InboxEntry>(waitingForViewer(visible, visibleSigns, [], ({ item }) => item), conditions.sort)
+  // stand-in-ok(device): the outbox entries to disclose, independent of whether the teams have been read.
+  const disclosures = stopped?.disclosures ?? []
+  const waiting = sortedEntries<InboxEntry>(waitingForViewer(visible, visibleSigns, [], ({ item }) => item, failed), conditions.sort)
   const visibleMine = waiting.filter((entry) => entry.type === 'request')
-  const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
-  const held = visible.filter(({ item }) => item.held !== undefined)
-  const others = conditions.hasOthers ? visible.filter((entry) => !entry.isMine) : []
+  const ordinary = visible.filter(({ key }) => !failed.has(key))
+  const inTalk = ordinary.filter(({ item }) => item.inTalk !== undefined)
+  const held = ordinary.filter(({ item }) => item.held !== undefined)
+  const others = conditions.hasOthers ? ordinary.filter((entry) => !entry.isMine) : []
   const ownCount = waiting.length
-  const inboxCount = isLoading || isSomeUnknown || error !== null ? 0 : waitingForViewer(items, signs, failed, (item) => item).length
+  const inboxCount = isLoading || isSomeUnknown || error !== null ? 0 : waitingForViewer(rowsToShow, signs, disclosures, (item) => item, failed).length
   // With nothing read there is nothing to search or narrow: the failure has the list.
   const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
   const shownCount = needsWords && conditions.kind !== 'request' ? undefined : ownCount + inTalk.length + held.length + others.length
-  const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers).length + signs.length
+  const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers || failed.has(entry.key)).length + signs.length
   // Whoever raised only requests that are not listed would leave the list empty when chosen.
-  const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers)), [requests, conditions.hasOthers])
+  const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers || failed.has(entry.key))), [requests, conditions.hasOthers, failed])
   const isFolded = (key: FoldKey) => folded[key] === true && needle === ''
   const isGrouped = inTalk.length > 0 || held.length > 0 || visibleMine.some(({ item }) => item.hasChanged)
   const { ask: askGroups, part: labels, failures } = useOnDemand(groups)
@@ -180,7 +180,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     entry.type === 'sign' ? (
       <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
     ) : (
-      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
+      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} isStopped={failed.has(entry.key)} onSelect={() => onSelect(entry.key)} />
     )
   const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>
@@ -189,7 +189,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   )
   const orderKeys = waiting.map((entry) => entry.key)
   // Requests with the most people waiting come first, followed by changes to sign.
-  const runKeys = [...visibleMine.filter((entry) => isToAnswer(entry.item)).sort((one, other) => other.waiting - one.waiting), ...visibleSigns].map((entry) => entry.key)
+  const runKeys = [...visibleMine.filter((entry) => !failed.has(entry.key) && isToAnswer(entry.item)).sort((one, other) => other.waiting - one.waiting), ...visibleSigns].map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
@@ -210,13 +210,13 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
       )}
       {needsWords && (wordFailures ? <LoadFailed isPart failures={wordFailures} onTryAgain={askWords} waiting={<Skeleton kind="line" />} /> : <Loading quiet><Skeleton kind="line" /></Loading>)}
-      {waiting.length === 0 && failed.length === 0 ? null : (
+      {waiting.length === 0 && disclosures.length === 0 ? null : (
         <section>
           {waiting.length === 0 ? null : rows(waiting, text.title)}
-          {failed.length === 0 ? null : <OnDemandPart source={failedAnswers} shape={<Skeleton kind="line" />}>{(Rows) => <Rows me={me} entries={failed} />}</OnDemandPart>}
+          {disclosures.length === 0 ? null : <OnDemandPart source={failedAnswers} shape={<Skeleton kind="line" />}>{(Rows) => <Rows me={me} entries={disclosures} />}</OnDemandPart>}
         </section>
       )}
-      {ownCount === 0 && failed.length === 0 && !needsWords && !isLoading && error === null ? (
+      {ownCount === 0 && disclosures.length === 0 && !needsWords && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
           shownCount === 0 ? <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} /> : null
         ) : isSomeUnknown ? null : (

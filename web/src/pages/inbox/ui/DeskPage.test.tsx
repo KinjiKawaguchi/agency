@@ -2,7 +2,8 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { handled, openComments, openDecide, openFailedAnswer, openMenu, showOthers } from '@/test/inboxMenus'
-import { renderApp } from '@/test/render'
+import { refreshQueries, renderApp } from '@/test/render'
+import { draftOf, loadDrafts } from '@/entities/draft'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { withRequestFor, PROPOSAL_OPEN } from '@/test/views'
@@ -61,11 +62,11 @@ describe('a link to a request that is not on the desk', () => {
 
   it('says it is not there, once every team was read, and opens no other request in its place', async () => {
     renderApp({ path: GONE })
-    expect(await screen.findByText('This request is not in the inbox')).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox', { selector: '.framed-notice strong' })).toBeInTheDocument()
     const pane = screen.getByRole('article')
     expect(within(pane).queryByRole('heading')).toBeNull()
+    expect(within(pane).getByText('It was decided elsewhere or the sender withdrew it.')).toBeVisible()
     expect(within(pane).getAllByRole('button')).toEqual([
-      within(pane).getByRole('button', { name: 'This request is not in the inbox' }),
       within(pane).getByRole('button', { name: 'Back to the Inbox' }),
     ])
     expect(within(pane).queryByRole('textbox')).toBeNull()
@@ -364,7 +365,7 @@ describe('decision desk', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
-  it('keeps a refused answer among what waits and gives back the choice when discarded', async () => {
+  it('keeps a refused answer in a disclosure after a refreshed read no longer shows the request', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     renderApp({ path: PROPOSAL_OPEN, node, enrolled: true })
@@ -372,13 +373,15 @@ describe('decision desk', () => {
     // Answer the request behind the viewer's back, so the node no longer has it.
     await decideAsTestDevice(createApiClient((request) => node.handle(request)), { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: 'r-20261124-113000-c3d4' }, title: PROPOSAL, text: 'x' })
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    await screen.findByRole('button', { name: 'Decide again' })
+    await refreshQueries()
     const failed = await openFailedAnswer(PROPOSAL)
     expect(within(failed).getByText('It is no longer there. Open the page again to check.')).toBeInTheDocument()
     expect(failed).not.toHaveTextContent('That request is not open.')
     expect(failed).toHaveTextContent('Could not be sent')
     await user.click(within(failed).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
-    await user.click(await pile.findByText(PROPOSAL))
-    expect((await openDecide()).getByRole('checkbox', { name: /Reject/ })).toBeChecked()
+    expect(pile.queryByText(PROPOSAL)).toBeNull()
+    await waitFor(() => expect(draftOf(loadDrafts(), 'acme:app:r-20261124-113000-c3d4').choice).toBe('reject'))
   })
 
   it('warns when a team’s data is a copy that could not be refreshed', async () => {
@@ -428,15 +431,15 @@ describe('decision desk', () => {
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('shows the node’s refusal in the waiting row and gives back the draft when discarded', async () => {
+  it('shows the node’s refusal when the waiting row opens and gives back the draft when discarded', async () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN, refuseDecisionsWith: 'The decision has expired.' })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const failed = await openFailedAnswer(PROPOSAL)
-    expect(within(failed).getByText(/The decision has expired\./)).toBeInTheDocument()
-    await user.click(within(failed).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
-    await user.click(await pile.findByText(PROPOSAL))
+    const failed = await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })
+    await user.click(failed)
+    expect(within(screen.getByRole('article', { name: PROPOSAL })).getByText(/The decision has expired\./)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Decide again' }))
     expect((await openDecide()).getByRole('checkbox', { name: /Reject/ })).toBeChecked()
   })
 

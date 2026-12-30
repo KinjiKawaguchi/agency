@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { loadDrafts, draftOf } from '@/entities/draft'
 import type { createMockNode } from '../mock/node'
-import { handledNow, openDecide, openFailedAnswer } from '@/test/inboxMenus'
+import { handledNow, openDecide } from '@/test/inboxMenus'
 import { pile } from '../test/pile'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -117,7 +117,7 @@ describe('deciding without waiting for the node', () => {
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
   })
 
-  it('stops for a refusal that will not change: its row says the node refused it, with the node’s words, offers only to discard it, and gives the request back with what was written when it is discarded', async () => {
+  it('keeps a stopped answer on its ordinary row and restores the draft only after deciding again', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
@@ -125,24 +125,20 @@ describe('deciding without waiting for the node', () => {
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not now.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    const row = await openFailedAnswer(PROPOSAL)
+    const row = await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })
     expect(row).toHaveTextContent('Could not be sent')
-    expect(row).toHaveTextContent('The node refused the decision.')
-    expect(row).toHaveTextContent('the team’s node refused: That request is not open.')
-    expect(row).toHaveTextContent('Discarding it puts the request back in the list, with what you wrote.')
-    // It is not said that the node cannot be reached: it was, and it refused.
-    expect(row).not.toHaveTextContent('does not reach the home node')
-    // The same envelope would be refused again, so it is not offered.
-    expect(within(row).queryByRole('button', { name: /^Send again/ })).toBeNull()
-    expect(within(row).getAllByRole('button')).toHaveLength(1)
-    expect(screen.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
+    const receipt = within(screen.getByRole('article', { name: PROPOSAL }))
+    expect(receipt.getByText(/the team’s node refused: That request is not open\./)).toBeInTheDocument()
+    expect(receipt.getByText(/This answer did not decide the request\./)).toBeInTheDocument()
+    expect(receipt.queryByText(/does not reach the home node/)).not.toBeInTheDocument()
+    expect(receipt.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(receipt.queryByRole('button', { name: 'Decide' })).not.toBeInTheDocument()
+    expect(failedRow()).toBeUndefined()
     expect(rowOf(PROPOSAL)).toBeUndefined()
     expect(loadOutbox()).toHaveLength(1)
-    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
-    await waitFor(() => expect(failedRow()).toBeUndefined())
+    await user.click(receipt.getByRole('button', { name: 'Decide again' }))
     expect(loadOutbox()).toEqual([])
-    expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
-    await user.click(await pile.findByText(PROPOSAL))
+    expect(row).not.toHaveTextContent('Could not be sent')
     expect((await openDecide()).getByRole('checkbox', { name: /Reject/ })).toBeChecked()
     expect(screen.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Not now.')
     expect(node.decisions()).toHaveLength(0)
@@ -154,9 +150,8 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => json(409, { error: '' }))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    const row = await openFailedAnswer(PROPOSAL)
-    const lines = Array.from(row.querySelectorAll('.decided-detail')).map((line) => line.textContent)
-    expect(lines).toEqual(['The node refused the decision.', 'The node did not accept it.', 'Discarding it puts the request back in the list, with what you wrote.'])
+    expect(await screen.findByText('The node did not accept it. This answer did not decide the request.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Decide again' })).toBeInTheDocument()
   })
 
   it('does not offer to send a refused decision again, and gives the request back to decide anew once it is discarded: nothing goes out a second time', async () => {
@@ -165,10 +160,9 @@ describe('deciding without waiting for the node', () => {
     const { client, bodies } = clientWith(node, (attempt) => (attempt === 1 ? json(409, { error: 'the team’s node refused: Try again later.' }) : undefined))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    const row = await openFailedAnswer(PROPOSAL)
-    expect(within(row).queryByRole('button', { name: /^Send again/ })).toBeNull()
-    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
-    await waitFor(() => expect(failedRow()).toBeUndefined())
+    const decideAgain = await screen.findByRole('button', { name: 'Decide again' })
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    await user.click(decideAgain)
     expect(bodies).toHaveLength(1)
     expect(node.decisions()).toHaveLength(0)
   })
@@ -209,10 +203,9 @@ describe('deciding without waiting for the node', () => {
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     const before = document.title
     await approve(user)
-    const row = await openFailedAnswer(PROPOSAL)
+    const decideAgain = await screen.findByRole('button', { name: 'Decide again' })
     await waitFor(() => expect(document.title).toBe(before))
-    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
-    await waitFor(() => expect(failedRow()).toBeUndefined())
+    await user.click(decideAgain)
     await waitFor(() => expect(document.title).toBe(before))
   })
 
@@ -272,11 +265,11 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => json(409, { error: 'the team’s node refused: That request is not open.' }))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    await waitFor(() => expect(failedRow()).toBeDefined())
+    const stopped = await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'zzzz')
-    expect(failedRow()).toBeDefined()
+    expect(stopped).toBeInTheDocument()
     await user.click(within(screen.getByRole('group', { name: 'Kind' })).getByRole('button', { name: 'Needs a signature' }))
-    expect(failedRow()).toBeDefined()
+    expect(stopped).toBeInTheDocument()
   })
 
   it('offers the first request still waiting when the second was decided', async () => {

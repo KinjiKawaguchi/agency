@@ -140,8 +140,7 @@ test('warns when a team’s data is a stale copy', async ({ page, request }) => 
   await page.goto('/desk')
   const line = page.locator('.teams-unread')
   await expect(line).toContainText('could not be read')
-  await line.locator('[data-slot="info"]').click()
-  await expect(page.getByText('Its node could not be reached: connection refused')).toBeVisible()
+  await expect(line.getByText('Its node could not be reached: connection refused')).toBeVisible()
 })
 
 test('asks before it signs: a confirmation says what is sent, can be cancelled, and is turned off by "do not ask again", which the settings turn back on', async ({ page, request }) => {

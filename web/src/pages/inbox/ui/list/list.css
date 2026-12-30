@@ -91,6 +91,10 @@
 }
 
 @media (max-width: 719px) {
+  .inbox-applied {
+    padding-inline: 0;
+  }
+
   .inbox-achip {
     min-height: var(--height-normal);
   }
@@ -148,4 +152,11 @@
   height: 8px;
   border-radius: 50%;
   background: var(--flow);
+}
+
+.failed-answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--seal);
 }

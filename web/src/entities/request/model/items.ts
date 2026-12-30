@@ -46,8 +46,12 @@ export const canDecide = (item: DeskItem): boolean => item.isMine && item.reques
 export const isWaiting = (item: DeskItem): boolean => item.isMine && item.held === undefined && item.inTalk === undefined
 
 /** What waits in the inbox: the viewer's open requests, changes to sign, and stopped answers. */
-export function waitingForViewer<Request, Signature, Failure extends FailedAnswer>(requests: readonly Request[], signatures: readonly Signature[], failures: readonly Failure[], itemOf: (request: Request) => DeskItem): Array<Request | Signature | Failure> {
-  return [...requests.filter((request) => isWaiting(itemOf(request))), ...signatures, ...failures]
+export function waitingForViewer<Request, Signature, Failure extends FailedAnswer>(requests: readonly Request[], signatures: readonly Signature[], failures: readonly Failure[], itemOf: (request: Request) => DeskItem, backed?: ReadonlyMap<string, FailedAnswer>): Array<Request | Signature | Failure> {
+  const waiting = requests.filter((request) => {
+    const item = itemOf(request)
+    return isWaiting(item) || backed?.has(item.key) === true
+  })
+  return [...waiting, ...signatures, ...failures]
 }
 
 export const itemKey = (view: TeamView, request: TeamRequest): string => requestKey(view, request)

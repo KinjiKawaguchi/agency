@@ -2,7 +2,7 @@ import '@/i18n/areas/requestText'
 import '@/i18n/areas/pagePlaces'
 import { useEffect, type KeyboardEvent } from 'react'
 import type { SigningState } from '@/device/useDecide'
-import { charactersOver, MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
+import { charactersOver } from '@/device/messageText'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/requestParts'
 import { Icon } from '@/icons/Icon'
@@ -10,7 +10,8 @@ import { printable } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
-import { type Draft, DraftStorageNote } from '@/entities/draft'
+import type { Draft } from '@/entities/draft'
+import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'
 import { CannotSign } from './CannotSign'
@@ -45,7 +46,7 @@ export function CommentComposer(props: CommentComposerProps) {
 }
 
 function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix, isAtPlace = false }: CommentComposerProps) {
-  const { t, fmt } = useI18n()
+  const { t } = useI18n()
   const words = t.pagePlaces
   const box = t.requestText.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
@@ -114,13 +115,9 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
         ) : null}
       </div>
       {voice.interim}
-      <DraftStorageNote hasText={draft.text !== ''} />
+      <AnswerDraftNotice hasText={draft.text !== ''} />
       {isAtPlace || draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}
-      {over > 0 ? (
-        <p id={overId} className="hint is-over" role="status">
-          {box.overLimit(fmt.integer(MAX_MESSAGE_CHARACTERS), fmt.integer(over))}
-        </p>
-      ) : null}
+      <AnswerLimitNotice id={overId} over={over} />
       {isAtPlace || canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
     </div>
   )

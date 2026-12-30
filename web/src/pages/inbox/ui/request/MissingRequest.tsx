@@ -1,6 +1,6 @@
 import '@/i18n/areas/inboxPage'
 import { useI18n } from '@/i18n'
-import { Trouble } from '@/shared/ui/trouble'
+import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
 
 interface Props {
@@ -14,18 +14,12 @@ interface Props {
 export function MissingRequest({ isUnread, onBack }: Props) {
   const { t } = useI18n()
   const text = t.inboxPage.detail
+  const title = isUnread || onBack === undefined ? text.notFound : text.gone
+  const reason = isUnread ? text.missingUnread : onBack === undefined ? text.missing : text.goneWhy
+  const action = onBack === undefined ? undefined : <PlainButton look="outline" onClick={onBack}>{text.backToList}</PlainButton>
   return (
     <article className="inbox-item">
-      {onBack !== undefined && !isUnread ? (
-        <Trouble what={text.gone} label={text.gone} act={{ word: text.backToList, press: onBack }}>
-          {text.goneWhy}
-        </Trouble>
-      ) : (
-        <>
-          <p role="status">{isUnread ? text.missingUnread : text.missing}</p>
-          {onBack === undefined ? null : <PlainButton look="outline" onClick={onBack}>{text.backToList}</PlainButton>}
-        </>
-      )}
+      <DeferredFramedNotice title={title} reason={reason} actions={action} />
     </article>
   )
 }

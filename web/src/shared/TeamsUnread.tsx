@@ -5,6 +5,8 @@ import { useI18n } from '../i18n'
 import { replicaCause, type ReplicaSource } from './replicaNotice'
 import { useSaysHere } from './saidByPage'
 import { Trouble } from './ui/trouble'
+import { DeferredFramedNotice } from './ui/deferred-framed-notice'
+import { PlainButton } from './ui/plain-button'
 import '../i18n/areas/unreadTeams'
 import './teamsUnread.css'
 
@@ -43,20 +45,25 @@ export function TeamsUnread({ teams, about, isSeen = true }: Props) {
       </>
     )
   }
+  const title = teams.length === 1 ? words[about].one(first.label) : words[about].many(teams.length)
+  const reasons = teams.map((one) => (
+    <span key={`${one.org}/${one.team}`} className="teams-unread-team">
+      {teams.length === 1 ? null : <b>{one.label}</b>}
+      {why(one)}
+    </span>
+  ))
+  if (about === 'requests') {
+    return <DeferredFramedNotice className="teams-unread" title={title} reason={reasons} actions={<PlainButton look="outline" onClick={readAgain}>{words.readAgain}</PlainButton>} />
+  }
   return (
     <Trouble
       className="teams-unread"
-      what={teams.length === 1 ? words[about].one(first.label) : words[about].many(teams.length)}
+      what={title}
       label={words.about}
       act={{ word: words.readAgain, press: readAgain }}
     >
-      {teams.map((one) => (
-        <span key={`${one.org}/${one.team}`} className="teams-unread-team">
-          {teams.length === 1 ? null : <b>{one.label}</b>}
-          {why(one)}
-        </span>
-      ))}
-      {about === 'work' && teams.some((one) => 'error' in one) ? <span className="teams-unread-team">{words.workMissing}</span> : null}
+      {reasons}
+      {teams.some((one) => 'error' in one) ? <span className="teams-unread-team">{words.workMissing}</span> : null}
     </Trouble>
   )
 }

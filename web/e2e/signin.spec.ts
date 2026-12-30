@@ -38,7 +38,7 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
 
   // The viewer signs in again: the node answers once more, the reload keeps the decision (kept in the browser), the notice is gone, and it is sent.
   expect((await request.post('/__mock/sign-in?expired=0')).status()).toBe(204)
-  await banner.getByRole('button', { name: 'Reload' }).click()
+  await banner.getByRole('button', { name: 'Sign in' }).click()
   await expect(banner).toHaveCount(0)
   // The mock node's own record says when it took the envelope; the browser stops keeping it after that, and not before.
   await decisionsTaken(page, request)

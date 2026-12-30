@@ -92,4 +92,21 @@ describe('the outbox', () => {
     act(() => outbox().discard('comment'))
     expect(outbox().entries.map((entry) => entry.id)).toEqual(['decision'])
   })
+
+  it('does not let a stale retry restart an answer after its refusal released the next one', async () => {
+    const { outbox, posts } = overANodeAnsweringByHand()
+    act(() => outbox().enqueue(answer('comment')))
+    act(() => outbox().enqueue(answer('decision')))
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['comment']))
+    act(() => posts[0]?.take(503))
+    await waitFor(() => expect(outbox().entries[0]?.phase).toBe('retrying'))
+    const retry = outbox().sendAgain
+    act(() => retry('comment'))
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['comment', 'comment']))
+    act(() => posts[1]?.take(409))
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['comment', 'comment', 'decision']))
+    act(() => retry('comment'))
+    expect(outbox().entries[0]?.phase).toBe('failed')
+    expect(posts.map((post) => post.id)).toEqual(['comment', 'comment', 'decision'])
+  })
 })

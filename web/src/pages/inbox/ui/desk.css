@@ -151,26 +151,6 @@
   font-size: var(--text-note);
 }
 
-.doc-cannot-sign {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8) var(--space-16);
-  padding: var(--space-4) 0 var(--space-4) var(--space-12);
-  border-left: 3px solid var(--hold);
-  font-weight: var(--weight-strong);
-}
-
-.doc-cannot-sign p {
-  margin: 0;
-}
-
-.doc-cannot-sign > a {
-  height: var(--height-normal);
-  padding-inline: var(--space-16);
-}
-
 .pile-for {
   color: var(--ink-2);
   font-weight: var(--weight-strong);

@@ -84,7 +84,7 @@ describe('the confirmation and the open request', () => {
     await decideAsTestDevice(api, { org: 'acme', team: 'app', answerWith: { kind: 'answer', target: PROPOSAL_ID }, title: PROPOSAL, text: 'x' })
     await refreshQueries()
     // No other request opens in its place: it is said that this one is not there, and a key opens the first of the list.
-    expect(await screen.findByText(/This request is not in the inbox/)).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox', { selector: '.framed-notice strong' })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     await user.keyboard('j')
     await heading(QUESTION)
@@ -166,7 +166,7 @@ describe('files that do not come', () => {
     await user.keyboard('1')
     const menu = await screen.findByRole('dialog', { name: 'Decide' })
     expect(await within(menu).findByRole('alert')).toHaveTextContent('This part could not be loaded.')
-    expect(menu.querySelector('.doc-cannot-sign')).toHaveTextContent(/^This device is not added in .+/)
+    expect(menu.querySelector('.doc-cannot-sign')).toHaveTextContent(/This device is not added in .+/)
     expect(document.querySelectorAll('.doc-cannot-sign')).toHaveLength(1)
   })
 
@@ -177,7 +177,7 @@ describe('files that do not come', () => {
     await waitFor(() => expect(document.querySelector('.request-mid .doc-cannot-sign')).not.toBeNull())
     await user.click(screen.getByRole('button', { name: /^Add a comment/ }))
     const comments = await screen.findByRole('complementary', { name: 'Comments' })
-    expect(comments.querySelector('.doc-cannot-sign')).toHaveTextContent(/^This device is not added in .+/)
+    expect(comments.querySelector('.doc-cannot-sign')).toHaveTextContent(/This device is not added in .+/)
     expect(document.querySelectorAll('.doc-cannot-sign')).toHaveLength(1)
   })
 

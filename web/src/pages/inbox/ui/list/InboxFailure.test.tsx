@@ -37,7 +37,7 @@ describe('the inbox while its requests cannot be read yet', () => {
     // At 500 ms (5 seconds) three tries have failed: it is still the skeleton.
     await wait(500)
     expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
-    expect(await screen.findByText('Requests could not be read', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(await screen.findByText('Requests could not be read', { selector: '.framed-notice strong' }, { timeout: 2000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
     // It was said while the tries went on: the fifth read has not been made.
     expect(Math.max(...reads.values())).toBeLessThanOrEqual(4)

@@ -67,7 +67,7 @@ test('keeps a decision the node did not take, survives a reload, and sends the s
 })
 
 for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] as const) {
-  test(`shows a stopped answer among the waiting items with its reason and discard action, in ${theme} at ${width}px`, async ({ page }) => {
+  test(`opens the ordinary waiting row of a stopped answer, in ${theme} at ${width}px`, async ({ page }) => {
     mkdirSync(DIRECTORY, { recursive: true })
     await page.setViewportSize({ width, height })
     await page.route(ENVELOPES, (route) => route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'the team’s node refused: That request is not open.' }) }))
@@ -80,18 +80,21 @@ for (const [theme, width, height] of [['light', 1280, 900], ['dark', 390, 844]] 
       await expect(paper).toContainText('the team’s node refused: That request is not open.')
       await paper.getByRole('button', { name: 'Inbox' }).click()
     }
-    const failed = page.locator(KEPT_FAILED)
-    await failed.locator('summary').click()
-    await expect(failed).toContainText('Could not be sent')
-    await expect(failed).toContainText('The node refused the decision.')
-    await expect(failed).toContainText('the team’s node refused: That request is not open.')
-    await expect(failed.getByRole('button', { name: `Send again: ${PROPOSAL}` })).toHaveCount(0)
-    await expect(failed.getByRole('button', { name: `Discard: ${PROPOSAL}` })).toBeVisible()
+    const row = page.getByRole('option', { name: new RegExp(PROPOSAL) })
+    await expect(row).toContainText('Could not be sent')
+    await expect(page.locator(KEPT_FAILED)).toHaveCount(0)
+    await row.click()
+    await expect(paper).toContainText('the team’s node refused: That request is not open.')
+    await expect(paper).toContainText('This answer did not decide the request.')
+    await expect(paper.getByRole('button', { name: 'Retry' })).toHaveCount(0)
+    await expect(paper.getByRole('button', { name: 'Decide again' })).toBeVisible()
     await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
+    await expect(page.locator('.inbox-card').filter({ hasText: PROPOSAL }).locator('.inbox-new-dot')).toHaveCount(0)
     await screenshot(page, { path: `${DIRECTORY}/waiting-failed-${theme}-${width}.png`, animations: 'disabled' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    // Discarding gives the request back to the pile.
-    await failed.getByRole('button', { name: `Discard: ${PROPOSAL}` }).click()
-    await expect(page.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveCount(1)
+    await paper.getByRole('button', { name: 'Decide again' }).click()
+    if (width === 390) await paper.getByRole('button', { name: 'Inbox' }).click()
+    await expect(row).toHaveCount(1)
+    await expect(row).not.toContainText('Could not be sent')
   })
 }

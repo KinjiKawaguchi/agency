@@ -29,6 +29,7 @@ import { CommentsButton } from './CommentsButton'
 import { Feed, type FeedItem } from './Feed'
 import { FirstPost } from './FirstPost'
 import { HeadBar } from './HeadBar'
+import { UnsentReceipt } from './UnsentReceipt'
 import { DrawerFrame } from './places/DrawerFrame'
 import { useDrawer } from './places/useDrawer'
 import { SentCard } from './SentCard'
@@ -97,19 +98,17 @@ export function Receipt({ item, me, id, choice, note, onNext, ...frame }: Receip
   const { t } = useI18n()
   const api = useApi()
   const outbox = useOutbox()
-  const kept = outbox.entries.find((entry) => entry.id === id)
+  const kept = outbox.entries.find((entry) => entry.id === id && entry.kind === 'answer')
   const log = useRead({ ...decisionsQuery(api), enabled: false })
   const entry = log.status === 'complete' ? log.value.entries.find((one) => one.id === id) : undefined
-  const failed = kept?.phase === 'failed'
   const action = onNext === undefined ? null : <PlainButton look="outline" onClick={onNext}>{t.putOff.next}</PlainButton>
   const title = choice === undefined ? t.requestParts.replied : t.requestParts.decidedOn(choice)
-  const card = entry !== undefined ? decidedCard(t, entry, action) : (
-    <SentCard title={failed ? t.requestParts.notSent : title} isFailed={failed} action={failed ? <PlainButton look="primary" onClick={() => outbox.discard(id)}>{t.inboxPage.decided.discard}</PlainButton> : action}>
-      {note === '' ? null : <small>{note}</small>}
-      {failed ? <small>{kept.isExpired === true ? t.inboxPage.decided.expired : writeTail(t, kept.status, kept.reason, kept.code)}</small> : null}
-      {kept === undefined || failed || (!outbox.isPaused && kept.phase !== 'retrying') ? null : <small>{outbox.isPaused ? t.inboxPage.decided.signInEnded : t.desk.tray.notSent}</small>}
-    </SentCard>
-  )
+  const isUnsent = kept !== undefined && (kept.phase !== 'sending' || kept.attempts > 0 || outbox.isPaused)
+  const recordedRefusal = entry?.state.kind === 'refused' ? entry.state.message : undefined
+  const showsLog = entry !== undefined && (recordedRefusal === undefined || kept?.phase !== 'failed')
+  const card = showsLog ? decidedCard(t, entry, action) : isUnsent ? (
+    <UnsentReceipt entry={kept} choice={choice} note={note} isPaused={outbox.isPaused} recordedRefusal={recordedRefusal} answeredFor={answeredFor(t, entry)} onRetry={() => outbox.sendAgain(id)} onDiscard={(choiceOnly) => outbox.discard(id, choiceOnly)} />
+  ) : <SentCard title={title} action={action}>{note === '' ? null : <small>{note}</small>}</SentCard>
   const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />
   return <Decided {...frame} id={id} me={me} item={item} title={item.request.title} meta={meta} card={card} />
 }
@@ -177,6 +176,11 @@ function DecidedMeta({ me, entry, item }: { me: Me; entry: Pick<DecisionEntry, '
 }
 
 /** What was decided, with the words sent with it and whom it was given for; or that the node refused it, and why. */
+function answeredFor(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry | undefined): string | undefined {
+  const label = entry?.relayedFor?.label
+  return label === undefined || label.trim() === '' ? undefined : t.desk.recent.answeredFor(printable(label))
+}
+
 function decidedCard(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry, action?: ReactNode) {
   const text = t.requestParts
   const option = entry.choice === undefined ? undefined : (entry.choiceLabel ?? entry.request?.options.find((one) => one.key === entry.choice)?.text ?? entry.choice)
@@ -184,11 +188,12 @@ function decidedCard(t: ReturnType<typeof useI18n>['t'], entry: DecisionEntry, a
   const isRefused = state.kind === 'refused'
   const sent = option !== undefined ? text.decidedOn(option) : entry.kind === 'answer' ? text.replied : text.commented
   const refused = option !== undefined ? text.notDecidedOn(option) : text.notSent
+  const forWhom = answeredFor(t, entry)
   return (
     <SentCard title={isRefused ? refused : sent} isFailed={isRefused} action={action}>
       {isRefused ? <small>{writeTail(t, 409, state.message)}</small> : null}
       {entry.text === '' ? null : <small>{entry.text}</small>}
-      {entry.relayedFor === undefined || entry.relayedFor.label.trim() === '' ? null : <small>{t.desk.recent.answeredFor(printable(entry.relayedFor.label))}</small>}
+      {forWhom === undefined ? null : <small>{forWhom}</small>}
     </SentCard>
   )
 }
