@@ -13,6 +13,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   conversation: ['/talk/acme/app/lead'],
   orgTickets: ['/org/acme/product?tab=tasks'],
   orgChart: ['/org/acme/app'],
+  orgPermissions: ['/org/acme/app?person=app-lead'],
   orgDefinition: ['/org?page=plugins'],
   budget: ['/org/acme/app?tab=budget'],
   activity: ['/org/acme/app?person=app-lead'],

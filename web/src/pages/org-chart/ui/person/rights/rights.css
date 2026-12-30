@@ -1,0 +1,27 @@
+.may { margin: 0; padding: 0; list-style: none; }
+.may-group { border-bottom: 1px solid var(--border); }
+.may-group:last-child { border-bottom: 0; }
+.may-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.5; text-align: left; }
+button.may-head { cursor: pointer; }
+.may-icon { display: inline-flex; flex: none; }
+.may-icon .icon { width: 18px; height: 18px; color: var(--ink-2); }
+.may-name, .may-reach { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.may-name { flex: 1; }
+.may-name b { font-weight: 600; }
+.may-name small { color: var(--ink-2); font-size: 12px; }
+.may-reach { max-width: 47%; justify-items: end; text-align: right; }
+.may-head > .icon:last-child { flex: none; width: 16px; height: 16px; color: var(--ink-3); transition: rotate var(--time-change) var(--ease-move); }
+.may-head[aria-expanded='true'] > .icon:last-child { rotate: 180deg; }
+.may-level { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 13px; max-width: 44%; }
+.may-level .icon { flex: none; width: 16px; height: 16px; }
+.may-level[data-level='needsApproval'] { color: var(--hold); font-weight: 600; }
+.may-level[data-level='cannot'] { color: var(--ink-3); font-size: 18px; }
+small.may-level { font-size: 12px; max-width: 100%; min-width: 0; }
+.may-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--time-change) var(--ease-move), opacity var(--time-change); }
+.may-fold[data-open] { grid-template-rows: 1fr; opacity: 1; }
+.may-fold > ul { min-height: 0; margin: 0 0 0 30px; padding: 0; overflow: hidden; list-style: none; }
+.may-fold li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.may-fold li:last-child { margin-bottom: 8px; }
+.may-fold li small { display: block; color: var(--ink-2); font-size: 12px; }
+.may-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .may-fold, .may-head > .icon:last-child { transition: none; } }
