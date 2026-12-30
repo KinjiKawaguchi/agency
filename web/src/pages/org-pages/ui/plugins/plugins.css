@@ -1,7 +1,9 @@
 /* The plugins of the node: a row each, and what a plugin needs and who uses it hanging from its mark. */
 .plugins, .plugin-uses { margin: 0; padding: 0; list-style: none; }
+.plugin-loading { margin: calc(-1 * var(--space-12)) calc(-1 * var(--space-8)) 0; }
 .plugin-loading > div { display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid var(--border); }
-.plugin-loading .skeleton { width: 112px; }
+.plugin-loading .skeleton { width: 112px; height: 11px; }
+@media (max-width: 719px) { .plugin-loading { margin-inline: calc(-1 * var(--space-12)); } }
 /* The first row has room over it already. */
 .plugins { margin-top: calc(-1 * var(--space-4)); }
 .plugin { padding: var(--space-4) 0; }
