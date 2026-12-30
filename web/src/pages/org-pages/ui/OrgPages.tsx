@@ -44,7 +44,7 @@ export function OrgPages({ page, org, children }: OrgPagesProps) {
 }
 
 /** The way from the chart to the other pages, where the main menu does not show them. */
-export function OrgHead() {
+export function OrgHead({ account }: { account?: ReactNode }) {
   const { pages, marks } = useOrgPages(undefined)
   const { name, list } = usePageSwitch(pages, marks)
   const chart = pages.find((page) => page.id === 'chart')
@@ -52,6 +52,7 @@ export function OrgHead() {
   return (
     <div className="org-head">
       {name ?? <h2 className="org-page-word"><Icon name={chart.icon} />{chart.title}</h2>}
+      {account}
       {list}
     </div>
   )

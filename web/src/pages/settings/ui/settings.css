@@ -14,6 +14,7 @@ main.page:has(> .settings) { max-width: none; padding: 0; }
 .settings > .open-page > header { margin: 0 0 -8px; }
 /* A part that is folded away takes its space with it. */
 .settings > .open-page > [inert] { margin-top: calc(-1 * var(--apart)); }
+.settings-look { display: grid; gap: var(--apart); }
 
 .settings[data-screen='list'] > .open-page,
 .settings[data-screen='detail'] > .settings-list { display: none; }
@@ -21,9 +22,9 @@ main.page:has(> .settings) { max-width: none; padding: 0; }
 @media (max-width: 719px) {
   main.page:has(> .settings) { padding: 0 var(--gutter) 88px; }
   .settings-list { padding-top: 8px; }
-  .settings-list .page-row { min-height: 48px; font-size: var(--text-title); }
+  .settings-list .page-row { min-height: 48px; font-size: var(--text-read); }
   .settings > .open-page { --apart: 24px; }
-  .settings-back { align-self: flex-start; margin: 0 0 calc(-1 * var(--apart)) -4px; font-size: var(--text-title); }
+  .settings-back { align-self: flex-start; margin: 0 0 calc(-1 * var(--apart)) -4px; font-size: var(--text-read); }
 }
 
 @media (min-width: 720px) {
@@ -44,4 +45,5 @@ main.page:has(> .settings) { max-width: none; padding: 0; }
   }
 }
 /* Under the picture of the confirmation: when it is asked although it is off. */
+[data-slot='info-content']:has(> .settings-except) { width: min(460px, calc(100% - 16px)); }
 .settings-except { display: block; margin-top: 10px; color: var(--ink-2); }

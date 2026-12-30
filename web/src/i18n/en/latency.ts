@@ -31,6 +31,7 @@ export const latency = {
   unclearCount: (count: number) => `For ${count}, it cannot be told whether the limit was kept`,
   allWithin: 'All within the limits',
   nothingYet: 'Nothing was measured in this period yet.',
+  readRefused: 'Could not read the latency measurements.',
   notMeasured: 'This home node does not measure its latency.',
   median: 'Median',
   count: 'Calls',

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { Funding, UsageWindow } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
@@ -105,7 +105,7 @@ function Limits() {
       {me.status === 'complete' ? (
         <Plans sources={me.value.funding} />
       ) : me.status === 'unreadable' ? (
-        <ReadFailed error={errorOf(me.failures)} onRetry={() => void readAgain(queries, ['me'])} />
+        <ReadFailed error={errorOf(me.failures)} onRetry={() => void readAgain(queries, ['me'])} refused={t.accountMenu.readRefused} />
       ) : (
         <Loading quiet>
           <div className="account-waiting">
@@ -148,10 +148,21 @@ export default function AccountMenu({ id, label, under }: AccountMenuProps): Rea
   // stand-in-ok(index): counts the openings of this menu, nothing the node says
   const [openings, setOpenings] = useState(0)
   // It goes with what it opens under as the page scrolls, and is no higher than what is left of the screen below that.
-  const stand = () => {
+  const stand = useCallback(() => {
     const at = under?.current?.getBoundingClientRect()
-    if (at !== undefined) setPlace({ top: at.bottom + window.scrollY, '--under': `${at.bottom}px` } as CSSProperties)
-  }
+    if (at === undefined) return
+    const below = at.bottom + 6
+    setPlace({
+      top: below + window.scrollY,
+      '--under': `${below}px`,
+      '--account-viewport': `${window.innerWidth}px`,
+    } as CSSProperties)
+  }, [under])
+  useEffect(() => {
+    if (under === undefined) return
+    window.addEventListener('resize', stand)
+    return () => window.removeEventListener('resize', stand)
+  }, [under, stand])
   const comes = () => {
     stand()
     setOpenings((count) => count + 1)

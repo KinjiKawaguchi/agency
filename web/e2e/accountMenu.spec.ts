@@ -76,3 +76,46 @@ test("the person's face at the head of the settings opens the same menu under it
   await expect(menu).toBeHidden()
   await expect(face).toBeFocused()
 })
+
+test('the account menu stays open with Sign out while a retry is loading', async ({ page }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, 'SpeechRecognition')
+    Reflect.deleteProperty(window, 'webkitSpeechRecognition')
+  })
+  let release: () => void = () => undefined
+  const reply = new Promise<void>((resolve) => (release = resolve))
+  let refused = true
+  await page.route('**/api/me', async (route) => {
+    if (refused) return route.fulfill({ status: 422, json: {} })
+    await reply
+    return route.continue()
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/desk')
+  const account = page.getByRole('button', { name: 'Account', exact: true })
+  await account.click()
+  const menu = page.getByRole('dialog', { name: 'Account' })
+  await expect(menu.getByRole('alert')).toContainText('Could not read the plan limits.')
+  refused = false
+  try {
+    await menu.getByRole('button', { name: 'Load again' }).click()
+    await expect(account).toBeVisible()
+    await expect(menu).toBeVisible()
+    await expect(menu.locator('.account-waiting .skeleton')).toHaveCount(3)
+    await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('dialog', { name: 'Alice' }).getByRole('heading', { name: 'Personal plan' })).toBeVisible()
+})
+
+test('the organization chart on a phone has the account menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/org')
+  const face = page.locator('.org-head').getByRole('button', { name: 'Alice', exact: true })
+  await face.click()
+  const menu = page.getByRole('dialog', { name: 'Alice' })
+  await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(face).toBeFocused()
+})

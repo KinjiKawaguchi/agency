@@ -34,6 +34,7 @@ export const settingsSigners = {
   asks: (label: string) => `${label} asks to be added`,
   aboutRequest: (label: string) => `About the request of ${label}`,
   cannotApprove: 'It cannot be approved here.',
+  unknownCustody: (label: string) => `This screen does not recognize the key location reported by ${label}.`,
   rootToo: 'It also needs the signature of the root key’s node.',
   whyRootToo: 'Why the root key’s node has to sign too',
   /** Why a device has no button to remove it, or what became of its removal. */
