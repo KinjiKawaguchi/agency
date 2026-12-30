@@ -10,10 +10,11 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Info } from '@/shared/ui/info'
 import { Textarea } from '@/shared/ui/textarea'
+import { useTextAtPress } from '@/shared/voice'
 import { choiceAfterPress, type Draft } from '@/entities/draft'
 import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
-import { actionsOf } from './actions'
+import { actionsOf, type SendRequest } from './actions'
 import { CannotSign } from './CannotSign'
 import { DraftPlace, PlacePicker } from './PlacePicker'
 import { sentTextOf } from '../../model/placedComment'
@@ -28,7 +29,7 @@ interface DecideBoxProps {
   signing: SigningState
   onChange: (change: Partial<Draft>) => void
   /** Sends what was picked and written. A comment alone is sent from the comments, not from here. */
-  onSend: (asComment: boolean) => void
+  onSend: SendRequest
   /** The explanation is not the one the owner was shown: nothing sends until they have read it (picking and typing stay). */
   isHeld?: boolean
   /** Beside a page, the note and reason to add a device are visible before an option is picked. */
@@ -72,14 +73,27 @@ function Options({ item, draft, onChange, recommendedByPage }: { item: DeskItem;
   )
 }
 
+function useWords({ item, draft, onChange, onSend }: DecideBoxProps) {
+  const voice = useInboxVoice(draft.text, item.key, (text) => onChange({ text }))
+  const shown = { ...draft, text: voice.shown }
+  return {
+    voice,
+    over: charactersOver(sentTextOf(shown)),
+    actions: actionsOf(item, shown),
+    submit: (text: string) => {
+      if (!actionsOf(item, { ...draft, text }).isPrimaryReady) return
+      if (text === draft.text) onSend(false)
+      else onSend(false, text)
+    },
+  }
+}
+
 /** The words to send, with what is said of them: whether they are kept, who takes them, and how far over the node's limit they are. */
-function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }: { draft: Draft; itemKey: string; label: string; /** What the empty field says. */ hint: string; id: string; isRequired?: boolean; onChange: (change: Partial<Draft>) => void }) {
+function Words({ draft, label, hint, id, isRequired = false, onChange, words }: { draft: Draft; words: ReturnType<typeof useWords>; label: string; /** What the empty field says. */ hint: string; id: string; isRequired?: boolean; onChange: (change: Partial<Draft>) => void }) {
   const { t } = useI18n()
   const text = t.requestText.box
   const overId = `${id}-over`
-  const over = charactersOver(sentTextOf(draft))
-  // Talk's voice: what is heard goes into the words for the owner to read and send. Sending (a button or the keys) stops it first, on the desk.
-  const voice = useInboxVoice(draft.text, itemKey, (spoken) => onChange({ text: spoken }))
+  const { over, voice } = words
   return (
     <>
       <div className="inbox-note-row">
@@ -90,7 +104,9 @@ function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }
           rows={1}
           aria-label={label}
           placeholder={hint}
-          value={draft.text}
+          value={voice.shown}
+          onFocus={voice.onFocus}
+          onBlur={voice.onBlur}
           aria-required={isRequired}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? overId : undefined}
@@ -111,11 +127,12 @@ function Words({ draft, itemKey, label, hint, id, isRequired = false, onChange }
 }
 
 /** The button that sends, and beside it the keys that work the box. It says what it does in one word; its name says with which option. */
-function SendRow({ word, name, isDisabled, onPress }: { word: string; name: string; isDisabled: boolean; onPress: () => void }) {
+function SendRow({ word, name, text, isDisabled, onPress }: { word: string; name: string; text: string; isDisabled: boolean; onPress: (text: string) => void }) {
   const { t } = useI18n()
+  const { textAtClick, ...press } = useTextAtPress(text)
   return (
     <div className="inbox-send">
-      <PlainButton look="primary" aria-label={name} title={t.requestText.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} onClick={onPress}>
+      <PlainButton look="primary" aria-label={name} title={t.requestText.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} data-inbox-send {...press} onClick={(event) => onPress(textAtClick(event))}>
         {word}
       </PlainButton>
       <AboutBox />
@@ -135,11 +152,12 @@ function placePickerOf({ item, draft, links, onChange }: DecideBoxProps): ReactN
 
 /** The box of a question, and of a request with no options: what is written is the answer, or a part of it. */
 function AnswerBox(props: DecideBoxProps) {
-  const { item, draft, signing, onChange, onSend, links, isHeld = false } = props
+  const { item, draft, signing, onChange, links, isHeld = false } = props
   const { t } = useI18n()
   const text = t.requestText.box
   const { options } = item.request
-  const actions = actionsOf(item, draft)
+  const words = useWords(props)
+  const { actions } = words
   const chosen = options.find((option) => option.key === draft.choice)
   const isQuestion = actions.primary === 'reply'
   const verb = isQuestion ? t.desk.inbox.box.reply : t.desk.inbox.box.decide
@@ -148,11 +166,11 @@ function AnswerBox(props: DecideBoxProps) {
     <div className="inbox-box">
       {options.length === 0 ? null : <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} />}
       {placePickerOf(props)}
-      <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : text.replyLabel} hint={isQuestion ? t.requestParts.answer : t.requestParts.note} isRequired={options.length === 0} />
+      <Words draft={draft} words={words} id={`note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : text.replyLabel} hint={isQuestion ? t.requestParts.answer : t.requestParts.note} isRequired={options.length === 0} />
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} org={item.view.org} />
       ) : (
-        <SendRow word={verb} name={primaryText} isDisabled={isHeld || !actions.isPrimaryReady} onPress={() => onSend(false)} />
+        <SendRow word={verb} name={primaryText} isDisabled={isHeld || !actions.isPrimaryReady} text={words.voice.shown} onPress={words.submit} />
       )}
     </div>
   )
@@ -160,10 +178,11 @@ function AnswerBox(props: DecideBoxProps) {
 
 /** The box that is the options first: once one is chosen, the words sent with the decision come under them. */
 function ChoiceFirstBox(props: DecideBoxProps) {
-  const { item, draft, signing, onChange, onSend, links, isHeld = false } = props
+  const { item, draft, signing, onChange, links, isHeld = false } = props
   const { t } = useI18n()
   const text = t.requestText.box
-  const actions = actionsOf(item, draft)
+  const words = useWords(props)
+  const { actions } = words
   const chosen = item.request.options.find((option) => option.key === draft.choice)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
   return (
@@ -172,11 +191,11 @@ function ChoiceFirstBox(props: DecideBoxProps) {
       {chosen === undefined && !props.showNote ? null : (
         <div className="inbox-chosen">
           {placePickerOf(props)}
-          <Words draft={draft} itemKey={item.key} id={`note-${item.key}`} onChange={onChange} label={text.noteWithDecision} hint={t.requestParts.note} />
+          <Words draft={draft} words={words} id={`note-${item.key}`} onChange={onChange} label={text.noteWithDecision} hint={t.requestParts.note} />
           {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
         </div>
       )}
-      {canSign ? <SendRow word={t.desk.inbox.box.decide} name={chosen === undefined ? t.desk.inbox.box.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} onPress={() => onSend(false)} /> : null}
+      {canSign ? <SendRow word={t.desk.inbox.box.decide} name={chosen === undefined ? t.desk.inbox.box.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} text={words.voice.shown} onPress={words.submit} /> : null}
     </div>
   )
 }

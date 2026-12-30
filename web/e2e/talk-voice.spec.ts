@@ -55,16 +55,37 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/talk-voice-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
-      // Nothing was sent by the recognition: only the owner's press does that, with what is in the field and not what is still guessed.
+      // The owner's press takes the displayed words, including the current preview.
       expect(sent).toEqual([])
       await page.getByRole('button', { name: /^Send \(/ }).click()
       await expect.poll(() => sent.length).toBe(1)
-      expect(sent[0]).toContain('Please check the build')
-      expect(sent[0]).not.toContain('what fai')
+      expect(sent[0]).toContain('Please check the build and tell me what fai')
       await expect(page.getByRole('button', { name: 'Voice input' })).toHaveAttribute('aria-pressed', 'false')
     })
   }
 }
+
+test('sends the words shown at the start of a pointer press in Chat', async ({ page, request }) => {
+  await resetNode(request, { conversations: true })
+  await withTalkableAgent(page)
+  await withStandInRecognition(page)
+  await enrolBrowser(page, request)
+  await page.goto('/talk/acme/app/lead')
+  const field = page.getByRole('textbox', { name: 'Message to Lead' })
+  await field.fill('Please check.')
+  await page.getByRole('button', { name: 'Voice input' }).click()
+  await expect(page.getByRole('button', { name: 'Stop voice input' })).toHaveAttribute('aria-pressed', 'true')
+  await hearInPage(page, 'the build', false)
+  await expect(field).toHaveValue('Please check. the build')
+  await field.focus()
+  await expect(field).toHaveValue('Please check.')
+  const [sent] = await Promise.all([
+    page.waitForRequest((one) => one.method() === 'POST' && one.url().endsWith('/messages')),
+    page.getByRole('button', { name: /^Send \(/ }).click(),
+  ])
+  expect(sent.postData()).toContain('Please check.')
+  expect(sent.postData()).not.toContain('the build')
+})
 
 test('draws no microphone in a browser that has no speech recognition', async ({ page, request }) => {
   await resetNode(request, { conversations: true })

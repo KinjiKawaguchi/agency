@@ -15,16 +15,17 @@ function open(unit = 'app', incoming: readonly OrgChange[] = [], locale: 'en' | 
   const original = structuredClone(base)
   const onClose = vi.fn()
   const onMember = vi.fn()
+  const onCheck = vi.fn()
   const changed = vi.fn()
   function Page() {
     const [changes, set] = useState(incoming)
     return <I18nProvider initial={locale}><ToastProvider>
       <TeamSettings base={base} at={at} unit={unit} changes={changes}
-        onChange={(next) => { set(next); changed(next) }} onClose={onClose} onMember={onMember} />
+        onChange={(next) => { set(next); changed(next) }} onClose={onClose} onMember={onMember} onCheck={onCheck} />
     </ToastProvider></I18nProvider>
   }
   render(<Page />)
-  return { base, original, onClose, onMember, changed }
+  return { base, original, onClose, onMember, onCheck, changed }
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -110,6 +111,16 @@ it('adds and undoes a subteam, and can delete an empty team and undo the deletio
   expect(changed).toHaveBeenLastCalledWith([{ kind: 'deleteEmptyTeam', id: 'empty' }])
   fireEvent.click(button('Undo deletion'))
   expect(changed).toHaveBeenLastCalledWith([])
+})
+
+it('checks a deletion even when the removed team had an invalid name', () => {
+  const { onCheck } = open('empty')
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  type(field, '')
+  expect(field).toHaveAttribute('aria-invalid', 'true')
+  fireEvent.click(button('Delete team'))
+  fireEvent.click(button('Check'))
+  expect(onCheck).toHaveBeenCalledOnce()
 })
 
 it('brings an agent, adds one and takes one out, each with its own undo', () => {

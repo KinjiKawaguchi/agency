@@ -11,7 +11,7 @@ import { Sidebar } from '@/shared/sidebar'
 import { WholeButton, type Whole } from '@/shared/whole'
 import type { Draft } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
-import { actionsOf, draftPlaceOf } from '../decide/actions'
+import { actionsOf, draftPlaceOf, type SendRequest } from '../decide/actions'
 import { CommentModeButton } from './CommentModeButton'
 import { CannotSignLine, CannotSignMeanwhile } from '../decide/CannotSignLine'
 import { CommentsButton } from './CommentsButton'
@@ -56,7 +56,7 @@ export interface InboxItemProps {
   conditions: Conditions
   onConditionsChange: ((next: Conditions) => void) | undefined
   onChange: (change: Partial<Draft>) => void
-  onSend: (asComment: boolean) => void
+  onSend: SendRequest
   /** The explanation is not the one the owner was shown (the runtime replaced it): the note says so, and what sends waits until the owner has read it. */
   isHeld: boolean
   onReadExplanation: () => void

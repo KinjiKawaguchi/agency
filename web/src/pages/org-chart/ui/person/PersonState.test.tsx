@@ -58,6 +58,13 @@ function open(path: string, locale: 'en' | 'ja', { viewFails, names = true, stat
   return renderApp({ path, locale, node, client, enrolled: true, retryDelays: [0] })
 }
 
+async function expectNoStateInHeader(name: string): Promise<void> {
+  const title = await screen.findByRole('heading', { level: 2, name })
+  const head = title.closest('.unit-head') as HTMLElement
+  await waitFor(() => expect(head.querySelector('.skeleton')).toBeNull())
+  expect(head.querySelector('.person-state, [data-slot="info"]')).toBeNull()
+}
+
 describe('the state of a person on their page', () => {
   it('shows the reported state and since time in the bar without a separate runtime note', async () => {
     open('/org/acme/app?person=dana', 'en')
@@ -75,28 +82,25 @@ describe('the state of a person on their page', () => {
     expect(screen.queryByText('Reviewing the plan')).not.toBeInTheDocument()
   })
 
-  it('is not drawn for a person the node does not name, and the page says a member’s state is shown only when the team’s runtime gives it', async () => {
+  it('omits state and its information button for a person the node does not name', async () => {
     open('/org/acme/app?person=dana', 'en', { names: false })
-    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
-    expect(document.querySelector('.unit-head')?.textContent).not.toMatch(/Working|Idle|Not running/)
+    await expectNoStateInHeader('Dana')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
   })
 
   it('is not drawn when the team does not know it: unknown is never idle', async () => {
     open('/org/acme/app?person=dana', 'en', { state: 'unknown' })
-    expect(await screen.findByRole('button', { name: 'A member’s state is shown only when the team’s runtime gives it.' })).toBeInTheDocument()
-    expect(document.querySelector('.unit-head')?.textContent).not.toMatch(/Working|Idle|Not running/)
+    await expectNoStateInHeader('Dana')
   })
 
-  it('says in Japanese that a member’s state is shown only when the runtime gives it', async () => {
+  it('omits an unreported state from the Japanese header', async () => {
     open('/org/acme/product?person=alice', 'ja')
-    expect(await screen.findByText('メンバーの状態は、チームのランタイムが返すときだけ出ます。')).toBeInTheDocument()
+    await expectNoStateInHeader('Alice')
   })
 
   it.each([[503], [404]])('says the team could not be read, in our words, when its view fails with %i: not that the team does not report it', async (viewFails) => {
     open('/org/acme/app?person=dana', 'en', { viewFails })
     expect(await screen.findByText('The team could not be read, so the state is not known.')).toBeInTheDocument()
-    expect(screen.queryByText('A member’s state is shown only when the team’s runtime gives it.')).not.toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('The runtime of the team is restarting.')
   })
 
@@ -130,7 +134,6 @@ describe('the state of a person on their page', () => {
     await screen.findByRole('heading', { level: 2, name: /Dana/ })
     await waitFor(() => expect(document.querySelector('.unit-head .skeleton')).not.toBeNull())
     expect(screen.queryByText(/could not be read/)).not.toBeInTheDocument()
-    expect(screen.queryByText('A member’s state is shown only when the team’s runtime gives it.')).not.toBeInTheDocument()
   })
 })
 
@@ -150,9 +153,8 @@ describe('the tasks a person holds', () => {
 
   it('are not drawn for a person in no team', async () => {
     open('/org/acme/product?person=alice', 'en')
-    await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
+    await expectNoStateInHeader('Alice')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'A member’s state is shown only when the team’s runtime gives it.' })).toBeVisible()
     expect(screen.queryByRole('region', { name: 'Assigned tasks' })).not.toBeInTheDocument()
   })
 })
@@ -191,12 +193,12 @@ describe('the page of the viewer', () => {
     await waitFor(() => expect(document.querySelector('.unit-head .skeleton')).not.toBeNull())
   })
 
-  it('says a member’s state is shown only when the runtime gives it when no team does, in both languages', async () => {
+  it('omits an unreported state on the viewer’s own page in both languages', async () => {
     const { unmount } = open('/org/acme/studio?person=bob', 'en', { viewerUnnamed: true })
-    expect(await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')).toBeInTheDocument()
+    await expectNoStateInHeader('Bob')
     unmount()
     open('/org/acme/studio?person=bob', 'ja', { viewerUnnamed: true })
-    expect(await screen.findByText('メンバーの状態は、チームのランタイムが返すときだけ出ます。')).toBeInTheDocument()
+    await expectNoStateInHeader('Bob')
   })
 })
 
@@ -238,8 +240,6 @@ describe('the permissions on a page', () => {
 })
 
 describe('what the review of #1961 adds', () => {
-  const HUMAN = 'A member’s state is shown only when the team’s runtime gives it.'
-
   it('leaves the org changes out of the viewer’s own page when the node holds the root of another org, not of this one', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true, tickets: true })
     const client = createApiClient(async (request) => {
@@ -254,19 +254,17 @@ describe('what the review of #1961 adds', () => {
     expect(within(section).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Decides: Requests addressed to them'])
   })
 
-  it('does not say a member’s state is shown only when the runtime gives it on the viewer’s page, where a team gives the state', async () => {
+  it('shows the reported state on the viewer’s page', async () => {
     open('/org/acme/studio?person=bob', 'en', { names: false })
     await screen.findByRole('region', { name: 'Requests for you' })
     await waitFor(() => expect(document.querySelector('.unit-head')?.textContent).toMatch(/Person · Working/))
-    expect(screen.queryByText(HUMAN)).not.toBeInTheDocument()
   })
 
-  it('draws no bar for a person in no team while the teams are read, and says at once that the runtime gives no state', async () => {
+  it('draws no loading bar for a person in no team while the other teams are read', async () => {
     const node = createTestNode({ chart: 'sample', activity: true, conversations: true })
     const client = createApiClient(async (request) => (/\/teams\/[^/]+\/view$/.test(pathOf(request)) ? new Promise<Response>(() => undefined) : node.handle(request)))
     renderApp({ path: '/org/acme/product?person=alice', node, client, enrolled: true })
-    expect(await screen.findByText(HUMAN)).toBeInTheDocument()
-    expect(document.querySelector('.unit-head .skeleton')).toBeNull()
+    await expectNoStateInHeader('Alice')
   })
 
   it('finds the tasks a person holds by the names the node gives them, and does not say no team names them', async () => {

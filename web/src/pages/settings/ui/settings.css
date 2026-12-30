@@ -22,6 +22,7 @@ main.page:has(> .settings) { max-width: none; padding: 0; }
 @media (max-width: 719px) {
   main.page:has(> .settings) { padding: 0 var(--gutter) 88px; }
   .settings-list { padding-top: 8px; }
+  .settings-list .page-rows-list { gap: 0; }
   .settings-list .page-row { min-height: 48px; font-size: var(--text-read); }
   .settings > .open-page { --apart: 24px; }
   .settings-back { align-self: flex-start; margin: 0 0 calc(-1 * var(--apart)) -4px; font-size: var(--text-read); }

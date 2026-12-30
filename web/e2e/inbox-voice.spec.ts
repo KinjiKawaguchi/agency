@@ -41,21 +41,62 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(mic).toHaveAttribute('aria-pressed', 'true')
       await hearInPage(page, 'next week', true)
       await hearInPage(page, 'with the new tea', false)
-      await expect(field).toHaveValue('Start next week')
-      await expect(paper.locator('.talk-interim')).toHaveText('with the new tea')
+      await expect(field).toHaveValue('Start next week with the new tea')
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/inbox-voice-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
 
-      // Nothing was sent by the recognition: only the owner's press does that, with what is in the field and not what is still guessed.
+      // The owner's press takes the displayed words, including the current preview.
       expect(await acceptedEnvelopes(request)).toBe(0)
-      await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
+      if (theme === 'dark') await page.keyboard.press('ControlOrMeta+Enter')
+      else await paper.getByRole('button', { name: 'Decide with “Approve”' }).click()
       await decisionsTaken(page, request)
       const sent = JSON.stringify(await (await request.get('/__mock/envelopes')).json())
-      expect(sent).toContain('Start next week')
-      expect(sent).not.toContain('new tea')
+      expect(sent).toContain('Start next week with the new tea')
     })
   }
+}
+
+test('sends the words shown at the start of a pointer press in the inbox', async ({ page, request }) => {
+  await withStandInRecognition(page)
+  await enrolBrowser(page, request)
+  await page.goto(`/desk?item=acme:app:${PROPOSAL_ID}`)
+  const box = await openDecide(page)
+  await box.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  const field = box.getByRole('textbox', { name: /^Comment/ })
+  await field.fill('Start next week.')
+  const mic = box.getByRole('button', { name: 'Voice input' })
+  await mic.click()
+  await expect(mic).toHaveAttribute('aria-pressed', 'true')
+  await hearInPage(page, 'with the new team', false)
+  await expect(field).toHaveValue('Start next week. with the new team')
+  await field.focus()
+  await expect(field).toHaveValue('Start next week.')
+  await box.getByRole('button', { name: 'Decide with “Approve”' }).click()
+  await decisionsTaken(page, request)
+  const sent = JSON.stringify(await (await request.get('/__mock/envelopes')).json())
+  expect(sent).toContain('Start next week.')
+  expect(sent).not.toContain('with the new team')
+})
+
+for (const send of ['button', 'shortcut'] as const) {
+  test(`sends the displayed dictation beside a page with the ${send}`, async ({ page, request }) => {
+    await withStandInRecognition(page)
+    await enrolBrowser(page, request)
+    await page.goto(`/talk?request=acme:app:${PROPOSAL_ID}`)
+    const side = page.getByRole('complementary', { name: 'Add a second frontend agent' })
+    await side.locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+    const mic = side.getByRole('button', { name: 'Voice input' })
+    await mic.click()
+    await expect(mic).toHaveAttribute('aria-pressed', 'true')
+    await hearInPage(page, 'Start next week.', false)
+    await expect(side.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Start next week.')
+    if (send === 'button') await side.getByRole('button', { name: 'Decide with “Approve”' }).click()
+    else await page.keyboard.press('ControlOrMeta+Enter')
+    await decisionsTaken(page, request)
+    const sent = JSON.stringify(await (await request.get('/__mock/envelopes')).json())
+    expect(sent).toContain('Start next week.')
+  })
 }
 
 test('draws no microphone in the inbox in a browser that has no speech recognition', async ({ page }) => {

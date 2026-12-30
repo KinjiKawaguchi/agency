@@ -112,9 +112,9 @@ function useRequestActions(item: DeskItem, run: Run) {
     watching.confirmationAsked()
     setAsked(choiceOf(item, next))
   }
-  const comment = (): void => {
+  const comment = (_asComment: boolean, shownText?: string): void => {
     stopListening()
-    if (!watching.isHeld) run.comment(item)
+    if (!watching.isHeld) run.comment(item, shownText)
   }
   const isOff = watching.isHeld || signing === 'not-added' || signing === 'unsupported'
   return { signing, watching, asked: changed ? undefined : asked, setAsked, answer, comment, isOff }

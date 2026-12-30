@@ -71,6 +71,7 @@ export function fakePushBrowser({ permission = 'default', isOffered = true, user
           },
         } as unknown as PushManager,
       }),
+    currentRegistration: () => browser.registration(),
     onSubscriptionChanged: (listener) => (listeners.add(listener), () => void listeners.delete(listener)),
   }
   return {

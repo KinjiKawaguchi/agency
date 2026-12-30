@@ -19,3 +19,22 @@ it('clears the quoted composer state when keeping the comment clears its draft p
   expect(result.current.commentPlace).toBeUndefined()
   expect(change).not.toHaveBeenCalled()
 })
+
+it('keeps the selected section open until the viewer starts another pick in the app', () => {
+  const cost = { id: 'cost', heading: 'Cost' }
+  const allocation = { id: 'allocation', heading: 'Allocation' }
+  const change = vi.fn()
+  const draft: Draft = { choice: null, text: 'Please check.', place: cost }
+  const { result } = renderHook(() => useOpenRequest(change, draft))
+  const control = vi.fn()
+  result.current.pageLinks.binding.control.current = control
+  act(() => result.current.pageLinks.binding.onPhase({ name: 'running', scripts: true }))
+  act(() => result.current.pageLinks.binding.onNews({ kind: 'places', places: [cost, allocation] }))
+  act(() => result.current.toggleCommentMode())
+  act(() => result.current.pageLinks.binding.onNews({ kind: 'picked', id: cost.id }))
+  expect(result.current.commentPlace).toBe(cost.id)
+  expect(result.current.pageLinks.isPicking).toBe(false)
+  expect(control).toHaveBeenCalledExactlyOnceWith({ kind: 'pick' })
+  act(() => result.current.toggleCommentMode())
+  expect(result.current.pageLinks.isPicking).toBe(true)
+})

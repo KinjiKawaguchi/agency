@@ -5,6 +5,11 @@ import { isRepliedTo } from '../../model/kinds'
 import { sentTextOf } from '../../model/placedComment'
 
 export const optionOf = (item: DeskItem, draft: Draft) => item.request.options.find((option) => option.key === draft.choice)
+/** A send control can supply the words shown at the press, including a dictation preview. */
+export type SendRequest = (asComment: boolean, shownText?: string) => void
+
+export const sendButtonOf = (composer: ParentNode): HTMLButtonElement | null =>
+  composer.querySelector<HTMLButtonElement>('button[data-inbox-send]')
 
 /** Where a draft that is not sent waits: the place of the button that would send it. Nothing written and nothing picked is no draft. */
 export function draftPlaceOf(item: DeskItem, draft: Draft): 'menu' | 'comments' | undefined {

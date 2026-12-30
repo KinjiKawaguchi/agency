@@ -47,7 +47,10 @@
   white-space: nowrap;
 }
 
-.place-composer-head > span.place-composer-quote {
+.place-composer-quote {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-note);
   max-height: 6em;
   overflow: auto;
   overflow-wrap: anywhere;

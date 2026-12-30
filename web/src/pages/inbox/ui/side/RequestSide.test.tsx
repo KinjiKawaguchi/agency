@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
@@ -101,6 +102,26 @@ describe('one request beside a page', () => {
     await panel()
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(node.decisions()).toHaveLength(0)
+  })
+
+  it.each(['button', 'shortcut'] as const)('sends the displayed dictation beside a page with the %s', async (send) => {
+    const uninstall = installRecognition({ onDevice: 'available' })
+    try {
+      const user = userEvent.setup()
+      const { node } = renderApp({ path: address(proposal), confirmBefore: false })
+      const side = within(await panel())
+      await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+      await user.click(await side.findByRole('button', { name: 'Voice input' }))
+      await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
+      act(() => FakeRecognition.all.at(-1)?.say({ text: 'Start next week.', isFinal: false }))
+      expect(side.getByRole('textbox', { name: /^Comment/ })).toHaveValue('Start next week.')
+      if (send === 'button') await user.click(side.getByRole('button', { name: 'Decide with “Approve”' }))
+      else await user.keyboard('{Control>}{Enter}{/Control}')
+      await waitFor(() => expect(node.decisions()).toHaveLength(1))
+      expect(node.decisions()[0]?.text).toBe('Start next week.')
+    } finally {
+      uninstall()
+    }
   })
 
   it('opens the inbox request alone even if the address names another beside it', async () => {
