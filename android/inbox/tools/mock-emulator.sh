@@ -94,6 +94,11 @@ device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.NameSinkTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/name-sink-run.txt"
 grep -q 'OK (3 tests)' "$output/name-sink-run.txt"
+# Check the timing control, including a deliberate block of the app's main thread.
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.StallTimerTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/stall-timer-run.txt"
+grep -q 'OK (5 tests)' "$output/stall-timer-run.txt"
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
