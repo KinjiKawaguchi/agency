@@ -8,6 +8,7 @@ import { Destination, Pick, Tool, type Close } from './Picker'
 import { useSettings } from '../tree/Editable'
 import { useDraft } from './localDraft'
 import '@/i18n/areas/chartEdit'
+import '@/i18n/areas/orgUnits'
 
 type Kind = 'team' | 'agent' | 'seat' | 'head'
 type Target = { name: string; unit?: string }

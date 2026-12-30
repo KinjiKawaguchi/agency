@@ -75,7 +75,11 @@ function AgentEntry({ org, chart, member }: { org: string; chart: OrgChart; memb
   const { t } = useI18n()
   if (!editing) return null
   if (editing.org === org) return <SettingsSlot kind="agent" id={member.id} />
-  return <PlainButton look="outline" onClick={() => editing.choose(org)}><Icon name="settings" />{t.orgUnits.page.settings(member.label)}</PlainButton>
+  return (
+    <PlainButton look="outline" className="agent-settings-button" onClick={() => editing.choose(org)}>
+      <Icon name="settings" /><span>{t.orgUnits.page.settings(member.label)}</span>
+    </PlainButton>
+  )
 }
 
 type Member = OrgChart['members'][number]
