@@ -7,7 +7,6 @@ export const settingsLook = {
   theme: 'Theme',
   themes: { auto: 'Match device', light: 'Light', dark: 'Dark' },
   /** The browser sends the speech away to turn it into text, which the owner agrees to once for a language. */
-  consent: { title: 'Send your speech to the browser’s maker', about: 'It is used to turn it into text.' },
   confirm: {
     label: 'Confirm before sending',
     /** The name of the ⓘ beside it. */

@@ -80,6 +80,7 @@ it('shares the move with drag and drop, leaves the work in the org and marks a r
   expect((await button('Add to App')).closest('.chart-tools')).toHaveTextContent('Changed')
   await user.click(await button('Check'))
   expect(await screen.findByText(/keep it in the organization without a team/)).toBeVisible()
+  await user.click(await button('Cancel'))
   await user.click(await button('Bring App lead back'))
   expect(screen.queryByText('1 change')).toBeNull()
 })
@@ -158,6 +159,29 @@ it('does not offer a cyclic destination from an invalid base', async () => {
   expect(menu.queryByText('Development')).toBeNull()
 })
 
+it('shows the hardware warning on the seat row before asking the node about a rename', async () => {
+  const { user, reads } = show()
+  await user.click(await button('Change the organization'))
+  const rename = (await screen.findAllByRole('button', { name: /^Rename / }))[0]!
+  await user.click(rename)
+  const field = await screen.findByLabelText('Name or role')
+  await user.clear(field)
+  await user.type(field, 'Planning')
+  await user.click(await button('Change'))
+  const row = (await screen.findByText('Planning')).closest('.chart-tools') as HTMLElement
+  expect(within(row).getByRole('img', { name: /hardware/ })).toBeVisible()
+  expect(reads).toHaveLength(1)
+})
+
+it('warns in the crossed-out row before asking to take an agent out of a budgeted unit', async () => {
+  const { user, reads } = show({ units: [{ id: 'app', label: 'App', weeklyBudgetUsd: 100 }] })
+  await user.click(await button('Change the organization'))
+  await user.click(await button('Take App lead out of the team'))
+  const row = (await button('Bring App lead back')).closest('.chart-tools') as HTMLElement
+  expect(within(row).getByRole('img', { name: /hardware/ })).toBeVisible()
+  expect(reads).toHaveLength(1)
+})
+
 it('adds an unclaimed seat and a head from elsewhere with both changes named for review', async () => {
   const { user } = show()
   await user.click(await button('Change the organization'))
@@ -169,7 +193,7 @@ it('adds an unclaimed seat and a head from elsewhere with both changes named for
   await user.click(await screen.findByText('Head', { selector: '.chart-menu span' }))
   await user.click(await screen.findByText('App lead', { selector: '.chart-menu span' }))
   await user.click(await button('Check'))
-  expect(screen.getByText(/Add the unclaimed seat Planning/)).toBeVisible()
+  expect(await screen.findByText(/Add the unclaimed seat Planning/)).toBeVisible()
   expect(screen.getByText(/Make App lead .* the head of Studio/)).toBeVisible()
   expect(screen.getByText(/device that keeps its key in hardware/)).toBeVisible()
 })

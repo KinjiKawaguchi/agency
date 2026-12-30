@@ -7,30 +7,6 @@
 .who-card > header em { color: var(--ink-2); font-size: var(--text-note); font-style: normal; }
 .who-card > header em[data-state='working'] { color: var(--flow); }
 
-/* The branch of the org: each level under the last, and a line from the level it is in. */
-.who-place { margin: 0; padding: 0; list-style: none; font-size: var(--text-support); }
-.who-place li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-height: 26px; padding-left: calc(var(--depth) * 22px); color: var(--ink-2); }
-.who-place li:not(:first-child)::before { content: ''; position: absolute; top: calc(-2px - var(--up) * 26px); left: calc((var(--depth) - 1) * 22px + 7px); box-sizing: border-box; width: 11px; height: calc(16px + var(--up) * 26px); border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; }
-.who-place li[aria-current] { color: var(--ink); }
-/* The line to their own place is drawn over the ones that only pass by it. */
-.who-place li[aria-current]::before { z-index: 1; border-color: var(--ink); }
-.who-place-name { display: inline-flex; align-items: center; gap: var(--space-8); min-width: 0; }
-.who-place-name > :is(b, span:not(.face)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.who-place-name > .icon { flex: none; width: 16px; height: 16px; }
-.who-place-name > b { font-weight: var(--weight-strong); }
-.who-place small { flex: none; color: var(--ink-3); font-size: var(--text-note); }
-.who-place-left { margin-left: calc(var(--space-4) * -1); padding: 0 var(--space-8); border-radius: var(--radius-control); color: var(--ink-3); font-size: var(--text-note); }
-.who-place-left:hover { background: var(--hover); color: var(--ink); }
-.who-place-mates { display: inline-flex; flex: none; align-items: center; gap: var(--space-4); }
-.who-place-mates > .face { opacity: 0.65; }
-
-/* What waits for the viewer's answer. */
-.who-card-asks { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-12); border-radius: var(--radius-panel); background: var(--seal-soft); }
-.who-card-asks > .icon { flex: none; width: 20px; height: 20px; color: var(--seal); }
-.who-card-asks > span { display: grid; flex: 1; min-width: 0; }
-.who-card-asks b { font-size: var(--text-body); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
-.who-card-asks small { color: var(--ink-2); font-size: var(--text-note); }
-
 .who-card section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .who-card h3 { display: flex; justify-content: space-between; margin: 0; color: var(--ink-2); font-size: var(--text-note); font-weight: var(--weight-strong); }
 .who-card-count { color: var(--ink-3); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }

@@ -11,6 +11,8 @@ import '@/i18n/areas/orgUnits'
 const source = onDemand(() => import('../edit/ChartEdit'))
 
 export interface RowEditor {
+  ordered: (rows: readonly Row[], views: readonly ReactNode[]) => readonly ReactNode[]
+  end: () => ReactNode
   newPlace?: (agent: string, unit: string | undefined) => { isAlso: boolean; sitsIn: string | undefined } | undefined
   replacedHead?: (unit: string) => boolean
   grip: (row: Row) => ReactNode
@@ -19,7 +21,7 @@ export interface RowEditor {
 }
 
 export type DrawTree = (edit?: RowEditor) => ReactNode
-export const Editing = createContext<{ org: string | undefined; choose: (org?: string) => void } | undefined>(undefined)
+export const Editing = createContext<{ org: string | undefined; canWait: boolean; choose: (org?: string) => void } | undefined>(undefined)
 
 export function EditButton({ finish, start }: { finish?: () => void; start?: () => void }) {
   const { t } = useI18n()
@@ -44,7 +46,7 @@ export function Editable({ chart, org, children }: { org: string; chart: OrgChar
   return (
     <OnDemandPart source={source} shape={<Loading><Skeleton kind="short" /></Loading>}
       around={(notice) => <><EditButton finish={leave} />{notice}{children()}</>}>
-      {({ ChartEdit }) => <ChartEdit org={org} chart={chart} leave={leave}>{children}</ChartEdit>}
+      {({ ChartEdit }) => <ChartEdit canWait={editing.canWait} org={org} chart={chart} leave={leave}>{children}</ChartEdit>}
     </OnDemandPart>
   )
 }

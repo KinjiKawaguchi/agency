@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// The words of a member's page are the web's, letter for letter: each is read from `web/src/i18n/ja/unitPerson.ts`, `orgUnits.ts` and `unitParticipants.ts`. A word the web has that the page does not draw
+/// The member page shares words with the web's `unitPerson`, `orgUnits`, `unitParticipants` and `whoCard`. A word the web has that the page does not draw
 /// yet is named here as not built, so that the slice that builds it takes it out of the list and compares it; a key that is in neither list fails, so that no web word is forgotten.
 @Suite("The words of a member's page are the web's")
 struct PersonPageWordsTieTests {
@@ -39,7 +39,7 @@ struct PersonPageWordsTieTests {
             ("permissions.rootKeyHere", [], W.Permissions.rootKeyHere), ("permissions.line", ["決める", "なし"], W.Permissions.line("決める", "なし")),
             ("recent.title", [], W.Recent.title), ("recent.empty", [], W.Recent.empty), ("recent.noTeam", [], W.Recent.noTeam),
             ("recent.unread", ["App、Docs"], W.Recent.unread(["App", "Docs"])),
-            ("where.title", [], W.Where.title), ("where.main", [], W.Where.main), ("where.also", [], W.Where.also), ("where.head", [], W.Where.head),
+            ("where.title", [], W.Where.title),
             ("held.title", [], W.Held.title),
             ("held.empty", [], W.Held.empty),
             ("held.noProject", [], W.Held.noProject),
@@ -56,21 +56,30 @@ struct PersonPageWordsTieTests {
         return [
             ("person.states.needs-you", [], W.needsYou),
             ("person.states.waiting", [], W.waiting),
-            ("person.waitingForAnswer", ["Which database?"], W.waitingForAnswer("Which database?")),
-            ("person.moreRequests", ["2"], W.moreRequests(2)),
         ]
     }
 
-    /// What the web's page says that this app's page does not draw yet: the live mark of the section of what they are doing now.
+    /// What one is in a unit, which the web says in the branch of its page, out of the words of `whoCard`.
+    private static func cardPairs() -> [(key: String, args: [String], app: String)] {
+        typealias W = Ja.UnitPerson.Where
+        return [("main", [], W.main), ("also", [], W.also), ("head", [], W.head)]
+    }
+
+    /// Only the web shows the live mark and the other teams a member heads in the bar.
     private static let notBuilt: Set<String> = [
         "now.live",
+        "head.alsoOne",
+        "head.alsoMany",
     ]
 
     @Test("each word the member's page draws is the web's, read from the web's files")
     func same() throws {
         let person = try WebWords.named("unitPerson")
         let chart = try WebWords.named("orgUnits")
-        let differences = chart.mismatches(Self.headerPairs()) + person.mismatches(Self.pairs()) + (try WebWords.named("unitParticipants")).mismatches(Self.participantPairs())
+        let participants = try WebWords.named("unitParticipants")
+        let card = try WebWords.named("whoCard")
+        let differences = chart.mismatches(Self.headerPairs()) + person.mismatches(Self.pairs())
+            + participants.mismatches(Self.participantPairs()) + card.mismatches(Self.cardPairs())
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
     }
 

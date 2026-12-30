@@ -46,7 +46,8 @@ export const unitPerson = {
     rootKeyHere: 'The root key (this node)',
     line: (label: string, value: string) => `${label}: ${value}`,
   },
-  where: { title: 'Where they are', main: 'Main', also: 'Also', head: 'Head' },
+  where: { title: 'Where they are' },
+  head: { alsoOne: (unit: string) => `Also heads ${unit}`, alsoMany: (count: number) => `Also heads ${count} more` },
 } as const
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

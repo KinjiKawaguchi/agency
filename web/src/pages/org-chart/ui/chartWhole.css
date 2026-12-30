@@ -1,16 +1,14 @@
 /* One part of the chart page over the whole window (shared/whole): the head of the org and the other part step aside with the main menu. */
 .units-split, .units-list, .units-detail { position: relative; }
 .units-whole.whole-button { position: absolute; top: var(--space-16); right: calc(var(--chart-edge) + 4px); z-index: 3; }
-/* Over the end of the bar of the open page, which stays at the top; a person's page has no such bar, and the button goes with its head. */
+/* Over the end of the bar of the open page, which stays at the top. */
 .units-tools { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); height: 0; }
-.units-tools:has(~ .person-page) { position: absolute; right: 0; }
 .units-tools > .whole-button { position: absolute; top: 14px; right: var(--space-16); }
 
 @media (min-width: 720px) {
   /* The room of the button, which stands at the end of the first line of either part. */
   .unit-top > .unit-head { padding-right: 60px; }
   .units-list > .org-head, [data-whole='list'] .units-list .unit-seek { padding-right: 40px; }
-  .units-detail .person-head { padding-right: 40px; }
 
   [data-whole] .org-head { display: none; }
   /* The move of full screen draws the panes itself. */
@@ -22,7 +20,7 @@
   [data-whole='list']:has(.shell-top) .unit-tree { max-height: calc(100dvh - 226px); }
   /* The page keeps a line that can be read. */
   [data-whole='page'] .units-split[data-open] > .units-main { border-left: 0; }
-  [data-whole='page'] :is(.unit-body, .units-detail > .person-page) { max-width: 1080px; }
+  [data-whole='page'] .unit-body { max-width: 1080px; }
   /* Out of sight and out of reach, with its size: the list and the tree keep their places, which a part that is not laid out loses. */
   [data-whole='page'] #units-list { position: absolute; inset: 0 auto 0 0; visibility: hidden; }
   [data-whole='list'][data-whole] .units-split > .units-main { display: none; }
@@ -40,5 +38,5 @@
 @media (max-width:719px) {
   .chart-edit:has(.chart-short) > span:first-of-type { display:none; }
   .chart-edit > .chart-short { display:inline; }
-  .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:4px; right:8px; }
+  .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:calc(4px + var(--chart-head-shift, 0px)); right:8px; }
 }

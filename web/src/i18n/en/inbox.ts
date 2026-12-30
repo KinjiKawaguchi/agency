@@ -1,5 +1,7 @@
 // The inbox: the one list of what waits for the viewer, and the request that is open. Its words are the owner's table (docs/glossary.md, "Requests and decisions").
 // Native readers and the open inbox use the same catalog, including the labels shared with other screens in desk.ts.
+import { nativeInbox } from './nativeInbox.ts'
+import { requestText } from './requestText.ts'
 import { desk } from './desk.ts'
 
 const inboxDetails = {
@@ -100,10 +102,24 @@ const inboxDetails = {
   },
 }
 
-export const inbox = { ...desk.inbox, ...inboxDetails }
+export const inboxPage = { ...desk.inbox, ...inboxDetails }
+
+// The native apps take the full catalog, including the words used inside a request.
+function nativeWords() {
+  return {
+    ...inboxPage,
+    ...requestText,
+    ...nativeInbox,
+    confirm: { ...desk.inbox.confirm, ...nativeInbox.confirm },
+    thread: { ...desk.inbox.thread, ...nativeInbox.thread },
+    box: { ...desk.inbox.box, ...requestText.box, ...nativeInbox.box },
+  }
+}
+
+export const inbox = /* @__PURE__ */ nativeWords()
 
 declare module '../words' {
   interface EnglishWords {
-    inboxPage: typeof inbox
+    inboxPage: typeof inboxPage
   }
 }

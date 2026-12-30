@@ -1,6 +1,8 @@
 // インボックス: あなた宛てのリクエストを 1 つの一覧に並べた画面と、開いた 1 件。言葉はオーナーの言葉の表（docs/glossary.md の「リクエストと決定」）に従う。
-// Apple のアプリは、このファイルと desk.ts の共通の言葉を照合する。
+// Apple のアプリは、このファイルと desk.ts、requestText.ts、nativeInbox.ts の言葉を照合する。
 import type { Messages } from '../en'
+import { nativeInbox } from './nativeInbox.ts'
+import { requestText } from './requestText.ts'
 import { desk } from './desk.ts'
 
 const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
@@ -83,4 +85,18 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
   },
 }
 
-export const inbox: Messages['inboxPage'] = { ...desk.inbox, ...inboxDetails }
+export const inboxPage: Messages['inboxPage'] = { ...desk.inbox, ...inboxDetails }
+
+// ネイティブアプリには、開いたリクエストの説明を含むすべての言葉を渡す。
+function nativeWords() {
+  return {
+    ...inboxPage,
+    ...requestText,
+    ...nativeInbox,
+    confirm: { ...desk.inbox.confirm, ...nativeInbox.confirm },
+    thread: { ...desk.inbox.thread, ...nativeInbox.thread },
+    box: { ...desk.inbox.box, ...requestText.box, ...nativeInbox.box },
+  }
+}
+
+export const inbox = /* @__PURE__ */ nativeWords()
