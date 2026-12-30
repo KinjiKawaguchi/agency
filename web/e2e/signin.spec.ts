@@ -36,7 +36,13 @@ test('says the sign-in expired when the session ends, keeps the decision, and se
   await expect(await openHandled(page)).toContainText('Add a second frontend agent')
   await expect(page.locator('li.decided.is-kept.is-failed')).toHaveCount(0)
 
-  // The viewer signs in again: the node answers once more, the reload keeps the decision (kept in the browser), the notice is gone, and it is sent.
+  // A reload while sign-in still fails has no request to show and cannot say that it is gone.
+  await Promise.all([page.waitForEvent('domcontentloaded'), banner.getByRole('button', { name: 'Sign in' }).click()])
+  await expect(banner).toBeVisible()
+  await expect(page.getByText('This request is not in the inbox')).toHaveCount(0)
+  await expect(page.locator('article.inbox-item')).toHaveCount(0)
+
+  // The viewer signs in again: the reload keeps the decision and it is sent when the connection works.
   expect((await request.post('/__mock/sign-in?expired=0')).status()).toBe(204)
   await banner.getByRole('button', { name: 'Sign in' }).click()
   await expect(banner).toHaveCount(0)
@@ -104,8 +110,8 @@ test('does not call a node that is simply down on this machine an expired sign-i
   await page.clock.install()
   await page.reload()
   // A page on this machine has no sign-in to expire, so this is just a node that cannot be reached.
-  await waitOnClock(page, async () => (await page.getByText('The node cannot be reached. Try again in a moment.').count()) > 0)
-  await expect(page.getByText('The node cannot be reached. Try again in a moment.').first()).toBeVisible()
+  await waitOnClock(page, async () => (await page.getByText('Cannot connect to the home node.').count()) > 0)
+  await expect(page.getByText('Cannot connect to the home node.').first()).toBeVisible()
   await expect(page.locator('.signin-notice')).toHaveCount(0)
 })
 
