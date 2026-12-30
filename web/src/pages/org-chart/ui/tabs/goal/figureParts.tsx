@@ -42,7 +42,7 @@ export function Way({ kpi, target, figure, today, above, onCard = false }: { kpi
           <span style={{ width: `${reach.share * 100}%` }} />
         </span>
       )}
-      <span className="unit-goal-when" data-stand={stand}>
+      <span className="unit-goal-when" data-stand={stand} title={stand === 'late' ? deadline : undefined}>
         {stand === 'met' ? <><Icon name="check" />{t.unitFigures.met}</> : null}
         {stand === 'late' ? <><Icon name="clock" />{t.unitFigures.late(-left)}<time className="sr-only" dateTime={target.by}> {deadline}</time></> : null}
         {stand === undefined || (stand === 'met' && onCard) ? deadline : null}

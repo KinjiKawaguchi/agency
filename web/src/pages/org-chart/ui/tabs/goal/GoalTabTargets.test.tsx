@@ -13,6 +13,9 @@ import GoalTab from './GoalTab'
 // The owner sets, changes and takes out a unit's target on the 目標 tab (#1897): who is offered it, what is sent, and what the screen says for each answer of the node. The
 // held change is drawn as waiting and never as made; the chart shows only the signed version.
 
+beforeEach(() => vi.setSystemTime(new Date('2026-11-24T12:00:00Z')))
+afterEach(() => vi.useRealTimers())
+
 const open = (options: TargetNodeOptions = {}, locale: 'en' | 'ja' = 'en', unit = 'app') => {
   const target = createTargetNode(options)
   const { history } = renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node: target.node, client: target.client, enrolled: true })

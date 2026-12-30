@@ -5,6 +5,9 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { targetsBelow } from './goalModel'
 
+beforeEach(() => vi.setSystemTime(new Date('2026-11-24T12:00:00Z')))
+afterEach(() => vi.useRealTimers())
+
 const open = (unit: string) => renderApp({ path: `/org/acme/${unit}?tab=goal`, node: createTestNode({ chart: 'goals' }), enrolled: true })
 const below = () => screen.findByRole('region', { name: 'Targets of the units below' }, { timeout: 5000 })
 

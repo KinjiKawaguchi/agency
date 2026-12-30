@@ -6,8 +6,6 @@ import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
 import { Nothing, Part } from '@/shared/Part'
-import { Region } from '@/shared/Region'
-import { Loading, Skeleton } from '@/shared/Skeleton'
 import { fundingQuery } from './funding'
 import { useFundingAccess } from './useFundingAccess'
 import { sameAsOf, thresholdOf } from './budgetModel'
@@ -18,14 +16,7 @@ import { IconButton } from '@/icons/IconButton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/unitBudget'
 
-export function Subscriptions({ org, teams }: { org: string; teams: readonly ChartUnit[] }) {
-  const { t } = useI18n()
-  return <Region what={t.unitBudget.subscriptions} skeleton={<Part title={t.unitBudget.subscriptions} icon="clock"><Loading quiet><Skeleton kind="line" /><Skeleton kind="short" /></Loading></Part>}>
-      <FundingAccess org={org} teams={teams} />
-    </Region>
-}
-
-function FundingAccess(props: { org: string; teams: readonly ChartUnit[] }) {
+export default function Subscriptions(props: { org: string; teams: readonly ChartUnit[] }) {
   const api = useApi()
   const { t } = useI18n()
   const { data: about } = useSuspenseQuery(aboutQuery(api))

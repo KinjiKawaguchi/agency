@@ -11,6 +11,9 @@ import GoalTab from './GoalTab'
 
 // What the 目標 tab reads again after a change of a target, and what it says before the node has told the identity again: the window the answer alone fills.
 
+beforeEach(() => vi.setSystemTime(new Date('2026-11-24T12:00:00Z')))
+afterEach(() => vi.useRealTimers())
+
 const open = (options: TargetNodeOptions = {}, unit = 'app') => {
   const target = createTargetNode(options)
   renderApp({ path: `/org/acme/${unit}?tab=goal`, node: target.node, client: target.client, enrolled: true })

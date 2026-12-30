@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { lazy } from 'react'
 import type { TabProps } from '..'
 import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
@@ -8,16 +9,18 @@ import { Gauge } from '@/shared/Gauge'
 import { Nothing, Part } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { askAgain } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { breakdownOf, spendOf, teamsOf, type TeamBudget } from './budgetModel'
 import { useBudgetParts } from './useBudgetAccess'
 import { spendQuery } from './spend'
-import { Subscriptions } from './Subscriptions'
 import { Allocation } from './Allocation'
 import { UnitWeekly, Weekly } from './UnitWeekly'
 import '@/i18n/areas/unitBudget'
 import '@/i18n/areas/unitBudgetLines'
 import './budget.css'
+
+const Subscriptions = lazy(() => askAgain(() => import('./Subscriptions')))
 
 export default function BudgetTab(props: TabProps) {
   const { t } = useI18n()
@@ -43,7 +46,11 @@ function BudgetParts(props: TabProps) {
     {allocation === 'none' ? null : <Allocation {...props} own={own} />}
     {/* The spend of the teams alone stands in where the node gives no unit its budget, or could not say it now. */}
     {spend !== 'available' || (allocation !== 'none' && allocation !== 'unknown') ? null : <Region what={t.unitBudget.breakdown} skeleton={<Loading><Skeleton kind="short" /></Loading>}><BreakdownRead {...props} /></Region>}
-    {funding === 'none' || amount === 0 ? null : <Subscriptions org={props.org} teams={teamsOf(props.chart, props.unit)} />}
+    {funding === 'none' || amount === 0 ? null : (
+      <Region what={t.unitBudget.subscriptions} skeleton={<Part title={t.unitBudget.subscriptions} icon="clock"><Loading quiet><Skeleton kind="line" /><Skeleton kind="short" /></Loading></Part>}>
+        <Subscriptions org={props.org} teams={teamsOf(props.chart, props.unit)} />
+      </Region>
+    )}
   </>
 }
 
