@@ -145,8 +145,8 @@ export function DecideBox(props: DecideBoxProps) {
   return actionsOf(props.item, props.draft).hasComment ? <ChoiceFirstBox {...props} /> : <AnswerBox {...props} />
 }
 
-function placePickerOf({ item, draft, links, onChange }: DecideBoxProps): ReactNode {
-  if (links === undefined) return draft.place !== undefined && draft.text.trim() !== '' ? <DraftPlace place={draft.place} /> : null
+function placePickerOf({ item, draft, links, onChange }: DecideBoxProps, shownText: string): ReactNode {
+  if (links === undefined) return draft.place !== undefined && shownText.trim() !== '' ? <DraftPlace place={draft.place} /> : null
   return <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`item-decide-${item.key}-place`} />
 }
 
@@ -165,7 +165,7 @@ function AnswerBox(props: DecideBoxProps) {
   return (
     <div className="inbox-box">
       {options.length === 0 ? null : <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} />}
-      {placePickerOf(props)}
+      {placePickerOf(props, words.voice.shown)}
       <Words draft={draft} words={words} id={`note-${item.key}`} onChange={onChange} label={options.length === 0 ? t.desk.paper.noteLabelOpen : text.replyLabel} hint={isQuestion ? t.requestParts.answer : t.requestParts.note} isRequired={options.length === 0} />
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} org={item.view.org} />
@@ -190,7 +190,7 @@ function ChoiceFirstBox(props: DecideBoxProps) {
       <Options item={item} draft={draft} onChange={onChange} recommendedByPage={links?.recommended} />
       {chosen === undefined && !props.showNote ? null : (
         <div className="inbox-chosen">
-          {placePickerOf(props)}
+          {placePickerOf(props, words.voice.shown)}
           <Words draft={draft} words={words} id={`note-${item.key}`} onChange={onChange} label={text.noteWithDecision} hint={t.requestParts.note} />
           {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
         </div>

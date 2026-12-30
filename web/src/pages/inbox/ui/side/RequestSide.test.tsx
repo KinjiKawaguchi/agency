@@ -52,6 +52,25 @@ describe('one request beside a page', () => {
     expect(await within(await panel()).findByText('Cost breakdown')).toBeVisible()
   })
 
+  it('shows the saved section beside the words being dictated', async () => {
+    const uninstall = installRecognition({ onDevice: 'available' })
+    try {
+      window.sessionStorage.setItem('agency.drafts', JSON.stringify([[proposal, { text: '', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
+      renderApp({ path: address(proposal) })
+      const side = within(await panel())
+      const note = await side.findByRole('textbox', { name: /^Comment/ })
+      expect(note).toHaveValue('')
+      expect(side.queryByText('Cost breakdown')).not.toBeInTheDocument()
+      await userEvent.click(await side.findByRole('button', { name: 'Voice input' }))
+      await waitFor(() => expect(FakeRecognition.all.at(-1)?.isStarted).toBe(true))
+      act(() => FakeRecognition.all.at(-1)?.say({ text: 'Show the budget.', isFinal: false }))
+      expect(note).toHaveValue('Show the budget.')
+      expect(side.getByText('Cost breakdown')).toBeVisible()
+    } finally {
+      uninstall()
+    }
+  })
+
   it('shows the receipt when the team refuses an answer and offers to read the current request', async () => {
     const node = createTestNode()
     const client = createApiClient(async (request) => {
