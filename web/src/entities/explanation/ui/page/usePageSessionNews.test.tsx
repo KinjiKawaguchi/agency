@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({ isThreadApart: vi.fn<(ask: () => Promise<void>
 vi.mock('./thread', async (original) => ({ ...(await original<typeof import('./thread')>()), isThreadApart: mocks.isThreadApart }))
 
 const PLACES = `${FROM_RELAY_ABOUT.places}[{"id":"cost","heading":"Cost"}]`
+const SELECTION = `${FROM_RELAY_ABOUT.selection}{"placeId":"cost","text":"Current cost"}`
 
 function setup(isEngineMeasured = true) {
   const iframe = document.createElement('iframe')
@@ -22,7 +23,7 @@ function setup(isEngineMeasured = true) {
   const hook = renderHook(() => usePageSession(frame, '<p>x</p>', 'In words.', 0, { fetchLibrary, isEngineMeasured, onNews: (one) => news.push(one), control }))
   const say = (data: unknown, source: unknown = iframe.contentWindow) => act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: source as MessageEventSource })))
   const sent = () => post.mock.calls.map(([text]) => JSON.parse(text as string) as Record<string, unknown>)
-  return { news, control, say, sent, hook }
+  return { news, control, say, sent, hook, relay: iframe.contentWindow }
 }
 
 const settle = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
@@ -90,7 +91,27 @@ describe('what the session passes on of a drawn page', () => {
     session.say(FROM_RELAY.moved)
     await settle(0)
     session.say(PLACES)
+    session.say(SELECTION)
     expect(session.news).toEqual([])
+  })
+
+  it('takes a selection only from the active relay once its scripted page is drawn', async () => {
+    const waiting = setup()
+    waiting.say(SELECTION)
+    expect(waiting.news).toEqual([])
+    const active = await drawn()
+    active.say(SELECTION, window)
+    active.say(SELECTION, null)
+    active.say(SELECTION, waiting.relay)
+    expect(active.news).toEqual([])
+    active.say(SELECTION)
+    expect(active.news).toEqual([{ kind: 'selection', placeId: 'cost', text: 'Current cost' }])
+    active.hook.unmount()
+    active.say(SELECTION)
+    expect(active.news).toHaveLength(1)
+    const staticPage = await drawn(false)
+    staticPage.say(SELECTION)
+    expect(staticPage.news).toEqual([])
   })
 
   it('lets the app send a command while the page runs its scripts, and not after it ended or the session was left', async () => {

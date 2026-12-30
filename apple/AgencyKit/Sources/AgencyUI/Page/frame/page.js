@@ -15,7 +15,8 @@
 //     guard scrolls a place into view). A place the relay did not list is never asked for nor said;
 //  7. while the frame is drawn with its scripts, says where its listed places are in the frame (`boxes`): the guard measures them as the page scrolls and changes, and the relay passes on only boxes
 //     of listed places, as whole numbers in bounds, at most once every BOXES_EVERY_MS. The app draws the comments' pins over the frame by them.
-// Messages are accepted only from the app's window. The page's own messages to this window are read for the guard's four words (`pong`, `picked`, `pick-ended`, `boxes`) and for the one message of the page
+//  8. on selection in a listed place, passes plain text to the app at most once every BOXES_EVERY_MS. The app alone offers to quote it.
+// Messages are accepted only from the app's window. The page's own messages to this window are read for the guard's words (`pong`, `picked`, `pick-ended`, `boxes`, `selection`) and for the one message of the page
 // (`{ agency: 'recommend', option }`, the option the page recommends, said once), from the nested frame's window, and for nothing else.
 ;(function () {
   'use strict'
@@ -38,11 +39,14 @@
   // Where the listed places are: the relay asks the guard to watch them (with their ids), and the guard says their boxes, which the relay passes on.
   var WATCH_WORD = 'agency-page-watch '
   var BOXES_WORD = 'agency-page-boxes '
+  var SELECTION_WORD = 'agency-page-selection '
   // A place's id: what the page guide asks for (lowercase words joined by hyphens) and a little more, never anything a selector or the comment's line would read otherwise.
   var PLACE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
   var MOST_PLACES = 50
   var MOST_HEADING = 200
   var MOST_OPTION = 200
+  var MOST_SELECTION = 3998
+  var UNQUOTABLE = /[\p{Cc}\p{Cs}\p{Bidi_Control}\u2028\u2029]/u
   var CONTROL = /[\u0000-\u001f\u007f-\u009f]/
   var PROBE_MS = 150
   var BEAT_MS = 1000
@@ -94,7 +98,7 @@
    * (a frame the page makes is a fresh window with fresh constructors). It also answers the relay's `ping`, which is how the relay knows the page's thread still runs. It is a deny list, so it holds only in a
    * browser where the browser tests (`web/e2e/page.spec.ts`) pass on it; the app runs a page's scripts in no other.
    */
-  function guard() {
+  function guard(selectionWord, mostSelection) {
     'use strict'
     var up = parent
     var define = Object.defineProperty
@@ -375,6 +379,30 @@
     addEventListener('resize', queueBoxes)
     // A page that changes what it shows (a tab, an open section) moves its places without a scroll.
     setInterval(queueBoxes, 300)
+    var getSelection = window.getSelection
+    var selectionText = Selection.prototype.toString
+    var selectionQueued = false
+    function watchedPlace(node) {
+      for (var part = node; part !== null; part = part.parentNode) {
+        if (part.nodeType === 1 && indexOf.call(watched, part.id) >= 0 && byId.call(document, part.id) === part) return part.id
+      }
+    }
+    function saySelection() {
+      selectionQueued = false
+      if (watched === null || picking !== null) return
+      var selected = getSelection.call(window)
+      if (selected === null || selected.isCollapsed || selected.rangeCount !== 1) return
+      var placeId = watchedPlace(selected.anchorNode)
+      if (placeId === undefined || placeId !== watchedPlace(selected.focusNode)) return
+      var text = selectionText.call(selected)
+      if (text.length > 2 * mostSelection) return
+      up.postMessage(selectionWord + stringify({ placeId: placeId, text: text }), '*')
+    }
+    document.addEventListener('selectionchange', function () {
+      if (selectionQueued || watched === null || picking !== null) return
+      selectionQueued = true
+      nextFrame.call(window, saySelection)
+    })
     function endPicking() {
       picking = null
       if (marks !== null) remove.call(marks)
@@ -436,7 +464,7 @@
 
   /** The guard as the text of a script that runs once: the relay's own source of it, so that what is tested is what runs. */
   function guardScript() {
-    return '(' + guard.toString() + ')()'
+    return '(' + guard.toString() + ')(' + JSON.stringify(SELECTION_WORD) + ',' + MOST_SELECTION + ')'
   }
 
   function isLocal(value) {
@@ -896,11 +924,36 @@
     send()
   }
 
-  /** What the nested frame says besides its pong: the guard's pick, the end of a pick, the places' boxes, and the page's recommendation, once. */
+  /** Only a listed place and whole printable text can reach the app. Keep one pending selection for the active page. */
+  function passSelection(json) {
+    if (json.length > 2 * MOST_SELECTION + 128 || !drawn.scripts || drawn.isPicking) return
+    var selected
+    try {
+      selected = JSON.parse(json)
+    } catch (error) {
+      return
+    }
+    if (selected === null || typeof selected !== 'object' || Array.isArray(selected) || Object.keys(selected).length !== 2) return
+    var text = selected.text
+    var id = selected.placeId
+    if (typeof id !== 'string' || drawn.ids.indexOf(id) < 0 || typeof text !== 'string' || text.trim() === '' || UNQUOTABLE.test(text) || Array.from(text).length > MOST_SELECTION) return
+    var active = drawn
+    active.selection = SELECTION_WORD + JSON.stringify({ placeId: id, text: text })
+    if (active.selectionTimer !== null) return
+    active.selectionTimer = setTimeout(function () {
+      active.selectionTimer = null
+      var word = active.selection
+      active.selection = null
+      if (active === drawn && active.frame.isConnected && !active.isPicking) parent.postMessage(word, '*')
+    }, BOXES_EVERY_MS)
+  }
+
+  /** What the nested frame says besides its pong. */
   function heard(data) {
     if (drawn === null) return
     if (typeof data === 'string') {
       if (data.slice(0, BOXES_WORD.length) === BOXES_WORD) return passBoxes(data.slice(BOXES_WORD.length))
+      if (data.slice(0, SELECTION_WORD.length) === SELECTION_WORD) return passSelection(data.slice(SELECTION_WORD.length))
       if (!drawn.isPicking) return
       if (data === PICK_ENDED_WORD) {
         drawn.isPicking = false
@@ -951,7 +1004,7 @@
       loads += 1
       if (loads === 1) {
         var places = placesOf(drawing)
-        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, hasRecommended: false, boxes: null, boxesTimer: null }
+        drawn = { frame: frame, scripts: scripts, ids: places.map(function (place) { return place.id }), isPicking: false, hasRecommended: false, boxes: null, boxesTimer: null, selection: null, selectionTimer: null }
         parent.postMessage(DRAWN_WORD, '*')
         parent.postMessage(PLACES_WORD + JSON.stringify(places), '*')
         if (!scripts) return

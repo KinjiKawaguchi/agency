@@ -15,7 +15,7 @@ interface PlaceComposerProps extends Omit<ComponentProps<typeof CommentComposer>
 export function PlaceComposer({ box, onClose, ...props }: PlaceComposerProps) {
   const { t } = useI18n()
   const position = box === undefined ? undefined : {
-    '--section-right': `${box.left + box.width - 24}px`,
+    '--section-inline': `${props.quotePrefix === undefined ? box.left + box.width - 24 : box.left + 8}px`,
     '--section-top': `${box.top + 32}px`,
   } as CSSProperties
 

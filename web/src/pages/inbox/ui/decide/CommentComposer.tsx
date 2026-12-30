@@ -28,6 +28,8 @@ interface CommentComposerProps {
   id: string
   /** How many times it was asked for by what a comment is about (a place picked in the page, words chosen in the text); each takes the focus to it. */
   focusAsked?: number
+  /** The quote and its trailing newline, as stored at the start of the draft. */
+  quotePrefix?: string | undefined
 }
 
 /**
@@ -40,12 +42,15 @@ export function CommentComposer(props: CommentComposerProps) {
   return actionsOf(props.item, props.draft).hasComment ? <Composer {...props} /> : null
 }
 
-function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked }: CommentComposerProps) {
+function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix }: CommentComposerProps) {
   const { t, fmt } = useI18n()
   const words = t.pagePlaces
   const box = t.requestText.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
-  const voice = useInboxVoice(draft.text, item.key, (spoken) => onChange({ text: spoken }))
+  const hasQuote = quotePrefix !== undefined && draft.text.startsWith(quotePrefix)
+  const text = hasQuote ? draft.text.slice(quotePrefix.length) : draft.text
+  const write = (words: string): void => onChange({ text: hasQuote ? quotePrefix + words : words })
+  const voice = useInboxVoice(text, item.key, write)
   const field = voice.ref
   useEffect(() => {
     const box = field.current
@@ -77,6 +82,12 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           </PlainButton>
         </p>
       )}
+      {hasQuote ? (
+        <div className="page-composer-place page-composer-quote">
+          <span>{quotePrefix.trimEnd()}</span>
+          <PlainButton look="ghost" onClick={() => onChange({ text })}>{words.removeQuote}</PlainButton>
+        </div>
+      ) : null}
       <p id={reachesId} className="sr-only">
         {words.commentReaches(author)}
       </p>
@@ -88,12 +99,12 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           rows={1}
           aria-label={words.commentLabel}
           placeholder={t.requestParts.commentTo(author)}
-          value={draft.text}
+          value={text}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? `${reachesId} ${overId}` : reachesId}
           onChange={(event) => {
             voice.onTyped(event.target.selectionStart)
-            onChange({ text: event.target.value })
+            write(event.target.value)
           }}
           onSelect={voice.onSelect}
           onKeyDown={onKeyDown}

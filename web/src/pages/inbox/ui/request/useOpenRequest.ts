@@ -15,6 +15,8 @@ interface CommentStart {
   startComment: () => void
   /** The section with an open composer, when it was picked from the header. */
   commentPlace: string | undefined
+  quotePrefix: string | undefined
+  startQuoteAt: (id: string, quotePrefix: string) => void
   closeCommentAt: () => void
   /** Whether the next press in the page chooses what a comment is about, asked for from the head. */
   isCommentMode: boolean
@@ -42,9 +44,9 @@ interface OpenRequest extends CommentStart {
 function useCommentStart(onChange: (change: Partial<Draft>) => void, { isOpen: isDrawn, set: setDrawn, isPhone }: ReturnType<typeof useDrawer>, isDeciding: boolean): CommentStart {
   // stand-in-ok(device): how many times this page was asked for the box to write, before any
   const [focusAsked, setFocusAsked] = useState(0)
-  const [commentPlace, setCommentPlace] = useState<string>()
+  const [comment, setComment] = useState<{ id: string; quotePrefix?: string }>()
   const [isModeAsked, setIsModeAsked] = useState(false)
-  const closeCommentAt = useCallback(() => setCommentPlace(undefined), [])
+  const closeCommentAt = useCallback(() => setComment(undefined), [])
   const startComment = useCallback(() => {
     closeCommentAt()
     setFocusAsked((count) => count + 1)
@@ -55,7 +57,7 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, { isOpen: i
     (place: Place) => {
       onChange({ place })
       if (isModeAsked) {
-        setCommentPlace(place.id)
+        setComment({ id: place.id })
       } else if (!isDeciding) {
         startComment()
       }
@@ -77,7 +79,12 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, { isOpen: i
     setIsModeAsked(true)
     pick()
   }
-  return { pageLinks, focusAsked, startComment, commentPlace, closeCommentAt, isCommentMode: isModeAsked && isPicking, toggleCommentMode }
+  return {
+    pageLinks, focusAsked, startComment, closeCommentAt, toggleCommentMode,
+    commentPlace: comment?.id, quotePrefix: comment?.quotePrefix,
+    startQuoteAt: (id, quotePrefix) => setComment({ id, quotePrefix }),
+    isCommentMode: isModeAsked && isPicking,
+  }
 }
 
 /** What is open of a request (its comments, the menu to decide), and how what a comment is about and the comment lead to each other. */

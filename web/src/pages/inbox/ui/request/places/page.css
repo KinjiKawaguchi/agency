@@ -67,6 +67,16 @@
   transition: scale var(--time-touch);
 }
 
+.page-quote {
+  position: absolute;
+  z-index: 1;
+  margin: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  pointer-events: auto;
+}
+
 .page-pin.is-mine {
   background: var(--flow);
 }

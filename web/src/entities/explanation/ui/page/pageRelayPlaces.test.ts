@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { MOST_EDGE, MOST_HEADING, MOST_OPTION, MOST_PLACES } from '../../model/places'
+import { MOST_SELECTION } from '../../model/selection'
 import { FROM_RELAY, FROM_RELAY_ABOUT, TO_GUARD } from './relayWords'
 import { RELAY_SOURCE, runRelay } from '@/test/pageRelayRealm'
 
@@ -195,6 +196,66 @@ describe('the relay’s bounds', () => {
     expect(SOURCE).toContain(`var MOST_HEADING = ${MOST_HEADING}`)
     expect(SOURCE).toContain(`var MOST_OPTION = ${MOST_OPTION}`)
     expect(SOURCE).toContain(`var MOST_EDGE = ${MOST_EDGE}`)
+    expect(SOURCE).toContain(`var MOST_SELECTION = ${MOST_SELECTION}`)
+  })
+})
+
+describe('selected text in a listed place', () => {
+  const word = (text: unknown, placeId = 'cost') => FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text })
+
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('keeps only the latest selection in a burst, and keeps all of its text', async () => {
+    const relay = watching(TWO)
+    for (let i = 0; i < 50; i += 1) relay.fromFrame(word(`Cost ${i}`))
+    const full = '🌱'.repeat(MOST_SELECTION)
+    relay.fromFrame(word(full))
+    expect(relay.said()).toEqual([])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([word(full)])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(relay.said()).toEqual([word(full)])
+  })
+
+  it('refuses unfamiliar places, other shapes, hidden characters and text over the limit', async () => {
+    const relay = watching(TWO)
+    for (const invalid of [
+      word('Cost', 'elsewhere'),
+      word(''),
+      word({ text: 'Cost' }),
+      word('Cost\tamount'),
+      word('Cost\namount'),
+      word('Cost\u202eamount'),
+      word('Cost\u2067amount'),
+      word('Cost\ud800amount'),
+      word('x'.repeat(MOST_SELECTION + 1)),
+      word('x'.repeat(MOST_SELECTION * 3)),
+      FROM_RELAY_ABOUT.selection + '{"placeId":"cost","text":"Cost","extra":true}',
+      FROM_RELAY_ABOUT.selection + '{',
+    ]) relay.fromFrame(invalid)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([])
+  })
+
+  it('takes text only from the active scripted page’s frame', async () => {
+    const relay = watching(TWO)
+    relay.deliver(word('Cost'))
+    relay.deliver(word('Cost'), window)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([])
+    relay.fromFrame(word('Cost'))
+    relay.frame()?.dispatchEvent(new Event('load'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).not.toContain(word('Cost'))
+    vi.restoreAllMocks()
+    const staticPage = watching(TWO, false)
+    staticPage.fromFrame(word('Cost'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(staticPage.said()).toEqual([])
   })
 })
 

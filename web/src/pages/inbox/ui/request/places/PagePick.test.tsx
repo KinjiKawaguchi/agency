@@ -34,7 +34,8 @@ const tools = () => within(screen.getByRole('group', { name: 'Comment and decide
 
 async function open() {
   const listening = watchForRelayListener()
-  renderApp({ node: createTestNode({ richRequests: true, view }), path: PROPOSAL_OPEN, enrolled: true })
+  const node = createTestNode({ richRequests: true, view })
+  renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
   await screen.findByTitle('Lead’s page')
   await listening()
   const toRelay = vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
@@ -44,7 +45,7 @@ async function open() {
   await act(async () => undefined)
   say(`${FROM_RELAY_ABOUT.places}${JSON.stringify(PLACES)}`)
   const sent = (): unknown[] => toRelay.mock.calls.map(([text]) => JSON.parse(text as string) as unknown)
-  return { sent }
+  return { sent, node }
 }
 
 describe('a place picked in the page', () => {
@@ -230,5 +231,83 @@ describe('the pins of the comments', () => {
     await user.hover(second)
     expect(pins()[0]).toHaveClass('is-marked')
     expect(pins()[1]).not.toHaveClass('is-marked')
+  })
+})
+
+describe('a quote from a request page', () => {
+  const name = 'Comment on selection'
+  const selected = (text: string, placeId = 'cost') => say(FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text }))
+  const boxes = () => say(FROM_RELAY_ABOUT.boxes + '[["cost",20,100,300,50]]')
+
+  it('waits for the app button, previews the quote and removes it without losing the comment', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    boxes()
+    selected('Current cost')
+    const offer = screen.getByRole('button', { name })
+    expect(offer.closest('.page-frame-box')).toBe(frameOf().parentElement)
+    expect(screen.queryByRole('textbox', { name: 'Comment' })).not.toBeInTheDocument()
+    expect(node.envelopes()).toHaveLength(0)
+    offer.focus()
+    await user.keyboard('{Enter}')
+    const composer = await screen.findByRole('region', { name: 'About “Cost per month”' })
+    expect(within(composer).getByText('“Current cost”')).toBeVisible()
+    const field = within(composer).getByRole('textbox', { name: 'Comment' })
+    expect(field).toHaveValue('')
+    await user.type(field, 'Please check.')
+    selected('Another selection')
+    expect(within(composer).getByText('“Current cost”')).toBeVisible()
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(field).toHaveValue('Please check.')
+    expect(node.envelopes()).toHaveLength(0)
+    await user.click(within(composer).getByRole('button', { name: 'Remove quote' }))
+    expect(within(composer).queryByText('“Current cost”')).not.toBeInTheDocument()
+    expect(field).toHaveValue('Please check.')
+    expect(node.envelopes()).toHaveLength(0)
+    await user.click(within(composer).getByRole('button', { name: 'Send a comment' }))
+    await waitFor(() => expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nPlease check.' }))
+  })
+
+  it('keeps the previewed quote in the comment that the viewer sends', async () => {
+    const user = userEvent.setup()
+    const { node } = await open()
+    boxes()
+    selected('<b>Current cost</b>')
+    await user.click(screen.getByRole('button', { name }))
+    const composer = await screen.findByRole('region', { name: 'About “Cost per month”' })
+    expect(within(composer).getByText('“<b>Current cost</b>”')).toBeVisible()
+    expect(composer.querySelector('b')).toBeNull()
+    await user.type(within(composer).getByRole('textbox', { name: 'Comment' }), 'Please check.')
+    await user.click(within(composer).getByRole('button', { name: 'Send a comment' }))
+    await waitFor(() => expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\n“<b>Current cost</b>”\nPlease check.' }))
+  })
+
+  it('offers nothing outside a listed section or over the whole comment limit', async () => {
+    await open()
+    boxes()
+    selected('Current cost', 'elsewhere')
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    const limit = 4000 - '[place #cost: Cost per month]\n“”'.length
+    selected('a'.repeat(limit + 1))
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    selected('a'.repeat(limit))
+    expect(screen.getByRole('button', { name })).toBeVisible()
+  })
+
+  it('preserves drafts in both the drawer and the decision menu', async () => {
+    const user = userEvent.setup()
+    await open()
+    boxes()
+    const drawer = await openComments()
+    const field = drawer.getByRole('textbox', { name: 'Comment' })
+    await user.type(field, 'Already writing.')
+    selected('Current cost')
+    expect(field).toHaveValue('Already writing.')
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    await user.click(drawer.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    await openWords(user)
+    selected('Current cost')
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   })
 })
