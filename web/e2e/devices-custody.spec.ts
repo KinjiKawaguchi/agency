@@ -74,3 +74,39 @@ for (const view of VIEWS) {
     await screenshot(page, { path: `e2e-screenshots/devices-custody-approve-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
   })
 }
+
+test('keeps a 48 px pitch between phone settings rows', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/settings')
+  const rows = page.locator('.settings-list .page-row')
+  await expect(rows.nth(1)).toBeVisible()
+  const first = (await rows.nth(0).boundingBox())!
+  const second = (await rows.nth(1).boundingBox())!
+  expect(first.height).toBe(48)
+  expect(second.y - first.y).toBe(48)
+})
+
+for (const { width, height, theme } of [{ width: 390, height: 844, theme: 'dark' }, { width: 1280, height: 900, theme: 'light' }]) {
+  test(`gives the forwarded removal note 16 px before Edit at ${width}px`, async ({ page, request }) => {
+    await resetNode(request, { deviceRename: true })
+    await page.setViewportSize({ width, height })
+    await addThisBrowser(page, request, theme)
+    await otherDeviceAsks(page, 'Tablet', 'browser')
+    await page.reload()
+    const code = page.getByLabel('Pairing code of Tablet')
+    await expect(code).toBeVisible()
+    await confirmInTerminal(request, (await code.textContent()) ?? '')
+    await page.reload()
+    await page.route('**/api/devices/changes', (route) => route.fulfill({ json: { outcome: 'delivered' } }))
+    const row = page.locator('.signers-row').filter({ has: page.getByText('Tablet', { exact: true }) })
+    await row.getByRole('button', { name: 'Remove Tablet', exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click()
+    const note = row.locator('.signers-note')
+    await expect(note).toContainText('The removal is with the root key’s node.')
+    const edit = row.locator('.signers-rename')
+    const name = row.locator('.signers-name')
+    const [noteBox, editBox, nameBox] = await Promise.all([note.boundingBox(), edit.boundingBox(), name.boundingBox()])
+    expect(noteBox!.x).toBe(nameBox!.x)
+    expect(editBox!.x - (noteBox!.x + noteBox!.width)).toBe(16)
+  })
+}

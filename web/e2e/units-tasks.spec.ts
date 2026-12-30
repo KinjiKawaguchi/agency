@@ -105,11 +105,18 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(sheet).toBeHidden()
 
       await list.getByRole('button', { name: 'プロジェクト', exact: true }).click()
-      await expect(list.getByRole('meter')).toBeVisible()
+      const project = list.locator('.ut-project-heading').first()
+      const title = project.getByText('Sign in with a passkey', { exact: true })
+      const ring = project.getByRole('img', { name: /^\d+ \/ \d+$/ })
+      await expect(ring).toBeVisible()
+      const titleBox = (await title.boundingBox())!
+      const ringBox = (await ring.boundingBox())!
+      expect(ringBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width)
+      expect(Math.abs(titleBox.y + titleBox.height / 2 - ringBox.y - ringBox.height / 2)).toBeLessThan(1)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-projects-${theme}-${width.name}.png`, animations: 'disabled' })
 
-      await list.getByRole('button', { name: /Sign in with a passkey/ }).click()
+      await project.getByRole('button', { name: /^Sign in with a passkey(?!の進みの推移)/ }).click()
       await expect(side.getByRole('meter')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-project-detail-${theme}-${width.name}.png`, animations: 'disabled' })
@@ -195,7 +202,7 @@ for (const theme of ['light', 'dark'] as const) {
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-tags-list-${theme}-${width.name}.png`, animations: 'disabled' })
 
       await list.getByRole('button', { name: 'プロジェクト', exact: true }).click()
-      await expect(list.getByRole('meter').first()).toBeVisible()
+      await expect(list.locator('.ut-project-heading').getByRole('img', { name: /^\d+ \/ \d+$/ }).first()).toBeVisible()
       expect(await crowded(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/unit-tasks-tags-projects-${theme}-${width.name}.png`, animations: 'disabled' })
     })

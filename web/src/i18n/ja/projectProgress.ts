@@ -4,6 +4,7 @@ import type { Messages } from '../en'
 export const projectProgress: Messages['projectProgress'] = {
   what: '進み',
   label: 'プロジェクトごとの、この 24 時間の進み',
+  historyOf: (project) => `${project}の進みの推移`,
   projects: (count) => `${count} プロジェクト`,
   windows: {
     lastHour: '1 時間以内',
