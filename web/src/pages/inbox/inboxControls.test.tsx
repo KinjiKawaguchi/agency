@@ -115,7 +115,7 @@ describe('the controls, when they come', () => {
     act(() => chosen.focus())
     const pile = chosen.closest('.desk-pile') as HTMLElement
     pile.scrollTop = 40
-    await idle()
+    expect(held.loads).toHaveLength(1)
     await end(0, 'arrive')
     expect(search()).toBeInTheDocument()
     expect(await row(QUESTION)).toBe(chosen)
@@ -125,7 +125,7 @@ describe('the controls, when they come', () => {
     expect(pile.scrollTop).toBe(40)
   })
 
-  it('stand in the order the keyboard goes through: the filter, the order, the button that hides the list, the search, the kinds, what is in force, the list', async () => {
+  it('stand in the order the keyboard goes through: the filter, the order, the search, the kinds, what is in force, the list', async () => {
     keepLab()
     renderApp({ path: PROPOSAL_OPEN, moreOrgs: true })
     await row(OF_LAB)
@@ -133,8 +133,8 @@ describe('the controls, when they come', () => {
     await end(0, 'arrive')
     const stops = [...inbox().querySelectorAll<HTMLElement>('button, input')].filter((one) => one.closest('[popover]') === null)
     const names = stops.map((one) => one.getAttribute('aria-label') ?? one.textContent)
-    expect(names.slice(0, 8)).toEqual([expect.stringMatching(/^Filter/), 'Sort', 'Hide the list', 'Search requests', 'All', 'Needs a reply', 'Needs a signature', 'Remove Lab'])
-    expect(stops.findIndex((one) => one.getAttribute('role') === 'option')).toBeGreaterThan(7)
+    expect(names.slice(0, 7)).toEqual([expect.stringMatching(/^Filter/), 'Sort', 'Search requests', 'All', 'Needs a reply', 'Needs a signature', 'Remove Lab'])
+    expect(stops.findIndex((one) => one.getAttribute('role') === 'option')).toBeGreaterThan(6)
   })
 
   it('are there from the first draw where their files already are', async () => {
@@ -160,9 +160,9 @@ describe('the files of the controls', () => {
 
   it('are asked for at once when the focus comes to their place', async () => {
     renderApp({ path: PROPOSAL_OPEN })
-    await row(QUESTION)
+    const request = await row(QUESTION)
     expect(held.loads).toHaveLength(0)
-    act(() => screen.getByRole('button', { name: 'Hide the list' }).focus())
+    act(() => request.focus())
     expect(held.loads).toHaveLength(1)
   })
 

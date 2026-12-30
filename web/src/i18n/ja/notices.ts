@@ -38,8 +38,8 @@ export const notices: Messages['notices'] = {
   devicesUnread: '承認待ちのブラウザとアプリは、まだ読めません。',
   joinsMark: (count) => `参加の承認待ち ${count} 件`,
   joinsUnread: '参加の承認待ちは、まだ読めません。',
-  requestsMark: (count) => `返事待ち ${count} 件`,
-  requestsUnread: 'あなたの返事を待っているリクエストは、まだ読めません。',
+  requestsMark: (count) => `対応待ち ${count} 件`,
+  requestsUnread: 'インボックスの件数は、まだ読めません。',
   newRepliesUnread: '新しい返信の数は、まだ読めません。',
   newRepliesJoin: '、',
 }

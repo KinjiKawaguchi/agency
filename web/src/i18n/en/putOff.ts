@@ -9,7 +9,6 @@ export const putOff = {
   author: "The agent that sent it sees only when the hold ends, never why. Holds stay private on another node.",
   heldGroup: 'On hold',
   talkGroup: 'In talk',
-  unread: 'New reply',
   waiting: 'Waiting for a reply',
   changed: 'Changed',
   choices: { hours: 'In 3 hours', tomorrow: 'Tomorrow morning', monday: 'Monday morning', open: 'No time' },

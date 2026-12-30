@@ -45,8 +45,7 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     for (const row of rows) expect(row).toHaveAttribute('role', 'option')
     expect(rows[0]).toHaveTextContent('add device iPhone for bob')
     // What it changes is read first, and when it was asked ends the row.
-    expect(rows[1]?.textContent).toMatch(/^add member carol \(Carol\)/)
-    expect(rows[1]?.textContent).toMatch(/Yesterday$/)
+    expect(rows[1]).toHaveAccessibleName(/^add member carol \(Carol\).*Yesterday$/)
     expect(rows[1]).toHaveTextContent('Signed on the root key’s node')
     // The command is on the change's own page, not on its row.
     expect(rows[1]).not.toHaveTextContent('agency root-sign')

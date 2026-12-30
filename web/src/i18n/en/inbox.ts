@@ -7,6 +7,8 @@ import { desk } from './desk.ts'
 const inboxDetails = {
   yesterday: 'Yesterday',
   others: 'Waiting for another member’s reply',
+  failedReply: 'Could not be sent',
+  newReply: 'New reply',
   filters: {
     places: 'Organizations and teams (any number)',
     withCount: (word: string, count: number) => `${word} (${count})`,
@@ -22,7 +24,7 @@ const inboxDetails = {
     /** The tree of the filter: the orgs, their teams, and whoever raised a request. */
     tree: 'Teams and authors',
     withOthers: 'Also show what waits for another member',
-    seek: 'Search by name or team',
+    seek: 'Name or team',
     nothingFound: 'Nothing found',
     /** The files of the search, or of what a menu shows, did not come. */
     notLoaded: 'This part could not be loaded.',

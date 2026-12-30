@@ -32,6 +32,7 @@
 
 .pick-others ~ .pick .pick-row:not(:has(> .icon)) {
   font-size: var(--text-support);
+  font-weight: var(--weight-strong);
 }
 
 /* The order in force is told by its weight and a check: the round button itself covers the line and is not drawn. */

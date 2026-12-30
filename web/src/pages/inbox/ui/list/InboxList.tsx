@@ -9,8 +9,9 @@ import { useI18n } from '@/i18n'
 import { rootChangesOf } from '@/rootchange/changes'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { LoadNotice, LoadFailed, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
-import { isWaiting, type DeskItem } from '@/entities/request'
+import { LoadNotice, LoadFailed, OnDemandPart, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
+import { isFailedAnswer, isWaiting, waitingForViewer, type DeskItem } from '@/entities/request'
+import { useOutbox } from '@/outbox/OutboxProvider'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
 import { isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
@@ -35,6 +36,7 @@ type InboxEntry = RequestEntry | (SignEntry & { title: string })
 
 /** The wording of root changes is only needed when one waits for a signature. */
 export const signWords = onDemand(() => import('./signatureRows'))
+const failedAnswers = onDemand(() => import('./FailedAnswerRows').then((module) => module.FailedAnswerRows))
 
 interface InboxListProps {
   me: Me
@@ -60,8 +62,6 @@ interface InboxListProps {
   /** Whether the list is on the screen, not behind a request a phone has open. */
   isSeen: boolean
   onRetry: () => void
-  /** Whether the list is folded to a column of numbers beside the open request, and the way to fold or unfold it; none on a phone, where the list is a screen of its own. */
-  fold?: { isFolded: boolean; onFold: (isFolded: boolean) => void } | undefined
 }
 
 type FoldKey = 'handled' | 'others' | 'talk' | 'held'
@@ -109,9 +109,9 @@ export function InboxFailed({ error, onRetry, isSeen = true }: { error: Error; o
 }
 
 /** Before the viewer is known there is nothing of the inbox to draw but its shape; if the viewer cannot be read, that is said instead. */
-export function InboxUnread({ error, onRetry, isNoneOpen }: { error: Error | null; onRetry: () => void; isNoneOpen: boolean }) {
+export function InboxUnread({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
   const { t } = useI18n()
-  if (error === null) return <InboxSkeleton isNoneOpen={isNoneOpen} />
+  if (error === null) return <InboxSkeleton />
   return (
     <div className="inbox">
       <header className="inbox-head">
@@ -125,34 +125,9 @@ export function InboxUnread({ error, onRetry, isNoneOpen }: { error: Error | nul
   )
 }
 
-/** The list folded: each request (and each change to sign) as its number in the list, the open one marked, with its title as its name. */
-function FoldedList({ entries, selected, onSelect, onUnfold }: { entries: ReadonlyArray<{ key: string; title: string; isUnread: boolean }>; selected: string | undefined; onSelect: (key: string) => void; onUnfold: () => void }) {
+export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, onStart, isLoading, error, unreadTeams, copies, isSeen, onRetry }: InboxListProps) {
   const { t } = useI18n()
-  const text = t.inboxPage
-  return (
-    <section className="inbox is-folded" aria-labelledby="inbox-title">
-      <header className="inbox-head">
-        <h1 id="inbox-title" className="sr-only">
-          {text.title}
-        </h1>
-        <IconButton icon="open" label={text.sidebar.show} aria-expanded={false} onClick={onUnfold} />
-      </header>
-      <ol className="inbox-numbers">
-        {entries.map((entry, index) => (
-          <li key={entry.key}>
-            <PlainButton look="bare" className="inbox-number" aria-current={entry.key === selected ? 'true' : undefined} aria-label={entry.title} title={entry.title} onClick={() => onSelect(entry.key)}>
-              {index + 1}
-              {entry.isUnread ? <span className="inbox-new-dot" aria-hidden="true" /> : null}
-            </PlainButton>
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
-export function InboxList({ me, items, selected, onSelect, conditions, onConditionsChange: setConditions, onOrder, onStart, isLoading, error, unreadTeams, copies, isSeen, onRetry, fold }: InboxListProps) {
-  const { t } = useI18n()
+  const { entries: outbox } = useOutbox()
   const text = t.inboxPage
   const [folded, setFolded] = useState<Readonly<Partial<Record<FoldKey, boolean>>>>({ talk: true, held: true })
   const isManyOrgs = me.orgs.length > 1
@@ -165,7 +140,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const { ask } = head
   const isHeadHeld = head.part === undefined && head.failures === 0
   useEffect(() => (isHeadHeld ? whenIdle(ask) : undefined), [isHeadHeld, ask])
-  const atTheirPlace = isHeadHeld ? { onPointerEnter: ask, onFocus: ask } : undefined
+  const atTheirPlace = isHeadHeld ? { onPointerEnter: ask } : undefined
   const requests = useMemo(() => items.map((item) => requestEntryOf(me, item)), [me, items])
   const signs = useMemo(() => rootChangesOf(me).map((change) => signEntryOf(me, change)), [me])
   const names = useHeldNames(signs.map((entry) => entry.change))
@@ -179,11 +154,14 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   }, [needsWords, askWords])
   // stand-in-ok(routing): delay drawing signature rows until their words arrive. A loading or retry notice takes their place.
   const visibleSigns = words?.signatureRows(signs, t, names, conditions) ?? []
-  const visibleMine = visible.filter(({ item }) => isWaiting(item))
+  const failed = outbox.filter(isFailedAnswer)
+  const waiting = sortedEntries<InboxEntry>(waitingForViewer(visible, visibleSigns, [], ({ item }) => item), conditions.sort)
+  const visibleMine = waiting.filter((entry) => entry.type === 'request')
   const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
   const held = visible.filter(({ item }) => item.held !== undefined)
   const others = conditions.hasOthers ? visible.filter((entry) => !entry.isMine) : []
-  const ownCount = visibleMine.length + visibleSigns.length
+  const ownCount = waiting.length
+  const inboxCount = isLoading || isSomeUnknown || error !== null ? 0 : waitingForViewer(items, signs, failed, (item) => item).length
   // With nothing read there is nothing to search or narrow: the failure has the list.
   const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
@@ -209,31 +187,20 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       {list.map(card)}
     </div>
   )
-  // What waits for the viewer is one list: answers and signatures together.
-  const waiting = sortedEntries<InboxEntry>([...visibleMine, ...visibleSigns], conditions.sort)
   const orderKeys = waiting.map((entry) => entry.key)
   // Requests with the most people waiting come first, followed by changes to sign.
   const runKeys = [...visibleMine.filter((entry) => isToAnswer(entry.item)).sort((one, other) => other.waiting - one.waiting), ...visibleSigns].map((entry) => entry.key)
   const orderId = orderKeys.join('\u0000')
   // The keys are told when the order changes, which `orderId` (their joined text) says; `onOrder` is a state setter and `orderKeys` is made anew at each draw.
   useEffect(() => onOrder(orderKeys), [orderId])
-  if (fold?.isFolded === true) {
-    const numbered = [...waiting, ...inTalk, ...held, ...others].map((entry) =>
-      entry.type === 'sign'
-        ? { key: entry.key, title: entry.title, isUnread: false }
-        : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? ((seen[entry.key] === undefined && isWaiting(entry.item)) || unreadOf(entry, seen) > 0) },
-    )
-    return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />
-  }
   return (
-    <section className="inbox" aria-labelledby="inbox-title">
+    <section className="inbox" aria-labelledby="inbox-title" onFocus={isHeadHeld ? ask : undefined}>
       <header className="inbox-head" {...atTheirPlace}>
-        <h1 id="inbox-title">
+        <h1 id="inbox-title" aria-description={inboxCount > 0 ? t.notices.requestsMark(inboxCount) : undefined}>
           <Icon name="inbox" />
           {text.title}
         </h1>
         {isListLost ? null : head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
-        {fold === undefined ? null : <IconButton icon="dock" label={text.sidebar.hide} aria-expanded onClick={() => fold.onFold(true)} />}
       </header>
       {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} onStart={runKeys.length < 2 ? undefined : (Place) => onStart({ Place, keys: runKeys })} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
@@ -243,8 +210,13 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
       )}
       {needsWords && (wordFailures ? <LoadFailed isPart failures={wordFailures} onTryAgain={askWords} waiting={<Skeleton kind="line" />} /> : <Loading quiet><Skeleton kind="line" /></Loading>)}
-      {waiting.length === 0 ? null : <section>{rows(waiting, text.title)}</section>}
-      {ownCount === 0 && !needsWords && !isLoading && error === null ? (
+      {waiting.length === 0 && failed.length === 0 ? null : (
+        <section>
+          {waiting.length === 0 ? null : rows(waiting, text.title)}
+          {failed.length === 0 ? null : <OnDemandPart source={failedAnswers} shape={<Skeleton kind="line" />}>{(Rows) => <Rows me={me} entries={failed} />}</OnDemandPart>}
+        </section>
+      )}
+      {ownCount === 0 && failed.length === 0 && !needsWords && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
           shownCount === 0 ? <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} /> : null
         ) : isSomeUnknown ? null : (

@@ -49,7 +49,7 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
       label: `${placeName(me, `${from.org}/${from.team}`)} / ${from.name}`,
       drop: () => onChange({ ...conditions, froms: conditions.froms.filter((one) => !isSameFrom(one, from)) }),
     })),
-    ...(conditions.hasOthers ? [{ id: 'others', mark: <Icon name="person" />, label: text.others, drop: () => onChange({ ...conditions, hasOthers: false }) }] : []),
+    ...(conditions.hasOthers ? [{ id: 'others', mark: <Icon name="clock" />, label: text.others, drop: () => onChange({ ...conditions, hasOthers: false }) }] : []),
   ]
   const inForce = chips.length + (conditions.kind === 'all' ? 0 : 1) + (conditions.sort === 'recent' ? 0 : 1)
   return (

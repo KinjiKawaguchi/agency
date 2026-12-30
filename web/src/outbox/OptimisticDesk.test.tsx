@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { loadDrafts, draftOf } from '@/entities/draft'
 import type { createMockNode } from '../mock/node'
-import { handledNow, openDecide } from '@/test/inboxMenus'
+import { handledNow, openDecide, openFailedAnswer } from '@/test/inboxMenus'
 import { pile } from '../test/pile'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
@@ -19,11 +19,11 @@ const ENVELOPES = /\/envelopes$/
 
 const isEnvelope = (request: Request): boolean => request.method === 'POST' && ENVELOPES.test(new URL(request.url, 'http://mock.local').pathname)
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
-/** The recent decisions, where a decision of this browser is told from the moment it is made: nothing of how far it has got, and only one that cannot go is said. */
+/** The browser's kept answers are shown here while they are on their way. */
 const recent = () => handledNow()
 const rowOf = (title: string): HTMLElement | undefined => within(recent() ?? document.body).queryAllByRole('listitem').find((row) => row.textContent?.includes(title))
-/** The row of a decision of this browser that cannot go (the log has a refused decision of its own among the earlier ones). */
-const failedRow = (): HTMLElement | undefined => within(recent() ?? document.body).queryAllByRole('listitem').find((row) => row.classList.contains('is-kept') && row.classList.contains('is-failed'))
+const failedRow = (): HTMLElement | undefined => document.querySelector<HTMLElement>('.failed-answer-rows details') ?? undefined
+
 const noStateWords = (): void => {
   for (const words of ['Sending…', 'Sending decisions', 'Not sent yet', 'Saved, not delivered', 'Delivered', 'Applied']) expect(screen.queryByText(new RegExp(words)), words).not.toBeInTheDocument()
 }
@@ -125,8 +125,7 @@ describe('deciding without waiting for the node', () => {
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not now.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    await waitFor(() => expect(failedRow()).toBeDefined())
-    const row = failedRow() as HTMLElement
+    const row = await openFailedAnswer(PROPOSAL)
     expect(row).toHaveTextContent('Could not be sent')
     expect(row).toHaveTextContent('The node refused the decision.')
     expect(row).toHaveTextContent('the team’s node refused: That request is not open.')
@@ -136,8 +135,8 @@ describe('deciding without waiting for the node', () => {
     // The same envelope would be refused again, so it is not offered.
     expect(within(row).queryByRole('button', { name: /^Send again/ })).toBeNull()
     expect(within(row).getAllByRole('button')).toHaveLength(1)
-    // The request stays off the pile while the failure is in the row.
-    expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
+    expect(rowOf(PROPOSAL)).toBeUndefined()
     expect(loadOutbox()).toHaveLength(1)
     await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(failedRow()).toBeUndefined())
@@ -155,8 +154,7 @@ describe('deciding without waiting for the node', () => {
     const { client } = clientWith(node, () => json(409, { error: '' }))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    await waitFor(() => expect(failedRow()).toBeDefined())
-    const row = failedRow() as HTMLElement
+    const row = await openFailedAnswer(PROPOSAL)
     const lines = Array.from(row.querySelectorAll('.decided-detail')).map((line) => line.textContent)
     expect(lines).toEqual(['The node refused the decision.', 'The node did not accept it.', 'Discarding it puts the request back in the list, with what you wrote.'])
   })
@@ -167,9 +165,9 @@ describe('deciding without waiting for the node', () => {
     const { client, bodies } = clientWith(node, (attempt) => (attempt === 1 ? json(409, { error: 'the team’s node refused: Try again later.' }) : undefined))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
-    await waitFor(() => expect(failedRow()).toBeDefined())
-    expect(within(failedRow() as HTMLElement).queryByRole('button', { name: /^Send again/ })).toBeNull()
-    await user.click(within(failedRow() as HTMLElement).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    const row = await openFailedAnswer(PROPOSAL)
+    expect(within(row).queryByRole('button', { name: /^Send again/ })).toBeNull()
+    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     await waitFor(() => expect(failedRow()).toBeUndefined())
     expect(bodies).toHaveLength(1)
     expect(node.decisions()).toHaveLength(0)
@@ -203,7 +201,7 @@ describe('deciding without waiting for the node', () => {
     expect(seen).toHaveLength(1)
   })
 
-  it('does not count a decision against the waiting number, and counts it again when it is given back', async () => {
+  it('counts a failed answer in place of the request, and the request when it is given back', async () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => json(409, { error: 'refused' }))
@@ -211,9 +209,10 @@ describe('deciding without waiting for the node', () => {
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     const before = document.title
     await approve(user)
-    await waitFor(() => expect(failedRow()).toBeDefined())
-    await waitFor(() => expect(document.title).not.toBe(before))
-    await user.click(screen.getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    const row = await openFailedAnswer(PROPOSAL)
+    await waitFor(() => expect(document.title).toBe(before))
+    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await waitFor(() => expect(failedRow()).toBeUndefined())
     await waitFor(() => expect(document.title).toBe(before))
   })
 

@@ -202,17 +202,17 @@ describe('a new reply', () => {
   const view = { ...withRequestFor('owner'), requests: withRequestFor('owner').requests.map((request) => (request.title === QUESTION ? { ...request, thread: [{ from: 'lead', text: 'First', at: '2026-11-24T12:00:00Z' }, { from: 'lead', text: 'Second', at: '2026-11-24T12:30:00Z' }] } : request)) }
   const KEY = 'acme:app:r-20261124-110000-a1b2'
 
-  it('is marked on the card, with how many there are, until the request is opened', async () => {
+  it('marks a new reply in blue until the request is opened', async () => {
     window.localStorage.setItem('agency.inbox.seen', JSON.stringify({ [KEY]: 1 }))
     const user = userEvent.setup()
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
-    expect(card.querySelector('.inbox-new-dot')).not.toBeNull()
-    expect(card).toHaveTextContent('1 new reply')
+    expect(card.querySelector('.inbox-new-dot')).toBeNull()
+    expect(card.querySelector('.inbox-replied')).toHaveTextContent('New reply')
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(1)
     // Opened, it is read to its end.
     await user.click(card)
-    await waitFor(() => expect(screen.getByRole('option', { name: /Which database/ }).querySelector('.inbox-new-dot')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('option', { name: /Which database/ }).querySelector('.inbox-replied')).toBeNull())
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2)
   })
 
@@ -221,7 +221,7 @@ describe('a new reply', () => {
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
     expect(card.querySelector('.inbox-new-dot')).toBeInTheDocument()
-    expect(card).not.toHaveTextContent('2 new replies')
+    expect(card.querySelector('.inbox-replied')).toBeNull()
     expect(window.localStorage.getItem('agency.inbox.seen')).toBeNull()
   })
 })

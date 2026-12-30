@@ -49,6 +49,18 @@ describe('the card of an agent under talk', () => {
 })
 
 describe('what waits under the entries of the main menu', () => {
+  it('opens a pending signature from its place among the requests', async () => {
+    const node = createTestNode({ now: new Date('2026-11-24T12:00:00Z'), rootChanges: [{ id: 'join', org: 'acme', receivedAt: '2026-11-24T12:00:00Z', kind: 'addMember', label: 'A new member' }] })
+    renderApp({ path: '/org', node, enrolled: true })
+    const list = await within(await menu()).findByRole('list', { name: /^Inbox, 4 waiting/ })
+    const name = 'Add A new member to the organization'
+    const link = within(list).getByRole('link', { name })
+    expect(within(list).getAllByRole('link')[0]).toBe(link)
+    await userEvent.click(link)
+    expect(await within(await screen.findByRole('main')).findByRole('heading', { name })).toBeInTheDocument()
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
   it('removes names and marks under Talk when the node refuses the list after a successful read', async () => {
     const agents = complete.agents.map((agent) => ({ ...agent, last: { kind: 'message', at: '2026-11-29T12:01:30Z', state: 'refused' } }))
     const node = talkNode({ conversationAnswers: { list: { ...complete, agents } } })
@@ -103,7 +115,7 @@ describe('what waits under the entries of the main menu', () => {
   it('has as many requests under the inbox as its badge counts, and a press opens one', async () => {
     renderApp({ path: '/org', enrolled: true })
     const main = await menu()
-    const list = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting for your answer$/ })
+    const list = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting for you$/ })
     const count = Number(/\d+/.exec(list.getAttribute('aria-label') ?? '')?.[0])
     while (within(list).queryByRole('button', { name: /more$/ })) await userEvent.click(within(list).getByRole('button', { name: /more$/ }))
     expect(rowsUnder(list)).toHaveLength(count)

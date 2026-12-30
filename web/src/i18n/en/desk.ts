@@ -62,10 +62,6 @@ export const desk = {
       sheet: 'Decide',
       close: 'Close',
     },
-    sidebar: {
-      hide: 'Hide the list',
-      show: 'Show the list',
-    },
     confirm: {
       label: 'Confirm sending',
       title: 'Send this?',
