@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { resetNode, PROPOSAL_AT, settled, withLongText } from './helpers'
 import { FRAME, REQUEST } from './pageHarness'
+import { withStandInRecognition } from './standInRecognition'
 
 // The line about the teams that could not be read comes at a later read and goes at a later one. What a person is reading stays where it is: the open request, and the rows of a list
 // that has been scrolled past where the line stands.
@@ -8,20 +9,26 @@ import { FRAME, REQUEST } from './pageHarness'
 // The service worker would answer the reads itself, past what changes them here.
 test.use({ serviceWorkers: 'block', colorScheme: 'light' })
 
-test('keeps all phone tabs when a first read cannot reach the home node', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/api/**', (route) => route.abort('connectionrefused'))
-  await page.goto('/desk')
-  await expect(page.getByText('Cannot connect to the home node.')).toBeVisible({ timeout: 15_000 })
-  const tabs = page.getByRole('navigation', { name: 'Main menu' }).getByRole('link')
-  await expect(tabs).toHaveText(['Inbox', 'Talk', 'Organization', 'Settings'])
-  for (const tab of await tabs.all()) await expect(tab).toBeInViewport()
-  for (const name of ['Talk', 'Organization', 'Settings']) {
-    await page.getByRole('link', { name: new RegExp(`^${name}`) }).click()
-    await expect(page.locator('main .load-failed-mark')).toBeVisible()
-    await expect(page.getByText('Cannot connect to the home node.')).toBeVisible()
-  }
-})
+for (const width of [390, 1280]) {
+  test(`keeps four destinations without loading dots during a first outage at ${width}px`, async ({ page }) => {
+    await withStandInRecognition(page)
+    await page.setViewportSize({ width, height: 844 })
+    await page.route('**/api/**', (route) => route.abort('connectionrefused'))
+    await page.goto('/desk')
+    await expect(page.getByText('Cannot connect to the home node.')).toBeVisible({ timeout: 15_000 })
+    const menu = page.getByRole('navigation', { name: 'Main menu' })
+    const links = menu.getByRole('link')
+    await expect(links).toHaveText(['Inbox', 'Talk', 'Organization', 'Settings'])
+    for (const link of await links.all()) await expect(link).toBeInViewport()
+    await expect(menu.locator('.nav-count')).toHaveCount(0)
+    for (const name of ['Talk', 'Organization', 'Settings']) {
+      await menu.getByRole('link', { name: new RegExp(`^${name}`) }).click()
+      await expect(page.locator('main .load-failed-mark')).toBeVisible()
+      await expect(page.getByText('Cannot connect to the home node.')).toBeVisible()
+      await expect(menu.locator('.nav-count')).toHaveCount(0)
+    }
+  })
+}
 
 const VIEWPORTS = [
   { width: 1280, height: 420 },
