@@ -323,7 +323,7 @@ describe('what the list says when there is nothing to list', () => {
     const user = userEvent.setup()
     const shown = await show({ ...nobody, error: new Error('x') })
     expect(screen.queryByText(EMPTY)).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    await user.click(screen.getByRole('button', { name: 'Load again' }))
     expect(shown.retried).toEqual([1])
   })
 
@@ -573,7 +573,7 @@ describe('the list in place of the requests before any is read', () => {
 
   it('is the failure, with a button to read again, once one has', () => {
     render(inList(new Error('x')))
-    expect(screen.getByRole('alert')).toHaveTextContent('Requests could not be read')
-    expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Cannot connect to the home node.')
+    expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
   })
 })

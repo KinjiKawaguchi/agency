@@ -18,6 +18,8 @@ const NOT_JSON = '{"drafts": [oops'
 const WRONG_SHAPE = JSON.stringify([['acme:app:r-1', { text: 5, choice: null }]])
 const NOT_A_LIST = '{"not":"a list"}'
 
+afterEach(() => vi.restoreAllMocks())
+
 const fields = [
   { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: async (locale: 'en' | 'ja') => (await openComments()).getByRole('textbox', { name: locale === 'en' ? 'Comment' : 'コメント' }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
   { name: 'the talk composer', path: '/talk/acme/app/lead', field: (locale: 'en' | 'ja') => screen.findByRole('textbox', { name: locale === 'en' ? 'Message to Lead' : /へのメッセージ$/ }), send: () => screen.getByRole('button', { name: /^Send \(/ }) },
@@ -69,7 +71,7 @@ describe.each(fields)('a stored draft that cannot be read, in $name', ({ path, f
   it('keeps the line while the write that would replace it fails, and says the draft is not kept once text stands in the field', async () => {
     window.sessionStorage.setItem(DRAFTS_KEY, NOT_JSON)
     const real = Storage.prototype.setItem
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
       if (key === DRAFTS_KEY) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
       real.call(this, key, value)
     })
@@ -77,12 +79,14 @@ describe.each(fields)('a stored draft that cannot be read, in $name', ({ path, f
     const box = await field('en')
     await screen.findByText(UNREADABLE_EN)
     fireEvent.change(box, { target: { value: 'Go.' } })
-    expect(await screen.findByText(/This draft is not kept in this browser/)).toBeInTheDocument()
+    const notKept = path === PROPOSAL_OPEN
+      ? 'Browser storage is unavailable. If you close this tab, what you wrote is lost.'
+      : 'This draft is not kept in this browser. If you close this tab, what you wrote is lost.'
+    expect(await screen.findByText(notKept)).toBeInTheDocument()
     expect(screen.queryByText(UNREADABLE_EN)).not.toBeInTheDocument()
     // Nothing replaced the stored value: with the field empty again, it is still the value that could not be read.
     fireEvent.change(box, { target: { value: '' } })
     expect(await screen.findByText(UNREADABLE_EN)).toBeInTheDocument()
-    spy.mockRestore()
   })
 
   it('says it in Japanese', async () => {

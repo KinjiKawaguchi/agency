@@ -303,11 +303,11 @@ describe('the inbox that could not be read', () => {
       return node.handle(request)
     })
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: [100, 200, 400, 800, 1500] })
-    await screen.findByText('Requests could not be read', {}, { timeout: 3000 })
+    await screen.findByText('The node could not answer just now. Try again in a moment.', {}, { timeout: 3000 })
     // The reads go on for the waits of the page (3 seconds here) and stop; a press before then only hurries the one that is waiting.
     await new Promise((resolve) => setTimeout(resolve, 3200))
     const before = reads
-    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    await user.click(screen.getByRole('button', { name: 'Load again' }))
     await waitFor(() => expect(reads).toBeGreaterThan(before), { timeout: 500 })
   })
 })

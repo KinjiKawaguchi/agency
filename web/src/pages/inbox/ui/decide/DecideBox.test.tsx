@@ -348,7 +348,7 @@ describe('speaking into the words of the box', () => {
 })
 
 describe('what the box says of where the words are kept', () => {
-  const NOT_KEPT = 'This draft is not kept in this browser. If you close this tab, what you wrote is lost.'
+  const NOT_KEPT = 'Browser storage is unavailable. If you close this tab, what you wrote is lost.'
   const UNREADABLE = 'The draft kept in this browser could not be read. Writing a new one replaces it.'
 
   it('says a draft is not kept only while there are words, when the last write failed', async () => {

@@ -10,7 +10,7 @@ import { filterTree } from './narrow/menus'
 beforeAll(() => Promise.all([warmInbox(), filterTree.load()]))
 
 const PROPOSAL = 'Add a second frontend agent'
-const LIST_FAILED = 'Requests could not be read'
+const LIST_FAILED = 'The node could not answer just now. Try again in a moment.'
 const ONE_FAILED = 'The requests of Site could not be read'
 
 /** A node whose views of the teams matched by `fails` answer 503 (no replica) at every read while `isDown()` says so; the other teams answer. */

@@ -142,7 +142,7 @@ describe('the app drawn after it', () => {
       const early = count('/api/me')
       const { unmount } = draw(client, queries)
       const words = await waitFor(() => {
-        const failed = document.querySelector('.inbox-failed')
+        const failed = document.querySelector('.inbox .load-failed')
         if (failed === null) throw new Error('The inbox has not said that it failed.')
         return failed.textContent
       })
