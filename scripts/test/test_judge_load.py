@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import json
 import re
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import yaml
@@ -173,23 +175,38 @@ class TheCommand(unittest.TestCase):
         self.assertEqual((ended.returncode, ended.stdout.count('does not pass'), ended.stderr), (1, 1, ''))
 
     def test_other_arguments_tell_how_it_is_used(self) -> None:
-        for arguments in ((), ('judge',), ('plan', 'x'), ('judge', 'x'), ('other', 'x', '1'), ('judge', 'x', '0'), ('judge', 'x', 'y'), ('judge', 'x', '1', 'y')):
+        for arguments in ((), ('judge',), ('plan', 'x'), ('judge', 'x'), ('other', 'x', '1'), ('files',), ('files', '0'), ('files', '3'), ('files', '1', 'x'), ('judge', 'x', '0'), ('judge', 'x', 'y'), ('judge', 'x', '1', 'y')):
             with self.subTest(arguments):
                 self.assertEqual(run(*arguments), (2, f'{judge_load.__doc__}\n'))
 
-    def test_the_plan_numbers_the_readings_and_names_the_part_that_holds_the_load_test(self) -> None:
+    def test_the_plan_numbers_the_readings(self) -> None:
         code, text = run('plan')
         self.assertEqual(code, 0)
-        found = re.fullmatch(r'numbers=(\[.*\])\nleg=([1-4])\n', text)
+        found = re.fullmatch(r'numbers=(\[.*\])\n', text)
         self.assertEqual(json.loads(found.group(1)), list(range(1, 102)))
-        cutter = judge_load.shards()
-        cut = cutter.plan(cutter.test_files(), json.loads(cutter.TIMINGS.read_text()), 8)
-        leg = int(found.group(2))
-        self.assertIn('load.spec.ts', cut[leg - 1] + cut[leg + 3])
 
-    def test_the_second_process_of_a_part_holds_the_pieces_after_the_first_ones_of_all_parts(self) -> None:
-        cut = [['a'], ['b'], ['c'], ['d'], ['e'], ['f'], ['g'], ['h']]
-        self.assertEqual([judge_load.leg_of(cut, name) for name in 'abcdefgh'], [1, 2, 3, 4, 1, 2, 3, 4])
+    def test_a_reading_has_the_same_files_beside_the_load_test_every_time(self) -> None:
+        self.assertEqual(run('files', '1'), (0, '/claim\\.spec\\.ts$\n/drawings\\-again\\.spec\\.ts$\n/load\\.spec\\.ts$\n'))
+        beside = ['keyKept', 'org-convergence', 'page']
+        self.assertEqual(run('files', '2'), (0, ''.join(f'/{re.escape(name)}\\.spec\\.ts$\n' for name in beside)))
+        for files in judge_load.PROCESSES_OF_A_READING:
+            # Playwright runs the files of a process in the order of their paths, whatever the order of its arguments.
+            self.assertEqual(sorted(files), sorted(set(files)))
+            self.assertLessEqual(set(files), set(judge_load.shards().test_files()))
+        self.assertEqual(max(judge_load.PROCESSES_OF_A_READING[0]), 'load.spec.ts')
+
+    def test_a_change_of_a_file_of_a_reading_runs_these_tests(self) -> None:
+        spec = importlib.util.spec_from_file_location('pick_checks_of_a_reading', ROOT / 'scripts' / 'ci' / 'pick-checks.py')
+        picker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(picker)
+        for name in sorted({name for files in judge_load.PROCESSES_OF_A_READING for name in files}):
+            with self.subTest(name):
+                self.assertLessEqual({'e2e', 'repo'}, picker.areas_of(f'web/e2e/{name}')[0])
+
+    def test_a_file_that_is_not_there_is_an_error_and_not_a_reading_with_less_beside_it(self) -> None:
+        with unittest.mock.patch.object(judge_load, 'PROCESSES_OF_A_READING', (('load.spec.ts',), ('devices.spec.ts', 'gone.spec.ts'))):
+            with self.assertRaisesRegex(FileNotFoundError, r'web/e2e has no gone\.spec\.ts'):
+                judge_load.files_of(2)
 
 
 class TheWorkflow(unittest.TestCase):
@@ -212,14 +229,13 @@ class TheWorkflow(unittest.TestCase):
         self.assertEqual((strategy['max-parallel'], strategy['fail-fast']), (15, False))
         self.assertEqual(strategy['matrix'], {'number': '${{ fromJSON(needs.plan.outputs.numbers) }}'})
 
-    def test_a_reading_is_taken_beside_the_neighbour_it_has_in_e2e_yml(self) -> None:
+    def test_a_reading_is_taken_by_its_own_script_on_the_runner_of_e2e_yml(self) -> None:
         browser = yaml.safe_load((WORKFLOWS / 'e2e.yml').read_text())['jobs']['browser']
         theirs = next(step for step in browser['steps'] if step.get('name') == 'Run the end-to-end tests')
-        mine = next(step for step in self.jobs['reading']['steps'] if 'run-e2e-leg.sh' in step.get('run', ''))
-        self.assertEqual(mine['run'].strip(), theirs['run'].strip())
-        self.assertEqual(theirs['run'].strip(), f'../scripts/ci/run-e2e-leg.sh "$LEG" {judge_load.LEGS} {judge_load.PROCESSES}')
+        mine = next(step for step in self.jobs['reading']['steps'] if step.get('name') == 'Take the reading')
+        self.assertEqual((mine['run'].strip(), mine['working-directory']), ('../scripts/ci/run-load-reading.sh', 'web'))
         self.assertEqual(self.jobs['reading']['runs-on'], browser['runs-on'])
-        self.assertEqual(mine['env'], {'LEG': '${{ needs.plan.outputs.leg }}', 'LOAD_READING': '${{ runner.temp }}/load-reading.json', 'FLAKY_REPORT': theirs['env']['FLAKY_REPORT'], 'E2E_SCREENSHOTS': '0'})
+        self.assertEqual(mine['env'], {'LOAD_READING': '${{ runner.temp }}/load-reading.json', 'FLAKY_REPORT': theirs['env']['FLAKY_REPORT'], 'E2E_SCREENSHOTS': '0'})
 
     def test_the_run_is_listed_with_its_tree(self) -> None:
         self.assertEqual(self.document['run-name'], 'web-load, tree ${{ inputs.tree }}')

@@ -116,7 +116,7 @@ EXAMPLES = {
     'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
-    'the load test, which a test of the script that judges its readings reads': ('web/e2e/load.spec.ts', {'e2e', 'repo'}),
+    'the load test and the files that run with it in a reading, whose names a test of the script that judges the readings reads': ('web/e2e/load.spec.ts', {'e2e', 'repo'}),
     'the limits of the load, which the script that judges its readings reads': ('web/budget/firstDeskWarmMs.json', {'web', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
