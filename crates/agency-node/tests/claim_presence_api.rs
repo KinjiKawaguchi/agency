@@ -2,17 +2,17 @@
 //! screen and signs once the owner allows it (docs/protocol.md, "Claim link"). Alice's node is behind Access.
 mod common;
 
-use agency_core::{claim_presence, claims, orgs, pending_root, seats};
 use agency_core::agent_unit_changes::apply_as_agent;
 use agency_core::reorganize::Reorganization;
 use agency_core::unit_changes::Sent;
 use agency_core::ErrorKind;
+use agency_core::{claim_presence, claims, orgs, pending_root, seats};
 use agency_proto::claim::ClaimInput;
 use agency_proto::clock::Duration;
 use agency_proto::seat::Seat;
 use agency_proto::AccountKey;
-use common::claims::{owner, phone, version, with_a_waiting_claim, DAVE};
 use common::agent_unit::{agent_key, delegated_on_two_nodes, take_from};
+use common::claims::{owner, phone, version, with_a_waiting_claim, DAVE};
 use common::{body, get, id, post, Running, TOKEN};
 use reqwest::Method;
 use serde_json::{json, Value};
@@ -233,18 +233,31 @@ async fn a_changed_seat_waits_for_confirmation_of_its_current_details() {
     .unwrap();
     take_from(&alice, &agent_home).await;
     let handle = hold_delegated_claim(&alice).await;
-    let mut prompt = claim_presence::raise(&alice.node, &org, &handle).unwrap().unwrap();
+    let mut prompt = claim_presence::raise(&alice.node, &org, &handle)
+        .unwrap()
+        .unwrap();
     let change: Reorganization = serde_json::from_value(json!({
         "units": [{"id": "qa", "label": "QA", "parent": "dev"}],
         "seats": [{"id": "dave", "label": "QA seat", "unit": "qa"}]
-    })).unwrap();
-    let updated = apply_as_agent(&agent_home.node, &org, &dev, &id("scout"), &agent_key(), None, &change)
-        .await
-        .unwrap();
+    }))
+    .unwrap();
+    let updated = apply_as_agent(
+        &agent_home.node,
+        &org,
+        &dev,
+        &id("scout"),
+        &agent_key(),
+        None,
+        &change,
+    )
+    .await
+    .unwrap();
     assert!(matches!(updated, Sent::Marked(_)));
     let before = version(&alice);
     let signer = claim_presence::answer(&alice.node, &mut prompt).unwrap();
-    let error = claim_presence::sign(&alice.node, prompt, signer).await.unwrap_err();
+    let error = claim_presence::sign(&alice.node, prompt, signer)
+        .await
+        .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Conflict);
     assert_eq!(version(&alice), before);
     assert!(!is_a_member(&alice));

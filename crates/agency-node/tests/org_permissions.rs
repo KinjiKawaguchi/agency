@@ -214,10 +214,22 @@ async fn the_agent_needs_a_live_unambiguous_match_and_the_read_never_files_a_req
     assert_eq!(levels(&page, Action::MessageOtherAgent, None), [Level::Can]);
     assert_eq!(levels(&page, Action::AnswerRequest, None), [Level::Cannot]);
     assert!(memory.lock().unwrap().asked.is_empty());
-    memory.lock().unwrap().node_writes.description.as_mut().unwrap().as_mut().unwrap().ops = vec!["view".into()];
+    memory
+        .lock()
+        .unwrap()
+        .node_writes
+        .description
+        .as_mut()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .ops = vec!["view".into()];
     let without_ask = read(&root, path).await;
     assert!(levels(&without_ask, Action::SendRequest, None).is_empty());
-    assert_eq!(levels(&without_ask, Action::MessageOtherAgent, None), [Level::Can]);
+    assert_eq!(
+        levels(&without_ask, Action::MessageOtherAgent, None),
+        [Level::Can]
+    );
     offers(&root, &memory);
     let question = json!({"kind":"question","title":"Test?","context":"A test."});
     let ask = format!("{TOOLS}/ask");

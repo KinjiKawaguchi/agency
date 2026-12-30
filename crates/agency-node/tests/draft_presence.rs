@@ -556,8 +556,12 @@ async fn the_prompt_names_the_unit_and_holder_of_a_delegation() {
         "product",
     );
     agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
-    let delegation = AgentDelegation::new(id("app"), id("scout"), common::agent_unit::agent_key().public())
-        .with_reach(vec![], vec![id("scout")], vec![]);
+    let delegation = AgentDelegation::new(
+        id("app"),
+        id("scout"),
+        common::agent_unit::agent_key().public(),
+    )
+    .with_reach(vec![], vec![id("scout")], vec![]);
     let next = draft(&alice, |body| {
         body["root"]["agentDelegations"] = json!([delegation]);
     });
@@ -565,11 +569,18 @@ async fn the_prompt_names_the_unit_and_holder_of_a_delegation() {
     alice.root_keys.prompt_on_screen(true);
     let (status, terms) = call(&alice, DRAFT, &json!(next)).await;
     assert_eq!(status, 200, "{terms}");
-    assert!(terms["words"][0].as_str().unwrap().contains("root.agentDelegations"));
+    assert!(terms["words"][0]
+        .as_str()
+        .unwrap()
+        .contains("root.agentDelegations"));
     let approval = approved_by(&alice, &next, &phone);
     assert_eq!(post_approval(&alice, &next, &approval).await.0, 202);
-    assert_eq!(outcome(&alice, &approval.body.once).await["state"], "signed");
-    assert!(draft_prompts(&alice)[0].ends_with("add agent delegation: unit app, holder scout; terms in the app"));
+    assert_eq!(
+        outcome(&alice, &approval.body.once).await["state"],
+        "signed"
+    );
+    assert!(draft_prompts(&alice)[0]
+        .ends_with("add agent delegation: unit app, holder scout; terms in the app"));
 }
 
 async fn prompt_delegations(held: usize) -> (Running, AccountKey, Vec<AgentDelegation>) {
@@ -586,13 +597,25 @@ async fn prompt_delegations(held: usize) -> (Running, AccountKey, Vec<AgentDeleg
         units.push(place);
         agents.push(json!({ "id": holder, "label": holder, "unit": unit }));
         let key = AccountKey::from_seed([0x70 + index as u8; 32]);
-        grants.push(AgentDelegation::new(id(unit), id(&holder), key.public())
-            .with_reach(vec![], vec![id(&holder)], vec![]));
+        grants.push(
+            AgentDelegation::new(id(unit), id(&holder), key.public()).with_reach(
+                vec![],
+                vec![id(&holder)],
+                vec![],
+            ),
+        );
     }
-    common::put_org_in_units(&alice, json!(units), json!(agents), &[("alice", "product")], "product");
+    common::put_org_in_units(
+        &alice,
+        json!(units),
+        json!(agents),
+        &[("alice", "product")],
+        "product",
+    );
     agency_core::unit_delegations::set_sequencer_key(&alice.node, &id("acme")).unwrap();
     for one in grants.iter().take(held) {
-        agency_core::unit_delegations::set_agent_delegation(&alice.node, &id("acme"), one.clone()).unwrap();
+        agency_core::unit_delegations::set_agent_delegation(&alice.node, &id("acme"), one.clone())
+            .unwrap();
     }
     alice.root_keys.ask_presence(true);
     alice.root_keys.prompt_on_screen(true);
@@ -602,14 +625,21 @@ async fn prompt_delegations(held: usize) -> (Running, AccountKey, Vec<AgentDeleg
 #[tokio::test]
 async fn a_prompt_says_the_new_delegation_first_and_counts_the_canonical_changes() {
     let (alice, phone, grants) = prompt_delegations(3).await;
-    let next = draft(&alice, |body| body["root"]["agentDelegations"] = json!([grants[3]]));
+    let next = draft(&alice, |body| {
+        body["root"]["agentDelegations"] = json!([grants[3]])
+    });
     assert_eq!(terms_of(&alice, &next).words.len(), 1);
     let approval = approved_by(&alice, &next, &phone);
     assert_eq!(post_approval(&alice, &next, &approval).await.0, 202);
-    assert_eq!(outcome(&alice, &approval.body.once).await["state"], "signed");
+    assert_eq!(
+        outcome(&alice, &approval.body.once).await["state"],
+        "signed"
+    );
     let prompt = &draft_prompts(&alice)[0];
     assert!(prompt.starts_with("Sign 1 change for acme"));
-    let add = prompt.find("add agent delegation: unit ops, holder ops-lead").unwrap();
+    let add = prompt
+        .find("add agent delegation: unit ops, holder ops-lead")
+        .unwrap();
     let remove = prompt.find("remove agent delegation").unwrap();
     assert!(add < remove);
     assert!(prompt.ends_with("and 1 more, which the app shows"));
@@ -619,11 +649,17 @@ async fn a_prompt_says_the_new_delegation_first_and_counts_the_canonical_changes
 async fn a_prompt_names_a_new_key_for_the_same_delegation() {
     let (alice, phone, mut grants) = prompt_delegations(1).await;
     grants[0].public_key = AccountKey::from_seed([0x75; 32]).public();
-    let next = draft(&alice, |body| body["root"]["agentDelegations"] = json!([grants[0]]));
+    let next = draft(&alice, |body| {
+        body["root"]["agentDelegations"] = json!([grants[0]])
+    });
     let approval = approved_by(&alice, &next, &phone);
     assert_eq!(post_approval(&alice, &next, &approval).await.0, 202);
-    assert_eq!(outcome(&alice, &approval.body.once).await["state"], "signed");
-    assert!(draft_prompts(&alice)[0].ends_with("new key for agent delegation: unit app, holder app-lead; terms in the app"));
+    assert_eq!(
+        outcome(&alice, &approval.body.once).await["state"],
+        "signed"
+    );
+    assert!(draft_prompts(&alice)[0]
+        .ends_with("new key for agent delegation: unit app, holder app-lead; terms in the app"));
 }
 
 #[tokio::test]
@@ -632,8 +668,13 @@ async fn a_draft_outcome_is_available_for_fifteen_minutes() {
     let next = renamed(&alice);
     let approval = approved_by(&alice, &next, &phone);
     assert_eq!(post_approval(&alice, &next, &approval).await.0, 202);
-    assert_eq!(outcome(&alice, &approval.body.once).await["state"], "signed");
-    alice.clock.advance(Duration::minutes(15) - Duration::seconds(1));
+    assert_eq!(
+        outcome(&alice, &approval.body.once).await["state"],
+        "signed"
+    );
+    alice
+        .clock
+        .advance(Duration::minutes(15) - Duration::seconds(1));
     let asked = || draft_presence::asked(&alice.node, &id("acme"), &approval.body.once);
     assert_eq!(asked().unwrap().state, DraftAskedState::Signed);
     alice.clock.advance(Duration::seconds(1));
