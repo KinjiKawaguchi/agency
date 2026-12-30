@@ -1,7 +1,8 @@
 import type { KpiInfo } from '@/api/outcomesApi'
 import type { Locale } from '@/i18n/locale'
 import { durationUnitOf, type DurationUnits } from '@/trends/duration'
-import { formatKpiAxis } from './format'
+import { MINUTE_SECONDS } from '@/trends/time'
+import { formatKpiAxis, formatKpiSeconds } from './format'
 
 /** About how many steps an axis has. */
 const STEPS = 4
@@ -40,7 +41,9 @@ function leastStep(values: readonly number[], kpi: KpiInfo): number | undefined 
 export function axisOf(values: readonly number[], kpi: KpiInfo, locale: Locale, units: DurationUnits): Axis {
   const [smallest, largest] = [Math.min(...values), Math.max(...values)]
   if (kpi.unit !== 'seconds') return { ticks: ticksOf(smallest, largest, leastStep(values, kpi)), format: (value) => formatKpiAxis(value, kpi, locale, units) }
-  const { size, label } = durationUnitOf(Math.max(Math.abs(smallest), Math.abs(largest)), units)
+  const most = Math.max(Math.abs(smallest), Math.abs(largest))
+  if (most < MINUTE_SECONDS) return { ticks: ticksOf(smallest, largest), format: (value) => formatKpiSeconds(value, locale) }
+  const { size, label } = durationUnitOf(most, units)
   return { ticks: ticksOf(smallest / size, largest / size).map((tick) => tick * size), format: (value) => `${String(rounded(value / size)).replace('-', '−')}${label}` }
 }
 

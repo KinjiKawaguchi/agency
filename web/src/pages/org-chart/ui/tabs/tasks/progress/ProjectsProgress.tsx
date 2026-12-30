@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
@@ -26,6 +26,7 @@ interface Props {
 	detail?: boolean
 	fallback?: import('react').ReactElement
 	onSelect: (key: string) => void
+	childrenOf?: ((key: string) => ReactNode) | undefined
 }
 
 /**
@@ -36,11 +37,11 @@ export function ProjectsWithProgress(props: Props) {
 	const api = useApi()
 	const about = useRead(aboutQuery(api))
 	// Until the node has said what it serves, and on a node that does not count progress, the list stays as it is without the bars.
-	if (about.status !== 'complete' || !about.value.capabilities.includes('projectProgress')) return props.detail ? (props.fallback ?? <></>) : <ProjectList projects={props.projects} teamName={props.teamName} selected={props.selected} onSelect={props.onSelect} />
+	if (about.status !== 'complete' || !about.value.capabilities.includes('projectProgress')) return props.detail ? (props.fallback ?? <></>) : <ProjectList {...props} />
 	return <ProgressRead {...props} />
 }
 
-function ProgressRead({ org, projects, teams, teamName, selected, onSelect, detail, fallback }: Props) {
+function ProgressRead({ org, projects, teams, teamName, selected, onSelect, detail, fallback, childrenOf }: Props) {
 	const api = useApi()
 	const queryClient = useQueryClient()
 	const query = projectsProgressQuery(api, org)
@@ -51,11 +52,11 @@ function ProgressRead({ org, projects, teams, teamName, selected, onSelect, deta
 	)
 	if (read.status === 'loading') return detail ? (fallback ?? <></>) : <ProgressSkeleton projects={projects} />
 	if (read.status === 'unreadable') return <ProgressFailed onRetry={() => void readAgain(queryClient, query.queryKey)} />
-	if (shown === undefined) return detail ? (fallback ?? <></>) : <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} />
+	if (shown === undefined) return detail ? (fallback ?? <></>) : <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} childrenOf={childrenOf} />
 	const { answer, rows } = shown
 	// Stryker disable next-line ArrayDeclaration: a team not of the unit is dropped, so another default list of such teams says the same
 	const cut = (answer.cut ?? []).filter((team) => teams.includes(team)) // stand-in-ok(optional): the node leaves `cut` out when no team was cut
-	return <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} detail={detail} />
+	return <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} detail={detail} childrenOf={childrenOf} />
 }
 
 /** The rows while the node is asked: the names, which the tickets already gave, and bars where the counts will be. */

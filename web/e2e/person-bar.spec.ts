@@ -47,7 +47,7 @@ test('the head badge stays beside a short name and path at both widths', async (
   const badge = bar.locator('.unit-badge')
   await expect(badge).toBeVisible()
   await expect(bar.locator('.place-line')).toBeVisible()
-  await expect(bar.getByRole('button', { name: 'State unknown' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'A member’s state is shown only when the team’s runtime gives it.' })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })

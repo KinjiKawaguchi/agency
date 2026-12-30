@@ -25,6 +25,7 @@ export const unitPerson: Messages['unitPerson'] = {
   },
   held: {
     title: '抱えているタスク',
+    assignedTitle: '担当タスク',
     empty: '作業中、リリース待ち、次にやるタスクは、ありません。',
     noProject: 'プロジェクトなし',
     backlog: (count, team) => `${team} のバックログで ${count} 件を見る`,

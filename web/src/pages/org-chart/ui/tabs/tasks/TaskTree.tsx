@@ -54,12 +54,12 @@ function Branch({ project, onOpenProject, ...under }: { project: Project } & Und
         <PriorityIcon priority={epic.effectivePriority} />
         <Holder name={epic.assignee} />
       </PlainButton>
-      <Under {...under} parent={project.key} />
+      <TaskBranches {...under} parent={project.key} />
     </>
   )
 }
 
-function Under({ parent, ...props }: UnderProps & { parent: string }) {
+export function TaskBranches({ parent, ...props }: UnderProps & { parent: string }) {
   const tasks = props.branches.get(parent)
   return tasks === undefined ? null : <Children tasks={tasks} {...props} />
 }
@@ -72,7 +72,7 @@ function Children({ tasks, ...props }: UnderProps & { tasks: readonly BranchTask
         {paged.shown.map((task) => (
           <li key={task.key}>
             <TaskNode task={task} isContext={task.isContext} isSelected={props.selected === task.key} onOpen={props.onOpenTask} />
-            <Under {...props} parent={task.key} />
+            <TaskBranches {...props} parent={task.key} />
           </li>
         ))}
       </ul>

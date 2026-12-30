@@ -36,6 +36,8 @@ export const unitBudget = {
   total: (amount: string) => `Total ${amount} (100%)`,
   share: (amount: string, total: string) => `${amount} of ${total} spent`,
   subscriptions: 'Subscriptions',
+  morePlans: (count: string) => `${count} more`,
+  foldPlans: 'Fold subscriptions',
   allowance: '100% (whole allowance)',
   threshold: (percent: string) => `Threshold ${percent}`,
   usageLabel: (percent: string) => `${percent} of the allowance used`,

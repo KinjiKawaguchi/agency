@@ -66,6 +66,8 @@ export const outcomes: Messages['outcomes'] = {
   history: {
     show: '履歴を見る',
     hide: '履歴を隠す',
+    showFor: (name) => `${name}の履歴を見る`,
+    hideFor: (name) => `${name}の履歴を隠す`,
     title: '履歴',
     empty: 'まだ数値が入っていません。',
     manual: '手で入れた数値',

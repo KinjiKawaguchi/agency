@@ -2,7 +2,7 @@ import type { Kpi } from '../../../../../../../bindings/Kpi'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
 import { Button } from '@/shared/ui/button'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import type { Numbers } from './GoalCard'
 import { KpiTrend } from './KpiTrend'
 import { TargetFailure, TargetFields } from './TargetFields'
@@ -36,7 +36,7 @@ export function NewTarget({ kpi, numbers, request, onBack }: Props) {
       <div className="goal-new-head">
         <IconButton icon="back" label={text.back} onClick={onBack} disabled={request.isPending} />
         <h3>{kpi.label}</h3>
-        {last === undefined || series === undefined ? null : <small>{text.now(formatKpiValue(last.value, series.kpi, locale, t.durationUnits))}</small>}
+        {last === undefined || series === undefined ? null : <small>{text.now(formatGoalValue(last.value, series.kpi, locale, t.durationUnits))}</small>}
       </div>
       {series === undefined ? null : <KpiTrend series={series} />}
       <div className="goal-new-fields">

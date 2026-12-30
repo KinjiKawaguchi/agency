@@ -84,7 +84,7 @@ describe('the state of a person on their page', () => {
 
   it('is not drawn when the team does not know it: unknown is never idle', async () => {
     open('/org/acme/app?person=dana', 'en', { state: 'unknown' })
-    expect(await screen.findByRole('button', { name: 'State unknown' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'A member’s state is shown only when the team’s runtime gives it.' })).toBeInTheDocument()
     expect(document.querySelector('.unit-head')?.textContent).not.toMatch(/Working|Idle|Not running/)
   })
 
@@ -105,7 +105,7 @@ describe('the state of a person on their page', () => {
     ['ja', 'App を読めませんでした。そこで抱えているものは分かりません。'],
   ] as const)('says in %s that what they hold in a team that could not be read is not known, and not that it cannot be read yet', async (locale, sentence) => {
     open('/org/acme/app?person=dana', locale, { viewFails: 503 })
-    const heading = locale === 'en' ? 'Tasks they hold' : '抱えているタスク'
+    const heading = locale === 'en' ? 'Assigned tasks' : '担当タスク'
     await waitFor(() => expect(screen.getByRole('region', { name: heading })).toHaveTextContent(sentence))
     expect(screen.getByRole('region', { name: heading }).textContent).not.toMatch(/yet|まだ読めません/)
   })
@@ -137,14 +137,14 @@ describe('the state of a person on their page', () => {
 describe('the tasks a person holds', () => {
   it('shows tasks without a timeline or event feed for a person the node names', async () => {
     open('/org/acme/app?person=dana', 'en')
-    await screen.findByRole('region', { name: 'Tasks they hold' })
+    await screen.findByRole('region', { name: 'Assigned tasks' })
     expect(screen.queryByRole('region', { name: 'Timeline' })).not.toBeInTheDocument()
-    expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
+    expect(await drawnHeldTasks('Assigned tasks')).toBeInTheDocument()
   })
 
   it('are those of the team above a person who sits in a unit of no team of its own', async () => {
     open('/org/acme/app-docs?person=dana', 'en', { danaInDocs: true })
-    expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
+    expect(await drawnHeldTasks('Assigned tasks')).toBeInTheDocument()
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
   })
 
@@ -152,8 +152,8 @@ describe('the tasks a person holds', () => {
     open('/org/acme/product?person=alice', 'en')
     await screen.findByText('A member’s state is shown only when the team’s runtime gives it.')
     expect(screen.queryByText('Recent activity')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'State unknown' })).toBeVisible()
-    expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'A member’s state is shown only when the team’s runtime gives it.' })).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Assigned tasks' })).not.toBeInTheDocument()
   })
 })
 
@@ -180,7 +180,7 @@ describe('the page of the viewer', () => {
     expect(await screen.findByRole('region', { name: 'Requests for you' })).toBeInTheDocument()
     await waitFor(() => expect(document.querySelector('.unit-head')?.textContent).toMatch(/Person · Working/))
     expect(screen.queryByRole('region', { name: 'What you are doing now' })).not.toBeInTheDocument()
-    expect(await drawnHeldTasks('Tasks they hold')).toBeInTheDocument()
+    expect(await drawnHeldTasks('Assigned tasks')).toBeInTheDocument()
   })
 
   it('draws a bar in the head while the teams are read, as for a member of a team', async () => {
@@ -271,15 +271,15 @@ describe('what the review of #1961 adds', () => {
 
   it('finds the tasks a person holds by the names the node gives them, and does not say no team names them', async () => {
     open('/org/acme/app?person=dana', 'en')
-    const held = await drawnHeldTasks('Tasks they hold')
+    const held = await drawnHeldTasks('Assigned tasks')
     // The sample's tickets give the participant `owner` none, so the whole answer is that Dana holds nothing; without her names it would be that no team names her.
     expect(await within(held).findByText('No tasks in progress, waiting for release or next.')).toBeInTheDocument()
     expect(within(held).queryByText('Their tasks cannot be found, because no team names them.')).not.toBeInTheDocument()
   })
 
   it.each([
-    ['ja', 'app-lead', '抱えているタスク', 'どのチームにもこのエージェントの名前がないため、タスクを探せません。'],
-    ['ja', 'dana', '抱えているタスク', 'どのチームにもこのメンバーの名前がないため、タスクを探せません。'],
+    ['ja', 'app-lead', '担当タスク', 'どのチームにもこのエージェントの名前がないため、タスクを探せません。'],
+    ['ja', 'dana', '担当タスク', 'どのチームにもこのメンバーの名前がないため、タスクを探せません。'],
   ] as const)('says in %s, of a member no team names, that their tasks cannot be found, with the word for what they are (%s)', async (locale, member, region, sentence) => {
     open(`/org/acme/${member === 'dana' ? 'app' : 'dev'}?person=${member === 'dana' ? 'dana' : 'dev-lead'}`, locale, { names: false })
     const held = await drawnHeldTasks(region)
@@ -289,7 +289,7 @@ describe('what the review of #1961 adds', () => {
 
   it('says in English, of a person no team names, that no team names them', async () => {
     open('/org/acme/app?person=dana', 'en', { names: false })
-    const held = await drawnHeldTasks('Tasks they hold')
+    const held = await drawnHeldTasks('Assigned tasks')
     await waitFor(() => expect(held).toHaveTextContent('Their tasks cannot be found, because no team names them.'))
   })
 })

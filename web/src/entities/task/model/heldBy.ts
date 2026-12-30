@@ -21,6 +21,8 @@ export interface BacklogOf {
 
 export interface Held {
   groups: readonly HeldGroup[]
+  /** The board's entries, including the parents of the member's tasks. */
+  board: ReturnType<typeof itemsOf>
   /** The tasks they hold in the backlog, by team: only counted here, the list of them is the tasks tab's. */
   backlog: readonly BacklogOf[]
   /** The teams the member is named in that the answer does not give: what they hold there is not known, and the page says so. */
@@ -34,7 +36,8 @@ export interface Held {
 export function heldBy(answer: OrgTicketsAnswer, names: ReadonlyMap<string, string>): Held {
   const mine = (task: Task): boolean => task.ticket.assignee !== undefined && task.ticket.assignee === names.get(`${answer.org}/${task.team}`)
   const answered = new Set(answer.teams.map((team) => team.team))
-  const held = itemsOf(answer.teams).tasks.filter(mine)
+  const board = itemsOf(answer.teams)
+  const held = board.tasks.filter(mine)
   const groups = new Map<string, HeldGroup>()
   for (const task of held.filter(({ ticket }) => (HELD_STATES as readonly string[]).includes(ticket.status))) {
     const key = task.project === undefined ? '' : task.project.key
@@ -49,5 +52,5 @@ export function heldBy(answer: OrgTicketsAnswer, names: ReadonlyMap<string, stri
     const count = held.filter((task) => task.team === team && task.ticket.status === 'backlog').length
     return name === undefined || count === 0 ? [] : [{ team, name, count }]
   })
-  return { groups: ordered, backlog, unread }
+  return { groups: ordered, backlog, unread, board }
 }

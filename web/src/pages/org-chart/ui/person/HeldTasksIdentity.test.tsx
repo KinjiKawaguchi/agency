@@ -15,7 +15,7 @@ describe('the tasks an agent holds, when the teams that name it are not all read
     renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     await screen.findByText('Where they are')
     await waitFor(() => expect(currentQueryClient().getQueryState(['tickets', 'acme'])?.status).toBe('error'))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Tasks they hold' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Assigned tasks' })).not.toBeInTheDocument())
   })
 
   it('does not claim no team names the agent when the team views fail, and names the teams it could not read', async () => {
@@ -23,8 +23,8 @@ describe('the tasks an agent holds, when the teams that name it are not all read
     const client = createApiClient(request => /\/teams\/[^/]+\/view$/.test(new URL(request.url).pathname) ? Promise.resolve(json({ error: 'The board is unavailable.' }, 503)) : node.handle(request))
     renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
     // The region is the bar of the loading code first and another element once drawn: it is asked for again at each try.
-    await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('could not be read, so what they hold there is not known.'))
-    const section = screen.getByRole('region', { name: 'Tasks they hold' })
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Assigned tasks' })).toHaveTextContent('could not be read, so what they hold there is not known.'))
+    const section = screen.getByRole('region', { name: 'Assigned tasks' })
     expect(section.querySelector('.skeleton')).toBeNull()
     expect(section).not.toHaveTextContent('Their tasks cannot be found, because no team names them.')
   })
@@ -40,13 +40,13 @@ it('lists what the teams that were read give and names the team whose view could
     return answer
   })
   renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
-  await screen.findByRole('region', { name: 'Tasks they hold' })
-  await waitFor(() => expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('could not be read, so what they hold there is not known.'), { timeout: 8000 })
+  await screen.findByRole('region', { name: 'Assigned tasks' })
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Assigned tasks' })).toHaveTextContent('could not be read, so what they hold there is not known.'), { timeout: 8000 })
   // Nothing listed is not said as "no tasks" while a team that may name them is unread.
-  expect(screen.getByRole('region', { name: 'Tasks they hold' })).toHaveTextContent('Site could not be read')
-  expect(screen.getByRole('region', { name: 'Tasks they hold' })).not.toHaveTextContent('No tasks in progress, waiting for release or next.')
+  expect(screen.getByRole('region', { name: 'Assigned tasks' })).toHaveTextContent('Site could not be read')
+  expect(screen.getByRole('region', { name: 'Assigned tasks' })).not.toHaveTextContent('No tasks in progress, waiting for release or next.')
   // No number stands beside the heading: it would count only the teams that were read.
-  expect(screen.getByRole('region', { name: 'Tasks they hold' }).querySelector('.count')).toBeNull()
+  expect(screen.getByRole('region', { name: 'Assigned tasks' }).querySelector('.count')).toBeNull()
 })
 
 // The org's teams are `app` and `site`: `site` is the one still read.
@@ -64,11 +64,11 @@ it('draws a bar, and neither a list nor an empty line, while another team that m
     return answer
   })
   renderApp({ path: '/org/acme/app?person=app-lead', node, client, enrolled: true })
-  await screen.findByRole('region', { name: 'Tasks they hold' })
+  await screen.findByRole('region', { name: 'Assigned tasks' })
   // The team that has answered names the agent and the other is pending: the section waits for it, as a bar under the heading's words. The bar that stands in while the
   // section's code loads is the same region, so the wait is long enough for the code to be loaded, and the section is taken again after it.
   await new Promise((resolve) => setTimeout(resolve, 2000))
-  const section = screen.getByRole('region', { name: 'Tasks they hold' })
+  const section = screen.getByRole('region', { name: 'Assigned tasks' })
   expect(section.querySelector('.skeleton')).not.toBeNull()
   expect(section).not.toHaveTextContent('No tasks in progress, waiting for release or next.')
   expect(section.querySelector('.count')).toBeNull()

@@ -26,6 +26,7 @@ export const unitPerson = {
   },
   held: {
     title: 'Tasks they hold',
+    assignedTitle: 'Assigned tasks',
     empty: 'No tasks in progress, waiting for release or next.',
     noProject: 'No project',
     backlog: (count: number, team: string) => `See ${count} ${count === 1 ? 'task' : 'tasks'} in the backlog of ${team}`,
