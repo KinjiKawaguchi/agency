@@ -16,6 +16,31 @@ const entry = (index: number) => ({ kind: index % 3 === 0 ? 'reply' : 'message',
 const conversation = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', state: 'working', readAt: new Date().toISOString(), isAwaitingReply: false, entries: Array.from({ length: 40 }, (_, index) => entry(index + 1)) }
 const NEWEST = (40).toString(16).padStart(32, '0')
 
+for (const width of [390, 1280]) {
+  test(`opens at the first new reply outside the last eight entries at ${width}px and waits to mark the end`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true, conversationUnread: true, unreadCounts: { lead: 10 } })
+    const fresh = { ...conversation, unread: 10, firstUnread: entry(12).id }
+    await page.route('**/api/orgs/acme/teams/app/conversations/lead', (route) => route.fulfill({ json: fresh }))
+    const marks: string[] = []
+    page.on('request', (one) => {
+      if (one.method() === 'POST' && one.url().endsWith('/conversations/lead/read')) marks.push(one.postData() ?? '')
+    })
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/talk/acme/app/lead')
+    const separator = page.locator('.talk-new-mark')
+    await expect(separator).toHaveText('10 new replies')
+    await expect(separator).toBeInViewport()
+    await expect(page.getByText('Entry 12', { exact: true })).toBeInViewport()
+    await expect(page.getByText('Entry 40', { exact: true })).not.toBeInViewport()
+    await expect(page.locator('.talk-to-end')).toBeVisible()
+    expect(marks).toEqual([])
+    await page.locator('.talk-to-end').click()
+    await expect.poll(() => marks.length).toBe(1)
+    expect(JSON.parse(marks[0] ?? '{}')).toEqual({ through: NEWEST })
+    await expect(separator).toHaveText('10 new replies')
+  })
+}
+
 test('sends the read mark once, for the newest entry, when the end of the conversation is on the screen, and not while it is out of view', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true, conversationUnread: true, unreadCounts: { lead: 2 } })
   await page.route('**/api/orgs/acme/teams/app/conversations/lead', (route) => route.fulfill({ json: conversation }))

@@ -53,9 +53,12 @@ test('the node’s search lists the agent with the line that matched, and an emp
     const field = other.getByRole('searchbox')
     await expect(field).toHaveAttribute('placeholder', 'Names, teams, messages')
 
+    const search = other.waitForResponse((response) => response.url().endsWith('/api/conversations/search'))
     await field.fill('BILLING export')
+    expect(await (await search).json()).toMatchObject({ agents: [{ talkWith: 'lead', last: { kind: 'message', state: 'refused' } }] })
     await expect(rowOfLead(other).locator('.talk-hit')).toHaveText(QUESTION)
-    await expect(rowOfLead(other).locator('.talk-ago')).toBeVisible()
+    await expect(rowOfLead(other).getByRole('img', { name: 'A message was not delivered' })).toBeVisible()
+    await expect(rowOfLead(other).locator('.talk-ago')).toHaveCount(0)
     expect(searches.map((body) => JSON.parse(body) as unknown)).toContainEqual({ q: 'BILLING export' })
     expect(other.url()).not.toContain('BILLING')
 

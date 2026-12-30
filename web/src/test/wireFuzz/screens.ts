@@ -16,7 +16,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   orgPermissions: ['/org/acme/app?person=app-lead'],
   orgDefinition: ['/org?page=plugins'],
   budget: ['/org/acme/app?tab=budget'],
-  activity: ['/org/acme/app?person=app-lead'],
+  activity: ['/org/acme/app?tab=tasks&task=app%2Fapp%2313&heldBy=app-lead&via=app'],
   timelines: ['/org/acme/app?person=app-lead'],
   metrics: ['/latency'],
   orgMembers: ['/org?page=members'],

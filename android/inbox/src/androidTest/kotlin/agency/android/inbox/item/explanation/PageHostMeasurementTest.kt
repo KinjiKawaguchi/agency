@@ -88,11 +88,16 @@ class PageHostMeasurementTest {
     }
 
     /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
-    private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, place: String, sink: String, stalls: MutableList<String>): Outcome {
+    private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, row: String, stalls: MutableList<String>): Outcome {
         val before = Counts(sinks, resolver, name)
+        android.util.Log.i("PageHost", "opening $row")
         val done = serviceRun.run(page, SETTLE_MS, counted = before::since)
-        if (done.longestStallMillis >= STALL_LIMIT_MS) stalls += "$place/$sink ${done.longestStallMillis} ms"
-        if (done.ended != null) stalls += "$place/$sink ended with ${done.ended}"
+        done.delay?.let { delay ->
+            val detail = "$row $delay"
+            android.util.Log.i("PageHost", detail)
+            if (delay.stalled) stalls += detail
+        }
+        if (done.ended != null) stalls += "$row ended with ${done.ended}"
         return done.outcome
     }
 
@@ -171,7 +176,7 @@ class PageHostMeasurementTest {
                 // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
                 Thread.sleep(IDLE_MS)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = ::runControl)
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, _ -> runHost(serviceRun, page.replace("{MARK}", ""), sinks, res, name, place.name, sink, stalls) })
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, id -> runHost(serviceRun, page.replace("{MARK}", ""), sinks, res, name, "${place.name}/$id/$sink", stalls) })
                 for (place in places.filter { it.name == PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
             } finally {
                 serviceRun.finish()
@@ -268,8 +273,6 @@ class PageHostMeasurementTest {
         const val SETTLE_MS = 1200L
         /** The wait after the last row of a place, longer than any retry of a connection. */
         const val IDLE_MS = 4000L
-        /** The protocol's limit: a page that holds the app's thread for this long is not drawn with scripts. */
-        const val STALL_LIMIT_MS = 100L
         /** How long after its document has loaded a page that moves acts. */
         const val AFTER_LOAD_MS = 50
     }
