@@ -531,7 +531,9 @@ describe('whether this browser keeps its key', () => {
   it('says an earlier key is gone, in both languages, when a new one had to be made after one was noted', async () => {
     window.localStorage.setItem('agency.deviceKeyMade', 'yes')
     const first = renderApp({ path: '/devices', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore() })
-    expect(await screen.findByRole('alert', { name: '' })).toHaveTextContent('earlier key is gone')
+    const alert = await screen.findByRole('alert', { name: '' })
+    expect(alert).toHaveTextContent('earlier key is gone')
+    expect(alert.closest('.signers-head')?.querySelectorAll('[data-slot="info"]')).toHaveLength(1)
     first.unmount()
     renderApp({ path: '/devices', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore(), locale: 'ja' })
     expect(await screen.findByRole('alert')).toHaveTextContent('このブラウザの鍵が消えました。')

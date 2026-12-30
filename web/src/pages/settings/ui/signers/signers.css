@@ -7,6 +7,7 @@
 .signers-card > * { max-width: 100%; overflow-wrap: anywhere; }
 .signers-card .signers-why { margin-top: 2px; }
 .signers-card button[data-slot="button"] { white-space: normal; height: auto; min-height: var(--height-normal); }
+.signers-card button[data-slot="button"].signers-retry { white-space: nowrap; }
 .signers-card .signers-error { color: var(--destructive-text); }
 .signers-card > [data-slot='alert'] { box-sizing: border-box; width: 100%; }
 .signers-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: 0; font-size: var(--text-body); font-weight: 700; }
@@ -45,3 +46,7 @@
 /* The place of the drawn picture until it has come: as wide and as high as approvingPicture.css makes it. */
 .signers-picture { display: block; box-sizing: border-box; width: 100%; max-width: 520px; height: 269px; border-radius: 12px; background: var(--hover); }
 @media (max-width: 719px) { .signers-picture { height: 261px; } }
+
+@media (max-width: 719px) {
+  .signers-steps .command > code { overflow: hidden; text-overflow: ellipsis; }
+}

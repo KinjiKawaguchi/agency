@@ -4,7 +4,7 @@
 .mb-invite.mb-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 /* It takes the keyboard only while the link is made, and is no control. */
 .mb-form:focus-visible { outline: none; }
-.mb-form > input { flex: 1 1 200px; min-width: 0; max-width: 340px; }
+.mb-form > input { flex: 1 1 200px; min-width: 0; max-width: 340px; color: var(--ink); }
 .invite-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); }
 .invite-wrong > .icon { flex: none; width: 16px; height: 16px; }
 .mb-form > .invite-wrong { flex-basis: 100%; }

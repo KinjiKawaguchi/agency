@@ -39,6 +39,11 @@
   padding-top: var(--space-16);
 }
 
+/* The separate page can be the entire first post. Leave its byline with the page. */
+.page-drawer .inbox-post.is-first:not(:has(> :not(.inbox-who, .inbox-explanation:empty))) {
+  display: none;
+}
+
 .page-drawer .inbox-post {
   gap: 6px;
   padding: 0;

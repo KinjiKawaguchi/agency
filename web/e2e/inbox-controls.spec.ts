@@ -24,6 +24,18 @@ test('an applied filter starts at the same edge as the kinds on a phone', async 
   expect(chip!.x).toBe(kind!.x)
 })
 
+test('keeps the match count in view beside a long search on a phone', async ({ page, request }) => {
+  await resetNode(request)
+  await page.setViewportSize(VIEWPORTS[1]!)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/desk')
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill('Add a second frontend agent')
+  const applied = page.locator('.inbox-applied')
+  const count = applied.locator('.inbox-results:not(.sr-only)')
+  await expect(count).toHaveText(/1 of \d+ requests match/)
+  await expect.poll(async () => count.evaluate((element) => element.getBoundingClientRect().right <= element.closest('.inbox-applied')!.getBoundingClientRect().right)).toBe(true)
+})
+
 type Shift = { value: number; at: number; moved: string[] }
 type Watched = Window & { shifts: Shift[] }
 

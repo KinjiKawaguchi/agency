@@ -51,6 +51,7 @@ for (const width of WIDTHS) {
       await page.clock.fastForward(31_000)
       const note = page.getByText('The contents differ from what you read. Read them again to be able to decide.')
       await expect(note).toBeVisible()
+      await expect(page.getByRole('status').filter({ has: note })).toHaveAttribute('data-plain', 'true')
       await expect(page.getByText('The second agent now starts only after the release.')).toBeVisible()
       // The menu closed under the owner; opened again, it sends nothing until the explanation is read.
       await openDecide(page)

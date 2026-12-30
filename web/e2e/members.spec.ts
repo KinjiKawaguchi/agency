@@ -43,6 +43,27 @@ test('has no row in the menu, and opens the chart, on a node that does not repor
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0)
 })
 
+for (const viewport of VIEWPORTS) {
+  test(`keeps Members named and selected while its access is being read at ${viewport.name} width`, async ({ page, request }) => {
+    await resetNode(request, { members: true })
+    await page.setViewportSize(viewport)
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => { release = resolve })
+    await page.route('**/api/orgs/acme/members', async (route) => { await held; await route.continue() })
+    const asked = page.waitForRequest('**/api/orgs/acme/members')
+    try {
+      await page.goto('/org?page=members&lang=en')
+      await asked
+      const heading = page.getByRole('heading', { name: 'Members', exact: true })
+      await expect(heading).toBeVisible()
+      if (viewport.name === 'phone') await heading.getByRole('button', { name: 'Members' }).click()
+      await expect(page.getByRole('link', { name: 'Members', exact: true })).toHaveAttribute('aria-current', 'page')
+    } finally {
+      release()
+    }
+  })
+}
+
 test('shows and searches a department from a node that lists members without units', async ({ page, request }) => {
   await resetNode(request, { members: true })
   await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {

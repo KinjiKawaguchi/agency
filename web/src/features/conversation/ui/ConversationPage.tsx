@@ -58,7 +58,7 @@ export function ConversationPage({ isInWindow = false, ...props }: PageProps) {
   const agent = current === undefined ? listed : current.value
   return (
     <div className="talk-chat" ref={chat}>
-      {isInWindow || agent === undefined ? null : <ConversationHead conversation={agent} org={org} team={team} way={props.way} />}
+      {isInWindow || agent === undefined ? null : <ConversationHead conversation={agent} member={listed?.orgAgent} org={org} team={team} way={props.way} />}
       {current === undefined ? waiting : (
         <ConversationOf chat={chat} conversation={current.value} onStale={current.refreshFailed === undefined ? undefined : readAgain} {...props} />
       )}
