@@ -72,6 +72,16 @@ describe('what is asked before the app is drawn', () => {
     expect(queries.getQueryData(aboutQuery(client).queryKey)).toBeDefined()
   })
 
+  it('asks the node anew when what it can do is read again, and does not give the early answer twice', async () => {
+    const { client, count } = nodeWith()
+    const queries = createQueryClient([])
+    await readAhead(client, queries)
+    await waitFor(() => expect(queries.getQueryData(aboutQuery(client).queryKey)).toBeDefined())
+    expect(count('/api/about')).toBe(1)
+    await queries.refetchQueries({ queryKey: aboutQuery(client).queryKey })
+    expect(count('/api/about')).toBe(2)
+  })
+
   it('keeps nothing of what the node can do for a member the node hosts', async () => {
     const node = createTestNode()
     const owner = (await (await node.handle(new Request('http://mock.local/api/me'))).json()) as Record<string, unknown>
