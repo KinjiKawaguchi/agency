@@ -602,7 +602,7 @@ describe('the KPI choice, from the definition', () => {
     expect(await screen.findByRole('heading', { name: 'Set a target' }, { timeout: 5000 })).toBeInTheDocument()
     target.setPanels('rules')
     await comeBack()
-    expect(await screen.findByRole('region', { name: 'Rules to keep' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('This unit’s goal is not to raise a number but to keep the rules of its plugins.', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Set a target' })).toBeNull()
     target.setPanels('failing')
     await comeBack()
