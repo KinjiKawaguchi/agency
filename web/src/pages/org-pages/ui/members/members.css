@@ -2,6 +2,7 @@
 .mb-org-name { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) var(--space-12) var(--space-8); font-size: var(--text-title); }
 .mb-org-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .mb-kinds { padding-inline: var(--space-12); }
+.mb-kinds + .find .find-box { padding-block: var(--space-4) 0; }
 .mb-list, .mb-details, .mb-held { margin: 0; padding: 0; list-style: none; }
 .mb-row { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: var(--space-4) var(--space-12); border-radius: var(--radius-row); color: var(--ink); font-size: var(--text-body); line-height: 1.35; text-align: left; }
 /* The search stays over the list: a row that the keyboard reaches stops under it. */
@@ -22,7 +23,8 @@
 .mb-place > :not(.participant-way) { flex: none; }
 .mb-place .participant-way:has(.mb-way-more) > .participant-way-end { min-width: 0; flex: 0 1 auto; }
 .mb-way-more { position: relative; z-index: 1; flex: none; align-self: center; }
-.mb-way-more > [data-slot='info'] { width: 20px; height: 16px; margin: 0; font-weight: var(--weight-strong); }
+/* The mark uses the path's text width. Its button still has the Info hit area around it. */
+.mb-way-more > [data-slot='info'] { width: auto; height: 16px; margin: 0; color: inherit; font: inherit; }
 .mb-turn { display: inline-flex; flex: none; color: var(--ink-3); transition: rotate var(--time-change) var(--ease-move); }
 .mb-turn > .icon { width: 16px; height: 16px; }
 .mb-row:has(.mb-row-open[aria-expanded='true']) > .mb-turn { rotate: 180deg; }

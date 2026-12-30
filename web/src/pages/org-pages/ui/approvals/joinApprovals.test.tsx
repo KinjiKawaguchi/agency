@@ -100,7 +100,7 @@ describe('who waits for the owner, on a page of their own', () => {
     const waiting = await card()
     expect(await waiting.findByText('Waiting for the root key')).toBeInTheDocument()
     await userEvent.click(waiting.getByRole('button', { name: 'Waiting for the root key' }))
-    expect(await screen.findByText(/The node did not name the machine/)).toBeVisible()
+    expect(await screen.findByText('They join once it is approved on the machine that has the organization’s key.')).toBeVisible()
     expect(waiting.getByText('3f2a-9c01-77be')).toBeVisible()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
