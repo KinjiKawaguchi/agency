@@ -49,7 +49,7 @@ function OrgNumbersRead({ org, drawnAbove }: Props) {
           <article key={series.kpi.id} className="unit-goal-kpi" aria-label={series.kpi.label}>
             <div className="unit-goal-head"><h4>{series.kpi.label}</h4></div>
             <div className="unit-goal-now"><KpiNow series={series} /></div>
-            {series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={series} until={data.until} days={data.days} /></div>}
+            {series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={series} /></div>}
           </article>
         ))}
       </div>

@@ -15,7 +15,7 @@ const percentOf = (share: number): number => Math.floor(share * 100 + 1e-9)
 const NEAR_DAYS = 14
 
 /** The unit's latest number and the target it is to reach; `Unknown` where the unit has no number of its own. */
-export function FigureValues({ kpi, target, figure, children }: { kpi: KpiInfo; target: Target; figure: TargetFigure; children?: React.ReactNode }) {
+export function FigureValues({ kpi, target, figure, children }: { kpi: KpiInfo; target: Target; figure: Pick<TargetFigure, 'latest'>; children?: React.ReactNode }) {
   const { t, locale } = useI18n()
   const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
   return (
@@ -29,14 +29,14 @@ export function FigureValues({ kpi, target, figure, children }: { kpi: KpiInfo; 
 }
 
 /** How far the number has come, where that is known, and what is left of the time. `above` is the target of the unit above. */
-export function Way({ kpi, target, figure, today, above }: { kpi: KpiInfo; target: Target; figure: TargetFigure; today: string; above?: string | undefined }) {
+export function Way({ kpi, target, figure, today, above, onCard = false }: { kpi: KpiInfo; target: Target; figure: Pick<TargetFigure, 'first' | 'latest'>; today: string; onCard?: boolean; above?: string | undefined }) {
   const { t, fmt } = useI18n()
   const reach = reachOf(target, figure, kpi.goodWhen, today)
   const left = daysTo(target.by, today)
   const stand = reach?.isMet === true ? 'met' : reach?.isLate === true ? 'late' : undefined
   return (
     <>
-      {reach === undefined ? null : (
+      {reach === undefined || (onCard && figure.first?.value === Number(target.value)) ? null : (
         <span className="unit-goal-gauge" role="img" aria-label={t.unitFigures.reach(percentOf(reach.share))} data-stand={stand}>
           <span style={{ width: `${reach.share * 100}%` }} />
         </span>
@@ -44,7 +44,8 @@ export function Way({ kpi, target, figure, today, above }: { kpi: KpiInfo; targe
       <span className="unit-goal-when" data-stand={stand}>
         {stand === 'met' ? <><Icon name="check" />{t.unitFigures.met}</> : null}
         {stand === 'late' ? <><Icon name="clock" />{t.unitFigures.late(-left)}</> : null}
-        {stand === undefined ? <>{t.unitFigures.until(fmt.calendarDate(target.by))}{left >= 0 && left <= NEAR_DAYS ? t.unitFigures.left(left) : ''}</> : null}
+        {stand === undefined || onCard ? t.unitFigures.until(fmt.calendarDate(target.by)) : null}
+        {stand === undefined && left >= 0 && left <= NEAR_DAYS ? t.unitFigures.left(left) : null}
         {above === undefined ? null : <span className="muted">{above}</span>}
       </span>
     </>
