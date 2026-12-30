@@ -69,11 +69,7 @@
 
 .page-quote {
   position: absolute;
-  z-index: 1;
-  margin: var(--space-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--panel);
+  width: max-content;
   pointer-events: auto;
 }
 

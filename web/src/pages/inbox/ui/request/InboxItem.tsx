@@ -137,7 +137,7 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   const drawerId = `item-drawer-${item.key}`
   const composerId = `item-compose-${item.key}`
   const bodyId = `item-text-${item.key}`
-  const open = useOpenRequest(onChange, draft.place?.id)
+  const open = useOpenRequest(onChange, draft)
   const { pageLinks, isDrawn, setDrawn } = open
   useMarkSeen(item, isDrawn && !isCovered)
   const isAtPlace = !isCovered && hasPage && pageLinks.canPickInPage && open.commentPlace !== undefined && open.commentPlace === draft.place?.id
@@ -147,7 +147,7 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
     open.setDeciding(false)
     setDrawn(true)
   }
-  useSendPlaces(sendPlaces, { menuId, drawerId: isAtPlace ? composerId : drawerId, openMenu: () => open.setDeciding(true), openComments })
+  useSendPlaces(sendPlaces, { menuId, drawerId: isAtPlace ? composerId : drawerId, isQuoteOnly: open.isQuoteOnly, openMenu: () => open.setDeciding(true), openComments })
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment

@@ -52,7 +52,7 @@ struct PageNewsGateTests {
     func selectionIsDropped() {
         var gate = PageNewsGate()
         gate.hear(.drawn)
-        let selected = #"agency-page-selection {"placeId":"cost","text":"Cost per month"}"#
+        let selected = #"agency-page-selection {"placeId":"cost","text":"Cost per month","left":20,"bottom":60}"#
         #expect(gate.taking(selected) == nil)
         #expect(PageNews(message: selected) == nil)
         #expect(gate.taking("agency-page-places []") == "agency-page-places []")

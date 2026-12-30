@@ -5,7 +5,6 @@ export const pagePlaces = {
   pin: (count: number, heading: string) => `${count === 1 ? '1 comment' : `${count} comments`} on “${heading}”`,
   commentLabel: 'Comment',
   quoteSelection: 'Comment on selection',
-  removeQuote: 'Remove quote',
   commentCustody: 'Which devices can send comments',
   commentUnavailable: 'This browser cannot send comments.',
   /** Under the name of the field: who a comment reaches. The same sentence is in the name of the apps' field (`box.commentLabel`), where one field is for both. */

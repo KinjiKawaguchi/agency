@@ -14,7 +14,7 @@ import { type Draft, DraftStorageNote } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'
 import { CannotSign } from './CannotSign'
-import { sentTextOf } from '../../model/placedComment'
+import { embeddedQuoteOf, sentTextOf } from '../../model/placedComment'
 import { useInboxVoice } from './useInboxVoice'
 import './commentComposer.css'
 
@@ -49,9 +49,9 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   const words = t.pagePlaces
   const box = t.requestText.box
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
-  const hasQuote = quotePrefix !== undefined && draft.text.startsWith(quotePrefix)
-  const text = hasQuote ? draft.text.slice(quotePrefix.length) : draft.text
-  const write = (words: string): void => onChange({ text: hasQuote ? quotePrefix + words : words })
+  const quote = embeddedQuoteOf(draft.text, quotePrefix)
+  const text = quote?.note ?? draft.text
+  const write = (words: string): void => onChange({ text: (quote?.prefix ?? '') + words })
   const voice = useInboxVoice(text, item.key, write)
   const field = voice.ref
   useEffect(() => {
@@ -67,7 +67,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   const reachesId = `${id}-reaches`
   const author = item.drafter?.label ?? printable(item.request.from)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
-  const canSend = canSign && !isHeld && actions.isCommentReady
+  const canSend = canSign && !isHeld && actions.isCommentReady && text.trim() !== ''
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (!isSendKey(event.nativeEvent)) return
     // The key is this box's, sent or not: the desk's keys must not read it as the box to decide's.
@@ -84,12 +84,6 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           </PlainButton>
         </p>
       )}
-      {hasQuote ? (
-        <div className="page-composer-place page-composer-quote">
-          <span>{quotePrefix.trimEnd()}</span>
-          <PlainButton look="ghost" onClick={() => onChange({ text })}>{words.removeQuote}</PlainButton>
-        </div>
-      ) : null}
       <p id={reachesId} className="sr-only">
         {words.commentReaches(author)}
       </p>
@@ -101,7 +95,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           className="inbox-note"
           rows={1}
           aria-label={words.commentLabel}
-          placeholder={t.requestParts.commentTo(author)}
+          placeholder={isAtPlace ? words.commentLabel : t.requestParts.commentTo(author)}
           value={text}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? `${reachesId} ${overId}` : reachesId}

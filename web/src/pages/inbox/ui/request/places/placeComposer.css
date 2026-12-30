@@ -47,11 +47,7 @@
   white-space: nowrap;
 }
 
-.place-composer .page-composer-quote {
-  padding-inline-end: 0;
-}
-
-.place-composer .page-composer-quote span {
+.place-composer-head > span.place-composer-quote {
   max-height: 6em;
   overflow: auto;
   overflow-wrap: anywhere;

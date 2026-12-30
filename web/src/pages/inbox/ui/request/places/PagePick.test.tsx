@@ -244,36 +244,48 @@ describe('the pins of the comments', () => {
 
 describe('a quote from a request page', () => {
   const name = 'Comment on selection'
-  const selected = (text: string, placeId = 'cost') => say(FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text }))
+  const selected = (text: string, placeId = 'cost') => say(FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text, left: 30, bottom: 108 }))
   const boxes = () => say(FROM_RELAY_ABOUT.boxes + '[["cost",20,100,300,50]]')
 
-  it('waits for the app button, previews the quote and removes it without losing the comment', async () => {
+  beforeEach(() => {
+    const measure = HTMLElement.prototype.getBoundingClientRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('page-pins')) return new DOMRect(0, 0, 640, 450)
+      if (this.classList.contains('page-quote')) return new DOMRect(0, 0, 108, 32)
+      return measure.call(this)
+    })
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('waits for the app button and keeps the heading and send state tied to the open quote', async () => {
     const user = userEvent.setup()
     const { node } = await open()
     boxes()
     selected('Current cost')
     const offer = screen.getByRole('button', { name })
+    expect(offer).toHaveTextContent('Comment')
     expect(offer.closest('.page-frame-box')).toBe(frameOf().parentElement)
     expect(screen.queryByRole('textbox', { name: 'Comment' })).not.toBeInTheDocument()
     expect(node.envelopes()).toHaveLength(0)
     offer.focus()
     await user.keyboard('{Enter}')
     const composer = await screen.findByRole('region', { name: 'About “Cost per month”' })
-    expect(within(composer).getByText('“Current cost”')).toBeVisible()
+    expect(composer.querySelector('.place-composer-head')).toHaveTextContent('“Current cost”')
     const field = within(composer).getByRole('textbox', { name: 'Comment' })
     expect(field).toHaveValue('')
+    expect(field).toHaveAttribute('placeholder', 'Comment')
+    const send = within(composer).getByRole('button', { name: 'Send a comment' })
+    expect(send).toBeDisabled()
+    fireEvent.keyDown(field, { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+    expect(node.envelopes()).toHaveLength(0)
     await user.type(field, 'Please check.')
+    expect(send).toBeEnabled()
     selected('Another selection')
     expect(within(composer).getByText('“Current cost”')).toBeVisible()
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     expect(field).toHaveValue('Please check.')
     expect(node.envelopes()).toHaveLength(0)
-    await user.click(within(composer).getByRole('button', { name: 'Remove quote' }))
-    expect(within(composer).queryByText('“Current cost”')).not.toBeInTheDocument()
-    expect(field).toHaveValue('Please check.')
-    expect(node.envelopes()).toHaveLength(0)
-    await user.click(within(composer).getByRole('button', { name: 'Send a comment' }))
-    await waitFor(() => expect(node.envelopes()[0]?.body.payload).toEqual({ text: '[place #cost: Cost per month]\nPlease check.' }))
   })
 
   it('keeps the previewed quote in the comment that the viewer sends', async () => {
@@ -305,6 +317,20 @@ describe('a quote from a request page', () => {
     const drawer = await openComments()
     expect(drawer.getByRole('textbox', { name: 'Comment' })).toHaveValue('“Current cost”\nPlease check.')
     expect(node.envelopes()).toHaveLength(0)
+  })
+
+  it.each(['the Close button', 'Escape'])('drops an unwritten quote when closed with %s', async (action) => {
+    const user = userEvent.setup()
+    await open()
+    boxes()
+    selected('Current cost')
+    await user.click(screen.getByRole('button', { name }))
+    const composer = await screen.findByRole('region', { name: 'About “Cost per month”' })
+    if (action === 'Escape') await user.keyboard('{Escape}')
+    else await user.click(within(composer).getByRole('button', { name: 'Close' }))
+    expect(composer).not.toBeInTheDocument()
+    const drawer = await openComments()
+    expect(drawer.getByRole('textbox', { name: 'Comment' })).toHaveValue('')
   })
 
   it('offers nothing outside a listed section or over the whole comment limit', async () => {

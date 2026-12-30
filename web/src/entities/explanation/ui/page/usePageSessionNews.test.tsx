@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ isThreadApart: vi.fn<(ask: () => Promise<void>
 vi.mock('./thread', async (original) => ({ ...(await original<typeof import('./thread')>()), isThreadApart: mocks.isThreadApart }))
 
 const PLACES = `${FROM_RELAY_ABOUT.places}[{"id":"cost","heading":"Cost"}]`
-const SELECTION = `${FROM_RELAY_ABOUT.selection}{"placeId":"cost","text":"Current cost"}`
+const SELECTION = `${FROM_RELAY_ABOUT.selection}{"placeId":"cost","text":"Current cost","left":20,"bottom":60}`
 
 function setup(isEngineMeasured = true) {
   const iframe = document.createElement('iframe')
@@ -105,7 +105,7 @@ describe('what the session passes on of a drawn page', () => {
     active.say(SELECTION, waiting.relay)
     expect(active.news).toEqual([])
     active.say(SELECTION)
-    expect(active.news).toEqual([{ kind: 'selection', placeId: 'cost', text: 'Current cost' }])
+    expect(active.news).toEqual([{ kind: 'selection', placeId: 'cost', text: 'Current cost', left: 20, bottom: 60 }])
     active.hook.unmount()
     active.say(SELECTION)
     expect(active.news).toHaveLength(1)

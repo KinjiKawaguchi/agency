@@ -382,6 +382,8 @@
     setInterval(queueBoxes, 300)
     var getSelection = window.getSelection
     var selectionText = Selection.prototype.toString
+    var selectionRange = Selection.prototype.getRangeAt
+    var rangeRects = Range.prototype.getClientRects
     var selectionQueued = false
     function watchedPlace(node) {
       for (var part = node; part !== null; part = part.parentNode) {
@@ -397,7 +399,10 @@
       if (placeId === undefined || placeId !== watchedPlace(selected.focusNode)) return
       var text = selectionText.call(selected).replace(selectionBreaks, ' ')
       if (text.length > 2 * mostSelection) return
-      up.postMessage(selectionWord + stringify({ placeId: placeId, text: text }), '*')
+      var rects = rangeRects.call(selectionRange.call(selected, 0))
+      var end = rects[rects.length - 1]
+      if (end === undefined || !Number.isFinite(end.left) || !Number.isFinite(end.bottom)) return
+      up.postMessage(selectionWord + stringify({ placeId: placeId, text: text, left: end.left, bottom: end.bottom }), '*')
     }
     document.addEventListener('selectionchange', function () {
       if (selectionQueued || watched === null || picking !== null) return
@@ -927,21 +932,22 @@
 
   /** Only a listed place and whole printable text can reach the app. Keep one pending selection for the active page. */
   function passSelection(json) {
-    if (json.length > 2 * MOST_SELECTION + 128 || !drawn.scripts || drawn.isPicking) return
+    if (json.length > 2 * MOST_SELECTION + 224 || !drawn.scripts || drawn.isPicking) return
     var selected
     try {
       selected = JSON.parse(json)
     } catch (error) {
       return
     }
-    if (selected === null || typeof selected !== 'object' || Array.isArray(selected) || Object.keys(selected).length !== 2) return
+    if (selected === null || typeof selected !== 'object' || Array.isArray(selected) || Object.keys(selected).length !== 4) return
     var text = selected.text
     var id = selected.placeId
     if (typeof id !== 'string' || drawn.ids.indexOf(id) < 0 || typeof text !== 'string') return
+    if (!Number.isFinite(selected.left) || !Number.isFinite(selected.bottom)) return
     text = text.replace(SELECTION_BREAKS, ' ')
     if (text.trim() === '' || UNQUOTABLE.test(text) || Array.from(text).length > MOST_SELECTION) return
     var active = drawn
-    active.selection = SELECTION_WORD + JSON.stringify({ placeId: id, text: text })
+    active.selection = SELECTION_WORD + JSON.stringify({ placeId: id, text: text, left: selected.left, bottom: selected.bottom })
     if (active.selectionTimer !== null) return
     active.selectionTimer = setTimeout(function () {
       active.selectionTimer = null

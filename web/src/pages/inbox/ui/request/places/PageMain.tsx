@@ -28,5 +28,5 @@ export default function PageMain({ request, author, binding, places, posts, boxe
   if (page === undefined) return null
   const pins = boxes === undefined ? null : <PagePins posts={posts} boxes={boxes} marked={marked} onMark={onMark} onOpen={onPin} />
   const offer = quote.current === undefined || prepareQuote === undefined ? null : <QuoteButton quote={quote.current} boxes={boxes} prepareQuote={prepareQuote} onUse={quote.clear} />
-  return <PageFrame author={author} html={page.html} fallback={page.fallback} binding={quote.binding} isMain overlay={<>{pins}{offer}{composer}</>} />
+  return <PageFrame author={author} html={page.html} fallback={page.fallback} binding={quote.binding} isMain overlay={<>{offer}{pins}{composer}</>} />
 }

@@ -201,7 +201,7 @@ describe('the relay’s bounds', () => {
 })
 
 describe('selected text in a listed place', () => {
-  const word = (text: unknown, placeId = 'cost') => FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text })
+  const word = (text: unknown, placeId = 'cost') => FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text, left: 13.5, bottom: 67 })
 
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => {
@@ -233,9 +233,22 @@ describe('selected text in a listed place', () => {
       word('Cost\ud800amount'),
       word('x'.repeat(MOST_SELECTION + 1)),
       word('x'.repeat(MOST_SELECTION * 3)),
-      FROM_RELAY_ABOUT.selection + '{"placeId":"cost","text":"Cost","extra":true}',
+      FROM_RELAY_ABOUT.selection + '{"placeId":"cost","text":"Cost","left":1,"bottom":2,"extra":true}',
       FROM_RELAY_ABOUT.selection + '{',
     ]) relay.fromFrame(invalid)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([])
+  })
+
+  it.each([
+    ['a missing coordinate', '{"placeId":"cost","text":"a","left":1}'],
+    ['a string left coordinate', '{"placeId":"cost","text":"a","left":"1","bottom":2}'],
+    ['a null bottom coordinate', '{"placeId":"cost","text":"a","left":1,"bottom":null}'],
+    ['an infinite left coordinate', '{"placeId":"cost","text":"a","left":1e999,"bottom":2}'],
+    ['an infinite bottom coordinate', '{"placeId":"cost","text":"a","left":1,"bottom":-1e999}'],
+  ])('refuses %s', async (_problem, json) => {
+    const relay = watching(TWO)
+    relay.fromFrame(FROM_RELAY_ABOUT.selection + json)
     await vi.advanceTimersByTimeAsync(100)
     expect(relay.said()).toEqual([])
   })

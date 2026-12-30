@@ -1,10 +1,12 @@
 import '@/i18n/areas/pagePlaces'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { PageBinding, Place, PlaceBox } from '@/entities/explanation'
 import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { quotePosition, type QuotePoint } from './quotePosition'
 
-interface Quote {
+interface Quote extends QuotePoint {
   place: Place
   words: string
 }
@@ -30,7 +32,7 @@ export function usePageQuote(binding: PageBinding, places: readonly Place[] | un
     }
     if (!canOffer) return
     const place = places?.find((one) => one.id === news.placeId)
-    setCurrent(place === undefined ? undefined : { place, words: news.text })
+    setCurrent(place === undefined ? undefined : { place, words: news.text, left: news.left, bottom: news.bottom })
   }, [binding, canOffer, clear, places])
   const withQuoteNews = useMemo(() => ({ control: binding.control, onNews, onPhase }), [binding.control, onNews, onPhase])
   return { current, clear, binding: withQuoteNews }
@@ -46,20 +48,38 @@ interface QuoteButtonProps {
 export type PrepareQuote = (place: Place, words: string) => (() => void) | undefined
 
 /** The action is rendered and handled by the app. Sending still uses the comment composer's own action. */
-export function QuoteButton({ quote: { place, words }, boxes, prepareQuote, onUse }: QuoteButtonProps) {
+export function QuoteButton({ quote, boxes, prepareQuote, onUse }: QuoteButtonProps) {
+  const box = boxes?.find((one) => one.id === quote.place.id)
+  if (box === undefined) return null
+  const comment = prepareQuote(quote.place, quote.words)
+  return comment === undefined ? null : <QuoteControl point={quote} box={box} onClick={() => { onUse(); comment() }} />
+}
+
+function QuoteControl({ point: { left, bottom }, box, onClick }: { point: QuotePoint; box: PlaceBox; onClick: () => void }) {
   const { t } = useI18n()
-  const box = boxes?.find((one) => one.id === place.id)
-  if (box === undefined || box.width <= 0 || box.height <= 0) return null
-  const comment = prepareQuote(place, words)
-  if (comment === undefined) return null
+  const layer = useRef<HTMLDivElement>(null)
+  const action = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState<ReturnType<typeof quotePosition>>()
+  useLayoutEffect(() => {
+    const frame = layer.current
+    const button = action.current
+    if (frame === null || button === null) return
+    const measure = () => setPosition(quotePosition({ left, bottom }, box, frame.getBoundingClientRect(), button.getBoundingClientRect()))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    observer.observe(button)
+    return () => observer.disconnect()
+  }, [box, left, bottom])
   return (
-    <div className="page-pins">
-      <PlainButton look="outline" className="page-quote" style={{ top: Math.max(0, box.top), left: Math.max(0, box.left) }} onClick={() => {
-        onUse()
-        comment()
-      }}>
-        {t.pagePlaces.quoteSelection}
-      </PlainButton>
+    <div className="page-pins" ref={layer}>
+      <div className="page-quote" ref={action} style={position ?? { visibility: 'hidden' }}>
+        <PlainButton look="primary" aria-label={t.pagePlaces.quoteSelection} onClick={onClick}>
+          <Icon name="chat" />
+          {t.pagePlaces.commentLabel}
+        </PlainButton>
+      </div>
     </div>
   )
 }
