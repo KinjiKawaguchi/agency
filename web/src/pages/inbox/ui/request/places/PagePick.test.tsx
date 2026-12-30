@@ -18,7 +18,7 @@ beforeAll(() => warmInbox())
 vi.mock('@/entities/explanation/ui/page/thread', async (original) => ({ ...(await original<object>()), isMeasuredEngine: () => true, isThreadApart: async () => true }))
 
 const PROPOSAL = 'Add a second frontend agent'
-const PLACES = [{ id: 'cost', heading: 'Cost per month' }]
+const PLACES = [{ id: 'cost', heading: 'Cost per month' }, { id: 'estimate', heading: 'Estimate' }]
 const explanation = { summary: 'Decide.', background: { about: 'About.', whyNow: 'Now.', ifNobodyDecides: 'Later.' }, parts: [], page: { html: '<section id="cost"><h2>Cost per month</h2></section>', fallback: 'The cost.' } } as unknown as Explanation
 const view: TeamView = { ...sampleTeamView, requests: sampleTeamView.requests.map((request) => (request.title === PROPOSAL ? { ...request, explanation } : request)) }
 
@@ -119,18 +119,37 @@ describe('a place picked in the page', () => {
 describe('the comment mode', () => {
   const mode = () => tools().getByRole('button', { name: 'Comment mode' })
 
-  it('is asked for from the head with nothing open, and the part that is pressed opens the comments on it', async () => {
+  it('opens a focused composer beside the picked section and keeps the draft when dismissed', async () => {
     const user = userEvent.setup()
     const { sent } = await open()
     await user.click(mode())
     expect(sent().at(-1)).toEqual({ kind: 'pick' })
     expect(mode()).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Press the part of the page your comment is about. Escape stops.')).toHaveAttribute('role', 'status')
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50]])}`)
     say(`${FROM_RELAY_ABOUT.picked}cost`)
-    const field = await screen.findByRole('textbox', { name: 'Comment' })
+    const composer = await screen.findByRole('region', { name: 'About “Cost per month”' })
+    expect(composer.closest('.page-frame-box')).toBe(frameOf().parentElement)
+    expect(composer.parentElement?.querySelector('.place-composer-outline')).toHaveStyle('top: 100px')
+    expect(composer).toHaveStyle('--section-top: 132px')
+    const field = within(composer).getByRole('textbox', { name: 'Comment' })
     expect(field).toHaveFocus()
-    expect(screen.getByRole('combobox', { name: 'About a place of the page' })).toHaveValue('cost')
+    expect(screen.queryByRole('complementary', { name: 'Comments' })).not.toBeInTheDocument()
+    expect(mode()).toHaveAttribute('aria-pressed', 'true')
+    expect(sent().at(-1)).toEqual({ kind: 'pick' })
+    expect(within(composer).getByRole('button', { name: 'Which devices can send comments' })).toBeVisible()
+    expect(within(composer).queryByRole('button', { name: 'Not about a place' })).not.toBeInTheDocument()
+    await user.type(field, 'Can we check the total?')
+    await user.keyboard('{Escape}')
+    expect(composer).not.toBeInTheDocument()
     expect(mode()).toHaveAttribute('aria-pressed', 'false')
+    expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
+    const drawer = await openComments()
+    expect(drawer.getByRole('textbox', { name: 'Comment' })).toHaveValue('Can we check the total?')
+    const picker = drawer.getByRole('combobox', { name: 'About a place of the page' })
+    expect(picker).toHaveValue('cost')
+    expect(picker.closest('.inbox-place-picker')).toHaveClass('is-focus-only')
+    expect(drawer.queryByRole('button', { name: 'Pick a place in the page' })).not.toBeInTheDocument()
   })
 
   it('takes the menu to decide away, and its part goes to the comments', async () => {
@@ -162,9 +181,10 @@ describe('the comment mode', () => {
 
 describe('the pins of the comments', () => {
   const thread = [
-    { from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nToo high.', at: '2026-12-10T09:00:00Z' },
-    { from: 'lead', text: '[place #cost: Cost per month]\nLowered it.', at: '2026-12-10T10:00:00Z' },
-    { from: 'lead', text: '[place #gone: An old section]\nStill here?', at: '2026-12-10T11:00:00Z' },
+    { from: 'lead', text: '[place #cost: Cost per month]\nThe budget is current.', at: '2026-12-10T09:00:00Z' },
+    { from: 'alice', by: 'alice', text: '[place #cost: Cost per month]\nCan we lower it?', at: '2026-12-10T10:00:00Z' },
+    { from: 'lead', text: '[place #estimate: Estimate]\nThere is room.', at: '2026-12-10T11:00:00Z' },
+    { from: 'lead', text: '[place #gone: An old section]\nStill here?', at: '2026-12-10T12:00:00Z' },
   ]
   const withThread: TeamView = { ...view, requests: view.requests.map((request) => (request.title === PROPOSAL ? { ...request, thread } : request)) }
   const pins = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.page-pin')]
@@ -182,13 +202,13 @@ describe('the pins of the comments', () => {
     say(`${FROM_RELAY_ABOUT.places}${JSON.stringify(PLACES)}`)
   }
 
-  it('are drawn on a listed place by the box the relay says, numbered as the comments are, and none before it says one', async () => {
+  it('counts each section’s comments in one pin and colours it for any contribution by the viewer', async () => {
     await openWithPins()
     expect(pins()).toEqual([])
-    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50]])}`)
-    expect(pins().map((pin) => pin.textContent)).toEqual(['1', '2'])
-    expect(pins().map((pin) => [pin.style.left, pin.style.top])).toEqual([['292px', '88px'], ['268px', '88px']])
-    expect(pins()[0]).toHaveAccessibleName('Comment 1: Cost per month')
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50], ['estimate', 20, 200, 300, 50]])}`)
+    expect(pins().map((pin) => pin.textContent)).toEqual(['2', '1'])
+    expect(pins().map((pin) => [pin.style.left, pin.style.top])).toEqual([['292px', '88px'], ['292px', '188px']])
+    expect(pins()[0]).toHaveAccessibleName('2 comments on “Cost per month”')
     expect(pins()[0]).toHaveClass('is-mine')
     expect(pins()[1]).not.toHaveClass('is-mine')
     // The pins are in the app's layer, beside the frame and never in it.
@@ -203,16 +223,19 @@ describe('the pins of the comments', () => {
     expect([pins()[0]?.style.left, pins()[0]?.style.top]).toEqual(['72px', '388px'])
   })
 
-  it('open their comment in the drawer, marked, and are marked while the comment is pointed at', async () => {
+  it('opens and marks the selected section in the thread, with pointers back to its pin', async () => {
     const user = userEvent.setup()
     await openWithPins()
-    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50]])}`)
-    await user.click(pins()[1] as HTMLElement)
+    say(`${FROM_RELAY_ABOUT.boxes}${JSON.stringify([['cost', 20, 100, 300, 50], ['estimate', 20, 200, 300, 50]])}`)
+    await user.click(pins()[0] as HTMLElement)
     await openComments()
+    const first = document.getElementById('page-comment-1') as HTMLElement
     const second = document.getElementById('page-comment-2') as HTMLElement
+    const third = document.getElementById('page-comment-3') as HTMLElement
+    expect(first).toHaveClass('is-marked')
     expect(second).toHaveClass('is-marked')
-    expect(pins()[1]).toHaveClass('is-marked')
-    await user.hover(document.getElementById('page-comment-1') as HTMLElement)
+    expect(third).not.toHaveClass('is-marked')
+    await user.hover(second)
     expect(pins()[0]).toHaveClass('is-marked')
     expect(pins()[1]).not.toHaveClass('is-marked')
   })

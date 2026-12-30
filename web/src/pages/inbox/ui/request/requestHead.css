@@ -134,6 +134,12 @@
   background: var(--accent-soft);
 }
 
+.icon-button.request-icon.is-comment-mode[aria-pressed='true'] {
+  border-color: var(--flow);
+  background: var(--flow);
+  color: var(--on-accent);
+}
+
 .icon-button.request-icon.is-main {
   border-color: var(--accent);
   background: var(--accent);

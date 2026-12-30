@@ -31,7 +31,8 @@ type Part = { load: () => Promise<unknown> }
 const HANDLED = import.meta.glob<{ decisionRows: Part }>('../pages/inbox/ui/list/RecentDecisions.tsx')
 const RUN = import.meta.glob<{ runScreen: Part }>('../pages/inbox/ui/run/parts.ts')
 const SIGN_WORDS = import.meta.glob<{ signWords: Part }>('../pages/inbox/ui/list/InboxList.tsx')
-const OPEN_REQUEST = import.meta.glob<{ openRequest: Part; decidedDetail: Part; signDetail: Part }>('../pages/inbox/ui/request/parts.ts')
+const OPEN_REQUEST = import.meta.glob<{ deskDocument: Part; openRequest: Part; signDetail: Part }>('../pages/inbox/ui/request/parts.ts')
+const DOCUMENT_PARTS = import.meta.glob<{ decidedDetail: Part }>('../pages/inbox/ui/request/documentParts.ts')
 
 /** The inbox, with the controls over its list and what opens beside it: a request, a decision made, a change to sign. A file that draws the app at `/desk`, where it opens when no path is given, warms it. */
 export async function warmInbox(): Promise<void> {
@@ -42,8 +43,11 @@ export async function warmInbox(): Promise<void> {
     ...Object.values(RUN).map(async (open) => (await open()).runScreen.load()),
     ...Object.values(SIGN_WORDS).map(async (open) => (await open()).signWords.load()),
     ...Object.values(OPEN_REQUEST).map(async (open) => {
-      const { openRequest, decidedDetail, signDetail } = await open()
-      await Promise.all([openRequest.load(), decidedDetail.load(), signDetail.load()])
+      const { deskDocument, openRequest, signDetail } = await open()
+      await Promise.all([deskDocument.load(), openRequest.load(), signDetail.load()])
+    }),
+    ...Object.values(DOCUMENT_PARTS).map(async (open) => {
+      await (await open()).decidedDetail.load()
     }),
   ])
 }

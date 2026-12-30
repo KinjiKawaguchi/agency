@@ -60,13 +60,14 @@ interface FeedProps {
   /** The posts about a place, whose pins stand on the page; the one marked is drawn so, and its pin with it. */
   placed?: readonly PlacedPost[]
   marked?: string | undefined
+  markedPlace?: string | undefined
   onMark?: ((key: string | undefined) => void) | undefined
 }
 
 const NONE_PLACED: readonly PlacedPost[] = []
 
 /** The posts of a request, the oldest first (a post is the reader's own when its `by` is the reader's account id, their member id in every org), after the first explanation: what the author wrote at the start, then every reply and comment under it. */
-export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart = false, hasFirst = true, placed = NONE_PLACED, marked, onMark }: FeedProps) {
+export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart = false, hasFirst = true, placed = NONE_PLACED, marked, markedPlace, onMark }: FeedProps) {
   const { t, fmt } = useI18n()
   const text = t.desk.inbox.thread
   const [isOpen, setIsOpen] = useState(false)
@@ -117,11 +118,12 @@ export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart =
       {shown.map((message, index) => {
         const { place, body } = placedOf(message.text)
         const pinned = placed.find((post) => post.index === hidden + index)
+        const isMarked = pinned !== undefined && (pinned.key === marked || pinned.place.id === markedPlace)
         return (
           <li
             key={`${hidden + index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`}
             id={pinned === undefined ? undefined : commentId(pinned.number)}
-            className={`inbox-post${message.by === undefined ? '' : ' is-owner'}${message.by === viewerId ? ' is-mine' : ''}${pinned !== undefined && pinned.key === marked ? ' is-marked' : ''}`}
+            className={`inbox-post${message.by === undefined ? '' : ' is-owner'}${message.by === viewerId ? ' is-mine' : ''}${isMarked ? ' is-marked' : ''}`}
             onPointerEnter={pinned === undefined ? undefined : () => onMark?.(pinned.key)}
             onPointerLeave={pinned === undefined ? undefined : () => onMark?.(undefined)}
           >

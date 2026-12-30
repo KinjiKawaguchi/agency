@@ -30,6 +30,29 @@ const nested = (page: Page) => page.frameLocator(FRAME).frameLocator('iframe')
 const tools = (page: Page) => page.getByRole('group', { name: 'Comment and decide' })
 const about = (page: Page) => page.getByRole('combobox', { name: 'About a place of the page' })
 
+const POSITIONS = '<!doctype html><title>Options</title><section id="cost"><h2>Cost per month</h2><p>A choice between two costs.</p></section><section id="timing"><h2>Timing</h2><p>A choice between two dates.</p></section>'
+
+test('offers a drawer section picker on keyboard focus', async ({ page }) => {
+  await openInApp(page, POSITIONS)
+  const comments = tools(page).getByRole('button', { name: /^Add a comment(?: \(\d+\))?$/ })
+  // Start at the header control just as if the viewer tabbed there before opening the drawer.
+  await comments.press('Enter')
+  const picker = about(page)
+  const drawer = page.getByRole('complementary', { name: 'Comments' })
+  const wrapper = drawer.locator('.inbox-place-picker')
+  await expect(wrapper).toHaveCSS('clip-path', 'inset(50%)')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).focus()
+  for (let i = 0; i < 15 && !(await picker.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(picker).toBeFocused()
+  await expect(wrapper).toHaveCSS('clip-path', 'none')
+  await page.keyboard.press('End')
+  await expect(picker).toHaveValue('timing')
+  await page.keyboard.press('Tab')
+  await expect(wrapper).toHaveCSS('clip-path', 'inset(50%)')
+})
+
 /** Presses the words of the first place: its box runs on under the menu to decide, which lies over the page's right side. */
 const pressText = (page: Page) => nested(page).locator('#cost-body').click({ position: { x: 20, y: 8 } })
 
@@ -121,10 +144,10 @@ test.describe('the places of a request’s page', () => {
     await expect(nested(page).locator('#cost-body')).toBeVisible({ timeout: 15_000 })
     await expect(nested(page).locator('#far')).not.toBeInViewport()
     await tools(page).getByRole('button', { name: 'Add a comment (1)' }).click()
-    const pin = page.getByRole('button', { name: 'Comment 1: Approve' })
+    const pin = page.getByRole('button', { name: '1 comment on “Approve”' })
     // The place is out of sight: its pin is clipped away with it.
     await expect(pin).not.toBeInViewport()
-    await page.getByRole('button', { name: '“Approve”' }).click()
+    await page.getByRole('button', { name: '“Approve”', exact: true }).click()
     await expect(nested(page).locator('#far')).toBeInViewport()
     // The guard says where the place is now, and the app's pin stands at its top right corner, over the frame and outside it.
     await expect(pin).toBeInViewport()

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TeamRequest } from '@/api/teamview'
 import { modelOf, PageFrame, type PlaceBox, type PageBinding } from '@/entities/explanation'
 import { PagePins } from './PagePins'
@@ -13,13 +14,14 @@ interface PageMainProps {
   boxes: readonly PlaceBox[] | undefined
   marked: string | undefined
   onMark: (key: string | undefined) => void
-  onPin: (key: string) => void
+  onPin: (key: string, place: string) => void
+  composer: ReactNode
 }
 
 /** The request's page in the open request's main area, joined to its header, with the comments' pins over it. It is loaded with the page: a request without one never loads it. */
-export default function PageMain({ request, author, binding, posts, boxes, marked, onMark, onPin }: PageMainProps) {
+export default function PageMain({ request, author, binding, posts, boxes, marked, onMark, onPin, composer }: PageMainProps) {
   const page = modelOf(request.explanation)?.page
   if (page === undefined) return null
   const pins = boxes === undefined ? null : <PagePins posts={posts} boxes={boxes} marked={marked} onMark={onMark} onOpen={onPin} />
-  return <PageFrame author={author} html={page.html} fallback={page.fallback} binding={binding} isMain overlay={pins} />
+  return <PageFrame author={author} html={page.html} fallback={page.fallback} binding={binding} isMain overlay={<>{pins}{composer}</>} />
 }

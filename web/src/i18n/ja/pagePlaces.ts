@@ -4,8 +4,10 @@ import type { Messages } from '../en'
 export const pagePlaces: Messages['pagePlaces'] = {
   drawer: 'コメント',
   noComments: 'まだコメントはありません',
-  pin: (number, heading) => `コメント ${number}: ${heading}`,
+  pin: (count, heading) => `「${heading}」へのコメント ${count}件`,
   commentLabel: 'コメント',
+  commentCustody: 'コメントを送れるブラウザやアプリについて',
+  commentUnavailable: 'このブラウザではコメントを送れません。',
   commentReaches: (from) => `決めずに送ると、${from} に届き、返信を待ちます。`,
   commentAbout: (heading) => `「${heading}」について`,
   dropPlace: '箇所を外す',
