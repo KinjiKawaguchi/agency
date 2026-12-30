@@ -5,6 +5,8 @@ export const chartReview: Messages['chartReview'] = {
   added: '追加', moved: '移動', changed: '変更', crossedOut: '外す',
   amount: (label, n) => `${label} ${n}件`,
   after: '承認したあと',
+  run: (team, node) => `${team}のエージェントを${node}で起動してください。`,
+  nextStart: (agent) => `${agent}の担当は、次の起動時に変わります。`,
   start: (agent) => `${agent}は、チームを動かすノードで起動すると動き始めます。`,
   invite: (seat) => `${seat}は、組織図で名前を押すと招待できます。`,
   tasks: (agent) => `${agent}の担当タスクは残ります。担当を選び直してください。`,

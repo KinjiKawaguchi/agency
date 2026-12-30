@@ -79,7 +79,7 @@ function changesIn(section: Section, before: OrgDefinition, after: OrgDefinition
 
 export function expectedWords(base: DraftBase, draft: OrgDraft): string[] {
   const next = draft.rows.reduce((before, detail) => {
-    const setting = describedSetting(before, detail)
+    const setting = describedSetting(base.definition, before, detail)
     if (setting) return setting
     const after = withParticipants(described(before, detail.change), detail.change)
     const shown = row(before, detail.change, detail.needsHardware, changedParticipants(before, after))

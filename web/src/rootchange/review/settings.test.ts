@@ -1,10 +1,28 @@
 import vectors from '../../../../testdata/settings-approval.vectors.json' with { type: 'json' }
 import type { OrgDefinition } from '@/api/clientApi'
 import { draftOrg, type OrgChange } from '../draft'
-import { expectedWords, matchWords } from './words'
+import { canonical, expectedWords, matchWords } from './words'
 
 const base = { definition: vectors.definition as OrgDefinition, digest: 'a'.repeat(64) }
 const make = (changes: OrgChange[]) => draftOrg(base, changes, '2026-12-22T12:00:00Z')
+
+it('refuses even matching lines for an unused node, a nonempty team and a delegation with a dependent', () => {
+  const forged = (index: number, add: (body: OrgDefinition) => OrgDefinition) => {
+    const { changes, words } = vectors.cases[index]!
+    const draft = make(changes as OrgChange[])
+    const altered = { ...base, definition: add(base.definition) }
+    expect(matchWords(altered, { ...draft, definition: add(draft.definition) }, words)).toBe(false)
+  }
+  forged(1, body => ({ ...body, units: body.units?.filter(unit => unit.id !== 'ops') }))
+  forged(5, body => ({ ...body, seats: [{ id: 'seat', label: 'Seat', unit: 'empty' }] }))
+  const child = { ...base.definition.root.agentDelegations![0]!, unit: 'apps', under: 'ops' }
+  const draft = make([{ kind: 'endDelegation', id: 'ops', agent: 'runner' }])
+  const original = base.definition.root.agentDelegations![0]!
+  const altered = { ...base, definition: { ...base.definition, root: { ...base.definition.root, agentDelegations: [original, child] } } }
+  const definition = { ...draft.definition, root: { ...draft.definition.root, agentDelegations: [child] } }
+  const line = `root.agentDelegations: ${canonical([original, child])} → ${canonical([child])}`
+  expect(matchWords(altered, { ...draft, definition }, [line])).toBe(false)
+})
 
 it('reconstructs each setting and the combined draft in the exact order written by the node', () => {
   expect(vectors.cases).toHaveLength(8)

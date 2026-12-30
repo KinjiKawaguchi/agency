@@ -19,7 +19,7 @@ function one<T>(list: readonly T[] | undefined, matches: (item: T) => boolean): 
 function end(org: OrgDefinition, edit: End) {
   const { root } = org
   if ('agent' in edit) {
-    if ('account' in edit) throw new Error('Ambiguous delegation')
+    if ('account' in edit || root.agentDelegations?.some(d => d.under === edit.id)) throw new Error('Ambiguous or dependent delegation')
     const { agentDelegations: list, ...rest } = root
     const target = one(list, d => d.unit === edit.id && d.agent === edit.agent)
     const left = list!.filter(d => d !== target)
@@ -40,8 +40,20 @@ function check(detail: DraftRow, say: (words: Words) => string, mark: DraftRow['
   }
 }
 
+function deleted(org: OrgDefinition, team: Team): OrgDefinition {
+  const { units, ...rest } = org
+  const id = team.id
+  if (units?.some(item => item.parent === id) || org.people.some(item => item.unit === id)
+    || org.agents?.some(item => item.unit === id) || org.seats?.some(item => item.unit === id)
+    || (team.team?.participants && Object.keys(team.team.participants).length)
+    || org.root.delegations?.some(d => d.unit === id)
+    || org.root.agentDelegations?.some(d => d.unit === id || d.units.includes(id))) throw new Error('Team is not empty')
+  const left = units!.filter(item => item !== team)
+  return left.length ? { ...rest, units: left } : rest
+}
+
 /** Reconstruct a setting without using any draft transformation. Other edits must pass the chart's own description. */
-export function describedSetting(org: OrgDefinition, detail: DraftRow): OrgDefinition | undefined {
+export function describedSetting(base: OrgDefinition, org: OrgDefinition, detail: DraftRow): OrgDefinition | undefined {
   const edit = detail.change
   const unit = () => one(org.units, team => team.id === edit.id)
   const replace = (next: Team) => ({ ...org, units: org.units?.map(item => item.id === edit.id ? next : item) })
@@ -54,7 +66,7 @@ export function describedSetting(org: OrgDefinition, detail: DraftRow): OrgDefin
     case 'setTeamNode': {
       const team = unit()
       const runtime = team.team
-      if (!runtime) throw new Error('Missing runtime')
+      if (!runtime || !base.units?.some(item => item.team?.node === edit.node)) throw new Error('Unknown running node')
       check(detail, t => t.node(name(team), runtime.node, edit.node))
       return replace({ ...team, team: { ...runtime, node: edit.node } })
     }
@@ -73,9 +85,7 @@ export function describedSetting(org: OrgDefinition, detail: DraftRow): OrgDefin
     case 'deleteEmptyTeam': {
       const team = unit()
       check(detail, t => t.deleteTeam(name(team)), 'crossedOut')
-      const { units, ...rest } = org
-      const left = units!.filter(item => item !== team)
-      return left.length ? { ...rest, units: left } : rest
+      return deleted(org, team)
     }
     case 'setAgentJob': {
       const agent = one(org.agents, item => item.id === edit.id)

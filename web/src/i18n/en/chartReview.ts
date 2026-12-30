@@ -3,6 +3,8 @@ export const chartReview = {
   added: 'Add', moved: 'Move', changed: 'Change', crossedOut: 'Take out',
   amount: (label: string, n: number) => `${label} ${n}`,
   after: 'After approval',
+  run: (team: string, node: string) => `Start the agents of ${team} on ${node}.`,
+  nextStart: (agent: string) => `The new job takes effect the next time ${agent} starts.`,
   start: (agent: string) => `Start ${agent} on the node that runs the team.`,
   invite: (seat: string) => `Select ${seat} on the chart to send an invitation.`,
   tasks: (agent: string) => `Tasks assigned to ${agent} stay. Choose someone to take them on.`,
