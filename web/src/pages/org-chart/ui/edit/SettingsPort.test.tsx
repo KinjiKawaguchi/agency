@@ -94,3 +94,17 @@ it.each(['other', 'guest'] as const)('keeps the gear and draft read away from no
   expect(screen.queryByRole('button', { name: 'Settings of App' })).toBeNull()
   expect(calls).toHaveLength(0)
 })
+
+it('returns to the invalid team name when Check is pressed from Agents', async () => {
+  const { user } = show('/org/acme/app')
+  await user.click(await button('Settings of App'))
+  const field = await screen.findByRole('textbox', { name: 'Name' })
+  await user.clear(field)
+  await user.type(field, 'Mobile')
+  await user.clear(field)
+  await user.click(screen.getByRole('tab', { name: 'Agents' }))
+  await user.click(await button('Check'))
+  expect(screen.getByRole('tab', { name: 'Basics' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+  expect(screen.queryByRole('dialog', { name: 'Check the changes' })).toBeNull()
+})

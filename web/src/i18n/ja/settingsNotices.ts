@@ -23,6 +23,7 @@ export const settingsNotices: Messages['settingsNotices'] = {
   lateWhy: (when, company) => `${when}の通知を、${company}の通知サービスが受け付けませんでした。1日の間、自動で送り直します。何度も続くときは、一度オフにして、もう一度オンにしてください。`,
   someCompany: 'ブラウザの開発元',
   notOn: 'オンにできませんでした。',
+  notCleared: 'このブラウザの通知はオフです。ノードの登録を削除できませんでした。',
   notOff: 'オフにできませんでした。',
   notOffStill: '通知は届き続けます。もう一度オフにしてください。',
   because: (reason) => `ブラウザの答え: ${reason}`,

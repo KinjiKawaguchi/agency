@@ -32,7 +32,7 @@ export interface Offer {
 }
 
 export type Outcome = {
-  step: Check | Progress['step'] | 'reading' | 'sending' | 'noKey'
+  step: Check | Progress['step'] | 'reading' | 'sending' | 'noKey' | 'clockBehind'
   offer?: Offer
   error?: unknown
   message?: string
@@ -64,7 +64,9 @@ export async function review({ base, changes, canWait }: ReviewInput, { calls, d
   signal.throwIfAborted()
   if (!sameBase(base, current)) return { step: 'outdated' }
   if (base.presence?.machine !== current.presence?.machine) return { step: 'mismatch' }
-  const draft = draftOrg(base, changes, timestampOf(new Date()))
+  const now = new Date()
+  if (now.getTime() < Date.parse(current.definition.at)) return { step: 'clockBehind' }
+  const draft = draftOrg(base, changes, timestampOf(now))
   const terms = await calls.draftTerms(org, draft.definition, canWait)
   const offer = { draft, terms }
   const step = await checkTerms(current, draft, terms, canWait)
@@ -85,7 +87,9 @@ export async function confirmReview(input: ReviewInput, offer: Offer, channel: C
   if (!sameBase(base, current)) return { step: 'outdated' }
   const step = await checkTerms(current, draft, terms, canWait)
   if (step !== 'ready') return { step }
-  const approval = await approvalOf(terms, device.id, new Date(), newOnce())
+  const now = new Date()
+  if (now.getTime() < Date.parse(current.definition.at)) return { step: 'clockBehind' }
+  const approval = await approvalOf(terms, device.id, now, newOnce())
   signal.throwIfAborted()
   const signed = await signDocument(device.key, 'root-approval', approval, approval.device)
   signal.throwIfAborted()

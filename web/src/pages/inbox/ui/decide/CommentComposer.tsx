@@ -13,7 +13,7 @@ import { Textarea } from '@/shared/ui/textarea'
 import type { Draft } from '@/entities/draft'
 import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
-import { actionsOf } from './actions'
+import { actionsOf, type SendRequest } from './actions'
 import { CannotSign } from './CannotSign'
 import { embeddedQuoteOf, sentTextOf } from '../../model/placedComment'
 import { useInboxVoice } from './useInboxVoice'
@@ -25,7 +25,7 @@ interface CommentComposerProps {
   signing: SigningState
   isHeld: boolean
   onChange: (change: Partial<Draft>) => void
-  onSend: (asComment: boolean) => void
+  onSend: SendRequest
   id: string
   /** How many times it was asked for by what a comment is about (a place picked in the page, words chosen in the text); each takes the focus to it. */
   focusAsked?: number
@@ -52,7 +52,8 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
   const quote = embeddedQuoteOf(draft.text, quotePrefix)
   const text = quote?.note ?? draft.text
-  const write = (words: string): void => onChange({ text: quote === undefined ? words : quote.prefix + words })
+  const withQuote = (words: string): string => quote === undefined ? words : quote.prefix + words
+  const write = (words: string): void => onChange({ text: withQuote(words) })
   const voice = useInboxVoice(text, item.key, write)
   const field = voice.ref
   useEffect(() => {
@@ -62,18 +63,20 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
     // What is written goes on after what is there.
     box.setSelectionRange(box.value.length, box.value.length)
   }, [focusAsked, field])
-  const actions = actionsOf(item, draft)
-  const over = charactersOver(sentTextOf(draft))
+  const shown = { ...draft, text: withQuote(voice.shown) }
+  const actions = actionsOf(item, shown)
+  const over = charactersOver(sentTextOf(shown))
   const overId = `${id}-over`
   const reachesId = `${id}-reaches`
   const author = item.drafter?.label ?? printable(item.request.from)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
-  const canSend = canSign && !isHeld && actions.isCommentReady && text.trim() !== ''
+  const canSend = canSign && !isHeld && actions.isCommentReady && voice.shown.trim() !== ''
+  const submit = () => shown.text === draft.text ? onSend(true) : onSend(true, shown.text)
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (!isSendKey(event.nativeEvent)) return
     // The key is this box's, sent or not: the desk's keys must not read it as the box to decide's.
     event.preventDefault()
-    if (canSend) onSend(true)
+    if (canSend && !event.repeat) submit()
   }
   return (
     <div className="page-composer">
@@ -97,7 +100,9 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           rows={1}
           aria-label={words.commentLabel}
           placeholder={isAtPlace ? words.commentLabel : t.requestParts.commentTo(author)}
-          value={text}
+          value={voice.shown}
+          onFocus={voice.onFocus}
+          onBlur={voice.onBlur}
           aria-invalid={over > 0}
           aria-describedby={over > 0 ? `${reachesId} ${overId}` : reachesId}
           onChange={(event) => {
@@ -109,7 +114,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
         />
         {voice.mic}
         {canSign ? (
-          <PlainButton look="bare" className="page-send" aria-label={t.desk.inbox.box.comment} title={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} onClick={() => onSend(true)}>
+          <PlainButton look="bare" className="page-send" aria-label={t.desk.inbox.box.comment} title={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} data-inbox-send onClick={submit}>
             <Icon name="send" />
           </PlainButton>
         ) : null}

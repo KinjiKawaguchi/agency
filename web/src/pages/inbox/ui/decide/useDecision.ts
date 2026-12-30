@@ -14,6 +14,7 @@ import { explanationKey } from '../request/explanation/explanationKey'
 import { useExplanationWatch } from '../request/explanation/useExplanationWatch'
 import { useRichRequests } from '../request/explanation/useRichRequests'
 import { stopListening } from '@/shared/voice'
+import type { SendRequest } from './actions'
 
 function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
@@ -28,11 +29,12 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
   useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, givenBack(draftOf(now, entry.itemKey), draftFromKept(entry.draft)))) : undefined)), [outbox])
 
   const send = useCallback(
-    async (item: DeskItem, asComment: boolean) => {
+    async (item: DeskItem, asComment: boolean, shownText?: string) => {
       // Stryker disable next-line ConditionalExpression: every caller sends an item it has just checked with `canDecide`; this stops one that stopped being the viewer's while the confirmation was up
       if (!canDecide(item)) return
       // A comment decides nothing: what was picked is left out of it, and stays in the draft.
-      const kept = draftOf(drafts, item.key)
+      const saved = draftOf(drafts, item.key)
+      const kept = shownText === undefined ? saved : { ...saved, text: shownText }
       const draft = asComment ? { ...kept, choice: null } : kept
       // Stryker disable next-line all: the box's buttons and the keys send only what `actionsOf` says is ready, so nothing reaches this last guard
       const hasAnswer = draft.text.trim() !== '' || draft.choice !== null
@@ -69,7 +71,7 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const { drafts, setDrafts, draftStorage, send } = useSend(onMade)
   const draft = current === undefined ? EMPTY_DRAFT : draftOf(drafts, current.key)
   const isConfirmBefore = useConfirmBefore()
-  const [confirming, setConfirming] = useState<{ key: string; asComment: boolean } | null>(null)
+  const [confirming, setConfirming] = useState<{ key: string; asComment: boolean; text?: string } | null>(null)
   // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
@@ -78,29 +80,31 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   if (confirming !== null && !isCurrent) setConfirming(null)
 
   /** What pressing the button to decide does: asks first while the confirmation is on, and signs and sends at once when it is off. A comment decides nothing and is sent at once. */
-  const requestSend = (asComment: boolean): void => {
+  const requestSend: SendRequest = (asComment, shownText) => {
     if (current === undefined || confirming !== null) return
-    // What is sent, or confirmed before it is, is what the field holds now: a voice still listening (the keys send from anywhere) stops and drops what is not finished.
+    // Stop recognition once the composer has captured its displayed words.
     stopListening()
     // A replaced explanation holds what sends until it is read.
     if (watching.isHeld) return
+    if (shownText !== undefined) setDrafts((now) => withDraft(now, current.key, { text: shownText }))
     // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
-    if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(current, asComment)
+    if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(current, asComment, shownText)
     watching.confirmationAsked()
-    setConfirming({ key: current.key, asComment })
+    setConfirming({ key: current.key, asComment, text: shownText })
   }
 
   const isConfirmingComment = confirming?.asComment === true
+  const shown = confirming?.text === undefined ? draft : { ...draft, text: confirming.text }
   const confirm: ConfirmSendProps | null = !isCurrent ? null : {
     item: current,
-    draft: isConfirmingComment ? { ...draft, choice: null } : draft,
+    draft: isConfirmingComment ? { ...shown, choice: null } : shown,
     onCancel: () => setConfirming(null),
     onSend: (skipNext) => {
       setConfirming(null)
       // A replacement holds the question as well as the control that requested it.
       if (watching.isHeld) return
       if (skipNext) setConfirmBefore(false)
-      void send(current, isConfirmingComment)
+      void send(current, isConfirmingComment, confirming?.text)
     },
   }
   const change = (patch: Partial<Draft>) => {

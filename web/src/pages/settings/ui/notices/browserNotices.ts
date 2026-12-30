@@ -6,7 +6,7 @@ import type { WebPushControl, WebPushState } from '@/pwa/useWebPush'
 export type Remark = 'blocked' | 'unsupported' | 'onlyOpen'
 
 /** What is said under the switch of the time Agency is closed: those notices go through the browser's push service, so that is where they fail. */
-export type ClosedRemark = { kind: 'stale' } | { kind: 'late'; failure: PushFailure; company?: string } | { kind: 'notOn' | 'notOff'; error: Error }
+export type ClosedRemark = { kind: 'stale' } | { kind: 'late'; failure: PushFailure; company?: string } | { kind: 'notOn' | 'notOff' | 'notCleared'; error: Error }
 
 export type BrowserNotices =
   | { kind: 'loading' }
@@ -30,6 +30,8 @@ function closedRemarkOf(push: WebPushState): ClosedRemark | undefined {
       return push.delivery.kind === 'failing' ? { kind: 'late', failure: push.delivery.failure, ...(push.company === undefined ? {} : { company: push.company }) } : undefined
     case 'stale':
       return { kind: 'stale' }
+    case 'off':
+      return push.cleanupError === undefined ? undefined : { kind: 'notCleared', error: push.cleanupError }
     case 'failed':
       return { kind: push.during === 'off' ? 'notOff' : 'notOn', error: push.error }
     default:

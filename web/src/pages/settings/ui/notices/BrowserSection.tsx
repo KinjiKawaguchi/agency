@@ -41,6 +41,8 @@ function ClosedSaid({ remark }: { remark: ClosedRemark }) {
       return <Trouble what={text.late}>{text.lateWhy(fmt.dateTime(remark.failure.at), remark.company ?? text.someCompany)}</Trouble>
     case 'notOn':
       return <Trouble what={text.notOn}>{reasonOf(t, remark.error)}</Trouble>
+    case 'notCleared':
+      return <Trouble what={text.notCleared}>{reasonOf(t, remark.error)}</Trouble>
     case 'notOff':
       return (
         <Trouble what={text.notOff}>
@@ -79,13 +81,16 @@ export function BrowserSection({ webPush }: { webPush: WebPushControl }) {
     webPush.turnOff()
   }
   const { closed } = now
+  const stopped = !now.isOn && closed?.remark?.kind === 'notCleared' ? closed.remark : undefined
+  const note = now.remark !== undefined ? <Said remark={now.remark} />
+    : stopped === undefined ? undefined : <ClosedSaid remark={stopped} />
   return (
     <Section>
-      <SwitchRow label={text.receive} note={now.remark === undefined ? undefined : <Said remark={now.remark} />} checked={now.isOn} disabled={!now.canChange} onChange={(isWanted) => void turn(isWanted)} />
+      <SwitchRow label={text.receive} note={note} checked={now.isOn} disabled={!now.canChange} onChange={(isWanted) => void turn(isWanted)} />
       {closed === undefined ? null : (
         <Fold isOpen={now.isOn}>
           <Nested>
-            <SwitchRow label={text.whenClosed} note={closed.remark === undefined ? undefined : <ClosedSaid remark={closed.remark} />} checked={closed.isOn} onChange={(isWanted) => void turnClosed(isWanted)} />
+            <SwitchRow label={text.whenClosed} note={closed.remark === undefined || stopped !== undefined ? undefined : <ClosedSaid remark={closed.remark} />} checked={closed.isOn} onChange={(isWanted) => void turnClosed(isWanted)} />
           </Nested>
           <Fold isOpen={closed.remark?.kind === 'stale'}>
             <div className="settings-mend">

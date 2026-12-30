@@ -128,6 +128,21 @@ describe('the invitation of an open seat', () => {
     expect(field()).toHaveValue('')
   })
 
+  it('keeps a newly made link available when the members read needs a retry', async () => {
+    const people = vi.fn(() => Response.json(members))
+    open({ people })
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Their email address' }), ['seat', 'example.invalid'].join('@'))
+    await userEvent.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(await screen.findByText(/#one-time/)).toBeVisible()
+    people.mockImplementation(() => refused(503))
+    await refreshQueries(['members'])
+    expect(await screen.findByRole('button', { name: 'Load again' })).toBeVisible()
+    expect(screen.getByText(/#one-time/)).toBeVisible()
+    people.mockImplementation(() => refused(403))
+    await refreshQueries(['members'])
+    await waitFor(() => expect(screen.queryByText(/#one-time/)).toBeNull())
+  })
+
   it.each(['waiting', 'used', 'ended'])('shows the deadline of a %s invitation, protecting a claim in progress', async (state) => {
     open({ invitation: () => status(state) })
     const part = await screen.findByRole('region', { name: 'Invitation' })

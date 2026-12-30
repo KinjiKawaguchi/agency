@@ -147,7 +147,7 @@ describe('speaking a message into the composer', () => {
       expect(screen.getByRole('button', { name: /^Send \(/ })).toBeEnabled()
     })
 
-    it('stops what it listens to and drops what it still guesses at when the owner sends, and sends only what is in the field', async () => {
+    it('sends the full displayed field and stops dictation when the owner presses Send', async () => {
       const user = userEvent.setup()
       const node = createTestNode({ conversations: true })
       renderApp({ path: PATH, node, enrolled: true })
@@ -155,7 +155,7 @@ describe('speaking a message into the composer', () => {
       hear(final('Where are we'), guess(' on the pull'))
       await user.click(screen.getByRole('button', { name: /^Send \(/ }))
       await waitFor(() => expect(node.messages()).toHaveLength(1))
-      expect(node.messages()[0]?.body.text).toBe('Where are we')
+      expect(node.messages()[0]?.body.text).toBe('Where are we on the pull')
       expect(recognition.isAborted).toBe(true)
       // What it hears after that is nobody’s: the field stays as the send left it.
       hear(final(' late words'))

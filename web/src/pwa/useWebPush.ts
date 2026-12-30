@@ -12,9 +12,10 @@ export type WebPushStep = 'read' | 'on' | 'off'
  * this page), `off`, `stale` (subscribed with a key the node no longer has: subscribe again), `on` (with what the node knows of how its push
  * service took the notices sent so far, and the company of that service when it is a known one).
  */
-export type WebPushState = { kind: 'loading' } | { kind: 'unsupported' } | { kind: 'unavailable' } | { kind: 'denied' } | { kind: 'off' } | RegistrationState | { kind: 'failed'; during: WebPushStep; error: Error }
+export type WebPushState = { kind: 'loading' } | { kind: 'unsupported' } | { kind: 'unavailable' } | { kind: 'denied' } | { kind: 'off'; cleanupError?: Error } | RegistrationState | { kind: 'failed'; during: WebPushStep; error: Error }
 
-const failed = (during: WebPushStep, error: unknown): WebPushState => ({ kind: 'failed', during, error: error instanceof Error ? error : new Error(String(error)) })
+const errorOf = (error: unknown): Error => error instanceof Error ? error : new Error(String(error))
+const failed = (during: WebPushStep, error: unknown): WebPushState => ({ kind: 'failed', during, error: errorOf(error) })
 
 async function read(api: PushApi, browser: WebPushBrowser, device: string | undefined): Promise<WebPushState> {
   if (!isWebPushOffered(browser.support())) return { kind: 'unsupported' }
@@ -45,14 +46,15 @@ async function subscribe(api: PushApi, browser: WebPushBrowser, device: string |
   return stateWithSubscription(api, browser, subscription, key, device)
 }
 
-/** Takes this browser's subscription off the node and then off the browser. The node's id is what registering the same endpoint answers. */
+/** End delivery locally as soon as the viewer switches it off. Clearing the node's record uses the saved endpoint. */
 async function unsubscribe(api: PushApi, browser: WebPushBrowser): Promise<WebPushState> {
   const subscription = await (await browser.registration()).pushManager.getSubscription()
   if (subscription === null) return { kind: 'off' }
   const input = subscriptionInput(subscription.toJSON(), browserLabel(browser.support().userAgent))
-  if (input !== undefined) await api.removePushSubscription((await api.registerPushSubscription(input)).id)
-  await subscription.unsubscribe()
-  return { kind: 'off' }
+  const node = input === undefined ? undefined : api.registerPushSubscription(input).then(({ id }) => api.removePushSubscription(id))
+  const [removed, local] = await Promise.allSettled([node, subscription.unsubscribe()])
+  if (local.status === 'rejected') throw local.reason
+  return removed.status === 'fulfilled' ? { kind: 'off' } : { kind: 'off', cleanupError: errorOf(removed.reason) }
 }
 
 export interface WebPushControl {

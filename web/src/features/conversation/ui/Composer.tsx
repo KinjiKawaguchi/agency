@@ -39,7 +39,7 @@ function useDraft({ org, team, talkWith }: Props) {
   const cursor = useSpokenCursor(text, key)
   const field = cursor.ref
   const change = (value: string) => setDrafts((now) => withDraft(now, key, { text: value }))
-  const clearSent = () => setDrafts((now) => draftOf(now, key).text === text ? withoutDraft(now, key) : now)
+  const clearSent = (sent: string) => setDrafts((now) => draftOf(now, key).text === sent ? withoutDraft(now, key) : now)
   const putBack = useCallback(
     (words: string) => {
       setDrafts((now) => {
@@ -96,18 +96,18 @@ function SigningNotice({ org, retry }: { org: string; retry: () => void }) {
   )
 }
 
-function TextNotice({ draft }: { draft: Draft }) {
+function TextNotice({ text, change }: Pick<Draft, 'text' | 'change'>) {
   const { t, fmt } = useI18n()
-  const problem = messageTextProblem(draft.text)
+  const problem = messageTextProblem(text)
   const words = t.talk.composer
   if (problem === 'tooLong') {
-    const over = [...draft.text.trim()].length - MAX_MESSAGE_CHARACTERS
+    const over = [...text.trim()].length - MAX_MESSAGE_CHARACTERS
     return <DockNotice what={t.chatState.shorter(fmt.integer(over))} why={words.tooLong(fmt.integer(MAX_MESSAGE_CHARACTERS))} isTrouble />
   }
   if (problem !== 'hidden') return null
   return (
     <DockNotice what={t.chatState.hidden} why={words.hidden} isTrouble>
-      <PlainButton look="outline" onClick={() => draft.change(withoutHidden(draft.text))}>{t.chatState.remove}</PlainButton>
+      <PlainButton look="outline" onClick={() => change(withoutHidden(text))}>{t.chatState.remove}</PlainButton>
     </DockNotice>
   )
 }
@@ -130,13 +130,15 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
   const [preview, setPreview] = useState<VoicePreview>()
   const [notice, setNotice] = useState<HTMLDivElement | null>(null)
   const words = t.talk.composer
-  const remaining = MAX_MESSAGE_CHARACTERS - [...text.trim()].length
-  const problem = messageTextProblem(text)
   const [editing, setEditing] = useState(false)
   // Only preview a guess while the keyboard is away. Focusing restores the editable draft before typing.
   const shown = editing || !preview ? text : cursor.preview(preview.interim, preview.language)
+  const remaining = MAX_MESSAGE_CHARACTERS - [...shown.trim()].length
+  const problem = messageTextProblem(shown)
   const submit = async () => {
-    if (await send({ text, fromDraft: true })) clearSent()
+    if (!canSign || problem !== null) return
+    if (shown !== text) change(shown)
+    if (await send({ text: shown, fromDraft: true })) clearSent(shown)
     cursor.ref.current?.focus()
   }
   const retry = () => failed?.attempt.fromDraft === false ? void send(failed.attempt) : void submit()
@@ -145,7 +147,7 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
       <SigningNotice org={org} retry={retry} />
       <div ref={setNotice} className="talk-composer-note" />
       <DraftNotice text={text} storage={storage} />
-      <div id="talk-composer-note" className="talk-composer-note"><TextNotice draft={draft} /></div>
+      <div id="talk-composer-note" className="talk-composer-note"><TextNotice text={shown} change={change} /></div>
       <div className="talk-composer-row">
         <Textarea
           ref={cursor.ref}

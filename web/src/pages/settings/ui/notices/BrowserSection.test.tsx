@@ -216,7 +216,7 @@ describe('the switch for the notifications of this browser', () => {
     await waitFor(() => expect(screen.queryByText('Could not turn them on.')).not.toBeInTheDocument())
   })
 
-  it('stays on, and says that they still come, when the node did not take the subscription off', async () => {
+  it('turns the browser off and shows when the node still has its registration', async () => {
     const push = allowed()
     const node = createTestNode({ webPush: true })
     const client = createApiClient((request) => (request.method === 'DELETE' ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 503 })) : node.handle(request)))
@@ -226,11 +226,10 @@ describe('the switch for the notifications of this browser', () => {
     await registered(node)
     await waitFor(() => expect(push.subscription()).not.toBeNull())
     await user.click(await theSwitch())
-    expect(await screen.findByText('Could not turn them off.')).toBeInTheDocument()
-    expect(screen.getByText('The node could not answer just now. Try again in a moment. They still come. Turn them off once more.')).toBeInTheDocument()
+    expect(await screen.findByText('Notifications are off in this browser. The node could not remove its registration.')).toBeInTheDocument()
     expect(screen.queryByText(/The node is busy/)).not.toBeInTheDocument()
-    expect(await theSwitch()).toBeChecked()
-    expect(push.subscription()).not.toBeNull()
+    expect(await theSwitch()).not.toBeChecked()
+    expect(push.subscription()).toBeNull()
   })
 
   it('shows no switch until the node has given its key', async () => {

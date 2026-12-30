@@ -31,3 +31,12 @@ describe('the boxes of the page’s places', () => {
     expect(result.current.boxes).toBeUndefined()
   })
 })
+
+it('shows a recommendation only for the page that said it', () => {
+  const { result } = running()
+  act(() => result.current.binding.onNews({ kind: 'recommends', option: 'keep' }))
+  expect(result.current.recommended).toBe('keep')
+  act(() => result.current.binding.onPhase({ name: 'waiting' }))
+  act(() => result.current.binding.onPhase({ name: 'running', scripts: true }))
+  expect(result.current.recommended).toBeUndefined()
+})
