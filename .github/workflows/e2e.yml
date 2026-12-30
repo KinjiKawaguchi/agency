@@ -1,178 +1,38 @@
 name: e2e
 
-# The end-to-end runs: the built web client against the mock node (and in three browsers), and against real nodes.
-# Called by main.yml (a check of it reports as `<job of main.yml> / <job here>`), and run by hand from the Actions tab.
+# On this branch only, never to be merged: two builds of the web client by turns on one runner, each beside the neighbour of web-load.yml taken from each build.
+# It judges nothing and changes nothing; it writes the timings to its log.
 on:
-  workflow_call:
-    inputs:
-      screenshots:
-        description: Keep the screenshots of the screens (the `web-screenshots-N` artifacts)
-        type: boolean
-        default: false
   workflow_dispatch:
-    inputs:
-      screenshots:
-        description: Keep the screenshots of the screens (the `web-screenshots-N` artifacts)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 jobs:
-  # Runs the built web client in headless Chromium against the mock node, and keeps a screenshot of
-  # every screen (light and dark, desktop and phone width) as an artifact for reviewers.
-  #
-  # The mock node keeps its state in memory, so the tests of one job run one at a time; the suite is cut into four parts, each in a job of its own with its
-  # own mock node. scripts/ci/e2e-shards.py gives each part the test files whose measured times add up to the same, so that the checks end together after
-  # a quarter of the test time plus one set-up. A test file that is not in web/e2e/timings.json takes the mean time and still runs once.
-  browser:
+  compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     strategy:
       fail-fast: false
+      max-parallel: 15
       matrix:
-        shard: [1, 2, 3, 4]
+        number: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: web
-        name: Check for the web client
-        run: echo "present=$([ -f web/e2e/screenshots.spec.ts ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.web.outputs.present == 'true' && matrix.shard == 1
-        name: Check that every screenshot goes through the switch
-        run: scripts/ci/check-e2e-screenshots.sh
-      - if: steps.web.outputs.present == 'true'
-        uses: ./.github/actions/setup-web
-      - if: steps.web.outputs.present == 'true'
-        uses: ./.github/actions/cache-on-main
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
-      - if: steps.web.outputs.present == 'true'
-        id: week
-        name: Name this week for the cache of the system packages
-        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
-      - if: steps.web.outputs.present == 'true'
-        uses: ./.github/actions/cache-on-main
-        with:
-          save: ${{ matrix.shard == 1 && 'true' || 'false' }}
-          path: /var/tmp/apt-debs/*.deb
-          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.week.outputs.value }}
-          restore-keys: |
-            playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-
-      - if: steps.web.outputs.present == 'true'
-        uses: ./.github/actions/playwright
-      - if: steps.web.outputs.present == 'true'
-        name: Type-check the end-to-end tests
-        working-directory: web
-        run: npx tsc --noEmit -p e2e
-      - if: steps.web.outputs.present == 'true'
-        name: Run the end-to-end tests
-        working-directory: web
-        env:
-          FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
-          LEG: ${{ matrix.shard }}
-          E2E_SCREENSHOTS: ${{ inputs.screenshots && '1' || '0' }}
-        run: ../scripts/ci/run-e2e-leg.sh "$LEG" 4 2
-      - if: always() && steps.web.outputs.present == 'true'
-        name: Show the tests that passed only on a retry
-        uses: ./.github/actions/flaky-summary
-        with:
-          name: e2e
-          part: ${{ matrix.shard }}
-      - if: steps.web.outputs.present == 'true'
-        name: Check that the tests left the tree as it was
-        run: |
-          set -o pipefail
-          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
-      - if: always() && steps.web.outputs.present == 'true' && inputs.screenshots
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: web-screenshots-${{ matrix.shard }}
-          path: web/e2e-screenshots
-          if-no-files-found: warn
-          retention-days: 14
-      - if: failure() && steps.web.outputs.present == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: web-e2e-report-${{ matrix.shard }}
-          path: |
-            web/e2e-report-*
-            web/e2e-results-*
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # Behavior of the pages the node serves that only browsers show, in Chromium, Firefox and WebKit (Safari's engine). A job of its own: it installs the
-  # three browsers, which the parts of `browser` do not need.
-  engines:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-web
-      - id: week
-        name: Name this week for the cache of the system packages
-        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
-      # The three browsers' system packages are 176 MB from the Ubuntu mirror, which has answered a download in minutes and held this job to its time limit; the
-      # packages are cached, a week at a time, and the mirror is asked for the ones that changed since. The browsers themselves are not cached: the repository's caches are
-      # nearly full, and a copy of the three browsers would push out ones that runs use.
-      - uses: ./.github/actions/cache-on-main
-        with:
-          path: /var/tmp/apt-debs/*.deb
-          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-engines-${{ steps.week.outputs.value }}
-          restore-keys: |
-            playwright-debs-${{ runner.os }}-${{ runner.arch }}-engines-
-      - uses: ./.github/actions/playwright
-        with:
-          browsers: chromium firefox webkit
-      - name: Type-check the browser tests
-        working-directory: web
-        run: npx tsc --noEmit -p e2e-browsers
-      - name: Run the browser tests
-        working-directory: web
-        run: npm run e2e:browsers
-      # The names a request's page looks up, counted from a whole Chromium's own log (web/e2e-names): the headless shell of the other parts has no part that looks names
-      # up ahead of time, so only a run here can show that the page's guard stops them. It builds the client itself.
-      - name: Count the names a request's page looks up
-        working-directory: web
-        run: npm run e2e:names
-      - name: Check that the tests left the tree as it was
-        run: |
-          set -o pipefail
-          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-engines-results
-          path: |
-            web/e2e-browsers-results
-            web/e2e-names-results
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # Runs the built web client in headless Chromium against real nodes that the tests start themselves (web/e2e-nodes): the built `agency`
-  # with the client embedded, a data directory and a port for each node, and a stand-in for the harness's runtime. The longer paths (a message
-  # and its reply across two nodes) are checked here, where the mock node cannot stand for what they cross.
-  nodes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+          ref: v0.27.0
+          path: old
       - uses: ./.github/actions/setup-web
       - uses: ./.github/actions/cache-on-main
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - id: week
-        name: Name this week for the cache of the system packages
         run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
-      # The same entry as the parts of `browser` (the one browser, the same system packages): the part that saves it is the first of them, and this job only restores it.
       - uses: ./.github/actions/cache-on-main
         with:
           save: 'false'
@@ -181,34 +41,14 @@ jobs:
           restore-keys: |
             playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-
       - uses: ./.github/actions/playwright
-      - name: Build the web client, which the node embeds
-        working-directory: web
-        run: npm run build
-      # The key is `e2e-nodes`, the one the cache main saved is under.
-      - uses: ./.github/actions/setup-rust
-        with:
-          shared-key: e2e-nodes
-      - name: Build the node
-        run: cargo build -p agency-node --locked
-      # A plugin's command that works against the node ends with it when the node runs as the system unit of docs/install.md: the test adds an
-      # account and a unit, so it runs as root, which the runner allows.
-      - name: Run a plugin that works against the node in a system unit
-        run: sudo AGENCY_BIN="$GITHUB_WORKSPACE/target/debug/agency" scripts/test/systemd-holds-plugins.sh
-      - name: Type-check the tests
-        working-directory: web
-        run: npx tsc --noEmit -p e2e-nodes
-      - name: Run the end-to-end tests against real nodes
-        working-directory: web
-        env:
-          AGENCY_BIN: ${{ github.workspace }}/target/debug/agency
-        run: npm run e2e:nodes
-      - name: Check that the tests left the tree as it was
+      - name: Install and build both clients
         run: |
-          set -o pipefail
-          /usr/bin/git --no-replace-objects show "$GITHUB_SHA:scripts/ci/check-clean-tree.sh" | /bin/bash
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-nodes-results
-          path: web/e2e-nodes-results
-          if-no-files-found: ignore
+          (cd old/web && npm ci > /dev/null && npm run build > /dev/null) &
+          (cd web && npm run build > /dev/null) &
+          wait
+          ls old/web/dist/index.html web/dist/index.html
+      - name: Compare
+        env:
+          NUMBER: ${{ matrix.number }}
+          E2E_SCREENSHOTS: '0'
+        run: scripts/ci/diag-load.sh "$NUMBER"
