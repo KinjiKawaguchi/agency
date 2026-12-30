@@ -1,8 +1,9 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ChartMember, OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { permissionsQuery } from '@/api/lazyQueries/permissions'
+import { readAgain } from '@/reading/readAgain'
 import { useReadDetail } from '@/reading/useRead'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
@@ -21,8 +22,15 @@ export default function Details({ chart, member }: { chart: OrgChart; member: Ch
   const client = useQueryClient()
   const { org, version } = chart
   const { id, kind } = member
-  const query = permissionsQuery(useApi(), { org, version, id, kind }, useId())
+  // stand-in-ok(index): only distinguishes retries in this visit's query keys
+  const [attempt, setAttempt] = useState(0)
+  const query = permissionsQuery(useApi(), { org, version, id, kind }, `${useId()}:${attempt}`)
   const { reading, failedAt, readAt } = useReadDetail(query)
+  function retry() {
+    // readAgain preserves a cached answer. After a failed refresh, start a fresh read without those permissions.
+    if (reading.status === 'complete') setAttempt((n) => n + 1)
+    else void readAgain(client, query.queryKey)
+  }
   const labels = labelsOf(chart)
   const answer = reading.status === 'complete' && reading.refreshFailed === undefined && (failedAt === 0 || failedAt < readAt) ? reading.value : undefined
   const about = (
@@ -38,7 +46,7 @@ export default function Details({ chart, member }: { chart: OrgChart; member: Ch
       {reading.status === 'loading' ? <Skeleton kind="line" /> : answer === undefined ? (
         <div className="may-failed">
           <p role="status">{text.failed}</p>
-          <Button variant="outline" size="sm" onClick={() => void client.refetchQueries({ queryKey: query.queryKey })}>{text.retry}</Button>
+          <Button variant="outline" size="sm" onClick={retry}>{text.retry}</Button>
         </div>
       ) : (
         <ul className="may">

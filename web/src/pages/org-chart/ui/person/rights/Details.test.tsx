@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import { agentPermissions, ownerPermissions } from '@/test/permissions'
 import { refreshQueries, renderApp } from '@/test/render'
@@ -11,7 +11,7 @@ const path = '/api/orgs/acme/permissions/agent/app-lead'
 const answer = () => Response.json(agentPermissions)
 
 function open({ offered = true, guest = false, locale = 'en', read = answer, owner = false }: {
-  offered?: boolean; guest?: boolean; locale?: 'en' | 'ja'; read?: () => Response; owner?: boolean
+  offered?: boolean; guest?: boolean; locale?: 'en' | 'ja'; read?: () => Response | Promise<Response>; owner?: boolean
 } = {}) {
   const node = createTestNode({ chart: 'sample', ...(guest ? { guest: { member: 'carol', label: 'Carol' } } : {}) })
   const asked = vi.fn((_: string) => read())
@@ -121,6 +121,27 @@ describe('the owner reads one member’s permissions', () => {
     await screen.findByRole('region', { name: 'Permissions' })
     expect(screen.queryByRole('button', { name: /Team changes/ })).toBeNull()
     expect(asked).not.toHaveBeenCalled()
+  })
+
+  it.each(['first read', 'refresh'])('shows neither a failure nor stale permissions while retrying a failed %s', async (stage) => {
+    let finish!: (value: Response) => void
+    const pending = new Promise<Response>((resolve) => { finish = resolve })
+    const read = vi.fn<() => Response | Promise<Response>>(() => pending)
+    if (stage === 'refresh') read.mockImplementationOnce(answer)
+    read.mockImplementationOnce(() => new Response(null, { status: 503 }))
+    open({ read })
+    if (stage === 'refresh') {
+      await screen.findByText('Remove in bulk')
+      await refreshQueries(['org-permissions'])
+    }
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    fireEvent.click(retry)
+    await waitFor(() => expect(retry).not.toBeInTheDocument())
+    expect(screen.queryByText('Permissions could not be read.')).toBeNull()
+    expect(screen.queryByText('Remove in bulk')).toBeNull()
+    expect(read).toHaveBeenCalledTimes(stage === 'refresh' ? 3 : 2)
+    await act(async () => finish(answer()))
+    await screen.findByText('Remove in bulk')
   })
 
   it.each([403, 404, 503])('clears an answer after a %i, with no guess or automatic retry', async (status) => {
