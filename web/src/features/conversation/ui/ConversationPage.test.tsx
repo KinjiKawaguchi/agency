@@ -372,7 +372,8 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
       const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
-      expect(row.querySelector('.talk-status')?.textContent).toBe('Not sent. The node did not accept it.')
+      expect(within(row).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
+      expect(row.querySelector('[data-slot="info-content"]')?.textContent?.trim()).toBe('The node did not accept it.')
     })
 
     it('is shown, with why it was not sent, in a conversation that has nothing else, which is not then said to be empty', async () => {
@@ -381,7 +382,9 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       // Only the conversation tells it.
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
-      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: “refused”')
+      const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
+      expect(within(row).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
+      expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent('The node did not accept it: “refused”')
       expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
     })
   })

@@ -63,7 +63,7 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
         ) : null}
         {isStopped ? (
           <div className="talk-refusal">
-            <NotGone announce={!wasStopped} state="failed" what={permanent === undefined ? words.failed : t.talkRefusal.notSent}>
+            <NotGone announce={!wasStopped} state="failed" what={t.talkRefusal.notSent}>
               {permanent ?? whyNotSent(t, entry)}
             </NotGone>
             <span className="talk-actions">
