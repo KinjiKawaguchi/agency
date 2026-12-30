@@ -85,12 +85,44 @@ it('shows the top unit its own targets only: it has no unit above to refer to', 
 it('draws the course of a KPI’s numbers beside its target for the owner, and a gap is not a number', async () => {
   open('app', { outcomes: true })
   const activation = await card('Activation')
-  expect(await activation.findByText(/^Last number entered: /)).toBeInTheDocument()
+  expect(await activation.findByRole('img', { name: 'Nov 24: 43.2%' })).toBeInTheDocument()
+  expect(activation.queryByText(/^Last number entered: /)).toBeNull()
   expect(activation.getByText('Whole org'), 'the number says whose it is where it is drawn').toBeInTheDocument()
   // The numbers are the whole org's: a unit's target is never set beside them as if they were the unit's.
   expect(screen.getByText('These numbers are for the whole org. Numbers for individual units are not available yet.')).toBeInTheDocument()
   const leadTime = await card('Lead time of a feature')
   expect(await leadTime.findByText('No number has been entered yet.')).toBeInTheDocument()
+})
+
+it('draws the target across the course on the org’s top unit, whose numbers these are', async () => {
+  open('product', { outcomes: true })
+  const activation = await card('Activation')
+  expect(await activation.findByText('Target 50%')).toBeInTheDocument()
+  expect((await card('Monthly revenue')).getByText('Target ¥5,000,000')).toBeInTheDocument()
+})
+
+it('shows progress from the first recorded day instead of repeating the target and direction', async () => {
+  open('product', { outcomes: true })
+  const activation = await card('Activation')
+  expect(await activation.findByRole('img', { name: '20% of the way to the target' })).toBeInTheDocument()
+  expect(activation.getByText('43.2%').parentElement).toHaveTextContent('43.2%50%')
+  expect(activation.getByRole('img', { name: 'Nov 24: 43.2%' })).toHaveAttribute('tabindex', '0')
+  expect(activation.queryByText(/^Last number entered: /)).toBeNull()
+  expect(activation.getByText('By Jun 30, 2027')).toBeInTheDocument()
+  expect(activation.getByText('Better')).toBeInTheDocument()
+  expect(activation.getByText('Since Nov 17')).toBeInTheDocument()
+  expect(activation.queryByText('Higher is better.')).toBeNull()
+  expect(activation.queryByText('Target 50%, by Jun 30, 2027')).toBeNull()
+  const revenue = await card('Monthly revenue')
+  expect(revenue.getByText('Since Oct 31')).toBeInTheDocument()
+})
+
+it('does not set the target of a unit further down across the numbers of the whole org', async () => {
+  open('app', { outcomes: true })
+  const activation = await card('Activation')
+  expect(await activation.findByRole('group', { name: 'Activation, over the period' })).toBeInTheDocument()
+  expect(activation.queryByText(/^Target 41\.5%$/)).not.toBeInTheDocument()
+  expect(document.querySelector('.kpi-trend-target')).toBeNull()
 })
 
 it.each([

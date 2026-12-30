@@ -9,6 +9,7 @@ import { completeOf } from '@/reading/reading'
 import { useRead, useReadDetail } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { askAgain } from '@/shared/lib/loading'
+import { useSettings } from '../tree/Editable'
 import type { TabProps } from '../tabs'
 import { canChangeBudget } from '../tabs/budget/budgetChangeAccess'
 import './settings.css'
@@ -38,6 +39,12 @@ interface UnitSettingsProps extends TabProps {
   gearSlot: HTMLElement | null
 }
 
+/** A node without the draft route may still support its own talk settings. */
+export function TalkSettings(props: TabProps) {
+  const may = useMayChangeTalk(props)
+  return may ? <OwnerTalkCustody {...props} /> : null
+}
+
 /** The settings of a unit: a gear beside its name that opens them under its bar. For a viewer who can change none of them there is no gear, and nothing says there is more. */
 export default function UnitSettings({ gearSlot, ...props }: UnitSettingsProps) {
   const { t } = useI18n()
@@ -49,8 +56,13 @@ export default function UnitSettings({ gearSlot, ...props }: UnitSettingsProps) 
     if (isOpen) panel.current?.scrollIntoView?.({ block: 'nearest' })
   }, [isOpen])
   const may = useMayChangeTalk(props)
+  const editing = useSettings(props.org, props.chart.shape)
   const label = props.chart.units.find((one) => one.id === props.unit)?.label
   // A viewer with no gear gives its place back (units.css).
+  if (editing && label !== undefined && gearSlot) {
+    return createPortal(<IconButton icon="settings" label={t.orgUnits.page.settings(label)}
+      onClick={() => editing.choose(props.org, props.unit)} />, gearSlot)
+  }
   if (!may || label === undefined) return gearSlot === null ? null : createPortal(<span className="unit-gear-none" />, gearSlot)
   const gear = <IconButton icon="settings" label={t.orgUnits.page.settings(label)} aria-expanded={isOpen} aria-controls={id} onClick={() => setIsOpen(!isOpen)} />
   return (

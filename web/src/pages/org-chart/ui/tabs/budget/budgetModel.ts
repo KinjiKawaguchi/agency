@@ -9,6 +9,12 @@ export interface TeamBudget { unit: ChartUnit; answer?: BudgetStatus; error?: Er
 export interface Spend { amount?: number; weekStart?: string; unread: readonly ChartUnit[]; differentWeeks?: readonly ChartUnit[] }
 export interface Breakdown { unit: ChartUnit; self: boolean; spend: Spend }
 
+/** By how much `amount` is past `budget`, written by `money`: nothing where it is not, or by too little for the money to show. */
+export function overBy(amount: number, budget: number, money: (amount: number) => string): string | undefined {
+  const over = amount - budget
+  return over > 0 && money(over) !== money(0) ? money(over) : undefined
+}
+
 /** A unit's budget reads include its own team and every descendant team, never its siblings. */
 export function teamsOf(chart: OrgChart, unit: string): ChartUnit[] {
   const tree = treeOf(chart)

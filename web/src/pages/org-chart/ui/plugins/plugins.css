@@ -1,50 +1,68 @@
-/* The plugins of a unit's page (shared/part.css): the rules to keep, and a panel for each plugin. How wide a table is drawn goes by the width of the tab that holds them, its container. */
-.plugin-rule-list { margin: 0; padding: 0; list-style: none; }
-.plugin-rule { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-12) 0; border-top: 1px solid var(--border); font-size: var(--text-body); }
-.plugin-rule:first-child { border-top: 0; }
-.plugin-rule-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.plugin-rule-text strong { font-weight: var(--weight-strong); }
-.plugin-rule-meta { font-size: var(--text-note); font-variant-numeric: tabular-nums; }
-.plugin-figure { white-space: nowrap; }
-.plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: var(--text-support); color: var(--ink-2); }
-.plugin-rule.is-broken .plugin-rule-state { color: var(--hold); font-weight: var(--weight-strong); }
-.plugin-rule.is-kept .plugin-rule-state { color: var(--ok); }
-/* The names that break a rule, under its figures: they wrap. How many there are in all is the row's right end, as the state word is for a rule with no names. */
-.plugin-rule-beyond { margin-top: 2px; font-size: var(--text-note); color: var(--ink-2); overflow-wrap: anywhere; }
+/* The plugins of a unit's page (shared/part.css): a row for each, which opens on its rules and on what it shows itself. */
+.unit-plugin-list { margin: 0; padding: 0; list-style: none; }
+.unit-plugin-row { min-width: 0; border-bottom: 1px solid var(--border); font-size: var(--text-body); }
+.unit-plugin-line { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; }
+.unit-plugin-line > .icon-button, .unit-plugin-line > [data-slot='button'] { flex: none; }
+.unit-plugin-name { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); min-width: 0; }
+.unit-plugin-name b { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.unit-plugin-name small { font-size: var(--text-support); overflow-wrap: anywhere; }
+.unit-plugin-open { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.unit-plugin-open > .icon { flex: none; width: 14px; height: 14px; color: var(--ink-3); rotate: -90deg; transition: rotate var(--time-change) var(--ease-move); }
+.unit-plugin-open[aria-expanded='true'] > .icon { rotate: 90deg; }
+@media (prefers-reduced-motion: reduce) { .unit-plugin-open > .icon { transition: none; } }
 
-/* One plugin: its name, what it reads and what can be done with it, over the plugin's own parts, which are drawn as an explanation's are. */
-.plugin-panels { gap: var(--space-12); }
-.plugin-panels > .part-head .btn { min-height: 40px; }
-.plugin-panel { min-width: 0; padding: var(--space-12) var(--space-16) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); }
-.plugin-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-12); min-height: 36px; }
-.plugin-top h4 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-heading); overflow-wrap: anywhere; }
-.plugin-meta { flex: 1 1 260px; min-width: 0; font-size: var(--text-note); overflow-wrap: anywhere; }
-.plugin-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-left: auto; }
-.plugin-detach-failed { flex-basis: 100%; margin: var(--space-4) 0 0; font-size: var(--text-note); color: var(--hold); }
-.plugin-rules-line { margin: var(--space-8) 0; font-size: var(--text-note); overflow-wrap: anywhere; }
-.plugin-unread { margin: var(--space-8) 0 0; font-size: var(--text-support); }
-/* A last good answer that is not current says so above the parts it is about. */
-.plugin-stale { margin: var(--space-8) 0 0; font-size: var(--text-support); color: var(--hold); }
-.plugin-panel .inbox-explanation { margin-top: var(--space-8); }
-.plugin-panel .skeleton.box { height: 120px; }
+/* What is not as it should be, under the name: a rule that is not kept in red with its mark, and an answer that is not current. */
+.unit-plugin-broken { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0 0 var(--space-12); color: var(--destructive-text); font-size: var(--text-support); line-height: var(--leading-row); }
+.unit-plugin-broken > .icon { flex: none; width: 18px; height: 18px; }
+.unit-plugin-broken > span { min-width: 0; overflow-wrap: anywhere; }
+.unit-plugin-broken strong { font-weight: var(--weight-strong); }
+.unit-plugin-unread, .unit-plugin-stale { margin: 0 0 var(--space-12); font-size: var(--text-support); }
+.unit-plugin-stale { color: var(--hold); }
+.unit-plugin-figure { white-space: nowrap; }
+.unit-plugin-rule-beyond { display: block; }
+
+/* What the row opens on. How wide a table is drawn goes by the width of the tab that holds it, its container. */
+.unit-plugin-detail { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; padding: 0 0 var(--space-16); }
+.unit-plugin-detail .skeleton.box { height: 120px; }
+.unit-plugin-rule-list { margin: 0; padding: 0; list-style: none; }
+.unit-plugin-rule { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) 0; }
+.unit-plugin-rule-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.unit-plugin-rule-text strong { font-weight: var(--weight-strong); }
+.unit-plugin-rule-meta { font-size: var(--text-support); font-variant-numeric: tabular-nums; }
+.unit-plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: var(--text-support); color: var(--ink-2); }
+.unit-plugin-rule.is-kept .unit-plugin-rule-state { color: var(--ok); }
+
+/* The settings of a plugin, in the box beside their button (shared/ui/edit-box.tsx). */
+.unit-plugin-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); font-size: var(--text-support); }
+.unit-plugin-form h3 { margin: 0; font-size: var(--text-body); overflow-wrap: anywhere; }
+.unit-plugin-field { display: grid; justify-items: start; gap: var(--space-8); }
+.unit-plugin-field > span:first-child { font-weight: var(--weight-medium); }
+.unit-plugin-form label { font-size: var(--text-support); font-weight: var(--weight-strong); }
+.unit-plugin-field > span:has(input) { display: flex; align-items: center; gap: var(--space-8); width: 100%; }
+.unit-plugin-field small { flex: none; color: var(--ink-2); font-size: var(--text-support); }
+.unit-plugin-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.unit-plugin-switch label { min-width: 0; line-height: var(--leading-row); }
+.unit-plugin-form-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.unit-plugin-form-end [type='submit'] { margin-left: auto; }
+
 /* A word of a cell is not broken inside, and a name (the first cell) takes its own width; the other columns take the rest. */
-.plugin-panel .inbox-exp-table th,
-.plugin-panel .inbox-exp-table td { overflow-wrap: normal; word-break: normal; }
-.plugin-panel .inbox-exp-table th:first-child,
-.plugin-panel .inbox-exp-table td:first-child { width: 1%; white-space: nowrap; }
+.unit-plugin-detail .inbox-exp-table th,
+.unit-plugin-detail .inbox-exp-table td { overflow-wrap: normal; word-break: normal; }
+.unit-plugin-detail .inbox-exp-table th:first-child,
+.unit-plugin-detail .inbox-exp-table td:first-child { width: 1%; white-space: nowrap; }
 
 /* Where it is narrow each row is a block: its first cell is the title, the others read "header: value", and the row of headers is not drawn. */
 @container (max-width: 620px) {
-  .plugin-panel .inbox-exp-table,
-  .plugin-panel .inbox-exp-table tbody,
-  .plugin-panel .inbox-exp-table tr,
-  .plugin-panel .inbox-exp-table th,
-  .plugin-panel .inbox-exp-table td { display: block; width: auto; }
-  .plugin-panel .inbox-exp-table thead { display: none; }
-  .plugin-panel .inbox-exp-table tr { padding: 8px 0; border-top: 1px solid var(--border); }
-  .plugin-panel .inbox-exp-table th,
-  .plugin-panel .inbox-exp-table td { padding: 1px 0; border-top: none; }
-  .plugin-panel .inbox-exp-table tbody th { color: var(--ink); font-weight: 650; white-space: normal; overflow-wrap: anywhere; }
-  .plugin-panel .inbox-exp-table td { font-size: 13px; overflow-wrap: anywhere; }
-  .plugin-panel .inbox-exp-table td::before { content: attr(data-label) ": "; color: var(--ink-3); }
+  .unit-plugin-detail .inbox-exp-table,
+  .unit-plugin-detail .inbox-exp-table tbody,
+  .unit-plugin-detail .inbox-exp-table tr,
+  .unit-plugin-detail .inbox-exp-table th,
+  .unit-plugin-detail .inbox-exp-table td { display: block; width: auto; }
+  .unit-plugin-detail .inbox-exp-table thead { display: none; }
+  .unit-plugin-detail .inbox-exp-table tr { padding: 8px 0; border-top: 1px solid var(--border); }
+  .unit-plugin-detail .inbox-exp-table th,
+  .unit-plugin-detail .inbox-exp-table td { padding: 1px 0; border-top: none; }
+  .unit-plugin-detail .inbox-exp-table tbody th { color: var(--ink); font-weight: 650; white-space: normal; overflow-wrap: anywhere; }
+  .unit-plugin-detail .inbox-exp-table td { font-size: 13px; overflow-wrap: anywhere; }
+  .unit-plugin-detail .inbox-exp-table td::before { content: attr(data-label) ": "; color: var(--ink-3); }
 }

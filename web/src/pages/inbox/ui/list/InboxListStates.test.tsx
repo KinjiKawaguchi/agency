@@ -11,14 +11,14 @@ import { createQueryClient } from '@/api/queryClient'
 import { I18nProvider } from '@/i18n'
 import { OutboxProvider } from '@/outbox/OutboxProvider'
 import { NO_CONDITIONS, type Conditions } from '../../model/conditions'
-import { InboxList, InboxUnread } from './InboxList'
+import { InboxList, InboxUnread, signWords } from './InboxList'
 import { openItems, type DeskItem } from '@/entities/request'
 import { openMenu } from '@/test/inboxMenus'
 import { controls } from './controls/controls'
 import { filterTree } from './narrow/menus'
 import type { TroubledTeam } from '@/shared/TeamsUnread'
 
-beforeAll(() => Promise.all([controls.load(), filterTree.load()]))
+beforeAll(() => Promise.all([controls.load(), filterTree.load(), signWords.load()]))
 
 // The list of the inbox drawn on its own: the items, the viewer, the conditions and the state of the reads are what each test gives it, so that every line it decides by is read.
 
@@ -400,7 +400,7 @@ describe('the list folded to a column of numbers', () => {
     expect(shown.selected).toEqual([keyOf(items, PENDING)])
   })
 
-  it('marks a number whose request has a reply the viewer has not read, and not the others or a change to sign', async () => {
+  it('marks new requests and unread replies in the folded list, leaving read requests and signatures unmarked', async () => {
     const items = itemsOf()
     const pending = items.find((item) => item.request.title === PENDING) as DeskItem
     const readOther: DeskItem = { ...pending, key: 'read-other', request: { ...pending.request, title: 'Already read' } }
@@ -410,7 +410,7 @@ describe('the list folded to a column of numbers', () => {
     expect(dotted(QUESTION)).toBe(true)
     expect(dotted(PENDING)).toBe(true)
     expect(dotted('Already read')).toBe(false)
-    expect(dotted(PROPOSAL)).toBe(false)
+    expect(dotted(PROPOSAL)).toBe(true)
     expect(dotted(SIGN_TITLE)).toBe(false)
   })
 
@@ -502,12 +502,27 @@ describe('the list when what it was given changes', () => {
     expect(document.querySelectorAll('.inbox-sign')).toHaveLength(1)
   })
 
-  it('does not count a request as met while a team is still being read, and counts it once all were', async () => {
+  it('keeps an unseen dot until the same request stays open for 1.2 seconds after loading', async () => {
     const items = itemsOf()
     const loading = await show({ items, isLoading: true })
     expect(window.localStorage.getItem('agency.inbox.seen')).toBeNull()
-    loading.rerender({ items, isLoading: false })
-    expect(Object.keys(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}'))).toHaveLength(3)
+    const selected = keyOf(items, QUESTION)
+    const dot = () => screen.getByRole('option', { name: /Which database/ }).querySelector('.inbox-new-dot')
+    vi.useFakeTimers()
+    try {
+      loading.rerender({ items, selected, isLoading: false })
+      act(() => vi.advanceTimersByTime(1199))
+      expect(dot()).toBeInTheDocument()
+      loading.rerender({ items, isLoading: false })
+      act(() => vi.advanceTimersByTime(1200))
+      expect(dot()).toBeInTheDocument()
+      loading.rerender({ items, selected, isLoading: false })
+      act(() => vi.advanceTimersByTime(1200))
+      expect(dot()).toBeNull()
+      expect(Object.keys(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}'))).toEqual([selected])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('opens again a group folded before the words were typed, while there are words, and folds it again without them', async () => {
@@ -548,7 +563,7 @@ describe('what was handled, at the end of the list', () => {
     expect(screen.queryByText('A decision of the log')).toBeNull()
     expect(head('Handled')).toHaveTextContent('1')
     await user.click(head('Handled'))
-    expect(screen.getByText('A decision of the log')).toBeInTheDocument()
+    expect(await screen.findByText('A decision of the log')).toBeInTheDocument()
     await user.click(head('Handled'))
     expect(screen.queryByText('A decision of the log')).toBeNull()
   })

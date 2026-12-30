@@ -1,0 +1,78 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderApp } from '@/test/render'
+import { warmInbox, warmTalkPages } from '@/test/warmPages'
+import { PROPOSAL_OPEN, withRequestFor } from '@/test/views'
+
+beforeAll(async () => { await Promise.all([warmTalkPages(), warmInbox(), import('./RequestSide')]) })
+
+const proposal = 'acme:app:r-20261124-113000-c3d4'
+const question = 'acme:app:r-20261124-110000-a1b2'
+const address = (key: string) => '/talk?request=' + encodeURIComponent(key)
+const title = 'Add a second frontend agent'
+const panel = () => screen.findByRole('complementary', { name: title })
+
+async function confirm() {
+  const user = userEvent.setup()
+  const side = within(await panel())
+  await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+  await user.click(side.getByRole('button', { name: 'Decide with “Approve”' }))
+  await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
+}
+
+describe('one request beside a page', () => {
+  it('closes a direct link in place, preserving the rest of the address', async () => {
+    const { history } = renderApp({ path: address(proposal) + '&lang=en' })
+    const side = within(await panel())
+    expect(side.getByRole('link', { name: 'Open in inbox' })).toHaveAttribute('href', PROPOSAL_OPEN)
+    await userEvent.click(side.getByRole('button', { name: 'Close the request' }))
+    await waitFor(() => expect(history.location.href).toBe('/talk?lang=en'))
+    expect(screen.queryByRole('complementary', { name: title })).toBeNull()
+  })
+
+  it('cannot carry the confirmation over to another request reached through history', async () => {
+    const { history, node } = renderApp({ path: address(proposal), confirmBefore: true })
+    await confirm()
+    await act(async () => history.replace(address(question)))
+    await screen.findByRole('heading', { name: 'Which database should the app use in production?' })
+    expect(document.querySelectorAll('.request-side')).toHaveLength(1)
+    expect(screen.queryByRole('heading', { name: title })).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    expect(node.decisions()).toHaveLength(0)
+  })
+
+  it('ends a confirmation on Back and does not ask again when going forward', async () => {
+    const { history, node } = renderApp({ path: '/talk', confirmBefore: true })
+    await act(async () => history.push(address(proposal)))
+    await confirm()
+    await act(async () => history.back())
+    await waitFor(() => expect(document.querySelector('.request-side')).toBeNull())
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await act(async () => history.forward())
+    await panel()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(node.decisions()).toHaveLength(0)
+  })
+
+  it('opens the inbox request alone even if the address names another beside it', async () => {
+    renderApp({ path: PROPOSAL_OPEN + '&request=' + question })
+    await screen.findByRole('heading', { name: title })
+    expect(document.querySelector('.request-side')).toBeNull()
+    expect(document.querySelectorAll('.inbox-item.is-request')).toHaveLength(1)
+  })
+
+  it('does not offer a decision for another member’s request', async () => {
+    renderApp({ path: address('acme:app:r-20261124-120000-e5f6'), view: withRequestFor('lead') })
+    const side = within(await screen.findByRole('complementary', { name: /nightly export/ }))
+    expect(side.getByText(/Waiting for/)).toBeVisible()
+    expect(side.queryByRole('textbox')).toBeNull()
+    expect(side.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('reports a missing request without substituting the first', async () => {
+    renderApp({ path: address('acme:app:gone') })
+    expect(await screen.findByText(/^This request is not in the inbox/)).toBeVisible()
+    expect(screen.queryByRole('heading', { name: title })).toBeNull()
+  })
+})

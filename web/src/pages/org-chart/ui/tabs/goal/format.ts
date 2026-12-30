@@ -32,16 +32,16 @@ export function formatKpiValue(value: number, kpi: KpiInfo, locale: Locale, unit
   }
 }
 
-/** The same for the ticks of an axis, where room is short: money and counts in the short form of the language (¥2M, 1.2K). */
+/** The same for the ticks of an axis, where room is short: money and counts in the short form of the language (¥2M, 1.2K). A tick is a round number, and is written whole. */
 export function formatKpiAxis(value: number, kpi: KpiInfo, locale: Locale, units: DurationUnits): string {
   if (kpi.unit === 'money' && kpi.currency !== undefined) {
     try {
-      return new Intl.NumberFormat(locale, { style: 'currency', currency: kpi.currency, notation: 'compact', maximumFractionDigits: 1 }).format(value)
+      return new Intl.NumberFormat(locale, { style: 'currency', currency: kpi.currency, notation: 'compact', maximumFractionDigits: 6 }).format(value)
     } catch {
       return formatKpiValue(value, kpi, locale, units)
     }
   }
-  if (kpi.unit === 'count' || kpi.unit === 'unknown') return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+  if (kpi.unit === 'count' || kpi.unit === 'unknown') return new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 6 }).format(value)
   return formatKpiValue(value, kpi, locale, units)
 }
 

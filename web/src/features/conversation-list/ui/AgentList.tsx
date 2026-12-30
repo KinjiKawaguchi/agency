@@ -1,14 +1,14 @@
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { useTalkCapabilities, type TalkAccess } from '@/entities/conversation'
-import { matchedOf, totalUnread } from '../model/agentFilter'
+import { matchedOf } from '../model/agentFilter'
 import { agentKey, NO_PLACE, type PlaceOf } from '../model/place'
 import { useKeptTo } from '../model/useKeptTo'
 import { useNodeSearch } from '../model/useNodeSearch'
 import { OpenAgent, type OnChoose } from './AgentRow'
 import type { FilterProps } from './filterProps'
 import { ListBody } from './ListBody'
-import { Counts, ListHead } from './ListHead'
+import { ListHead } from './ListHead'
 import { SearchField } from './SearchField'
 import '@/shared/ui/theme.css'
 import './conversationList.css'
@@ -51,13 +51,11 @@ export function AgentList({ access, title, end, current, onChoose, placeOf = NO_
   const shown = keptTo(matched)
   if (answer !== undefined && (search.status === 'found' || search.status === 'off')) lastRows.current = matched
   const isEmpty = answer !== undefined && answer.agents.length === 0
+  // A list that could not be read keeps the button in its place.
+  const filter = Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />
   return (
     <>
-      <ListHead title={title} end={end}>
-        {answer === undefined || isEmpty ? null : <Counts shown={shown} unread={totalUnread(answer)} />}
-        {/* A list that could not be read keeps the button in its place. */}
-        {Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />}
-      </ListHead>
+      {title != null || end != null || filter !== null ? <ListHead title={title} end={end}>{filter}</ListHead> : null}
       {isEmpty ? null : <SearchField value={query} onChange={setQuery} isNodeSearch={isNodeSearch} />}
       <OpenAgent value={current === undefined ? undefined : agentKey(current)}>
         <ListBody access={access} shown={shown} search={search} query={query} isNodeSearch={isNodeSearch} chosen={chosen} onChange={choose} markOf={markOf} placeOf={placeOf} onChoose={onChoose} />

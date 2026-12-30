@@ -20,18 +20,9 @@
 .talk-ago { flex: none; color: var(--ink-3); font-size: var(--text-note); }
 .talk-unread { display: inline-grid; flex: none; place-items: center; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-control); background: var(--seal); color: var(--on-seal); font-size: var(--text-note); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 
-/* The heading's row: the heading at its start; what is counted, the filter and what the page adds at its end. */
+/* The heading and its controls share one row. */
 .talk-list-head { display: flex; align-items: center; gap: var(--space-4); min-height: var(--height-normal); padding: 0 var(--space-12); }
 .talk-list-head-end { display: flex; align-items: center; gap: var(--space-4); margin-left: auto; }
-.talk-counts { display: flex; align-items: center; gap: var(--space-16); margin: 0 var(--space-4) 0 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--text-support); font-variant-numeric: tabular-nums; }
-.talk-counts li { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); }
-.talk-dot { position: absolute; top: 2px; left: 14px; width: 7px; height: 7px; border-radius: 50%; background: var(--seal); }
-@media (max-width: 719px) {
-  .talk-list-head { flex-wrap: wrap; }
-  .talk-list-head > :first-child:not(.talk-list-head-end) { margin-right: auto; }
-  .talk-list-head-end { display: contents; }
-  .talk-counts { order: 1; width: 100%; }
-}
 
 /* The search stays at the top where the list scrolls by itself. */
 .talk-seek { position: sticky; top: 0; z-index: 2; display: grid; align-items: center; padding: var(--space-8) 0; background: var(--bg); }
@@ -50,8 +41,11 @@
 }
 
 /* The teams that could not be read. */
-.talk-rule.talk-missing { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 var(--space-12) var(--space-16); padding: var(--space-2) 0 var(--space-2) var(--space-12); border-left: 3px solid var(--border-strong); font-size: var(--text-support); }
-.talk-missing p, .talk-missing ul { margin: 0; }
+.talk-missing { display: grid; gap: var(--space-8); margin: 0 var(--space-12) var(--space-16); }
+.talk-missing-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); }
+.talk-missing-row > span { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--destructive-text); font-size: var(--text-support); font-weight: var(--weight-strong); }
+.talk-missing-row .icon { flex: none; width: 16px; height: 16px; }
+.talk-missing-row > button { margin-inline-start: auto; }
 .talk-no-match { margin: 0; padding: var(--space-24) var(--space-12); color: var(--ink-2); font-size: var(--text-body); }
 
 /* A search that could not be run: the mark, what happened, and the way to run it again. */

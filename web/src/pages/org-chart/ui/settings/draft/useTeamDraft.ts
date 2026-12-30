@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/teamSettings'
 import { draftOrg, newOrgId, undoChange, type DraftFacts, type OrgChange } from '@/rootchange/draft'
-import { printable } from '@/shared/printable'
+import { useGuard } from './inputs'
 
 export interface TeamSettingsProps {
   base: Parameters<typeof draftOrg>[0]
@@ -16,22 +16,6 @@ export interface TeamSettingsProps {
 
 export type Editor = ReturnType<typeof useTeamDraft>
 export type Unit = NonNullable<Editor['org']['units']>[number]
-
-export function validName(value: string): boolean {
-  return value.trim().length > 0 && [...value].length <= 80 && printable(value) === value && !/\p{Cs}/u.test(value)
-}
-
-export function useGuard(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = true
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
-}
 
 /** The chart owns the ordered changes. Replacing a field never drops a later edit without replaying it. */
 export function useTeamDraft({ base, at, facts, changes, onChange, unit, onClose }: TeamSettingsProps) {

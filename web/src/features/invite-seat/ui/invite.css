@@ -1,0 +1,10 @@
+.mb-invite { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; color: var(--ink-2); font-size: var(--text-support); }
+.mb-invite p { margin: 0; }
+.mb-invite > .command { max-width: 100%; }
+.mb-invite.mb-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+/* It takes the keyboard only while the link is made, and is no control. */
+.mb-form:focus-visible { outline: none; }
+.mb-form > input { flex: 1 1 200px; min-width: 0; max-width: 340px; }
+.invite-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); }
+.invite-wrong > .icon { flex: none; width: 16px; height: 16px; }
+.mb-form > .invite-wrong { flex-basis: 100%; }

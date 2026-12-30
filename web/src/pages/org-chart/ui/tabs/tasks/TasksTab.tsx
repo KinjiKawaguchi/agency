@@ -7,6 +7,7 @@ import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { OpeningTask } from '..'
 import { ViewsShape } from './shapes'
+import { useOpenRequests } from '@/entities/request-link'
 import { TasksView } from './TasksView'
 import '@/i18n/areas/unitTasks'
 
@@ -39,7 +40,8 @@ function TasksSkeleton() {
 function TasksOfOrg({ org, chart, unit, assignee, onAssignee, opening }: TasksTabProps) {
   const api = useApi()
   const { data } = useSuspenseQuery(ticketsQuery(api, org))
-  return <TasksView chart={chart} unit={unit} answer={data} assignee={assignee} onAssignee={onAssignee} opening={opening} />
+  const requests = useOpenRequests()
+  return <TasksView requests={requests} chart={chart} unit={unit} answer={data} assignee={assignee} onAssignee={onAssignee} opening={opening} />
 }
 
 /**

@@ -26,7 +26,7 @@ function Microphone({ voice, press, isOff, isAvailable }: Dictation) {
     return <IconButton icon="mic" label={isOff ? t.talk.voice.offTitle : t.icons.words.mic} aria-pressed={false} disabled={voice.state === 'starting'} onClick={press} />
   }
   return (
-    <button type="button" className="icon-button is-listening" aria-label={t.icons.words.mic} title={t.icons.words.mic} aria-pressed onClick={press}>
+    <button type="button" className="icon-button is-listening" aria-label={t.chatState.stopVoice} title={t.chatState.stopVoice} aria-pressed onClick={press}>
       <span className="talk-bars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
     </button>
   )

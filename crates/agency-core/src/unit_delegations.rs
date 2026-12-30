@@ -129,6 +129,16 @@ pub fn remove_delegation(node: &Node, org: &Id, unit: &Id) -> Result<SignedOrg> 
 
 /// `delegations` without the one of `unit` and every one handed on from it, below it and below those.
 fn without_chain(delegations: &[AgentDelegation], unit: &Id) -> Vec<AgentDelegation> {
+    let gone = chain(delegations, unit);
+    delegations
+        .iter()
+        .filter(|one| !gone.contains(&&one.unit))
+        .cloned()
+        .collect()
+}
+
+/// The units a removal affects, starting with the unit whose delegation ends.
+pub(crate) fn chain<'a>(delegations: &'a [AgentDelegation], unit: &'a Id) -> Vec<&'a Id> {
     let mut gone: Vec<&Id> = vec![unit];
     loop {
         let more: Vec<&Id> = delegations
@@ -146,11 +156,7 @@ fn without_chain(delegations: &[AgentDelegation], unit: &Id) -> Vec<AgentDelegat
         }
         gone.extend(more);
     }
-    delegations
-        .iter()
-        .filter(|one| !gone.contains(&&one.unit))
-        .cloned()
-        .collect()
+    gone
 }
 
 /// The ids of every unit below `unit` and every agent in it and below, each in a fixed order: a listed reach as wide as

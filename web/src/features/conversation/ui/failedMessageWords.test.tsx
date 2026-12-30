@@ -29,6 +29,16 @@ async function stoppedWith(status: number, locale: 'en' | 'ja', text: string, co
 
 describe('what a message that did not go says of why', () => {
   it.each([
+    ['en', 'Not sent', 'Send again', 'Discard'],
+    ['ja', '送れませんでした', 'もう一度送る', '破棄'],
+  ] as const)('uses a short label without a full stop when a message can be retried in %s', async (locale, what, again, discard) => {
+    const row = await stoppedWith(403, locale, 'Please look at #12')
+    expect(await within(row).findByRole('button', { name: what })).toBeEnabled()
+    expect(within(row).getByRole('button', { name: again })).toBeEnabled()
+    expect(within(row).getByRole('button', { name: discard })).toBeEnabled()
+  })
+
+  it.each([
     [403, 'messageNotAllowed', 'This home node does not allow this message.'],
     [404, 'agentGone', 'This agent is no longer in the organization.'],
     [404, 'teamGone', 'This team is no longer in the organization.'],
@@ -49,28 +59,31 @@ describe('what a message that did not go says of why', () => {
   })
 
   it.each([
-    [403, 'Not sent. The node does not allow this.'],
-    [404, 'Not sent. It is no longer there. Open the page again to check.'],
-    [413, 'Not sent. This is too large for the node to take. Make it smaller.'],
-    [422, 'Not sent. The node did not accept it.'],
+    [403, 'The node does not allow this.'],
+    [404, 'It is no longer there. Open the page again to check.'],
+    [413, 'This is too large for the node to take. Make it smaller.'],
+    [422, 'The node did not accept it.'],
   ])('says it in our words for a %s, with no sentence of the node', async (status, words) => {
     const row = await stoppedWith(status, 'en', 'Please look at #12')
-    await waitFor(() => expect(row).toHaveTextContent(words))
+    expect(await within(row).findByRole('button', { name: 'Not sent' })).toBeInTheDocument()
+    expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent(words)
     expect(everythingSaid()).not.toContain(PROBE)
   })
 
   it.each([400, 409])('keeps the node’s own reason after our words for a %s', async (status) => {
     const row = await stoppedWith(status, 'en', 'Please look at #12')
-    await waitFor(() => expect(row).toHaveTextContent(`Not sent. The node did not accept it: “${PROBE}”`))
+    expect(await within(row).findByRole('button', { name: 'Not sent' })).toBeInTheDocument()
+    expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent(`The node did not accept it: “${PROBE}”`)
   })
 
   it.each([
-    [403, '送れませんでした。このノードでは、この操作は許されていません。'],
-    [413, '送れませんでした。大きすぎて、ノードが受け取れません。小さくしてください。'],
-    [409, `送れませんでした。ノードが受け付けませんでした: 「${PROBE}」`],
+    [403, 'このノードでは、この操作は許されていません。'],
+    [413, '大きすぎて、ノードが受け取れません。小さくしてください。'],
+    [409, `ノードが受け付けませんでした: 「${PROBE}」`],
   ])('says it in Japanese for a %s, and the node’s English only as the reason of a refusal', async (status, words) => {
     const row = await stoppedWith(status, 'ja', 'お願いします')
-    await waitFor(() => expect(row).toHaveTextContent(words))
+    expect(await within(row).findByRole('button', { name: '送れませんでした' })).toBeInTheDocument()
+    expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent(words)
     if (status !== 409) expect(everythingSaid()).not.toContain(PROBE)
   })
 })

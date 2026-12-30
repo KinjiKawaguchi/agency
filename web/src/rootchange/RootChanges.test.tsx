@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
-import { createFormatters } from '../i18n/format'
 import { deviceIdOf } from '../device/fingerprint'
 import { createMockNode } from '../mock/node'
 import { heldNode } from '../test/heldNode'
@@ -37,14 +36,17 @@ const rowsWaiting = async (): Promise<HTMLElement[]> => {
 
 describe('the changes that wait for the root key’s signature, in the inbox', () => {
   it('are rows of the list, the newest first: what each changes, when it was asked, and where it is signed', async () => {
-    renderApp({ node: createTestNode({ rootChanges: WAITING }), path: '/desk', enrolled: true })
+    const now = new Date()
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).toISOString()
+    const changes = WAITING.map((change) => change.id === 'c1' ? { ...change, receivedAt: yesterday } : change)
+    renderApp({ node: createTestNode({ rootChanges: changes }), path: '/desk', enrolled: true })
     const rows = await rowsWaiting()
     expect(rows).toHaveLength(2)
     for (const row of rows) expect(row).toHaveAttribute('role', 'option')
     expect(rows[0]).toHaveTextContent('add device iPhone for bob')
     // What it changes is read first, and when it was asked ends the row.
     expect(rows[1]?.textContent).toMatch(/^add member carol \(Carol\)/)
-    expect(rows[1]?.textContent?.endsWith(createFormatters('en').relative(WAITING[0]?.receivedAt ?? '', 'just now'))).toBe(true)
+    expect(rows[1]?.textContent).toMatch(/Yesterday$/)
     expect(rows[1]).toHaveTextContent('Signed on the root key’s node')
     // The command is on the change's own page, not on its row.
     expect(rows[1]).not.toHaveTextContent('agency root-sign')

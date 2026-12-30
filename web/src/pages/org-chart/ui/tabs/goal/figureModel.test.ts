@@ -65,10 +65,19 @@ describe('the finished work a card already says', () => {
   const onCard = (one: Reading) => toldBy([{ kpi: 'activation', figure: 'known', points: [], work: [one] }])
 
   it('is told with its numbers, or with the day they will be known', () => {
-    const numbers = work({ before: day(1), after: day(2) })
+    const numbers = work({ shippedOn: '2026-10-05', before: day(1), after: { date: '2026-10-19', value: 2 } })
     const dated = work({ state: 'tooEarly', readableFrom: '2026-12-01' })
     expect(onCard(numbers)(numbers)).toBe(true)
     expect(onCard(dated)(dated)).toBe(true)
+  })
+
+  it('requires the finish date between the readings to describe an effect', () => {
+    const pair = { before: day(1), after: { date: '2026-10-19', value: 2 } }
+    const sameDay = work({ ...pair, shippedOn: pair.before.date })
+    expect(onCard(sameDay)(sameDay)).toBe(true)
+    for (const one of [work(pair), work({ ...pair, shippedOn: '2026-10-03' }), work({ ...pair, shippedOn: '2026-10-19' })]) {
+      expect(onCard(one)(one)).toBe(false)
+    }
   })
 
   it('is not told where the card can only call it unknown, so that why is said elsewhere', () => {
@@ -78,7 +87,7 @@ describe('the finished work a card already says', () => {
   })
 
   it('is one team’s work on one KPI, and no other’s', () => {
-    const numbers = work({ before: day(1), after: day(2) })
+    const numbers = work({ shippedOn: '2026-10-05', before: day(1), after: { date: '2026-10-19', value: 2 } })
     const isTold = onCard(numbers)
     expect([work({ team: 'web' }), work({ epic: 'app#13' }), work({ kpi: 'revenue' })].map(isTold)).toEqual([false, false, false])
     expect(toldBy([])(numbers)).toBe(false)

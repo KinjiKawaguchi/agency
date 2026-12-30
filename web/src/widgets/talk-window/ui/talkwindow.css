@@ -130,15 +130,6 @@ html[data-talk-docked] .shell-body { margin-right: var(--talk-docked-w); }
   background: var(--ink);
 }
 
-/* Where the window was before it was picked up. */
-.tw-ghost {
-  position: fixed;
-  z-index: 24;
-  border: 1.5px dashed var(--border-strong);
-  border-radius: var(--radius-panel);
-  pointer-events: none;
-}
-
 .tw-head {
   display: flex;
   flex: 0 0 56px;

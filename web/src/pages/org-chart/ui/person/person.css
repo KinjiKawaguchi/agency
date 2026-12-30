@@ -1,5 +1,6 @@
 /* The page of a person or an agent: the bar over it, as a unit's page has (bar/bar.css), then its parts one under the other (shared/part.css), told apart by space. */
 .person-body p { margin: 0; overflow-wrap: anywhere; }
+.person-body .agent-settings-button { max-width: 100%; height: auto; min-height: 2rem; padding-block: var(--space-4); white-space: normal; overflow-wrap: anywhere; }
 
 /* The head badge follows the wider of the two lines. A short name and path need none of the space a unit reserves beside its controls. */
 .unit-head:has(.person-where) { gap: 10px; }
@@ -31,20 +32,6 @@
   .person-talk { min-width: 44px; min-height: 44px; }
   .person-talk > span { display: none; }
 }
-
-.person-sub { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
-.person-recent { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.person-feed { margin: 0; padding: 0; list-style: none; }
-.person-event { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) 0; font-size: var(--text-body); }
-.person-event-time { flex: none; width: 4.5em; font-size: var(--text-note); font-variant-numeric: tabular-nums; }
-.person-event-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.person-event-text { display: block; color: var(--ink-2); font-size: var(--text-support); }
-.person-event-team { margin-right: var(--space-8); padding: 0 var(--space-8); border-radius: var(--radius-control); background: var(--hover); color: var(--ink-2); font-size: var(--text-note); }
-.person-unread { font-size: var(--text-support); }
-.person-live { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--ok); font-size: var(--text-support); font-weight: var(--weight-heading); }
-.person-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: person-live 1.6s ease-in-out infinite; }
-@keyframes person-live { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .person-live i { animation: none; } }
 
 .person-rows { margin: 0; padding: 0; list-style: none; }
 .person-row { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; font-size: var(--text-body); }

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
 import { createMockNode } from '../mock/node'
@@ -148,7 +148,9 @@ describe('deciding with the device key', () => {
     await enrol(node, keyStore)
     renderApp({ path: PROPOSAL_OPEN, node, keyStore })
     await approve(user)
-    expect(await screen.findByText(/The team’s node says no\./)).toBeInTheDocument()
+    const refusal = /The team’s node says no\./
+    expect(await within(await handled()).findByText(refusal)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('article')).toHaveTextContent(refusal))
     expect(document.querySelector('.is-kept.is-failed')).toHaveTextContent('Could not be sent')
     expect(node.envelopes()).toHaveLength(0)
   })

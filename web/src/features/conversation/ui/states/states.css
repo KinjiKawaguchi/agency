@@ -8,7 +8,7 @@
 
 /* A reply held back: a dashed frame and a mark to press, which no reply's text can make. */
 .talk-held { display: flex; align-items: center; gap: var(--space-8); width: fit-content; margin: 0; padding: var(--space-8) 14px; border: 1px dashed var(--border-strong); border-radius: 20px; color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); }
-.talk-held strong { font-weight: var(--weight-normal); }
+.talk-held [data-slot='info'] { font-weight: var(--weight-normal); }
 
 /* Nothing written, and a chat that is not there: in the middle of the pane. */
 .talk-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-block: auto; text-align: center; font-size: var(--text-body); }

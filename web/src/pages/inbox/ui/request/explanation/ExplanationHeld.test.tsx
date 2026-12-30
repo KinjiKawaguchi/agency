@@ -53,6 +53,30 @@ async function openWithAnOptionPicked(confirmBefore = false) {
 
 const decide = () => screen.getByRole('button', { name: 'Decide with “Approve”' })
 
+describe('an explanation beside another page', () => {
+  it('closes the confirmation on replacement and sends only after the new reading is acknowledged and confirmed', async () => {
+    const user = userEvent.setup()
+    const { node, replaceBy } = nodeWithReplaceableExplanation()
+    renderApp({ path: '/talk?request=acme:app:' + PROPOSAL_ID, node, enrolled: true, confirmBefore: true })
+    await screen.findByRole('heading', { name: PROPOSAL })
+    await waitFor(() => expect(document.querySelector('.inbox-explanation')).not.toBeNull())
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(decide())
+    await screen.findByRole('alertdialog')
+    await replaceBy('Decide this instead.')
+    await screen.findByText(CHANGED)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(decide()).toBeDisabled()
+    expect(node.decisions()).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'I have read it' }))
+    await user.click(decide())
+    const dialog = await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Decide' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(await screen.findByText('Decided on “Approve”')).toBeVisible()
+  })
+})
+
 describe('an explanation that was replaced after the owner opened the request', () => {
   it('says so in the head, closes the menu, draws the new one, holds what sends, and leaves picking and typing', async () => {
     const { user, replaceBy } = await openWithAnOptionPicked()

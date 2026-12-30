@@ -214,14 +214,14 @@ describe('searching the talk list', () => {
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 
-  it('counts the agents the node answered with, and still says that a team could not be read when the list was partly read', async () => {
+  it('shows the agents the node answered with and still warns about a team it could not read', async () => {
     const user = userEvent.setup()
     const { node, client } = withNode({ conversationSearch: true })
     renderApp({ path: '/talk', node, client, enrolled: true })
     await search(user, 'sign-in')
     await waitFor(() => expect(rowNames()).toEqual(['Lead']))
-    expect(document.querySelector('.talk-counts li')).toHaveTextContent(en.talk.head.agents(1, '1'))
-    expect(document.querySelector('.talk-missing')).toHaveTextContent(en.talk.teamsMissing)
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('1 agent')
+    expect(document.querySelector('.talk-missing')).toHaveTextContent(en.chatState.agentsMissing)
   })
 
   it('narrows the answer by the teams chosen, and the words are never in the address or in what the browser keeps', async () => {
@@ -261,7 +261,7 @@ describe('the count of replies not read', () => {
     const { node, client } = withNode({})
     renderApp({ path: '/talk', node, client, enrolled: true })
     expect((await rowOf('Lead')).querySelector('.talk-unread')).toBeNull()
-    expect(document.querySelector('.talk-counts .talk-dot')).toBeNull()
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('new replies')
   })
 
   it('does not total them in the head when one row has no count, although every team was read', async () => {
@@ -270,7 +270,7 @@ describe('the count of replies not read', () => {
     const { node, client } = withNode({ conversationAnswers: { list } })
     renderApp({ path: '/talk', node, client, enrolled: true })
     await rowOf('Lead')
-    expect(document.querySelector('.talk-counts')?.textContent).not.toContain('new repl')
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('new repl')
     expect((await rowOf('Lead')).querySelector('.talk-unread')).not.toBeNull()
   })
 
@@ -286,15 +286,17 @@ describe('the count of replies not read', () => {
     expect(lead).toHaveAttribute('title', en.desk.inbox.card.newReplies(128))
   })
 
-  it('totals the whole list in the head, not what a search or a chosen team leaves', async () => {
+  it('keeps the total in navigation when searching, and the count of each agent in its row', async () => {
     const user = userEvent.setup()
     const { node, client } = withNode({ conversationSearch: true, conversationUnread: true, unreadCounts: { lead: 2, 'swe-1': 1 }, conversationAnswers: { list: complete } })
     renderApp({ path: '/talk', node, client, enrolled: true })
     await rowOf('Lead')
-    expect(document.querySelector('.talk-counts')).toHaveTextContent(en.desk.inbox.card.newReplies(3))
+    expect(await screen.findByRole('link', { name: 'Talk, 3 new replies' })).toBeInTheDocument()
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('new replies')
     await user.type(screen.getByRole('searchbox'), 'sign-in')
     await waitFor(() => expect(rowNames()).toEqual(['Lead']))
-    expect(document.querySelector('.talk-counts')).toHaveTextContent(en.desk.inbox.card.newReplies(3))
+    expect(screen.getByRole('link', { name: 'Talk, 3 new replies' })).toBeInTheDocument()
+    expect((await rowOf('Lead')).querySelector('.talk-unread')).toHaveTextContent('2 new replies')
   })
 
   it('names the count in Japanese with the inbox’s words', async () => {
@@ -304,23 +306,25 @@ describe('the count of replies not read', () => {
     expect(row.querySelector('.talk-unread')).toHaveTextContent(ja.desk.inbox.card.newReplies(3))
   })
 
-  it('totals them in the head only when every row has one and every team was read, and never as 0', async () => {
+  it('keeps totals out of the heading for a complete, partial or empty unread count', async () => {
     const some = withNode({ conversationUnread: true, unreadCounts: { lead: 2, 'swe-1': 1 }, conversationAnswers: { list: complete } })
     const { unmount } = renderApp({ path: '/talk', node: some.node, client: some.client, enrolled: true })
     await rowOf('Lead')
-    expect(document.querySelector('.talk-counts')).toHaveTextContent('3')
-    expect(document.querySelector('.talk-counts')?.textContent).toContain(en.desk.inbox.card.newReplies(3))
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('new replies')
+    expect(await screen.findByRole('link', { name: 'Talk, 3 new replies' })).toBeInTheDocument()
     unmount()
     const lowerBound = withNode({ conversationUnread: true, unreadCounts: { lead: 2, 'swe-1': 1 } })
     const second = renderApp({ path: '/talk', node: lowerBound.node, client: lowerBound.client, enrolled: true })
     await rowOf('Lead')
     // A team could not be read: what is counted is a lower bound, which does not look like the number.
-    expect(document.querySelector('.talk-counts')?.textContent).not.toContain('new replies')
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('new replies')
+    expect(await screen.findByRole('link', { name: 'Talk, The number of new replies cannot be read yet.' })).toBeInTheDocument()
     second.unmount()
     const none = withNode({ conversationUnread: true, conversationAnswers: { list: complete } })
     renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
     await rowOf('Lead')
-    expect(document.querySelector('.talk-counts')?.textContent).not.toContain('new repl')
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent('new repl')
+    expect(screen.queryByRole('link', { name: 'Talk, 0 new replies' })).toBeNull()
   })
 })
 

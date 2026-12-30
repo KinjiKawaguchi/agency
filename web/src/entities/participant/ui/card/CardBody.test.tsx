@@ -91,7 +91,7 @@ describe('the card of an agent', () => {
     // It stands before the tasks.
     expect(heading.compareDocumentPosition(card.getByRole('heading', { name: /Assigned tasks/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(card.getByRole('link', { name: 'Open the request' }))
-    await waitFor(() => expect(history.location.pathname).toBe('/desk'))
+    await waitFor(() => expect(decodeURIComponent(history.location.href)).toBe('/talk?request=acme:app:r-1'))
     expect(screen.queryByRole('dialog', { name: 'Lead' })).not.toBeInTheDocument()
   })
 

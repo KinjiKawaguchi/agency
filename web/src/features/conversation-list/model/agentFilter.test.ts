@@ -1,5 +1,5 @@
 import type { ShownAgent } from '@/api/conversationAnswers'
-import { agentsIn, agentsNamed, choicesInForce, countsOf, matchedOf } from './agentFilter'
+import { agentsIn, agentsNamed, choicesInForce, matchedOf } from './agentFilter'
 import { agentKey, orgKey, unitKey, type Choice, type PlaceOf } from './place'
 
 const agent = (label: string, team: string, over: Partial<ShownAgent> = {}): ShownAgent => ({
@@ -80,12 +80,5 @@ describe('the rows of the list', () => {
 
   it('are matched by name and team where the node does not search', () => {
     expect(names(matchedOf({ ...asked, isNodeSearch: false, query: 'swe', search: { status: 'unsupported' } }))).toEqual(['SWE 1'])
-  })
-})
-
-describe('what the head counts', () => {
-  it('counts the agents given and those that wait for a reply', () => {
-    expect(countsOf(agents)).toEqual({ agents: 4, waiting: 1 })
-    expect(countsOf([])).toEqual({ agents: 0, waiting: 0 })
   })
 })

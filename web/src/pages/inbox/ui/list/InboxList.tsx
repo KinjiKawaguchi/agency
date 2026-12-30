@@ -7,17 +7,16 @@ import type { UnreadTeam } from '@/teams/useTeams'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
 import { rootChangesOf } from '@/rootchange/changes'
-import { describeChange, titleOfChange } from '@/rootchange/describe'
 import { useHeldNames } from '@/rootchange/useHeldNames'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { LoadNotice, LoadFailed, useOnDemand, whenIdle } from '@/shared/lib/loading'
+import { LoadNotice, LoadFailed, onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import { isWaiting, type DeskItem } from '@/entities/request'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RecentDecisions } from './RecentDecisions'
-import { isNarrowed, matchesRequest, matchesSign, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
+import { isNarrowed, matchesRequest, needleOf, NO_CONDITIONS, sortedEntries, type Conditions } from '../../model/conditions'
 import { controls } from './controls/controls'
-import { requestEntryOf, signEntryOf, type InboxEntry } from '../../model/entries'
-import { GroupHead } from './GroupHead'
+import { requestEntryOf, signEntryOf, type RequestEntry, type SignEntry } from '../../model/entries'
+import { GroupBody, GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
 import { InboxSkeleton, NarrowShape } from '../InboxSkeleton'
@@ -30,8 +29,12 @@ import { useSaysHere } from '@/shared/saidByPage'
 import '@/shared/ui/theme.css'
 import './list.css'
 import './nothing.css'
-import '@/i18n/areas/rootChanges'
 import { groups } from './groups'
+
+type InboxEntry = RequestEntry | (SignEntry & { title: string })
+
+/** The wording of root changes is only needed when one waits for a signature. */
+export const signWords = onDemand(() => import('./signatureRows'))
 
 interface InboxListProps {
   me: Me
@@ -67,12 +70,10 @@ type FoldKey = 'handled' | 'others' | 'talk' | 'held'
 function NothingMatches({ onClear }: { onClear: () => void }) {
   const text = useI18n().t.inboxPage.noMatch
   return (
-    <div className="inbox-nothing">
-      <strong>{text.title}</strong>
-      <span>{text.text}</span>
-      <PlainButton look="outline" onClick={onClear}>
-        {text.clear}
-      </PlainButton>
+    <div className="inbox-no-match">
+      <span>{text.line}</span>
+      <span className="sr-only">{text.text}</span>
+      <IconButton icon="close" label={text.clear} onClick={onClear} />
     </div>
   )
 }
@@ -171,7 +172,13 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   const seen = useSeen(requests, selected, !isLoading)
   const needle = needleOf(conditions.query)
   const visible = sortedEntries(requests.filter((entry) => matchesRequest(entry, conditions)), conditions.sort)
-  const visibleSigns = signs.filter((entry) => matchesSign(entry, `${titleOfChange(entry.change, t.rootChanges, names)}\n${describeChange(entry.change, t.rootChanges, names)}`, conditions))
+  const { part: words, ask: askWords, failures: wordFailures } = useOnDemand(signWords)
+  const needsWords = signs.length > 0 && words === undefined
+  useEffect(() => {
+    if (needsWords) askWords()
+  }, [needsWords, askWords])
+  // stand-in-ok(routing): delay drawing signature rows until their words arrive. A loading or retry notice takes their place.
+  const visibleSigns = words?.signatureRows(signs, t, names, conditions) ?? []
   const visibleMine = visible.filter(({ item }) => isWaiting(item))
   const inTalk = visible.filter(({ item }) => item.inTalk !== undefined)
   const held = visible.filter(({ item }) => item.held !== undefined)
@@ -180,7 +187,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   // With nothing read there is nothing to search or narrow: the failure has the list.
   const isListLost = error !== null && requests.length === 0 && signs.length === 0
   // What the list shows, out of what it would show with no other condition: what waits for another member is in both only while it is listed.
-  const shownCount = ownCount + inTalk.length + held.length + others.length
+  const shownCount = needsWords && conditions.kind !== 'request' ? undefined : ownCount + inTalk.length + held.length + others.length
   const allCount = requests.filter((entry) => entry.isMine || conditions.hasOthers).length + signs.length
   // Whoever raised only requests that are not listed would leave the list empty when chosen.
   const raisers = useMemo(() => raisersOf(requests.filter((entry) => entry.isMine || conditions.hasOthers)), [requests, conditions.hasOthers])
@@ -195,7 +202,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
     entry.type === 'sign' ? (
       <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
     ) : (
-      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
+      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} onSelect={() => onSelect(entry.key)} />
     )
   const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>
@@ -213,8 +220,8 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
   if (fold?.isFolded === true) {
     const numbered = [...waiting, ...inTalk, ...held, ...others].map((entry) =>
       entry.type === 'sign'
-        ? { key: entry.key, title: titleOfChange(entry.change, t.rootChanges, names), isUnread: false }
-        : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? unreadOf(entry, seen) > 0 },
+        ? { key: entry.key, title: entry.title, isUnread: false }
+        : { key: entry.key, title: entry.item.request.title, isUnread: entry.item.inTalk?.isUnread ?? ((seen[entry.key] === undefined && isWaiting(entry.item)) || unreadOf(entry, seen) > 0) },
     )
     return <FoldedList entries={numbered} selected={selected} onSelect={onSelect} onUnfold={() => fold.onFold(false)} />
   }
@@ -235,10 +242,11 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} />
       )}
+      {needsWords && (wordFailures ? <LoadFailed isPart failures={wordFailures} onTryAgain={askWords} waiting={<Skeleton kind="line" />} /> : <Loading quiet><Skeleton kind="line" /></Loading>)}
       {waiting.length === 0 ? null : <section>{rows(waiting, text.title)}</section>}
-      {ownCount === 0 && !isLoading && error === null ? (
+      {ownCount === 0 && !needsWords && !isLoading && error === null ? (
         isNarrowed(conditions) ? (
-          shownCount > 0 ? null : <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} />
+          shownCount === 0 ? <NothingMatches onClear={() => setConditions(NO_CONDITIONS)} /> : null
         ) : isSomeUnknown ? null : (
           // Nothing waits only when every team was read: a team that could not be read is said above, and may hold requests.
           <NothingWaits />
@@ -257,7 +265,7 @@ export function InboxList({ me, items, selected, onSelect, conditions, onConditi
       {others.length === 0 ? null : (
         <section>
           <GroupHead mark={<Icon name="person" />} label={text.others} count={others.length} isFolded={isFolded('others')} onToggle={toggle('others')} />
-          {isFolded('others') ? null : rows(others, text.others)}
+          <GroupBody folded={isFolded('others')}>{rows(others, text.others)}</GroupBody>
         </section>
       )}
       <RecentDecisions me={me} conditions={conditions} isFolded={folded.handled} onFold={(isShut) => setFolded((now) => ({ ...now, handled: isShut }))} selected={selected} onOpen={onSelect} />

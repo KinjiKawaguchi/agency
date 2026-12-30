@@ -428,7 +428,7 @@ describe('a claim link, made in the seat’s row', () => {
   const ask = async (address: string) => {
     await userEvent.click(await screen.findByRole('button', { name: 'Invite Dan (finance)' }))
     const row = within(screen.getByText('Dan (finance)').closest('li') as HTMLElement)
-    expect(row.getByLabelText('Their email address')).toBeRequired()
+    expect(await row.findByLabelText('Their email address')).toBeRequired()
     await userEvent.type(row.getByLabelText('Their email address'), address)
     await userEvent.click(row.getByRole('button', { name: 'Invite' }))
     return row

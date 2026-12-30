@@ -89,10 +89,7 @@ fn answers(team: &Team<'_>, party: Option<&Id>) -> Vec<PermissionLine> {
         .map(|custody| {
             let allowed = custody
                 .is_none_or(|value| accept::check_custody(&team.hosted, team.body, value).is_ok());
-            let mut line = team.line(action, rule, allowed);
-            line.scope.party = party.cloned();
-            line.scope.custody = custody;
-            line
+            team.targeted(action, rule, allowed, party.cloned(), custody)
         })
         .collect()
 }
@@ -123,13 +120,13 @@ fn messages(team: &Team<'_>, person: &Person, view: &TeamView) -> Vec<Permission
     CUSTODIES
         .into_iter()
         .map(|value| {
-            let mut line = team.line(
+            team.targeted(
                 MessageAgent,
                 TeamOwner,
                 owner && accept::check_custody(hosted, team.body, value).is_ok(),
-            );
-            line.scope.custody = Some(value);
-            line
+                None,
+                Some(value),
+            )
         })
         .collect()
 }

@@ -536,12 +536,37 @@ impl Node {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let asked = all.entry((org.clone(), unit.clone())).or_default();
-        asked.retain(|at| (now - *at).whole_seconds() < 60 * 60);
+        asked.retain(|at| Self::counts_as_request(now, *at));
         if asked.len() >= limit {
             return false;
         }
         asked.push(now);
         true
+    }
+
+    fn counts_as_request(now: OffsetDateTime, at: OffsetDateTime) -> bool {
+        (now - at).whole_seconds() < 60 * 60
+    }
+
+    /// Inspect the same rolling hour without inserting a bucket or pruning it.
+    pub(crate) fn unit_request_available(
+        &self,
+        org: &Id,
+        unit: &Id,
+        limit: usize,
+        now: OffsetDateTime,
+    ) -> bool {
+        self.unit_requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&(org.clone(), unit.clone()))
+            .map_or(0, |asked| {
+                asked
+                    .iter()
+                    .filter(|at| Self::counts_as_request(now, **at))
+                    .count()
+            })
+            < limit
     }
 
     /// Counts an approval the owner's devices sent for a held change of `org`, taken or not: false when `limit` came in

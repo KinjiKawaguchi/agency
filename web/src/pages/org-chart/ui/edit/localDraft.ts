@@ -43,13 +43,19 @@ export function useLocalDraft(base: DraftBase) {
     warn(conflict === undefined ? t.chartEdit.failed : t.chartEdit.conflict(conflict[locale]))
     return false
   }
-  return { ...draft, base, changes, idFor, error, held, put, undo, marked: markedUnits(base, changes) }
+  return { ...draft, base, changes, idFor, error, held, put, undo, update, marked: markedUnits(base, changes) }
 }
 
 /** The old parent must still show that a team or an agent is leaving it, even with that branch folded. */
 function markedUnits({ definition }: DraftBase, changes: readonly OrgChange[]) {
   return new Set(changes.flatMap((change) => {
     switch (change.kind) {
+      case 'renameTeam':
+      case 'setTeamNode':
+      case 'removeBrowserAccess':
+      case 'endDelegation': return [change.id]
+      case 'deleteEmptyTeam': return [change.id, definition.units?.find(item => item.id === change.id)?.parent]
+      case 'setAgentJob': return [definition.agents?.find(item => item.id === change.id)?.unit]
       case 'takeOut':
       case 'moveAgent': return [definition.agents?.find((agent) => agent.id === change.id)?.unit, 'unit' in change ? change.unit : undefined]
       case 'moveTeam': return [change.id, definition.units?.find((unit) => unit.id === change.id)?.parent, change.parent]

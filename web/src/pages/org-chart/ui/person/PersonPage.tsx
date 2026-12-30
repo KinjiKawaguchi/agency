@@ -1,13 +1,17 @@
 import { lazy, Suspense } from 'react'
 import type { OrgChart } from '@/api/clientApi'
+import { Icon } from '@/icons/Icon'
 import { useI18n } from '@/i18n'
 import { TalkToOrgAgent } from '@/features/talk-to'
+import { SettingsSlot, useSettings } from '../tree/Editable'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { PageBar } from '../bar/PageBar'
 import { PersonHead } from './PersonHead'
 import { useTeamStates } from '@/teams/useTeams'
 import { headStateOf, isMemberTeamFailed, membershipsOf, namesOfAgent, namesOfPerson, urgentPresence, useAgentStates, usePersonStates } from '@/entities/presence'
 import { useTasksAccess } from '../tabs/tasks/useTasksAccess'
-import { MemberNow } from './MemberNow'
+import { WaitingOnYou } from './WaitingOnYou'
+import { Info } from '@/shared/ui/info'
 import { PermissionsPart } from './PermissionsPart'
 import { Places } from './Places'
 import { WaitingForAnswer } from './WaitingForAnswer'
@@ -30,19 +34,15 @@ interface Props {
   member: string
 }
 
-/** The tasks an agent holds are read with the tickets, which only an agent's page needs, so their code is loaded when one is shown. */
+/** Load the member's tasks only where the viewer has access or the access check is pending. */
 const HeldTasks = lazy(() => askAgain(() => import('./HeldTasks')).then((module) => ({ default: module.HeldTasks })))
 /** An agent's timeline reads the node and draws its rows, which a person's page never does. */
 const PlanPart = lazy(() => askAgain(() => import('./PlanPart')).then((module) => ({ default: module.PlanPart })))
 
-/** The names an agent has in no team: the page of an agent no team names reads no events. */
+/** No team has given this member a runtime name. */
 const NO_NAMES: ReadonlyMap<string, string> = new Map()
 
-/**
- * The page of a person or an agent, opened from the unit tree: what they are doing now (the state the team gives, and the one line of its runtime), their recent
- * activity, and the units they are in. What only an agent has, the state and the events by its runtime name, a person does not get (the node gives no join for
- * a person), and the page says so rather than showing a state it has no way to know.
- */
+/** The member's state stays in the bar. An agent's timeline shows its work and what it waits for. */
 export function PersonPage({ org, chart, unit, member: id }: Props) {
   const { t } = useI18n()
   const member = chart.members.find((one) => one.id === id)
@@ -67,16 +67,38 @@ export function PersonPage({ org, chart, unit, member: id }: Props) {
   )
 }
 
+function AgentEntry({ org, chart, member }: { org: string; chart: OrgChart; member: Member }) {
+  const editing = useSettings(org, chart.shape)
+  const { t } = useI18n()
+  if (!editing) return null
+  if (editing.org === org) return <SettingsSlot kind="agent" id={member.id} />
+  return (
+    <PlainButton look="outline" className="agent-settings-button" onClick={() => editing.choose(org)}>
+      <Icon name="settings" /><span>{t.orgUnits.page.settings(member.label)}</span>
+    </PlainButton>
+  )
+}
+
 type Member = OrgChart['members'][number]
 
-function StateLine({ head, isAgent, isStateAwaited }: { head: ReturnType<typeof headStateOf>; isAgent: boolean; isStateAwaited: boolean }) {
+interface StateProps {
+  head: ReturnType<typeof headStateOf>
+  isAgent: boolean
+  isStateAwaited: boolean
+  isTeamFailed: boolean
+}
+
+function StateLine({ head, isAgent, isStateAwaited, isTeamFailed }: StateProps) {
   const { t, fmt } = useI18n()
   const kind = isAgent ? t.orgUnits.personHeader.kinds.agent : t.orgUnits.personHeader.kinds.person
   if (head === undefined) {
+    const text = t.unitPerson.now
+    const reason = isTeamFailed ? text.teamFailed : isAgent ? text.unreadable : text.human
+    const unknown = t.unitParticipants.person.unknown
     return (
       <>
         <span className="sr-only">{kind}</span>
-        {isStateAwaited ? <Skeleton kind="short" /> : null}
+        {isStateAwaited ? <Skeleton kind="short" /> : <Info label={unknown} said={unknown}>{reason}</Info>}
       </>
     )
   }
@@ -90,6 +112,7 @@ function StateLine({ head, isAgent, isStateAwaited }: { head: ReturnType<typeof 
 }
 
 function Member({ org, chart, member, via }: { org: string; chart: OrgChart; member: Member; via: string | undefined }) {
+  const { t } = useI18n()
   const isAgent = member.kind === 'agent'
   const access = useTasksAccess({ org })
   const agents = useAgentStates(org)
@@ -105,7 +128,7 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
   const head = headStateOf(urgent, reading)
   // A person in no team who is not the viewer has no state to wait for: the node gives none for them.
   const isStateAwaited = reading === undefined && isLoading && (isAgent || member.team !== undefined || chart.viewer === member.id)
-  const said = <StateLine head={head} isAgent={isAgent} isStateAwaited={isStateAwaited} />
+  const said = <StateLine head={head} isAgent={isAgent} isStateAwaited={isStateAwaited} isTeamFailed={isTeamFailed} />
   const mark = reading === undefined || reading.state === 'unknown' ? undefined : reading.state
   return (
     <>
@@ -117,7 +140,11 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
             <PlanPart identity={names} />
           </Suspense>
         ) : null}
-        <MemberNow org={org} chart={chart} member={member} reading={reading} isTeamFailed={isTeamFailed} isStateAwaited={isStateAwaited} />
+        {chart.viewer === member.id ? (
+          <Part title={t.unitPerson.now.waiting.title} icon="inbox">
+            <WaitingOnYou org={org} />
+          </Part>
+        ) : null}
         {(isAgent || member.team !== undefined || reading !== undefined) && access !== 'none' ? (
           <Suspense fallback={<HeldLoading />}>
             <HeldTasks org={org} chart={chart} kind={member.kind} member={member.id} via={via} identity={names} isAccessAwaited={access === 'loading'} />
@@ -125,6 +152,7 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
         ) : null}
         <Places org={org} chart={chart} member={member} />
         <PermissionsPart org={org} chart={chart} member={member} />
+        {isAgent && <AgentEntry org={org} chart={chart} member={member} />}
       </div>
     </>
   )

@@ -11,7 +11,9 @@ import { OutboxProvider } from '@/outbox/OutboxProvider'
 import { loadOutbox, OUTBOX_STORAGE_KEY } from '@/outbox/storage'
 import { decidedKeyOf } from '../../model/decided'
 import { NO_CONDITIONS, type Conditions } from '../../model/conditions'
-import { RecentDecisions } from './RecentDecisions'
+import { decisionRows, RecentDecisions } from './RecentDecisions'
+
+beforeAll(() => decisionRows.load())
 
 // The group of the recent decisions drawn on its own: the log the node answers and the decisions this browser keeps are what each test sets, so that every line the group decides by is read.
 
@@ -195,6 +197,7 @@ describe('a decision of the log that answers a request', () => {
   it('says the option chosen by its label, and the words after it, with one space between', async () => {
     await show({ log: [logged('a', { choice: 'free', choiceLabel: 'Free plan', text: 'Thanks' })] })
     expect(answerOf(rows()[0] as HTMLElement)).toBe('Chose “Free plan”. Thanks')
+    expect(rows()[0]?.querySelector('.decided-top time')).toBeVisible()
   })
 
   it('says the option chosen by its key when it has no label, and leaves out the space when there are no words', async () => {
@@ -427,6 +430,23 @@ describe('the group of the recent decisions', () => {
     cleanup()
     await show({ log: many(2), isFolded: true, selected: decidedKeyOf('l1') })
     expect(isOpen()).toBe('false')
+  })
+
+  it('keeps refusal and sign-in warnings in sight if the rows cannot load', async () => {
+    const body = { id: 's', kind: 'answer', payload: {} }
+    const sending = kept('s', { phase: 'sending', envelope: { body, signer: 'laptop', signature: 'sig' } as unknown as Signed<Envelope> })
+    const rowsHere = vi.spyOn(decisionRows, 'now').mockReturnValue(undefined)
+    const load = vi.spyOn(decisionRows, 'load').mockRejectedValue(new Error('Missing file'))
+    try {
+      await show({ kept: [failed('f', { status: 403 }), sending], isFolded: undefined, isSignInGone: true })
+      expect(load).toHaveBeenCalledOnce()
+      expect(screen.getByText('Could not be sent')).toBeInTheDocument()
+      expect(screen.getByText('Your sign-in expired. Sign in again and this decision is sent.')).toBeInTheDocument()
+      expect(rows()).toHaveLength(0)
+    } finally {
+      rowsHere.mockRestore()
+      load.mockRestore()
+    }
   })
 
   it('says in its head, while it is folded, that one in it could not be sent', async () => {
