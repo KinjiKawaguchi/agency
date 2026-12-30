@@ -35,13 +35,4 @@ describe('the words of a relative time', () => {
     const ago = (ms: number): string => relative(new Date(NOW - ms).toISOString(), 'now')
     expect([ago(89_000), ago(91_000), ago(HOUR - 1), ago(2 * DAY - 1)]).toEqual(['1 minute ago', '2 minutes ago', '60 minutes ago', '48 hours ago'])
   })
-
-  it.each([
-    ['en', '2 weeks ago', '3 months ago'],
-    ['ja', '2週間前', '3か月前'],
-  ] as const)('can show weeks and months for longer spans (%s)', (locale, weeks, months) => {
-    const { relative } = createFormatters(locale, () => NOW)
-    expect(relative(new Date(NOW - 15 * DAY).toISOString(), 'now', 'month')).toBe(weeks)
-    expect(relative(new Date(NOW - 86 * DAY).toISOString(), 'now', 'month')).toBe(months)
-  })
 })

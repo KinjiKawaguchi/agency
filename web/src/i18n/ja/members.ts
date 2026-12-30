@@ -23,6 +23,7 @@ export const members: Messages['members'] = {
   noDevices: 'ブラウザもアプリもありません',
   thisBrowser: 'このブラウザ',
   added: (ago) => `${ago}に追加`,
+  deviceAge: (size, unit, isPast) => `${size.toLocaleString('ja')}${unit === 'week' ? '週間' : 'か月'}${isPast ? '前' : '後'}`,
   keyKinds: { ed25519: 'Ed25519 の鍵', p256: 'P-256 の鍵' },
   addedNow: 'たった今追加',
   signIn: { unset: 'まだサインインできません', about: 'サインインの説明', why: 'サインインに使うメールアドレスが決まっていません。このノードの管理者が設定すると、サインインできるようになります。' },

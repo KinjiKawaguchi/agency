@@ -116,7 +116,7 @@ export const person = {
 export const time = {
   justNow: 'just now',
   /** "3 hours ago", "in 2 days": `size` is how many, and `written` the same with its digits grouped. */
-  fromNow: (size: number, written: string, unit: 'minute' | 'hour' | 'day' | 'week' | 'month', isPast: boolean): string => {
+  fromNow: (size: number, written: string, unit: 'minute' | 'hour' | 'day', isPast: boolean): string => {
     const span = `${written} ${unit}${size === 1 ? '' : 's'}`
     return isPast ? `${span} ago` : `in ${span}`
   },

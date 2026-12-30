@@ -109,7 +109,7 @@ export const person: Messages['person'] = {
 export const time: Messages['time'] = {
   justNow: 'たった今',
   fromNow: (size, written, unit, isPast) =>
-    unit === 'day' && size === 2 ? (isPast ? '一昨日' : '明後日') : `${written}${{ minute: '分', hour: '時間', day: '日', week: '週間', month: 'か月' }[unit]}${isPast ? '前' : '後'}`,
+    unit === 'day' && size === 2 ? (isPast ? '一昨日' : '明後日') : `${written}${{ minute: '分', hour: '時間', day: '日' }[unit]}${isPast ? '前' : '後'}`,
   unknown: '時刻は分かりません',
 }
 
