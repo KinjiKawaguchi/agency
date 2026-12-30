@@ -62,7 +62,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
         prepareVoice(); show(null)
         compose.onNodeWithTag("message-field").performTextReplacement("Please build")
         compose.onNodeWithTag("message-field").performTextInputSelection(TextRange(6))
-        compose.onNodeWithContentDescription("声で入力").performClick().assertIsOn()
+        compose.onNodeWithContentDescription("音声入力").performClick().assertIsOn()
         val native = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.runOnIdle { native.triggerOnPartialResults(answer("still recognizing")) }
         compose.onNodeWithTag("voice-interim").assertTextContains("still recognizing")
@@ -70,7 +70,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
         compose.runOnIdle { native.triggerOnResults(answer("check")) }
         compose.onNodeWithTag("message-field").assertTextContains("Pleasecheck build")
         assertEquals(0, signs); assertEquals(0, posts)
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         val active = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         beforeSign = { assertTrue(active.isDestroyed) }
         compose.onNodeWithContentDescription(TalkWords.forLanguage("ja").text("icon.send")).performClick()
@@ -81,7 +81,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
     @Test fun keyboardSendStopsTheRecognizerBeforeSigning() {
         prepareVoice(); show(null)
         compose.onNodeWithTag("message-field").performTextReplacement("Please check")
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         val native = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         beforeSign = { assertTrue(native.isDestroyed) }
         compose.onNodeWithTag("message-field").performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.Enter); keyUp(Key.CtrlLeft) }
@@ -91,7 +91,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
     @Test fun disconnectStopsBeforeAnotherFrameAndNeverRestarts() {
         prepareVoice(); show(null)
         compose.onNodeWithTag("message-field").performTextReplacement("Keep this")
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         val native = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.runOnIdle {
             requireNotNull(host).close()
@@ -112,7 +112,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
         compose.onNodeWithTag("voice-enabled").performClick()
         compose.runOnIdle { assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer()) }
         compose.onNodeWithContentDescription(TalkWords.forLanguage("ja").text("icon.close")).performClick()
-        compose.onNodeWithContentDescription("声で入力").performClick().assertIsOn()
+        compose.onNodeWithContentDescription("音声入力").performClick().assertIsOn()
     }
 
     @Test @Config(qualifiers = "ja-w1280dp-h900dp-night")
@@ -127,7 +127,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
                 options: ActivityOptionsCompat?) { request = code }
         }
         show(null)
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         compose.runOnIdle {
             assertNotNull(request)
             assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
@@ -136,13 +136,13 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
         }
         compose.waitForIdle()
         assertNull(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
-        compose.onNodeWithContentDescription("声で入力").performClick().assertIsOn()
+        compose.onNodeWithContentDescription("音声入力").performClick().assertIsOn()
     }
 
     @Test fun leavingTheConversationRejectsResultsBeforeRecomposition() {
         prepareVoice(); show(null)
         compose.onNodeWithTag("message-field").performTextReplacement("Keep this")
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         val native = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.runOnIdle { voiceVisible = false; native.triggerOnResults(answer("late")) }
         compose.onNodeWithTag("message-field").assertTextContains("Keep this")
@@ -152,7 +152,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
     @Test fun navigationAwayAndBackStopsWithoutWaitingForRecomposition() {
         prepareVoice(); show(null)
         compose.onNodeWithTag("message-field").performTextReplacement("Keep this")
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         val native = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.runOnIdle {
             stopForNavigation(); voiceVisible = false
@@ -167,7 +167,7 @@ class MessageHostVoiceScreenTest : MessageHostScreenSupport() {
     @Test fun focusAwayAndBackStopsSynchronouslyWithoutRestarting() {
         prepareVoice(); show(null)
         compose.onNodeWithTag("message-field").performTextReplacement("Keep this")
-        compose.onNodeWithContentDescription("声で入力").performClick()
+        compose.onNodeWithContentDescription("音声入力").performClick()
         val native = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.runOnIdle {
             val observer = WindowInspector.getGlobalWindowViews().last { it.isShown }.viewTreeObserver

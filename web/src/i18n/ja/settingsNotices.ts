@@ -20,7 +20,7 @@ export const settingsNotices: Messages['settingsNotices'] = {
   staleWhy: '通知を送るためのホームノードの鍵が変わり、このブラウザに送れなくなりました。再開すると、また届きます。',
   resume: '通知を再開する',
   late: '最後の通知が届きませんでした。',
-  lateWhy: (when, company) => `${when}の通知を、${company}のサーバーが受け付けませんでした。1日の間、自動で送り直します。何度も続くときは、一度オフにして、もう一度オンにしてください。`,
+  lateWhy: (when, company) => `${when}の通知を、${company}の通知サービスが受け付けませんでした。1日の間、自動で送り直します。何度も続くときは、一度オフにして、もう一度オンにしてください。`,
   someCompany: 'ブラウザの開発元',
   notOn: 'オンにできませんでした。',
   notOff: 'オフにできませんでした。',

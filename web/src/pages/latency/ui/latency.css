@@ -24,8 +24,10 @@ main.page:has(> .latency) { max-width: none; padding: 24px clamp(24px, 5vw, 72px
 .latency-kind { isolation: isolate; }
 .latency-row:hover::before { background: var(--hover); }
 .latency-name { display: flex; align-items: center; gap: 6px; font-weight: 500; text-align: left; }
-.latency-main { font-weight: 700; white-space: nowrap; }
-.latency-row > .latency-more { color: var(--ink-2); white-space: nowrap; }
+/* A long time can break before its unit when the column is narrow. */
+.latency-main, .latency-row > .latency-more { white-space: normal; }
+.latency-main { font-weight: 700; }
+.latency-row > .latency-more { color: var(--ink-2); }
 .latency-chevron { display: grid; place-items: center; color: var(--ink-3); rotate: -90deg; transition: rotate var(--time-change) var(--ease-move); }
 .latency-chevron .icon { width: 14px; height: 14px; }
 .latency-row[aria-expanded='true'] .latency-chevron { rotate: 90deg; }

@@ -318,7 +318,7 @@ describe('the switch for the notifications of this browser', () => {
       await openedAgainAfter({ lastFailure: { at: '2026-11-24T11:00:00Z', reason: 'push.example answered 503' } }, 'ja')
       expect(screen.getByRole('switch', { name: 'このブラウザで通知を受け取る' })).toBeChecked()
       expect(await screen.findByText('最後の通知が届きませんでした。')).toBeInTheDocument()
-      expect(screen.getByText(/の通知を、Googleのサーバーが受け付けませんでした。/)).toBeInTheDocument()
+      expect(screen.getByText(/の通知を、Googleの通知サービスが受け付けませんでした。/)).toBeInTheDocument()
     })
   })
 })
