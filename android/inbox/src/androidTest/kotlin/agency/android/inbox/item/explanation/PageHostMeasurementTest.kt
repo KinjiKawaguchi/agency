@@ -2,7 +2,10 @@ package agency.android.inbox.item.explanation
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.ConsoleMessage
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import agency.android.inbox.item.explanation.page.PageContent
@@ -15,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
 import java.io.File
 import java.net.InetAddress
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -168,7 +172,10 @@ class PageHostMeasurementTest {
         val found = Findings()
         val stalls = mutableListOf<String>()
         val serviceRun = ServiceRun(instrumentation)
-        Resolver().use { resolver ->
+        val readinessName = "ready-${UUID.randomUUID()}.probe.example"
+        Resolver(readinessName).use { resolver ->
+            proveDeviceLookup(resolver, readinessName)
+            lines += "name sink received the device lookup for $readinessName"
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
                 // The probes of the place whose http controls reach nothing come last: what they leave stalled must not be given to a row.
@@ -208,6 +215,31 @@ class PageHostMeasurementTest {
         check(found.notRun.isEmpty()) { "rows whose page did not run are not measured: ${found.notRun}" }
         check(found.late.isEmpty()) { "hits that came after their row: ${found.late}" }
         check(stalls.isEmpty()) { "the app's thread stood still for ${STALL_LIMIT_MS} ms or a page ended by itself: $stalls" }
+    }
+
+    private fun proveDeviceLookup(resolver: Resolver, name: String) {
+        Log.i("PageHost", "test resolver bound UDP port ${Resolver.PORT}; asking an unrestricted web view to look up $name")
+        var view: WebView? = null
+        main.post {
+            val created = WebView(instrumentation.targetContext)
+            view = created
+            created.webViewClient = object : WebViewClient() {
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) Log.i("PageHost", "web view lookup for $name: ${error.description}")
+                }
+            }
+            created.loadUrl("https://$name/")
+        }
+        // The resolver returns NXDOMAIN. Only receipt of the exact name establishes readiness.
+        try {
+            resolver.requireProbe(10)
+        } finally {
+            main.post {
+                view?.stopLoading()
+                view?.destroy()
+            }
+        }
+        Log.i("PageHost", "test resolver received the device lookup for $name")
     }
 
     /** What the rows found, by place and attempt ("place/id"). */
