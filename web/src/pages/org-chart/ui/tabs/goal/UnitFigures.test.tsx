@@ -62,6 +62,22 @@ describe('the owner of a node that says where each unit stands', () => {
     expect(within(activation).queryByText('Whole org')).not.toBeInTheDocument()
   })
 
+  it('keeps the direction with one recorded value', async () => {
+    const one = { date: '2026-11-22', value: 47.2 }
+    open(owner, undefined, undefined, activationAs({ first: one, latest: one, points: [one] }))
+    const activation = within(await card('Activation'))
+    expect(await activation.findByText('Higher is better.')).toBeInTheDocument()
+    expect(activation.queryByText(/^Since /)).toBeNull()
+  })
+
+  it('keeps the due date but omits the bar when the first reading equals the target', async () => {
+    open(owner, undefined, undefined, activationAs({ first: { date: '2026-10-02', value: 50 } }))
+    const activation = within(await card('Activation'))
+    expect(await activation.findByText('Since Oct 2')).toBeInTheDocument()
+    expect(activation.getByText(/By Jun 30, 2027/)).toBeInTheDocument()
+    expect(activation.queryByRole('img', { name: /of the way to the target/ })).toBeNull()
+  })
+
   it('keeps the day of the latest number behind the mark beside it', async () => {
     open(owner)
     const activation = await card('Activation')
@@ -88,14 +104,15 @@ describe('the owner of a node that says where each unit stands', () => {
     expect(within(revenue).queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('lists the finished work with the unit’s numbers before and after it, or the day they are known', async () => {
+  it('separates work waiting for a reading from the work with both numbers', async () => {
     open(owner)
     const activation = await card('Activation')
     const works = await within(activation).findByRole('region', { name: 'What finished work changed' })
     expect(within(works).getByText('Shorter sign-up')).toBeInTheDocument()
     expect(within(works).getByText('37.5%')).toBeInTheDocument()
     expect(within(works).getByText('40.8%')).toBeInTheDocument()
-    expect(within(works).getByText('Known on Dec 1')).toBeInTheDocument()
+    expect(within(works).queryByText('Known on Dec 1')).toBeNull()
+    expect(within(activation).getAllByText('Known on Dec 1')).toHaveLength(1)
   })
 
   it('keeps behind each pair of numbers the days they were taken, and the work they cannot be told apart from', async () => {
@@ -151,7 +168,9 @@ describe('the owner of a node that says where each unit stands', () => {
 describe('where nothing says where a unit stands', () => {
   it('a node without unit figures is not asked, and the cards keep to the whole org’s numbers', async () => {
     const reads = open({ outcomes: true })
-    expect((await within(await card('Activation')).findAllByText('Whole org')).length).toBeGreaterThan(0)
+    const activation = within(await card('Activation'))
+    expect(await activation.findByRole('img', { name: '20% of the way to the target' })).toBeInTheDocument()
+    expect(activation.queryByText('Whole org')).toBeNull()
     expect(screen.queryByText('Unknown')).not.toBeInTheDocument()
     expect(reads.figures).toBe(0)
     expect(await rowOf('app#12')).toBeInTheDocument()

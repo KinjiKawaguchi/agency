@@ -60,15 +60,16 @@ export interface CardUnit {
  * there its target is a line across their course.
  */
 export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: string; goal: Goal; numbers: Numbers; of: CardUnit; isWholeOrg: boolean; edit?: CardEdit | undefined }) {
-  const { t, fmt } = useI18n()
-  const show = useShownTarget(goal.kpi)
-  const { own, above } = goal
+  const { t } = useI18n()
+  const { own } = goal
   const [isEntering, setIsEntering] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const owned = numbers.state === 'ready' ? ownedOf(numbers.outcomes, goal.kpi.id) : undefined
   const isByUnit = own !== undefined && of.standing.state !== 'none'
   const figure = isByUnit && of.standing.state === 'ready' ? of.standing.of(of.unit, goal.kpi.id) : undefined
-  const orgs = isByUnit ? undefined : owned
+  const orgs = isByUnit ? undefined : owned?.series
+  const course = isWholeOrg && orgs !== undefined ? recorded(orgs) : figure
+  const loading = numbers.state === 'loading' || (isByUnit && of.standing.state === 'loading')
   return (
     <article className="unit-goal-kpi" aria-label={goal.kpi.label}>
       <div className="unit-goal-head">
@@ -81,23 +82,10 @@ export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: st
         )}
         {edit === undefined ? null : <IconButton icon="edit" label={t.unitTargetEditor.editTarget} disabled={edit.isDisabled} aria-describedby={edit.describedBy} onClick={edit.onEdit} />}
       </div>
-      {own !== undefined && figure !== undefined && owned !== undefined ? (
-        <UnitCourse goal={goal} own={own} figure={figure} today={owned.today} />
+      {own !== undefined && course !== undefined && owned !== undefined ? (
+        <TargetCourse showDateInfo={figure !== undefined} goal={goal} own={own} figure={course} today={owned.today} />
       ) : (
-        <>
-          <div className="unit-goal-now">
-            {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
-            {above === undefined ? null : <p className="muted">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
-            {numbers.state === 'loading' || (isByUnit && of.standing.state === 'loading') ? <div aria-busy="true" className="unit-goal-course"><Skeleton kind="title" /><Skeleton kind="box" /></div> : null}
-            {orgs === undefined ? null : (
-              <div className="unit-goal-course">
-                <p className="muted">{t.unitGoal.wholeOrg}</p>
-                <KpiNow series={orgs.series} />
-              </div>
-            )}
-          </div>
-          {orgs === undefined || orgs.series.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={orgs.series} target={isWholeOrg && own !== undefined ? Number(own.value) : undefined} /></div>}
-        </>
+        <SeparateNumbers goal={goal} orgs={orgs} isWholeOrg={isWholeOrg} loading={loading} />
       )}
       {owned !== undefined && isEntering ? (
         <OnDemandPart source={kpiNumbers} shape={<EnterShape />}>
@@ -114,11 +102,39 @@ export function GoalCard({ org, goal, numbers, of, isWholeOrg, edit }: { org: st
   )
 }
 
-/**
- * Where the unit's target stands by the unit's own numbers: the latest against the target, how far that is, how it moved since the first, its course, and why its
- * plugin gives none now. The day of the latest number is behind the mark beside it; with no number in the period to draw, the card writes it out.
- */
-function UnitCourse({ goal, own, figure, today }: { goal: Goal; own: NonNullable<Goal['own']>; figure: TargetFigure; today: string }) {
+type Course = Pick<TargetFigure, 'first' | 'latest' | 'points' | 'unread' | 'uncounted'>
+
+/** Only the sole root can use the organization's points as its own. The baseline predates the chart. */
+function recorded(series: KpiSeries): Course | undefined {
+  const first = series.points[0]
+  const latest = series.points.at(-1)
+  return first === undefined || latest === undefined ? undefined : { ...series, first, latest }
+}
+
+function SeparateNumbers({ goal, orgs, isWholeOrg, loading }: { goal: Goal; orgs: KpiSeries | undefined; isWholeOrg: boolean; loading: boolean }) {
+  const { t, fmt } = useI18n()
+  const { own, above } = goal
+  const show = useShownTarget(goal.kpi)
+  return (
+    <>
+      <div className="unit-goal-now">
+        {own === undefined ? <p className="muted">{t.unitGoal.noTarget}</p> : <p className="unit-goal-target">{t.unitGoal.target(show(own.value), fmt.calendarDate(own.by))}</p>}
+        {above === undefined ? null : <p className="muted">{t.unitGoal.above(above.unit.label, show(above.target.value), fmt.calendarDate(above.target.by))}</p>}
+        {loading ? <div aria-busy="true" className="unit-goal-course"><Skeleton kind="title" /><Skeleton kind="box" /></div> : null}
+        {orgs === undefined ? null : (
+          <div className="unit-goal-course">
+            {isWholeOrg ? null : <p className="muted">{t.unitGoal.wholeOrg}</p>}
+            <KpiNow series={orgs} withChart />
+          </div>
+        )}
+      </div>
+      {orgs === undefined || orgs.points.length === 0 ? null : <div className="unit-goal-trend"><KpiTrend series={orgs} /></div>}
+    </>
+  )
+}
+
+/** A unit's own target with the readings that belong to it. */
+function TargetCourse({ goal, own, figure, today, showDateInfo }: { goal: Goal; own: NonNullable<Goal['own']>; figure: Course; today: string; showDateInfo: boolean }) {
   const { t, fmt } = useI18n()
   const show = useShownTarget(goal.kpi)
   const { first, latest, points } = figure
@@ -127,10 +143,12 @@ function UnitCourse({ goal, own, figure, today }: { goal: Goal; own: NonNullable
     <>
       <div className="unit-goal-now">
         <FigureValues kpi={goal.kpi} target={own} figure={figure}>
-          {latest === undefined || points.length === 0 ? null : <Info label={t.unitFigures.workAboutLabel(goal.kpi.label)}>{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</Info>}
+          {!showDateInfo || latest === undefined || points.length === 0 ? null : <Info label={t.unitFigures.workAboutLabel(goal.kpi.label)}>{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</Info>}
         </FigureValues>
-        <Way kpi={goal.kpi} target={own} figure={figure} today={today} above={above === undefined ? undefined : t.unitFigures.aboveTarget(above.unit.label, show(above.target.value))} />
-        {first === undefined || latest === undefined || first.date === latest.date ? null : (
+        <Way onCard kpi={goal.kpi} target={own} figure={figure} today={today} above={above === undefined ? undefined : t.unitFigures.aboveTarget(above.unit.label, show(above.target.value))} />
+        {first === undefined || latest === undefined || first.date === latest.date ? (
+          goal.kpi.goodWhen === undefined ? null : <p className="muted kpi-good">{goal.kpi.goodWhen === 'higher' ? t.outcomes.higher : t.outcomes.lower}</p>
+        ) : (
           <p className="unit-goal-since"><Moved kpi={goal.kpi} from={first.value} to={latest.value} /><small className="muted">{t.unitFigures.since(fmt.shortDate(first.date))}</small></p>
         )}
         {latest === undefined || points.length > 0 ? null : <p className="muted">{t.outcomes.lastNumberIn(fmt.shortDate(latest.date))}</p>}
