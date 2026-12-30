@@ -211,8 +211,10 @@ pub struct Candidate {
 }
 
 mod requests;
+mod revisions;
 use requests::waiting_for_owner;
-pub(crate) use requests::waiting_in_hosted;
+pub(crate) use requests::{waiting_in_hosted, WaitingRequests};
+pub(crate) use revisions::{record_changed_baseline, CHANGED_MARKER};
 
 /// What one pass sent, and the failures to report.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -466,7 +468,7 @@ pub(crate) fn is_hiding_titles(node: &Node) -> bool {
 /// The kind a notified key belongs to, which decides how many of them are kept.
 fn kind_of_key(key: &str) -> u8 {
     match key {
-        KINDS_MARKER | REPLY_MARKER | UNIT_MARKER => 3,
+        KINDS_MARKER | REPLY_MARKER | UNIT_MARKER | CHANGED_MARKER => 3,
         _ if key.starts_with("reply/") => 4,
         _ if key.starts_with("device/") => 1,
         _ if key.starts_with("decision/") => 2,
@@ -562,8 +564,9 @@ pub async fn notify_waiting(node: &Node) -> Result<Pass> {
 /// so nothing old is sent.
 async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_hidden = is_hiding_titles(node);
-    let requests = waiting_for_owner(node, is_hidden).await?;
-    let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
+    let waiting_requests = waiting_for_owner(node, is_hidden).await?;
+    let badge = waiting_requests.badge();
+    let requests = waiting_requests.candidates;
     let mut waiting: Vec<String> = requests.iter().map(|one| one.key.clone()).collect();
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);
@@ -583,6 +586,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         keys.push(KINDS_MARKER.to_owned());
         keys.push(REPLY_MARKER.to_owned());
         keys.push(UNIT_MARKER.to_owned());
+        keys.push(CHANGED_MARKER.to_owned());
         node.store().save_desk_refresh(&DeskRefresh {
             waiting,
             at: clock::format(node.now()),
@@ -605,6 +609,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     };
     // Read before anything is sent: a pass that fails after it sent would send the same notices again at the next.
     let earlier = node.store().push_retries()?;
+    record_changed_baseline(&requests, &mut notified);
     let is_upgrade = !notified.iter().any(|key| key == KINDS_MARKER);
     let mut pass = Pass::default();
     let mut candidates = requests;
@@ -730,7 +735,7 @@ mod tests {
 
     #[test]
     fn a_burst_of_requests_never_pushes_out_the_markers() {
-        let markers = [KINDS_MARKER, REPLY_MARKER, UNIT_MARKER].map(str::to_owned);
+        let markers = [KINDS_MARKER, REPLY_MARKER, UNIT_MARKER, CHANGED_MARKER].map(str::to_owned);
         let mut keys = markers.to_vec();
         keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
         let kept = trimmed(keys);

@@ -28,7 +28,14 @@ pub(super) async fn lines(team: &Team<'_>, id: &Id, grants: &[AgentKeyGrant]) ->
     agent_tools::team_of_agent(team.node, &hosted.org, &hosted.team, &name, &by).ok()?;
     agent_tools::check_participant(&hosted.org, &hosted.team, &name, &by, &view).ok()?;
     let mut out = Lines::default();
-    if agent_tools::check_waiting(&view, &name).is_ok() {
+    if agent_tools::check_waiting(&view, &name).is_ok()
+        && team
+            .node
+            .runtime()
+            .described(hosted)
+            .await
+            .is_ok_and(|one| one.supports("ask"))
+    {
         out.work.push(team.line(SendRequest, AgentKey, true));
     }
     out.work.extend(message(team, &view, &name));

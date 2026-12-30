@@ -1,21 +1,22 @@
-//! Root changes held for the owner (docs/protocol.md, "Pending root changes"). When the root key needs the
-//! owner's presence, a root's node never signs because someone else asked (a join, a device change): it
-//! checks the request as before, holds it, and answers `202` with a handle. The owner sees every held change
-//! and signs them in one run (`agency root-sign`), after one presence prompt that names them. A joiner keeps
-//! its handle and fetches the signed version with it; a member's node takes it by catch-up.
+//! Root changes held for the owner (docs/protocol.md, "Pending root changes"). A root key that needs the owner's
+//! presence holds a checked request and gives it a handle (`202`). The owner sees and signs held changes together
+//! with `agency root-sign`. A joiner fetches the signed version by its handle; a member's node catches up.
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::unseen;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{DeviceChange, DeviceOp};
 use agency_proto::invite::{code_from_bytes, JoinRequest};
-use agency_proto::org::{Device, OrgDefinition, SignedOrg};
+use agency_proto::org::{printable, Device, OrgDefinition, SignedOrg};
 use agency_proto::root_change::{
     waiting_message, PendingRootAnswer, RootAnswer, RootChangeKind, RootChangeRef,
     PENDING_ROOT_DAYS,
 };
 use agency_proto::{Id, Signed};
 use serde::{Deserialize, Serialize};
+
+mod seat_words;
+pub(crate) use seat_words::{quoted_label, seat_words};
 
 /// A change someone asked the root to sign, checked and held.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -219,10 +220,7 @@ impl PendingRootChange {
                 seat,
                 seat_label,
                 device,
-            } => format!(
-                "host seat {seat} ({seat_label}) as a member, with device {} ({})",
-                device.label, device.id
-            ),
+            } => seat_words::unplaced_claim(seat, seat_label, device),
             RootChange::Unit { held, changes } => format!(
                 "sign what the agent {} changed in unit {}: {}",
                 held.signer,
@@ -331,24 +329,6 @@ impl PendingRootChange {
             received_at: self.received_at.clone(),
         }
     }
-}
-
-use agency_proto::org::printable;
-
-/// What hosting `seat` makes of it, over `current`: the seat, and the unit whoever takes it comes into. `None` when the
-/// seat is not in the org any more.
-pub(crate) fn seat_words(current: &OrgDefinition, seat: &Id) -> Option<String> {
-    let listed = current.seats.iter().find(|one| &one.id == seat)?;
-    let unit = current.seat_unit(listed).map(|id| {
-        let label = current.units().find(|one| one.id == id);
-        let label = label.map_or_else(String::new, |one| format!(" ({})", one.label));
-        format!(" of {id}{label}")
-    });
-    Some(format!(
-        "seat {seat} ({}) as a member{}",
-        listed.label,
-        unit.unwrap_or_default()
-    ))
 }
 
 /// `PendingRootChange::notice_id` of the change whose handle is `handle`.

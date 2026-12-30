@@ -74,6 +74,19 @@ enum Edit {
 }
 
 impl Difference {
+    /// Whether the field itself was replaced or removed, rather than an entry below it.
+    pub(super) fn at(&self, path: &[&str]) -> bool {
+        let steps = match &self.edit {
+            Edit::Put(steps, _) | Edit::Remove(steps) => steps,
+            Edit::Whole => return false,
+        };
+        steps.len() == path.len()
+            && steps
+                .iter()
+                .zip(path)
+                .all(|(step, name)| matches!(step, Step::Key(key) if key == name))
+    }
+
     /// `newest` with this change and no other, or `None` when it makes no body alone.
     pub(super) fn alone(&self, newest: &OrgDefinition) -> Option<OrgDefinition> {
         let mut body = serde_json::to_value(newest).ok()?;

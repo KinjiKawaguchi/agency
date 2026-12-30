@@ -4,13 +4,9 @@ fn acme() -> Id {
     Id::parse("acme").unwrap()
 }
 
-fn line(text: &str, custody: Custody) -> (String, Custody) {
-    (text.to_owned(), custody)
-}
-
 #[test]
 fn a_prompt_for_one_change_says_it_whole() {
-    let said = words(&acme(), "ab12-cd34-ef56", vec![line("a", Custody::Browser)]);
+    let said = words(&acme(), "ab12-cd34-ef56", 1, &["a".into()]);
     assert_eq!(
         said,
         "Sign 1 change for acme (draft code ab12-cd34-ef56): a"
@@ -18,21 +14,15 @@ fn a_prompt_for_one_change_says_it_whole() {
 }
 
 #[test]
-fn a_prompt_says_the_count_then_what_needs_the_hardware_then_the_others_and_what_it_leaves_out() {
-    let lines = vec![
-        line("low 1", Custody::Browser),
-        line("high 1", Custody::Hardware),
-        line("low 2", Custody::Browser),
-        line("high 2", Custody::Hardware),
-        line("low 3", Custody::Browser),
-    ];
+fn a_prompt_counts_changes_and_says_how_many_descriptions_are_left_out() {
+    let lines = ["a", "b", "c", "d", "e"].map(str::to_owned);
     assert_eq!(
-        words(&acme(), "c", lines.clone()),
-        "Sign 5 changes for acme (draft code c): high 1; high 2; low 1; and 2 more, which the app shows"
+        words(&acme(), "c", 2, &lines),
+        "Sign 2 changes for acme (draft code c): a; b; c; and 2 more, which the app shows"
     );
     assert_eq!(
-        words(&acme(), "c", lines[..3].to_vec()),
-        "Sign 3 changes for acme (draft code c): high 1; low 1; low 2"
+        words(&acme(), "c", 3, &lines[..3]),
+        "Sign 3 changes for acme (draft code c): a; b; c"
     );
 }
 

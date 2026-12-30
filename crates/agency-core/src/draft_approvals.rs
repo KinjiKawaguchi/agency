@@ -30,9 +30,9 @@ use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::org::{Custody, SignedOrg};
 use agency_proto::org_units::check_shape_change;
 use agency_proto::root_approval::{
-    approval_custody_needed, check_root_approval, draft_digest, draft_words,
-    draft_words_by_custody, words_digest, DraftApproval, DraftApprovalTerms, DraftApproved,
-    DraftBase, HeldDraft, OrgPast, APPROVAL_SKEW_SECONDS,
+    approval_custody_needed, check_root_approval, draft_digest, draft_prompt_words, draft_words,
+    words_digest, DraftApproval, DraftApprovalTerms, DraftApproved, DraftBase, HeldDraft, OrgPast,
+    APPROVAL_SKEW_SECONDS,
 };
 use agency_proto::{Id, OrgDefinition};
 use serde::{Deserialize, Serialize};
@@ -203,7 +203,7 @@ fn ask(
     weighed: &Weighed,
     spent: &BTreeMap<String, SpentDraftApproval>,
 ) -> Result<DraftPrompt> {
-    let lines = draft_words_by_custody(&current.body, &input.draft, &weighed.past)
+    let lines = draft_prompt_words(&current.body, &input.draft, &weighed.past)
         .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
     let prompt = draft_presence::raise(node, current, input, &weighed.draft, lines)?;
     if let Err(error) = node.store().save_draft_approvals(spent) {

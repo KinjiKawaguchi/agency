@@ -90,6 +90,7 @@ pub struct Prompt {
     org: Id,
     about: String,
     key: PublicKey,
+    version: u64,
     purpose: String,
     refused_at: Option<OffsetDateTime>,
 }
@@ -112,6 +113,10 @@ impl Prompt {
     /// The root key the owner is asked for.
     pub(crate) fn key(&self) -> &PublicKey {
         &self.key
+    }
+
+    pub(crate) fn matches(&self, version: u64, purpose: &str) -> bool {
+        self.version == version && self.purpose == purpose
     }
 
     /// Takes the prompt back before the owner was asked: it pauses nothing.
@@ -144,6 +149,7 @@ pub(crate) fn raise(
         org: org.clone(),
         about: about.to_owned(),
         key: current.body.root.public_key.clone(),
+        version: current.body.version,
         purpose,
         refused_at: Some(now),
     })
