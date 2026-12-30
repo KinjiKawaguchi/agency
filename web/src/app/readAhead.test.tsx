@@ -142,7 +142,7 @@ describe('the app drawn after it', () => {
       const early = count('/api/me')
       const { unmount } = draw(client, queries)
       const words = await waitFor(() => {
-        const failed = document.querySelector('.inbox .load-failed')
+        const failed = document.querySelector('.inbox > [role="alert"]')
         if (failed === null) throw new Error('The inbox has not said that it failed.')
         return failed.textContent
       })
@@ -152,7 +152,7 @@ describe('the app drawn after it', () => {
     const without = await said(false)
     const ahead = await said(true)
     expect(ahead.words).toBe(without.words)
-    expect(without.words).not.toBe('')
+    expect(without.words).toContain('The node did not give the answer.')
     expect(ahead.reads).toBeGreaterThan(0)
   })
 

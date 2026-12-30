@@ -65,7 +65,7 @@ describe('a link to a request that is not on the desk', () => {
     expect(await screen.findByText('This request is not in the inbox', { selector: '.framed-notice strong' })).toBeInTheDocument()
     const pane = screen.getByRole('article')
     expect(within(pane).queryByRole('heading')).toBeNull()
-    expect(within(pane).getByText('It was decided elsewhere or the sender withdrew it.')).toBeVisible()
+    expect(within(pane).getByText('It may have been decided elsewhere, withdrawn, or no longer be waiting for you.')).toBeVisible()
     expect(within(pane).getAllByRole('button')).toEqual([
       within(pane).getByRole('button', { name: 'Back to the Inbox' }),
     ])

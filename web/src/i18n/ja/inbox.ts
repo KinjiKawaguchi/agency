@@ -55,7 +55,7 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
   },
   detail: {
     gone: 'このリクエストはありません',
-    goneWhy: 'ほかの場所で決めたか、送った人が取り下げました。',
+    goneWhy: 'ほかの場所で決めたか、送った人が取り下げたか、あなたの返信を待たなくなった可能性があります。',
     notFound: 'このリクエストは見つかりません',
     backToList: '一覧に戻る',
     back: 'インボックス',

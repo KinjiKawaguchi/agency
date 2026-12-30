@@ -42,5 +42,6 @@ describe('the pane beside the inbox list', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
     expect(await screen.findByText('The node could not answer just now. Try again in a moment.', { selector: '.load-failed p' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
 })
