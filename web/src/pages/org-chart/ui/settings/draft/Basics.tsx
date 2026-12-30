@@ -30,11 +30,13 @@ function Name({ editor, unit }: Panel) {
   }
   return <div>
     <dt><label htmlFor={id}>{words.name}</label></dt>
-    <dd>
-      <PlainInput id={id} value={name ?? printable(unit.label)} onChange={(event) => change(event.target.value)}
-        aria-invalid={invalid} onBlur={() => { if (!invalid) setName(undefined) }} />
+    <dd className="team-name">
+      <div className="team-name-field">
+        <PlainInput id={id} value={name ?? printable(unit.label)} onChange={(event) => change(event.target.value)}
+          aria-invalid={invalid} onBlur={() => { if (!invalid) setName(undefined) }} />
+        {previous && previous.label !== unit.label && <Changed />}
+      </div>
       {invalid && <span role="alert">{words.invalid}</span>}
-      {previous && previous.label !== unit.label && <Changed />}
     </dd>
   </div>
 }

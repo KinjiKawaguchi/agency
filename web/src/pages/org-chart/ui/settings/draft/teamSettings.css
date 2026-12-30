@@ -1,5 +1,6 @@
 .team-settings {
   container-type: inline-size;
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -8,7 +9,7 @@
   line-height: var(--leading-row);
   overflow-wrap: anywhere;
 }
-.team-settings > header, .team-tabs, .team-edits { flex: none; padding-inline: var(--space-24); }
+.team-settings > header, .team-tabs { flex: none; padding-inline: var(--space-24); }
 .team-settings > header, .team-tabs {
   display: flex;
   align-items: center;
@@ -70,6 +71,10 @@
 .team-fields dt { color: var(--ink-2); }
 .team-fields dd { flex-wrap: wrap; }
 .team-fields input { max-width: 280px; }
+.team-fields .team-name { display: grid; align-content: center; }
+.team-name-field { display: flex; align-items: center; gap: var(--space-8); }
+.team-name-field input { min-width: 0; flex: 1; }
+.team-fields dd:has(> .team-changed) { flex-wrap: nowrap; }
 .team-fields .team-select {
   max-width: 100%;
   gap: var(--space-4);
@@ -88,7 +93,7 @@
 .team-holder[data-slot=button] { height: auto; padding-block: var(--space-8); white-space: normal; text-align: start; }
 .team-list li { min-height: var(--height-large); border-bottom: 1px solid var(--border); font-size: var(--text-support); }
 .team-list [data-removed] > :first-child { text-decoration: line-through; color: var(--ink-3); }
-.team-settings .team-changed { font-weight: var(--weight-strong); white-space: nowrap; }
+.team-settings .team-changed { color: var(--hold); font-weight: var(--weight-strong); white-space: nowrap; }
 .team-list .team-changed { margin-left: auto; }
 .team-remove { margin-top: var(--space-48); }
 .team-remove [data-slot=button] { background-color: var(--destructive); color: var(--destructive-foreground) !important; }
@@ -101,8 +106,20 @@
 .team-picker-tree ul { margin-inline-start: var(--space-12); padding-inline-start: var(--space-8); border-inline-start: 1px solid var(--border); }
 .team-picker-branch { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; padding-inline: var(--space-8); color: var(--ink-2); }
 .team-picker-branch .icon { width: 16px; height: 16px; }
-.team-edits { max-height: 35%; overflow: auto; border-top: 1px solid var(--border); }
-.team-edits summary { cursor: pointer; padding-block: var(--space-12); font-weight: var(--weight-strong); }
+.team-settings > .chart-draft {
+  position: absolute;
+  right: calc(var(--space-16) + var(--team-draft-chat-room, 0px));
+  bottom: calc(var(--space-12) + var(--team-draft-above, 0px));
+  margin: 0;
+}
+/* The launcher keeps its own place. The review bar shares that row to its left. */
+body:has(.tw-frame.is-closed) .team-settings { --team-draft-chat-room: calc(124px + var(--space-8)); }
+body:has(.tw-sheet.is-minimized) .team-settings { --team-draft-above: var(--org-draft-clearance); }
+.team-settings:has(> .chart-draft) .team-content { padding-bottom: calc(var(--space-48) + var(--space-24) + var(--team-draft-above, 0px)); }
+.team-settings > .chart-draft > div { padding-inline-start: var(--space-12); gap: var(--space-4); }
+.team-edit-count { min-height: var(--space-32); padding-inline: var(--space-8); font-weight: var(--weight-strong); white-space: nowrap; }
+.team-edit-count:hover, .team-edit-count[aria-expanded=true] { background: var(--hover); }
+.team-edits { font-weight: normal; }
 .team-edits li { min-height: 44px; }
 @media (max-width: 719px) {
   .team-settings > header { padding-inline: var(--space-4); gap: var(--space-4); }

@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { playPopovers } from '@/test/popovers'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -66,13 +67,16 @@ it('keeps a chart edit, a setting and another chart edit in one ordered list, as
 })
 
 it('opens one settings panel from the page gear and drops only the changes of that visit', async () => {
+  playPopovers()
   const { user, calls } = show('/org/acme/app')
   const gear = await button('Settings of App')
   expect(calls).toHaveLength(0)
   expect(screen.getAllByRole('button', { name: 'Settings of App' })).toHaveLength(1)
   await user.click(gear)
   await user.type(await screen.findByRole('textbox', { name: 'Name' }), 's')
-  await user.click(await screen.findByText('1 change', { selector: 'summary' }))
+  const count = await button('1 change')
+  await user.click(count)
+  act(() => document.getElementById(count.getAttribute('popovertarget')!)?.showPopover())
   await user.click(await button('Discard changes'))
   const notice = await screen.findByRole('alertdialog')
   await user.click(within(notice).getByRole('button', { name: 'Discard changes' }))

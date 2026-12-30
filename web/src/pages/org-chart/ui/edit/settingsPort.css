@@ -3,7 +3,6 @@
 .settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-8); padding: var(--space-12) var(--space-24); }
 .settings-actions:empty { display: none; }
 .settings-actions .chart-draft { position: static; margin: 0; }
-.team-slot:has(.settings-actions > .chart-draft) { padding-bottom: var(--org-draft-clearance, 0px); }
 .agent-slot .settings-actions { position: sticky; z-index: 2; bottom: calc(var(--tabbar-h) + var(--org-draft-clearance, 0px)); padding-inline: 0; }
 .settings-notice, .team-slot > .chart-issue { padding: var(--space-16); }
 @media (max-width: 719px) {

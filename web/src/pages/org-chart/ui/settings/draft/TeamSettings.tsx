@@ -1,32 +1,45 @@
-import { lazy, Suspense, useId, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useId, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { askAgain } from '@/shared/lib/loading'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainPopover } from '@/shared/ui/plain-popover'
+import { DraftBar } from '../../edit/DraftBar'
 import { Basics } from './Basics'
 import { Agents, Delegations, Subteams } from './Members'
+import { pickerPosition } from './inputs'
 import { useTeamDraft, type Editor, type TeamSettingsProps } from './useTeamDraft'
 import '@/i18n/areas/teamSettings'
 import './teamSettings.css'
 
 const DiscardTeamEdits = lazy(() => askAgain(() => import('./DiscardTeamEdits')))
 
-function Changes({ editor }: { editor: Editor }) {
+function Changes({ editor, label }: { editor: Editor; label: string }) {
   const { locale } = useI18n()
   const { rows, words, undo, canDiscard, ask } = editor
-  if (rows.length === 0) return null
-  return <details className="team-edits">
-    <summary>{words.changes(rows.length)}</summary>
-    <ol>{rows.map((row, index) => (
-      <li key={index}>
-        <span>{row[locale]}{row.needsHardware && <small>{words.hardware}</small>}</span>
-        <PlainButton look="ghost" onClick={() => undo(index)}>{words.undo}</PlainButton>
-      </li>
-    ))}</ol>
-    {canDiscard && <PlainButton look="ghost" onClick={() => ask(true)}>{words.discard}</PlainButton>}
-  </details>
+  const id = useId()
+  const [style, setStyle] = useState<CSSProperties>()
+  const [open, setOpen] = useState(false)
+  return <>
+    <PlainButton look="bare" className="team-edit-count" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open}
+      onClick={(event) => setStyle(pickerPosition(event.currentTarget.getBoundingClientRect()))}>
+      <span aria-live="polite">{label}</span>
+    </PlainButton>
+    <PlainPopover id={id} aria-label={label} className="team-picker team-edits" style={style}
+      onToggle={(event) => setOpen(event.newState === 'open')}>
+      {open && <>
+        <ol>{rows.map((row, index) => (
+          <li key={index}>
+            <span>{row[locale]}{row.needsHardware && <small>{words.hardware}</small>}</span>
+            <PlainButton look="ghost" onClick={() => undo(index)}>{words.undo}</PlainButton>
+          </li>
+        ))}</ol>
+        {canDiscard && <PlainButton look="ghost" onClick={() => { document.getElementById(id)?.hidePopover(); ask(true) }}>{words.discard}</PlainButton>}
+      </>}
+    </PlainPopover>
+  </>
 }
 
 const tabs = ['basics', 'agents'] as const
@@ -84,7 +97,7 @@ export default function TeamSettings(props: TeamSettingsProps) {
       <PlainButton look="outline" onClick={() => undo(deleted)}>{words.undoDelete}</PlainButton>
     </div>}
     {error && <p role="alert">{error}</p>}
-    <Changes editor={editor} />
+    <DraftBar count={editor.rows.length} check={props.onCheck} countControl={(label) => <Changes editor={editor} label={label} />} />
     {asking && <Suspense fallback={null}>
       <DiscardTeamEdits keep={() => ask(false)} discard={editor.discard} />
     </Suspense>}

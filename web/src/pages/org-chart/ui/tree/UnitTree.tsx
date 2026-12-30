@@ -9,7 +9,7 @@ import type { AgentStates } from '@/entities/presence'
 import { TreeSearch } from './TreeSearch'
 import { keyOfRow, TreeRow, type RowActions } from './UnitTreeRows'
 import { useTreeSearch } from './useTreeSearch'
-import { Editable, type RowEditor } from './Editable'
+import { Editable, type RowEditor, type UnitMarker } from './Editable'
 import { OrgBranch } from './OrgBranch'
 import { OnlyWay } from './only'
 import { useStack } from './useStack'
@@ -124,17 +124,17 @@ export function UnitTree(props: Props) {
   const state = useBranches(props)
   return (
     <Editable chart={props.chart} org={props.org}>
-      {(edit) => !edit && props.empty ? props.empty : <TreeView props={props} state={state} edit={edit} />}
+      {(edit, mark) => !edit && props.empty ? props.empty : <TreeView props={props} state={state} edit={edit} mark={mark} />}
     </Editable>
   )
 }
 
-function TreeView({ props, state, edit }: { props: Props; state: ReturnType<typeof useBranches>; edit: RowEditor | undefined }) {
+function TreeView({ props, state, edit, mark }: { props: Props; state: ReturnType<typeof useBranches>; edit: RowEditor | undefined; mark: UnitMarker | undefined }) {
   const { t } = useI18n()
   const text = t.orgUnits
   const { tree, root, rows, lines, query, setQuery, scroller, narrowed, showOnly, foldedOrg, toggleOrg } = state
   const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, scroller)
-  const actions = { ...actionsOf(props, state), edit }
+  const actions = { ...actionsOf(props, state), edit, mark }
   const views = rows.map((row, index) => (
     <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
   ))

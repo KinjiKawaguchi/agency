@@ -48,6 +48,7 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
     if (blocker.status === 'blocked') blocker.proceed()
     leave()
   }
+  const mark = (unit: string) => draft.marked.has(unit) ? words.changed : undefined
   return (
     <Context value={draft}>
       {isEditing ? <EditButton finish={() => dirty ? edit(false) : leave()} />
@@ -57,9 +58,9 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
         ...editRows,
         newPlace: (agent, unit) => newPlace(draft, agent, unit),
         replacedHead: (unit) => draft.changes.some((change) => change.kind === 'setHead' && change.id === unit),
-      })}
+      }, stale || isEditing ? undefined : mark)}
       {panel ? <SettingsPort stale={stale} check={() => check(true)} />
-        : <DraftBar check={() => check(true)} discard={isEditing ? undefined : () => setLeaving(true)} />}
+        : <DraftBar count={draft.rows.length} check={() => check(true)} discard={isEditing ? undefined : () => setLeaving(true)} />}
       {checking && <OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}
         around={(notice) => <>{notice}<PlainButton look="ghost" onClick={() => check(false)}>{words.keep}</PlainButton></>}>
         {({ Review }) => <Review canWait={canWait} stale={stale} close={() => check(false)} done={leave} replace={replace} />}

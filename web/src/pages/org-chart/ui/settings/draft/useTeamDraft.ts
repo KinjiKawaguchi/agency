@@ -12,6 +12,7 @@ export interface TeamSettingsProps {
   changes: readonly OrgChange[]
   onChange: (changes: readonly OrgChange[]) => void
   onClose: () => void
+  onCheck?: () => void
   onMember?: (member: string, unit: string | undefined) => void
 }
 

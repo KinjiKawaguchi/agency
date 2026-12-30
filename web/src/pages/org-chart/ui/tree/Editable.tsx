@@ -20,7 +20,8 @@ export interface RowEditor {
   root: (children: ReactNode) => ReactNode
 }
 
-export type DrawTree = (edit?: RowEditor) => ReactNode
+export type UnitMarker = (unit: string) => string | undefined
+export type DrawTree = (edit?: RowEditor, mark?: UnitMarker) => ReactNode
 type Panel = { kind: 'team' | 'agent'; id: string; element: HTMLElement }
 
 /** The chart keeps one session. Its settings render at the open team's or agent's place. */

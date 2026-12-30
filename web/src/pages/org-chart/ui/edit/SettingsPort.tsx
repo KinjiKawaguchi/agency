@@ -5,6 +5,7 @@ import { ApiError } from '@/api/errors'
 import { askAgain } from '@/shared/lib/loading'
 import { createPortal } from 'react-dom'
 import { useI18n } from '@/i18n'
+import { IconButton } from '@/icons/IconButton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Editing } from '../tree/Editable'
@@ -32,7 +33,7 @@ export function BaseNotice({ children, leave, chart, failure }: { children: Reac
 }
 
 export function SettingsPort({ check, stale }: { check: () => void; stale: boolean }) {
-  const { base, changes, definition, error, update } = useDraft()
+  const { base, changes, rows, definition, error, update } = useDraft()
   const navigate = useNavigate()
   const editing = useContext(Editing)
   const { t: { chartEdit: words } } = useI18n()
@@ -53,20 +54,18 @@ export function SettingsPort({ check, stale }: { check: () => void; stale: boole
     close()
     void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: definition.org, unit }, search: { person: member } })
   })
-  const backToChart = () => valid(() => {
-    close()
-    void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: definition.org, unit: undefined } })
-  })
+  const checkSettings = () => valid(check)
+  const shown = !stale && !missing
   const notice = stale ? words.stale : missing ? words.unavailable : error
   return createPortal(<>
     {notice && <p className="chart-issue" role="alert">{notice}</p>}
-    {!stale && !missing && <Suspense fallback={<Loading><Skeleton kind="title" /></Loading>}>
-      {team ? <TeamSettings key={panel.id} {...common} unit={panel.id} onClose={close} onMember={openMember} />
+    {shown && <Suspense fallback={<Loading><Skeleton kind="title" /></Loading>}>
+      {team ? <TeamSettings key={panel.id} {...common} unit={panel.id} onClose={close} onMember={openMember} onCheck={checkSettings} />
         : <AgentSettings key={panel.id} {...common} agent={panel.id} />}
     </Suspense>}
-    <div className="settings-actions">
-      {team && <PlainButton look="outline" onClick={backToChart}>{words.doneSettings}</PlainButton>}
-      <DraftBar check={() => valid(check)} />
-    </div>
+    {(!team || !shown) && <div className="settings-actions">
+      {team && <IconButton icon="close" label={words.doneSettings} onClick={close} />}
+      <DraftBar count={rows.length} check={checkSettings} />
+    </div>}
   </>, panel.element)
 }
