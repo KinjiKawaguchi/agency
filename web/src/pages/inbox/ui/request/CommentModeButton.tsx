@@ -6,5 +6,5 @@ import { IconButton } from '@/icons/IconButton'
 export function CommentModeButton({ isOn, onPress }: { isOn: boolean; onPress: () => void }) {
   const { t } = useI18n()
   const word = t.openRequest.commentMode
-  return <IconButton icon="point" className="request-icon" label={word} aria-pressed={isOn} onClick={onPress} />
+  return <IconButton icon="point" className="request-icon is-comment-mode" label={word} aria-pressed={isOn} onClick={onPress} />
 }

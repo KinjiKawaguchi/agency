@@ -1,4 +1,5 @@
 import '@/i18n/areas/pagePlaces'
+import '@/i18n/areas/requestText'
 import type { CSSProperties, ComponentProps } from 'react'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
