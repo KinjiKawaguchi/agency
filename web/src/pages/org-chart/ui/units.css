@@ -61,8 +61,6 @@
 .unit-not-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--text-body); }
 
 .unit-page { display: flex; flex-direction: column; min-width: 0; }
-.unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
-.unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
 .unit-tree {

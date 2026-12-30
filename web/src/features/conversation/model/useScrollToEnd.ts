@@ -31,19 +31,26 @@ export function toEnd(content: HTMLElement | null, isGliding = false): void {
  * presses a key themselves: what is drawn late must not leave the newest entry below the fold. The first time it is there at once, and after that it glides. `shouldFollow`
  * is asked at each moment, and where it says no the conversation stays where the owner reads it. `of` names whose content it is: another one is first shown at once.
  */
-export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefObject<HTMLElement | null>, shouldFollow: () => boolean, of: string): void {
+export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefObject<HTMLElement | null>, shouldFollow: () => boolean, of: string, judge?: () => void): void {
   const stoodFor = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!isReady || !shouldFollow()) return
     const isGliding = stoodFor.current === of
     stoodFor.current = of
-    toEnd(content.current, isGliding)
+    // A direct link to an unsent message takes precedence over the opening separator.
+    const start = isGliding ? null : content.current?.querySelector('.is-kept:target') ?? content.current?.querySelector('.talk-new-mark')
+    const position = (): void => {
+      if (!start) return toEnd(content.current, isGliding)
+      start.scrollIntoView?.({ block: 'start' })
+      judge?.()
+    }
+    position()
     let isHeld = true
     const release = (): void => {
       isHeld = false
     }
     for (const kind of BY_HAND) window.addEventListener(kind, release, { passive: true, once: true })
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => (isHeld ? toEnd(content.current, isGliding) : undefined))
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => (isHeld ? position() : undefined))
     if (content.current !== null) observer?.observe(content.current)
     const timer = setTimeout(release, HOLD_MS)
     return () => {
@@ -51,5 +58,5 @@ export function useScrollToEnd(moment: unknown, isReady: boolean, content: RefOb
       observer?.disconnect()
       for (const kind of BY_HAND) window.removeEventListener(kind, release)
     }
-  }, [moment, isReady, content, of])
+  }, [moment, isReady, content, of, judge])
 }

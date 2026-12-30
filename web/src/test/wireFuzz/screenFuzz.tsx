@@ -89,6 +89,10 @@ async function render(surface: Surface, address: string, body: Body, status: num
   const client = createApiClient(async (request) => {
     const path = new URL(request.url, 'http://mock.local').pathname
     paths.add(path)
+    if (path === '/api/about' && surface.name === 'orgPermissions') {
+      const about = await (await node.handle(request)).json()
+      return Response.json({ ...about, capabilities: [...about.capabilities, 'orgPermissions'] })
+    }
     if (path !== surface.path) return node.handle(request)
     return new Response(status === 204 || status === 205 || status === 304 ? null : (body as BodyInit), { status, headers: { 'content-type': 'application/json' } })
   })

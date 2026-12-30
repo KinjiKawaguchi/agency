@@ -158,14 +158,16 @@ pub(crate) fn needs_owner_signature(
 /// How many things the marks this node made for `unit` in the last hour removed.
 fn removed_this_hour(node: &Node, org: &Id, unit: &Id) -> Result<usize> {
     let now = node.now();
-    Ok(node
-        .store()
-        .unit_marks(org)?
+    Ok(removed(&node.store().unit_marks(org)?, now, unit))
+}
+
+pub(crate) fn removed(marks: &[UnitMark], now: clock::OffsetDateTime, unit: &Id) -> usize {
+    marks
         .iter()
         .filter(|one| &one.unit == unit)
         .filter(|one| clock::parse(&one.at).is_some_and(|at| (now - at).whole_seconds() <= 60 * 60))
         .map(|one| one.removals as usize)
-        .sum())
+        .sum()
 }
 
 /// The body the owner's root key signs for a held version of an agent's key: the holder's, as it was signed, while it is
@@ -211,7 +213,7 @@ pub(crate) fn held_body(
 /// How many versions of `unit`'s key this node marks in an hour and in a day: the limits an agent's delegation sets,
 /// each one left out being none. A person's key has none: a delegation carries no limit on counts unless the one who
 /// delegates sets it (the owner, 12/11).
-fn rate_limits(current: &OrgDefinition, unit: &Id) -> Rates {
+pub(crate) fn rate_limits(current: &OrgDefinition, unit: &Id) -> Rates {
     delegation_of(current, unit).map_or((None, None), |one| {
         (
             one.per_hour.map(|limit| limit as usize),
@@ -360,10 +362,19 @@ fn day_ago(node: &Node) -> String {
 
 /// The rates, counted from this node's index of the marks it made (`UnitMark`), by when this node marked each: the
 /// signer's own `at` counts for nothing here, and nothing is read but a small file. A limit left out is never reached.
-fn check_rates(node: &Node, org: &Id, unit: &Id, (per_hour, per_day): Rates) -> Result<()> {
+fn check_rates(node: &Node, org: &Id, unit: &Id, limits: Rates) -> Result<()> {
     let now = node.now();
+    check_mark_count(&node.store().unit_marks(org)?, now, unit, limits)
+}
+
+pub(crate) fn check_mark_count(
+    marks: &[UnitMark],
+    now: clock::OffsetDateTime,
+    unit: &Id,
+    (per_hour, per_day): Rates,
+) -> Result<()> {
     let (mut hour, mut day) = (0, 0);
-    for one in node.store().unit_marks(org)? {
+    for one in marks {
         let Some(age) = clock::parse(&one.at).map(|at| (now - at).whole_seconds()) else {
             continue;
         };

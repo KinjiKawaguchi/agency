@@ -13,18 +13,13 @@
 .unit-goal-target { font-size: var(--text-body); font-weight: var(--weight-strong); }
 .unit-goal-course { display: grid; gap: var(--space-4); margin-top: var(--space-8); }
 .unit-goal-course .skeleton.title { height: 41px; max-width: 100%; }
-.unit-goal-course .skeleton.box { height: 160px; }
+.unit-goal-course .skeleton.box { height: 168px; }
 .unit-goal .kpi-value { font-size: var(--text-figure); font-weight: var(--weight-heading); }
 .kpi-move.is-better, .unit-goal-move.is-better { color: var(--ok); }
 .kpi-move.is-worse, .unit-goal-move.is-worse { color: var(--seal); }
 /* The word moves to the next line whole: Japanese would break it between any two of its characters. */
 .kpi-quality, .unit-goal-quality { margin-left: var(--space-8); font-weight: var(--weight-strong); white-space: nowrap; }
 .unit-goal-trend { min-width: 0; }
-.kpi-listed { margin: 0; padding: 0; list-style: none; }
-.kpi-listed li { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-24); padding: var(--space-4) 0; }
-/* Compact currency labels must stay together, including Japanese units such as 万. */
-.unit-goal .ev-axis { min-width: 6em; }
-.unit-goal .ev-axis span { white-space: nowrap; }
 @container (min-width: 620px) {
   .unit-goal-kpi { grid-template-columns: 232px minmax(0, 1fr); }
   .unit-goal-kpi > :not(.unit-goal-now, .unit-goal-trend), .unit-goal-now:not(:has(+ .unit-goal-trend)) { grid-column: 1 / -1; }

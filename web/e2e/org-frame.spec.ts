@@ -143,6 +143,26 @@ for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['full',
       await screenshot(page, { path: `${DIRECTORY}/org-frame-team-${theme}-${size}.png`, animations: 'disabled' })
     })
 
+    test(`the course of a number with its target in ${theme} at ${size} width`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'goals', outcomes: true })
+      await enrolBrowser(page, request)
+      await page.setViewportSize(viewport)
+      await page.goto(`/org/acme/product?tab=goal&theme=${theme}`)
+      const activation = page.getByRole('article', { name: 'Activation' })
+      await expect(activation.getByText('Target 50%', { exact: true })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const course = activation.getByRole('group', { name: 'Activation, over the period' })
+      // Every tick is beside the plot and inside the card.
+      const card = (await activation.boundingBox())!
+      for (const tick of await activation.locator('.kpi-trend-ticks span').all()) expect((await tick.boundingBox())!.x).toBeGreaterThanOrEqual(card.x)
+      const box = (await course.boundingBox())!
+      await course.hover({ position: { x: box.width - 4, y: box.height / 2 } })
+      await expect(activation.locator('.kpi-trend-tip')).toHaveText('43.2%Nov 24')
+      expect(await pageScrollsSideways(page)).toBe(false)
+      expect(await stickingOut(page)).toEqual([])
+      await screenshot(activation, { path: `${DIRECTORY}/org-frame-course-${theme}-${size}.png`, animations: 'disabled' })
+    })
+
     test(`the page of a seat in ${theme} at ${size} width`, async ({ page, request }) => {
       await resetNode(request, { chart: 'sample' })
       await enrolBrowser(page, request)

@@ -49,6 +49,23 @@ async function partSaying(text: string, name = 'Timeline'): Promise<HTMLElement>
 }
 
 describe('the timeline on an agent’s page', () => {
+  it('uses the step’s request id in its own team and replaces the open request beside the plan', async () => {
+    const requests = [{ id: 'r-20261124-110000-a1b2', step: 'a' }, { id: 'r-20261124-113000-c3d4', step: 'a' }]
+    show({ timelines: () => answerOf([agentWith([step('a', 'waiting')], { requests })]) })
+    const timeline = within(await partSaying('Step a'))
+    const user = userEvent.setup()
+    const question = await timeline.findByRole('link', { name: /Which database/ })
+    expect(decodeURIComponent(question.getAttribute('href') ?? '')).toBe('/org/acme/app?person=app-lead&request=acme:app:r-20261124-110000-a1b2')
+    await user.click(question)
+    await screen.findByRole('complementary', { name: /Which database/ })
+    await user.click(timeline.getByRole('link', { name: /Add a second frontend/ }))
+    await screen.findByRole('complementary', { name: /Add a second frontend/ })
+    expect(document.querySelectorAll('.request-side')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Close the request' }))
+    await waitFor(() => expect(document.querySelector('.request-side')).toBeNull())
+    expect(question).toBeVisible()
+  })
+
   it('stands first, with the steps done long ago under one row and how many are done beside its name', async () => {
     show({ timelines: () => answerOf([agentWith([done('a'), done('b'), done('c'), done('d'), step('e', 'doing', { spans: [{ state: 'doing', from: at('11:20') }] }), step('f', 'todo')])]) })
     const timeline = await partSaying('Step e')

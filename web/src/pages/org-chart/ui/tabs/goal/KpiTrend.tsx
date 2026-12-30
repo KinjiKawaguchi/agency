@@ -1,35 +1,92 @@
+import { useState, type PointerEvent } from 'react'
 import type { KpiSeries } from '@/api/outcomesApi'
-import { TrendChart } from '@/trends/TrendChart'
-import { daysEnding, niceMax } from '@/trends/series'
 import { useI18n } from '@/i18n'
-import { formatKpiAxis, formatKpiValue } from './format'
+import { useDays } from '@/trends/useDays'
+import { formatKpiValue } from './format'
+import { axisOf, monthsBetween, nearestTo, shareOf } from './trendModel'
 import '@/i18n/areas/outcomes'
 import '@/i18n/areas/durationUnits'
+import '@/i18n/areas/kpiTrend'
+import './kpiTrend.css'
 
-/** The shared chart has a zero floor; negative series keep every signed number in a list. */
-export function KpiTrend({ series, until, days, mark, isJoined = false }: { series: Pick<KpiSeries, 'kpi' | 'points'>; until: string; days: number; mark?: { value: number; label: string }; isJoined?: boolean }) {
+/** From here up (in percent of the plot) there is no room for a word over the target's line, and it stands under it. */
+const NAME_ROOM = 18
+
+/**
+ * The course of a KPI's numbers over the days they are of. A line joins the numbers there are: a day without one has no point, and is not told as one. The target, where it is
+ * given, is a dashed line across. Pointing at the plot, or an arrow key in it, tells the number of the nearest day.
+ */
+export function KpiTrend({ series, target }: { series: Pick<KpiSeries, 'kpi' | 'points'>; target?: number | undefined }) {
   const { t, locale, fmt } = useI18n()
   const { kpi, points } = series
-  const show = (value: number) => formatKpiValue(value, kpi, locale, t.durationUnits)
-  if (points.some((point) => point.value < 0)) return (
-    <ul className="kpi-listed" aria-label={t.outcomes.listed}>
-      {points.map((point) => <li key={point.date}><span className="muted">{fmt.shortDate(point.date)}</span><span>{show(point.value)}</span></li>)}
-    </ul>
+  const [told, setTold] = useState<number>()
+  const days = useDays(points.length)
+  const [first, last] = [points[0], points.at(-1)]
+  if (first === undefined || last === undefined) return null
+
+  const show = (value: number): string => formatKpiValue(value, kpi, locale, t.durationUnits)
+  const { ticks, format } = axisOf([...points.map((point) => point.value), ...(target === undefined ? [] : [target])], kpi, locale, t.durationUnits)
+  const [bottom, top] = [Math.min(...ticks), Math.max(...ticks)]
+  const down = (value: number): number => 100 - ((value - bottom) / (top - bottom)) * 100
+  const across = points.map((point) => shareOf(point.date, first.date, last.date))
+  const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${across[index]?.toFixed(2)} ${down(point.value).toFixed(2)}`).join('')
+  const shown = (told === undefined ? undefined : points[told]) ?? last
+  const at = shareOf(shown.date, first.date, last.date)
+
+  const point = (event: PointerEvent<HTMLElement>): void => {
+    const plot = event.currentTarget.getBoundingClientRect()
+    setTold(nearestTo(((event.clientX - plot.left) / plot.width) * 100, across))
+  }
+  return (
+    <div className="kpi-trend">
+      <div className="kpi-trend-ticks" aria-hidden="true">
+        {ticks.map((tick) => <span key={tick} style={{ top: `${down(tick)}%` }}>{format(tick)}</span>)}
+      </div>
+      <div className="kpi-trend-plot" role="group" aria-label={t.outcomes.trend(kpi.label)} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setTold(undefined)} onKeyDown={days.onKeyDown}>
+        {ticks.map((tick) => <i key={tick} className="kpi-trend-rule" style={{ top: `${down(tick)}%` }} />)}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path className="kpi-trend-area" d={`${line}L100 100L${across[0]?.toFixed(2)} 100Z`} />
+          {target === undefined ? null : <path className="kpi-trend-target" d={`M0 ${down(target).toFixed(2)}H100`} />}
+          <path className="kpi-trend-line" d={line} />
+        </svg>
+        {target === undefined ? null : <span className={down(target) < NAME_ROOM ? 'kpi-trend-name under' : 'kpi-trend-name'} style={{ top: `${down(target)}%` }}>{t.kpiTrend.target(show(target))}</span>}
+        {told === undefined ? null : <i className="kpi-trend-at" style={{ left: `${at}%` }} />}
+        <i className="kpi-trend-dot" style={{ left: `${at}%`, top: `${down(shown.value)}%` }} />
+        {points.map((one, index) => (
+          <span key={one.date} className="kpi-trend-day" role="img" aria-label={`${fmt.shortDate(one.date)}: ${show(one.value)}`} style={{ left: `${across[index]}%` }} {...days.itemProps(index)} onFocus={() => { days.itemProps(index).onFocus(); setTold(index) }} onBlur={() => setTold(undefined)} />
+        ))}
+        {told === undefined ? null : <TrendTip left={at} top={down(shown.value)} value={show(shown.value)} date={fmt.shortDate(shown.date)} />}
+        <DateMarks first={first.date} last={last.date} />
+      </div>
+    </div>
   )
-  const dates = daysEnding(until, days)
-  // A mark under the chart's floor would be drawn outside the plot.
-  const drawnMark = mark !== undefined && mark.value >= 0 ? mark : undefined
-  const byDate = new Map(points.map((point) => [point.date, point.value]))
-  const values = dates.map((date) => byDate.get(date) ?? null)
-  return <TrendChart
-    dates={dates}
-    lines={[{ key: kpi.id, label: kpi.label, color: 'var(--series-1)', values }]}
-    max={niceMax(Math.max(...points.map((point) => point.value), mark?.value ?? 0 /* stand-in-ok(optional): a chart with no mark has nothing to make room for */))}
-    mark={drawnMark}
-    isJoined={isJoined}
-    format={show}
-    tickFormat={(value) => formatKpiAxis(value, kpi, locale, t.durationUnits)}
-    label={t.outcomes.trend(kpi.label)}
-    noData={t.outcomes.chartNoData}
-  />
+}
+
+function TrendTip({ left, top, value, date }: { left: number; top: number; value: string; date: string }) {
+  return (
+    <span className="kpi-trend-tip" aria-hidden="true" style={{ left: `clamp(56px, ${left}%, calc(100% - 56px))`, top: `${top}%` }}>
+      <b>{value}</b>
+      <small>{date}</small>
+    </span>
+  )
+}
+
+function DateMarks({ first, last }: { first: string; last: string }) {
+  const { locale, fmt } = useI18n()
+  return (
+    <div className="kpi-trend-dates" aria-hidden="true">
+      {marksOf(first, last, locale, fmt.shortDate).map(({ date, text }) => {
+        const left = shareOf(date, first, last)
+        return <small key={date} style={{ left: `${left}%`, translate: `-${left}%` }}>{text}</small>
+      })}
+    </div>
+  )
+}
+
+/** What is written under the course: the months that begin on the way, or the first and the last day where none does. */
+function marksOf(first: string, last: string, locale: string, shortDate: (date: string) => string): ReadonlyArray<{ date: string; text: string }> {
+  const months = monthsBetween(first, last)
+  if (months.length === 0) return [...new Set([first, last])].map((date) => ({ date, text: shortDate(date) }))
+  const month = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
+  return months.map((date) => ({ date, text: month.format(Date.parse(`${date}T00:00:00Z`)) }))
 }

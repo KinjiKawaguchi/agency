@@ -1,3 +1,11 @@
+import { lazy, Suspense } from 'react'
+import { useApi } from '@/api/context'
+import { meQuery } from '@/api/queries'
+import { guestOf } from '@/guest/provisional'
+import { useRead } from '@/reading/useRead'
+import { useCapability } from '@/reading/useCapability'
+import { askAgain } from '@/shared/lib/loading'
+import { Skeleton } from '@/shared/Skeleton'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
@@ -5,8 +13,28 @@ import { useTeamStates } from '@/teams/useTeams'
 import { permissionItems, type PermissionItem } from './permissions'
 import '@/i18n/areas/unitPerson'
 
-/** The permissions of a member as short items: what they decide, sign and read. A person's role and what they read wait for the node to say their role. */
-export function PermissionsPart({ org, chart, member }: { org: string; chart: OrgChart; member: OrgChart['members'][number] }) {
+const Details = lazy(() => askAgain(() => import('./rights/Details')))
+interface Props { org: string; chart: OrgChart; member: OrgChart['members'][number] }
+
+export function PermissionsPart(props: Props) {
+  const me = useRead(meQuery(useApi()))
+  const viewer = me.status === 'complete' && me.refreshFailed === undefined ? me.value : undefined
+  const owner = viewer !== undefined && guestOf(viewer) === undefined && viewer.orgs.some((o) => o.id === props.org && o.isRoot)
+  const offered = useCapability('orgPermissions', { enabled: owner })
+  if (viewer === undefined) return null
+  if (!owner) return <Summary {...props} />
+  if (offered.status !== 'complete' || offered.refreshFailed !== undefined) return null
+  if (!offered.value) return <Summary {...props} />
+  const { org, member, chart } = props
+  return (
+    <Suspense fallback={<Skeleton kind="line" />}>
+      <Details key={JSON.stringify([org, member.kind, member.id, chart.version])} chart={chart} member={member} />
+    </Suspense>
+  )
+}
+
+/** The short summary on nodes without the owner read. */
+function Summary({ org, chart, member }: Props) {
   const { t } = useI18n()
   const text = t.unitPerson.permissions
   const { orgs } = useTeamStates()

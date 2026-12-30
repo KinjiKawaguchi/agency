@@ -13,6 +13,7 @@ export const unitParticipants: Messages['unitParticipants'] = {
     more: (count) => `あと ${count} 件を表示`,
   },
   person: {
+    unknown: '状態不明',
     states: { 'needs-you': 'あなたの返信待ち', waiting: '待ち' },
   },
 }

@@ -37,8 +37,10 @@ for (const lang of ['en', 'ja'] as const) {
           { kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Please pause the deploy.', draft: { text: 'Please pause the deploy.', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt, attempts: 5, phase: 'retrying', nextAt: new Date(Date.now() - 1000).toISOString(), reason: 'Failed to fetch' },
         )
         await page.goto(`/talk/acme/app/lead?theme=${theme}&lang=${lang}`)
-        const words = lang === 'en' ? 'Not sent. The home node cannot be reached.' : '送れませんでした。ホームノードに届きません。'
-        await expect(page.locator('.talk-thread li.is-kept')).toContainText(words)
+        const row = page.locator('.talk-thread li.is-kept')
+        const name = lang === 'en' ? 'Not sent' : '送れませんでした'
+        await expect(row.getByRole('button', { name, exact: true })).toBeVisible()
+        await expect(row.locator('[data-slot="info-content"]')).toHaveText(lang === 'en' ? 'The home node cannot be reached.' : 'ホームノードに届きません。')
         expect(await pageScrollsSideways(page)).toBe(false)
         await screenshot(page, { path: `${DIRECTORY}/talk-give-up-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled' })
       })

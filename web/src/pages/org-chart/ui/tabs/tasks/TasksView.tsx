@@ -27,12 +27,14 @@ import { itemsOf, shortTitle, taskKeyOf, type Task } from '@/entities/task'
 import '@/shared/ui/theme.css'
 import '@/theme/flat.css'
 import './tasks.css'
+import type { DeskItem } from '@/entities/request'
 import '@/i18n/areas/unitTasks'
 
 /** A detail that is open: a task or a project, by the key the tab knows it by. */
 type Opened = { kind: 'task' | 'project'; key: string }
 
 interface ViewProps {
+  requests?: readonly DeskItem[]
   chart: OrgChart
   unit: string
   /** The owner's tickets of the org, as the node answered (`GET /api/orgs/<org>/tickets`). */
@@ -56,7 +58,7 @@ function missingLine(t: Messages, one: MissingTeam, name: string): string {
   return code === undefined ? t.unitTasks.missing(name) : t.unitTasks.missingFor(name, t.app.reasonCodes[code])
 }
 
-export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
+export function TasksView({ requests, chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, locale } = useI18n()
   const [requested, setView] = useState<TaskView>('tree')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
@@ -276,6 +278,7 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                 <TaskDetail
                   org={answer.org}
                   task={taskOpened}
+                  requests={requests}
                   project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
                   teamName={names(taskOpened.teams)}
                   onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}

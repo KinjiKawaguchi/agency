@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
-import { DeskPage } from '@/pages/inbox'
+import { DeskPage, RequestSide } from '@/pages/inbox'
 import { ConversationPage, TalkPage } from '@/pages/talk'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
@@ -44,6 +44,8 @@ function AppShell({ path }: { path: string }) {
   const [isMenuOpen, openMenu] = useMenuFold()
   // The page on screen can still be the one left while the location is already the new one, so it is asked for itself.
   const shown = useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname })
+  // Read the same match as the outlet. During navigation the address can already name another page.
+  const request = useRouterState({ select: (state) => state.matches.at(-1)?.search.request })
   // A page of the owner's would be refused to a guest, so it is not opened: they have the desk and their devices.
   if (standing.status === 'guest' && !isGuestPage(path)) return <Navigate to="/desk" replace />
   // The desk and the devices are the guest's own, so they open at once; the owner's pages wait to learn who is asking.
@@ -71,13 +73,14 @@ function AppShell({ path }: { path: string }) {
               )}
             </main>
           </div>
+          {isWaiting || shown === '/desk' || shown === '/desk/' || typeof request !== 'string' || request === '' ? null : <RequestSide key={request} selected={request} />}
         </SidebarProvider>
       </EntryCountsProvider>
     </TalkWindowProvider>
   )
 }
 
-const rootRoute = createRootRoute({ component: Shell })
+const rootRoute = createRootRoute({ component: Shell, validateSearch: (search): { request?: unknown } => search })
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,

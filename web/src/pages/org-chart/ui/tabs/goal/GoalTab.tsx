@@ -106,7 +106,7 @@ export default function GoalTab(props: TabProps) {
     ) : isKeptByRules && changes.choices.length === 0 ? null : (
       <Part key="targets" title={t.unitGoal.title} icon="target" about={isKeptByRules ? undefined : <>{t.unitGoal.scope}{goals.some((goal) => goal.above !== undefined) ? <> <span>{t.unitGoal.aboutAbove}</span></> : null}</>} end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} isOpen={addingTo === unit} onOpen={() => setAddingTo(unit)} onClose={() => setAddingTo(undefined)} />}>
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
-        {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} of={cardUnit} editOf={editOf} />}
+        {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} of={cardUnit} isWholeOrg={isTop} editOf={editOf} />}
       </Part>
     ),
     <TargetsBelow key="below" org={org} chart={chart} unit={unit} standing={standing} today={numbers.state === 'ready' ? numbers.outcomes.until : undefined} />,
@@ -139,13 +139,13 @@ function NoTargets() {
 }
 
 /** The cards of the unit's KPIs, and what is said once for all of them: whose the numbers are, or that they could not be read. */
-function Goals({ org, goals, numbers, of, editOf }: { org: string; goals: readonly Goal[]; numbers: Numbers; of: CardUnit; editOf: (goal: Goal) => CardEdit | undefined }) {
+function Goals({ org, goals, numbers, of, isWholeOrg, editOf }: { org: string; goals: readonly Goal[]; numbers: Numbers; of: CardUnit; isWholeOrg: boolean; editOf: (goal: Goal) => CardEdit | undefined }) {
   const { t } = useI18n()
   return (
     <>
       {numbers.state === 'failed' || of.standing.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
       {numbers.state === 'ready' && of.standing.state === 'none' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
-      <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} of={of} edit={editOf(goal)} />)}</div>
+      <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} of={of} isWholeOrg={isWholeOrg} edit={editOf(goal)} />)}</div>
     </>
   )
 }

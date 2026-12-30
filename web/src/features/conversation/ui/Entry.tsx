@@ -9,6 +9,7 @@ import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
 import { RefusalLine } from './refusal/RefusalLine'
 import { SendAgain } from './Sending'
+import { RequestMentions } from './RequestMentions'
 import { NotGone, OwnText, Said } from './Said'
 import { LaterState } from './states/LaterState'
 import './thread.css'
@@ -26,6 +27,7 @@ interface EntryProps<Item extends ShownItem = ShownItem> {
   isAfterPause: boolean
   /** It came while the chat was open: a reply then fades in. */
   isComing?: boolean
+  unread?: number | undefined
 }
 
 /** An entry of the conversation as the node holds it: the owner's message, the agent's reply, or a reply held back. */
@@ -46,6 +48,7 @@ function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Ow
     <li className="talk-item is-mine">
       <Said who={t.talk.youWrote} isMine at={entry.at} isAfterPause={isAfterPause}>
         <OwnText text={entry.text} waiting={waitingOf(t, entry, conversation)} />
+        <RequestMentions text={entry.text} />
         {showAgain ? (
           <div className="talk-refusal">
             <NotGone state="waiting" what={t.talk.noReplyYet}>{t.chatState.noReplyWhy}</NotGone>
@@ -58,7 +61,7 @@ function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Ow
             announce={!wasFailed}
             state={state}
             text={entry.text}
-            refusal={state === 'expired' ? { kind: 'expired' } : refusalOf(entry.reason)}
+            refusal={state === 'expired' ? { kind: 'expired' } : entry.code === 'agentGone' ? { kind: entry.code } : refusalOf(entry.reason)}
             onWriteAgain={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}
           />
         ) : null}
@@ -67,9 +70,9 @@ function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Ow
   )
 }
 
-function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Exclude<ShownItem, OwnItem>>) {
+function AgentEntry({ entry, conversation, isAfterPause, isComing, unread }: EntryProps<Exclude<ShownItem, OwnItem>>) {
   const { t } = useI18n()
-  const said = { who: t.talk.replyFrom(conversation.label), isMine: false, at: entry.at, isAfterPause }
+  const said = { who: t.talk.replyFrom(conversation.label), isMine: false, at: entry.at, isAfterPause, unread }
   if (entry.kind === 'held') {
     // A reply held back is drawn by the page, never by the agent's words: a frame and an icon that a reply's text cannot make, whatever it says.
     return (
@@ -90,6 +93,7 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<
             </Suspense>
           </BubbleContent>
         </Bubble>
+        <RequestMentions text={entry.text} />
       </Said>
     </li>
   )

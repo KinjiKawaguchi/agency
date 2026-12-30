@@ -23,6 +23,28 @@ function answering(answer: (request: Request) => Response | Promise<Response>) {
 }
 
 describe('a conversation with an agent', () => {
+  it.each([
+    ['agentGone', 'This agent is no longer in the organization.'],
+    ['teamGone', 'This team is no longer in the organization.'],
+  ])('explains a 404 with the node’s %s code', async (code, words) => {
+    renderApp({ path: PATH, ...answering(() => json({ error: 'Not found', code }, 404)), enrolled: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
+  })
+
+  it('offers to resend a refusal for a missing agent only when the node has not confirmed the agent left', async () => {
+    const refused = { kind: 'message', state: 'refused', at: sample.readAt, reason: 'no agent of this team takes messages at that target' }
+    const entries = [
+      { ...refused, id: 'a', text: 'Kept refusal', code: 'agentGone' },
+      { ...refused, id: 'b', text: 'Earlier node' },
+    ]
+    renderApp({ path: PATH, ...answering(() => json({ ...sample, entries })), enrolled: true })
+    const thread = await detail()
+    const row = (text: string) => within(thread).getByText(text).closest('li') as HTMLElement
+    expect(row('Kept refusal')).toHaveTextContent('This agent is no longer in the organization.')
+    expect(within(row('Kept refusal')).queryByRole('button', { name: /Send again|Discard/ })).toBeNull()
+    expect(within(row('Earlier node')).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
+  })
+
   it('shows the owner’s messages with where each stands, the agent’s replies, and a reply that was held, oldest first', async () => {
     renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
@@ -350,7 +372,8 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
       const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
-      expect(row.querySelector('.talk-status')?.textContent).toBe('Not sent. The node did not accept it.')
+      expect(within(row).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
+      expect(row.querySelector('[data-slot="info-content"]')?.textContent?.trim()).toBe('The node did not accept it.')
     })
 
     it('is shown, with why it was not sent, in a conversation that has nothing else, which is not then said to be empty', async () => {
@@ -359,7 +382,9 @@ describe('a conversation with an agent', () => {
       renderApp({ path: PATH, node, client, enrolled: true })
       // Only the conversation tells it.
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
-      expect(thread.getByText('Not taken yet').closest('li')).toHaveTextContent('Not sent. The node did not accept it: “refused”')
+      const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
+      expect(within(row).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
+      expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent('The node did not accept it: “refused”')
       expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
     })
   })
@@ -368,5 +393,30 @@ describe('a conversation with an agent', () => {
     renderApp({ path: '/talk/acme/app/nobody', node: createTestNode({ conversations: true }), enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
+  })
+})
+
+describe('a request named in a conversation', () => {
+  const target = '/desk?item=acme%3Aapp%3Ar-20261124-113000-c3d4'
+  const title = 'Add a second frontend agent'
+  async function reply(text: string) {
+    const entries = sample.entries.map((entry) => entry.kind === 'reply' ? { ...entry, text } : entry)
+    const { node, client } = answering(() => json({ ...sample, entries }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+    await thread.findByText(/Read this/)
+    return thread
+  }
+
+  it('offers a separate link with the request’s own title and state for a local address', async () => {
+    const thread = await reply('Read this [some other title](' + target + ')')
+    const link = await thread.findByRole('link', { name: /Add a second frontend agent.*Waiting for a reply/ })
+    expect(link).toHaveAttribute('href', PATH + '?request=acme%3Aapp%3Ar-20261124-113000-c3d4')
+    expect(thread.getByText('some other title').closest('a')).toBeNull()
+  })
+
+  it.each([title, '/desk?item=acme:app:gone', 'https://example.org' + target, '[outside](https://example.org' + target + ')'])('leaves %s inert', async (text) => {
+    const thread = await reply('Read this ' + text)
+    expect(thread.queryByRole('link')).toBeNull()
   })
 })

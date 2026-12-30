@@ -5,14 +5,15 @@ import './side.css'
 
 /** The place beside the open page: null until it is drawn, and none where a part is drawn without the page (a test). */
 const Place = createContext<HTMLElement | null | undefined>(undefined)
+const Covered = createContext(false)
 
 /** The open page and, beside it, what is opened from it. Where there is no room for the two, that lies over the page. */
-export function WithSide({ children }: { children: ReactNode }) {
+export function WithSide({ children, isCovered = false }: { children: ReactNode; isCovered?: boolean }) {
   const [place, setPlace] = useState<HTMLElement | null>(null)
   return (
     <Place.Provider value={place}>
       <div className="units-main">
-        {children}
+        <Covered value={isCovered}>{children}</Covered>
         <div ref={setPlace} className="units-side" />
       </div>
     </Place.Provider>
@@ -33,7 +34,8 @@ interface SideProps {
 export function Side({ label, opener, onClose, children }: SideProps) {
   const place = useContext(Place)
   const side = useRef<HTMLElement>(null)
-  useEscape(true, onClose, true)
+  const isCovered = useContext(Covered)
+  useEscape(!isCovered, onClose, true)
   useLayoutEffect(() => {
     const drawn = side.current
     return () => {
