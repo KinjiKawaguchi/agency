@@ -107,6 +107,24 @@ describe('speaking into the words of a request', () => {
     expect(listening.isAborted).toBe(true)
   })
 
+  it.each([false, true])('uses the focused field at the start of a pointer press (comment: %s)', async (asComment) => {
+    uninstall = installRecognition({ onDevice: 'available' })
+    const user = userEvent.setup()
+    const { node } = renderApp({ path: PROPOSAL_OPEN, confirmBefore: false })
+    if (asComment) await openComments()
+    else await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+    const box = await field()
+    await user.type(box, 'Please wait.')
+    await listen(user)
+    hear('until Monday', false)
+    expect(box).toHaveValue('Please wait. until Monday')
+    act(() => box.focus())
+    expect(box).toHaveValue('Please wait.')
+    await user.click(screen.getByRole('button', { name: asComment ? 'Send a comment' : 'Decide with “Approve”' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(node.decisions()[0]?.text).toBe('Please wait.')
+  })
+
   describe('where the browser sends the audio away', () => {
     const question = () => screen.findByRole('alertdialog', { name: 'Send your speech to Apple?' })
 

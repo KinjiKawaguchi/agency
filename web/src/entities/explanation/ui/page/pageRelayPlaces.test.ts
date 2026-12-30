@@ -148,6 +148,22 @@ describe('a pick in the page', () => {
     }
   })
 
+  it('drops a deferred section pick when the viewer cancels it', async () => {
+    vi.useFakeTimers()
+    try {
+      const relay = drawn(TWO)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}cost`)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}option-keep`)
+      relay.command({ kind: 'pick-end' })
+      await vi.advanceTimersByTimeAsync(100)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('is taken from the page’s frame only, and its end is said only while a pick was asked', () => {
     const relay = drawn(TWO)
     relay.command({ kind: 'pick' })

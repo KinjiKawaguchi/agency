@@ -10,6 +10,7 @@ import { printable } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
+import { useTextAtPress } from '@/shared/voice'
 import type { Draft } from '@/entities/draft'
 import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
@@ -71,12 +72,18 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   const author = item.drafter?.label ?? printable(item.request.from)
   const canSign = signing !== 'not-added' && signing !== 'unsupported'
   const canSend = canSign && !isHeld && actions.isCommentReady && voice.shown.trim() !== ''
-  const submit = () => shown.text === draft.text ? onSend(true) : onSend(true, shown.text)
+  const { textAtClick, ...press } = useTextAtPress(voice.shown)
+  const submit = (note: string) => {
+    const text = withQuote(note)
+    if (!canSign || isHeld || note.trim() === '' || !actionsOf(item, { ...draft, text }).isCommentReady) return
+    if (text === draft.text) onSend(true)
+    else onSend(true, text)
+  }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (!isSendKey(event.nativeEvent)) return
     // The key is this box's, sent or not: the desk's keys must not read it as the box to decide's.
     event.preventDefault()
-    if (canSend && !event.repeat) submit()
+    if (!event.repeat) submit(voice.shown)
   }
   return (
     <div className="page-composer">
@@ -114,7 +121,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
         />
         {voice.mic}
         {canSign ? (
-          <PlainButton look="bare" className="page-send" aria-label={t.desk.inbox.box.comment} title={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} data-inbox-send onClick={submit}>
+          <PlainButton look="bare" className="page-send" aria-label={t.desk.inbox.box.comment} title={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} data-inbox-send {...press} onClick={(event) => submit(textAtClick(event))}>
             <Icon name="send" />
           </PlainButton>
         ) : null}

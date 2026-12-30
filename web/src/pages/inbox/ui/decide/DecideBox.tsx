@@ -10,6 +10,7 @@ import { Checkbox } from '@/shared/ui/checkbox'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Info } from '@/shared/ui/info'
 import { Textarea } from '@/shared/ui/textarea'
+import { useTextAtPress } from '@/shared/voice'
 import { choiceAfterPress, type Draft } from '@/entities/draft'
 import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
 import type { DeskItem } from '@/entities/request'
@@ -79,7 +80,11 @@ function useWords({ item, draft, onChange, onSend }: DecideBoxProps) {
     voice,
     over: charactersOver(sentTextOf(shown)),
     actions: actionsOf(item, shown),
-    submit: () => shown.text === draft.text ? onSend(false) : onSend(false, shown.text),
+    submit: (text: string) => {
+      if (!actionsOf(item, { ...draft, text }).isPrimaryReady) return
+      if (text === draft.text) onSend(false)
+      else onSend(false, text)
+    },
   }
 }
 
@@ -122,11 +127,12 @@ function Words({ draft, label, hint, id, isRequired = false, onChange, words }: 
 }
 
 /** The button that sends, and beside it the keys that work the box. It says what it does in one word; its name says with which option. */
-function SendRow({ word, name, isDisabled, onPress }: { word: string; name: string; isDisabled: boolean; onPress: () => void }) {
+function SendRow({ word, name, text, isDisabled, onPress }: { word: string; name: string; text: string; isDisabled: boolean; onPress: (text: string) => void }) {
   const { t } = useI18n()
+  const { textAtClick, ...press } = useTextAtPress(text)
   return (
     <div className="inbox-send">
-      <PlainButton look="primary" aria-label={name} title={t.requestText.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} data-inbox-send onClick={onPress}>
+      <PlainButton look="primary" aria-label={name} title={t.requestText.box.withSendKey(name, sendKeyOf())} disabled={isDisabled} data-inbox-send {...press} onClick={(event) => onPress(textAtClick(event))}>
         {word}
       </PlainButton>
       <AboutBox />
@@ -161,7 +167,7 @@ function AnswerBox(props: DecideBoxProps) {
       {signing === 'not-added' || signing === 'unsupported' ? (
         <CannotSign signing={signing} org={item.view.org} />
       ) : (
-        <SendRow word={verb} name={primaryText} isDisabled={isHeld || !actions.isPrimaryReady} onPress={words.submit} />
+        <SendRow word={verb} name={primaryText} isDisabled={isHeld || !actions.isPrimaryReady} text={words.voice.shown} onPress={words.submit} />
       )}
     </div>
   )
@@ -186,7 +192,7 @@ function ChoiceFirstBox(props: DecideBoxProps) {
           {canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
         </div>
       )}
-      {canSign ? <SendRow word={t.desk.inbox.box.decide} name={chosen === undefined ? t.desk.inbox.box.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} onPress={words.submit} /> : null}
+      {canSign ? <SendRow word={t.desk.inbox.box.decide} name={chosen === undefined ? t.desk.inbox.box.decide : text.decideWith(chosen.text)} isDisabled={isHeld || !actions.isPrimaryReady} text={words.voice.shown} onPress={words.submit} /> : null}
     </div>
   )
 }

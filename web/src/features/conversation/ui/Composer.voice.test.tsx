@@ -177,6 +177,35 @@ describe('speaking a message into the composer', () => {
       expect(node.messages()).toHaveLength(0)
     })
 
+    it('sends the words in focus when a pointer press begins on Send', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const box = await field()
+      await user.type(box, 'Please check.')
+      await listen(user)
+      hear(guess('the build'))
+      expect(box).toHaveValue('Please check. the build')
+      act(() => box.focus())
+      expect(box).toHaveValue('Please check.')
+      await user.click(screen.getByRole('button', { name: /^Send \(/ }))
+      await waitFor(() => expect(node.messages()).toHaveLength(1))
+      expect(node.messages()[0]?.body.text).toBe('Please check.')
+    })
+
+    it('stops listening when the viewer removes hidden characters from the preview', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const recognition = await listen(user)
+      hear(guess('Check \u2066the build'))
+      await user.click(screen.getByRole('button', { name: 'Remove them' }))
+      expect(recognition.isAborted).toBe(true)
+      hear(final('Check the build'))
+      expect(await field()).toHaveValue('Check the build')
+      expect(node.messages()).toHaveLength(0)
+    })
+
     it('stops when the page is hidden, and drops what it has when the page is left', async () => {
       const user = userEvent.setup()
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })

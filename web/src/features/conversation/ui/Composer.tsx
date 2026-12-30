@@ -13,7 +13,7 @@ import { withoutHidden } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Textarea } from '@/shared/ui/textarea'
-import { useSpokenCursor } from '@/shared/voice'
+import { stopListening, useSpokenCursor, useTextAtPress } from '@/shared/voice'
 import { CannotSignNote } from './CannotSignNote'
 import { ComposerMic } from './ComposerMic'
 import type { VoicePreview } from './ComposerVoice'
@@ -107,7 +107,7 @@ function TextNotice({ text, change }: Pick<Draft, 'text' | 'change'>) {
   if (problem !== 'hidden') return null
   return (
     <DockNotice what={t.chatState.hidden} why={words.hidden} isTrouble>
-      <PlainButton look="outline" onClick={() => change(withoutHidden(text))}>{t.chatState.remove}</PlainButton>
+      <PlainButton look="outline" onClick={() => { stopListening(); change(withoutHidden(text)) }}>{t.chatState.remove}</PlainButton>
     </DockNotice>
   )
 }
@@ -135,10 +135,11 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
   const shown = editing || !preview ? text : cursor.preview(preview.interim, preview.language)
   const remaining = MAX_MESSAGE_CHARACTERS - [...shown.trim()].length
   const problem = messageTextProblem(shown)
-  const submit = async () => {
-    if (!canSign || problem !== null) return
-    if (shown !== text) change(shown)
-    if (await send({ text: shown, fromDraft: true })) clearSent(shown)
+  const { textAtClick, ...press } = useTextAtPress(shown)
+  const submit = async (submitted = shown) => {
+    if (!canSign || messageTextProblem(submitted) !== null) return
+    if (submitted !== text) change(submitted)
+    if (await send({ text: submitted, fromDraft: true })) clearSent(submitted)
     cursor.ref.current?.focus()
   }
   const retry = () => failed?.attempt.fromDraft === false ? void send(failed.attempt) : void submit()
@@ -165,7 +166,8 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
           aria-describedby="talk-composer-note"
         />
         <ComposerMic place={draft.key} onWords={(words, language) => change(cursor.put(words, language))} onInterim={setPreview} notice={notice} />
-        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning} />
+        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning}
+          {...press} onClick={(event) => { event.preventDefault(); void submit(textAtClick(event)) }} />
       </div>
       {remaining >= 0 && remaining <= 400 ? <span className="muted talk-count">{t.chatState.left(fmt.integer(remaining))}</span> : null}
     </form>

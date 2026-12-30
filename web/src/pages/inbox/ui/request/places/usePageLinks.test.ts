@@ -40,3 +40,16 @@ it('shows a recommendation only for the page that said it', () => {
   act(() => result.current.binding.onPhase({ name: 'running', scripts: true }))
   expect(result.current.recommended).toBeUndefined()
 })
+
+it('ends a pick locally before its delayed page result arrives', () => {
+  const picked = vi.fn()
+  const { result } = renderHook(() => usePageLinks(picked))
+  result.current.binding.control.current = vi.fn()
+  act(() => result.current.binding.onPhase({ name: 'running', scripts: true }))
+  act(() => result.current.binding.onNews({ kind: 'places', places: PLACES }))
+  act(() => result.current.pick())
+  act(() => result.current.stopPicking())
+  act(() => result.current.binding.onNews({ kind: 'picked', id: 'cost' }))
+  expect(picked).not.toHaveBeenCalled()
+  expect(result.current.isPicking).toBe(false)
+})

@@ -1,4 +1,5 @@
 import { useImperativeHandle, type Ref } from 'react'
+import { sendButtonOf } from '../decide/actions'
 
 /** Where what the key that sends would send is seen: the menu to decide, or the comments. */
 export interface SendPlaces {
@@ -28,7 +29,7 @@ export function useSendPlaces(places: Ref<SendPlaces>, { menuId, drawerId, isQuo
       const box = place?.querySelector(asComment ? '.page-composer' : '.inbox-box')
       if (!box) return 'hidden'
       if (asComment && isQuoteOnly) return 'handled'
-      const button = box.querySelector<HTMLButtonElement>('button[data-inbox-send]')
+      const button = sendButtonOf(box)
       if (!button) return 'unavailable'
       button.click()
       return 'handled'

@@ -11,7 +11,7 @@ export type ClosedRemark = { kind: 'stale' } | { kind: 'late'; failure: PushFail
 export type BrowserNotices =
   | { kind: 'loading' }
   /** Where Web Push stands could not be read, so whether the switch is on is not known. */
-  | { kind: 'unread'; error: Error }
+  | { kind: 'unread'; error: Error; canTurnOff?: true }
   | {
       kind: 'known'
       isOn: boolean
@@ -47,10 +47,13 @@ export const hasPush = (push: WebPushState): boolean => push.kind !== 'unsupport
  * either tells the viewer; the one that hangs from it is the push service's alone.
  */
 export function browserNotices(os: Pick<OsNoticeChoice, 'support' | 'isOn'>, push: Pick<WebPushControl, 'state' | 'changingTo'>): BrowserNotices {
+  if (push.state.kind === 'failed' && push.state.during === 'read') {
+    const { error, canTurnOff } = push.state
+    return { kind: 'unread', error, ...(canTurnOff ? { canTurnOff } : {}) }
+  }
   if (os.support === 'unsupported') return { kind: 'known', isOn: false, canChange: false, remark: 'unsupported' }
   if (os.support === 'denied' || push.state.kind === 'denied') return { kind: 'known', isOn: false, canChange: false, remark: 'blocked' }
   if (push.state.kind === 'loading') return { kind: 'loading' }
-  if (push.state.kind === 'failed' && push.state.during === 'read') return { kind: 'unread', error: push.state.error }
   if (!hasPush(push.state)) return { kind: 'known', isOn: os.isOn, canChange: true, ...(os.isOn ? { remark: 'onlyOpen' } : {}) }
   // While it changes it stands where the viewer put it, and nothing is said of how it stood before.
   if (push.changingTo !== undefined) return { kind: 'known', isOn: os.isOn || push.changingTo === 'on', canChange: true, closed: { isOn: push.changingTo === 'on' } }

@@ -12,24 +12,29 @@ export type WebPushStep = 'read' | 'on' | 'off'
  * this page), `off`, `stale` (subscribed with a key the node no longer has: subscribe again), `on` (with what the node knows of how its push
  * service took the notices sent so far, and the company of that service when it is a known one).
  */
-export type WebPushState = { kind: 'loading' } | { kind: 'unsupported' } | { kind: 'unavailable' } | { kind: 'denied' } | { kind: 'off'; cleanupError?: Error } | RegistrationState | { kind: 'failed'; during: WebPushStep; error: Error }
+export type WebPushState = { kind: 'loading' } | { kind: 'unsupported' } | { kind: 'unavailable' } | { kind: 'denied' } | { kind: 'off'; cleanupError?: Error } | RegistrationState | { kind: 'failed'; during: WebPushStep; error: Error; canTurnOff?: true }
 
 const errorOf = (error: unknown): Error => error instanceof Error ? error : new Error(String(error))
 const failed = (during: WebPushStep, error: unknown): WebPushState => ({ kind: 'failed', during, error: errorOf(error) })
 
+async function currentSubscription(browser: WebPushBrowser): Promise<PushSubscription | null> {
+  const registration = await browser.currentRegistration()
+  return registration === undefined ? null : registration.pushManager.getSubscription()
+}
+
 async function read(api: PushApi, browser: WebPushBrowser, device: string | undefined): Promise<WebPushState> {
   if (!isWebPushOffered(browser.support())) return { kind: 'unsupported' }
-  let key: Uint8Array | undefined
+  const subscription = await currentSubscription(browser)
   try {
-    key = keyBytes((await api.vapidKey()).publicKey)
+    const key = keyBytes((await api.vapidKey()).publicKey)
+    if (key === undefined) throw new Error('The node sent a key that is not one.')
+    if (browser.permission() === 'denied') return { kind: 'denied' }
+    if (subscription === null || browser.permission() !== 'granted') return { kind: 'off' }
+    return await stateWithSubscription(api, browser, subscription, key, device)
   } catch (error) {
-    return error instanceof ApiError && error.status === 404 ? { kind: 'unavailable' } : failed('read', error)
+    if (subscription === null && error instanceof ApiError && error.status === 404) return { kind: 'unavailable' }
+    return { kind: 'failed', during: 'read', error: errorOf(error), ...(subscription === null ? {} : { canTurnOff: true }) }
   }
-  if (key === undefined) return failed('read', new Error('The node sent a key that is not one.'))
-  if (browser.permission() === 'denied') return { kind: 'denied' }
-  const subscription = await (await browser.registration()).pushManager.getSubscription()
-  if (subscription === null || browser.permission() !== 'granted') return { kind: 'off' }
-  return stateWithSubscription(api, browser, subscription, key, device)
 }
 
 async function subscribe(api: PushApi, browser: WebPushBrowser, device: string | undefined): Promise<WebPushState> {
@@ -48,7 +53,7 @@ async function subscribe(api: PushApi, browser: WebPushBrowser, device: string |
 
 /** End delivery locally as soon as the viewer switches it off. Clearing the node's record uses the saved endpoint. */
 async function unsubscribe(api: PushApi, browser: WebPushBrowser): Promise<WebPushState> {
-  const subscription = await (await browser.registration()).pushManager.getSubscription()
+  const subscription = await currentSubscription(browser)
   if (subscription === null) return { kind: 'off' }
   const input = subscriptionInput(subscription.toJSON(), browserLabel(browser.support().userAgent))
   const node = input === undefined ? undefined : api.registerPushSubscription(input).then(({ id }) => api.removePushSubscription(id))
@@ -73,14 +78,23 @@ export function useWebPush(api: PushApi, browser: WebPushBrowser = realBrowser, 
   // registration (`WebPushRegistration`) tells the node when this browser is added.
   const deviceNow = useRef(device)
   deviceNow.current = device
+  const request = useRef(0)
+  const changing = useRef(false)
   const readNow = useCallback(() => {
-    read(api, browser, deviceNow.current).then(setState, (error: unknown) => setState(failed('read', error)))
+    if (changing.current) return
+    const id = ++request.current
+    const show = (next: WebPushState) => { if (id === request.current) setState(next) }
+    void read(api, browser, deviceNow.current).then(show, (error: unknown) => show(failed('read', error)))
   }, [api, browser])
   const change = (step: 'on' | 'off', work: () => Promise<WebPushState>): void => {
+    if (changing.current) return
+    changing.current = true
+    request.current += 1
     setChangingTo(step)
     work()
       .catch((error: unknown) => failed(step, error))
       .then((next) => {
+        changing.current = false
         setState(next)
         setChangingTo(undefined)
       })
@@ -95,6 +109,7 @@ export function useWebPush(api: PushApi, browser: WebPushBrowser = realBrowser, 
     turnOn: () => change('on', () => subscribe(api, browser, deviceNow.current)),
     turnOff: () => change('off', () => unsubscribe(api, browser)),
     readAgain: () => {
+      if (changing.current) return
       setState({ kind: 'loading' })
       readNow()
     },

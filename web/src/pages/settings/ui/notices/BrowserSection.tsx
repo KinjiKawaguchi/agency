@@ -58,9 +58,15 @@ export function BrowserSection({ webPush }: { webPush: WebPushControl }) {
   const os = useOsNotices()
   const now = browserNotices(os, webPush)
   if (now.kind === 'loading') return <WaitingRows count={1} />
-  if (now.kind === 'unread') return <ReadFailed error={now.error} onRetry={webPush.readAgain} />
-
   const isChanging = webPush.changingTo !== undefined
+  if (now.kind === 'unread') return <Section>
+    <ReadFailed error={now.error} onRetry={webPush.readAgain} />
+    {now.canTurnOff ? <Button variant="outline" disabled={isChanging} onClick={() => {
+      setWantsWhenClosed(false)
+      webPush.turnOff()
+    }}>{text.stopWhenClosed}</Button> : null}
+  </Section>
+
   const turn = async (isWanted: boolean): Promise<void> => {
     if (isChanging) return
     if (!isWanted) {

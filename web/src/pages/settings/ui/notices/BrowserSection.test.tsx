@@ -226,10 +226,30 @@ describe('the switch for the notifications of this browser', () => {
     await registered(node)
     await waitFor(() => expect(push.subscription()).not.toBeNull())
     await user.click(await theSwitch())
-    expect(await screen.findByText('Notifications are off in this browser. The node could not remove its registration.')).toBeInTheDocument()
+    expect(await screen.findByText('Notifications while Agency is closed are off in this browser. The node could not remove its registration.')).toBeInTheDocument()
     expect(screen.queryByText(/The node is busy/)).not.toBeInTheDocument()
     expect(await theSwitch()).not.toBeChecked()
     expect(push.subscription()).toBeNull()
+  })
+
+  it.each(['registration', 'offline'] as const)('offers to stop browser delivery when %s leaves the node unread', async (during) => {
+    const push = allowed()
+    push.holds()
+    const node = createTestNode({ webPush: true })
+    const client = createApiClient((request) => {
+      const path = new URL(request.url).pathname
+      if (during === 'offline' && path === '/api/push/vapid') return Promise.reject(new TypeError('Failed to fetch'))
+      if (during === 'registration' && path === '/api/push/subscriptions' && request.method === 'POST') {
+        return Promise.resolve(Response.json({ error: 'this browser is registered for someone else on this node' }, { status: 409 }))
+      }
+      return node.handle(request)
+    })
+    open(push, { node, client })
+    const stop = await screen.findByRole('button', { name: 'Stop notifications while Agency is closed' })
+    await userEvent.click(stop)
+    await waitFor(() => expect(push.subscription()).toBeNull())
+    expect(push.unsubscribed()).toBe(1)
+    expect(await theSwitch()).not.toBeChecked()
   })
 
   it('shows no switch until the node has given its key', async () => {

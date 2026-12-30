@@ -59,7 +59,7 @@ export function useTeamDraft({ base, at, facts, changes, onChange, unit, onClose
     return save(index < 0 ? [...changes, edit] : changes.map((one, i) => i === index ? edit : one))
   }
   const idFor = (kind: 'team' | 'agent', label: string) => newOrgId(base.definition, changes, kind, label, Math.floor(Math.random() * 36 ** 4), facts?.pastIds)
-  const invalidName = name !== undefined && !validName(name)
+  const invalidName = current !== undefined && name !== undefined && !validName(name)
   const leave = () => invalidName ? ask(true) : onClose()
   const discard = () => {
     onChange(incoming)
