@@ -29,14 +29,16 @@ function PartyLine({ party, place, standing, names }: PartyRowProps) {
       <span className="mb-empty">
         <Icon name="person" />
       </span>
-      <span className="mb-who">
-        <b>{party.label}</b>
-        <PlaceLine place={place} />
+      <span className="mb-party">
+        <span className="mb-who">
+          <b>{party.label}</b>
+          <PlaceLine place={place} />
+        </span>
+        <Info label={text.about(party.label)}>
+          <b className="mb-asks">{party.askAbout.length === 0 ? text.noTopics : text.askAbout(party.askAbout)}</b>
+          <span className="mb-asks">{(standing === 'outside' ? text.answers.outside : text.answers.seat)(party.label, party.answeredBy.length === 0 ? text.owner : text.names(party.answeredBy.map((id) => names.get(id) ?? id)))}</span>
+        </Info>
       </span>
-      <Info label={text.about(party.label)}>
-        <b className="mb-asks">{party.askAbout.length === 0 ? text.noTopics : text.askAbout(party.askAbout)}</b>
-        <span className="mb-asks">{(standing === 'outside' ? text.answers.outside : text.answers.seat)(party.label, party.answeredBy.length === 0 ? text.owner : text.names(party.answeredBy.map((id) => names.get(id) ?? id)))}</span>
-      </Info>
       <StandingBadge standing={standing} />
     </>
   )

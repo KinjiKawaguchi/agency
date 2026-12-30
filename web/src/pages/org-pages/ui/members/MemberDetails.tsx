@@ -6,6 +6,7 @@ import { Icon } from '@/icons/Icon'
 import { Badge } from '@/shared/ui/badge'
 import { Info } from '@/shared/ui/info'
 import '@/i18n/areas/members'
+import { deviceAge } from './deviceAge'
 
 /**
  * What one signs with, a line for each browser and app, and why they cannot sign in yet where this node knows that. The browser that shows it is marked on the viewer's own row alone: the id of
@@ -35,7 +36,7 @@ export function MemberDetails({ member, isViewer }: { member: OrgMember; isViewe
 function DeviceLine({ device, isHere }: { device: OrgMember['devices'][number]; isHere: boolean }) {
   const { t, fmt } = useI18n()
   const text = t.members
-  const ago = fmt.relative(device.addedAt, '')
+  const ago = deviceAge(device.addedAt, fmt.relative, text.deviceAge)
   return (
     <li>
       <Icon name="devices" />

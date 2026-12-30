@@ -9,6 +9,7 @@ export const members = {
   /** The switch between the two, for a screen reader. */
   kind: 'Who is listed',
   through: 'Name or unit',
+  fullWay: 'Full team path',
   noMembers: 'This org has no members.',
   noAgents: 'This org has no agents.',
   /** The filter by how one stands in the org (docs/glossary.md, "Standing"). */
@@ -25,6 +26,10 @@ export const members = {
   noDevices: 'No browser or app',
   thisBrowser: 'This browser',
   added: (ago: string) => `Added ${ago}`,
+  deviceAge: (size: number, unit: 'week' | 'month', isPast: boolean) => {
+    const span = `${size.toLocaleString('en')} ${unit}${size === 1 ? '' : 's'}`
+    return isPast ? `${span} ago` : `in ${span}`
+  },
   keyKinds: { ed25519: 'Ed25519 key', p256: 'P-256 key' },
   addedNow: 'Added just now',
   signIn: { unset: 'Cannot sign in yet', about: 'About the sign-in', why: 'No email address to sign in with is set for this member. Once an administrator of this node sets it, they can sign in.' },
@@ -52,7 +57,8 @@ export const members = {
     failed: 'This could not be sent',
     unread: 'The people waiting for approval could not be read.',
     onMac: 'Check on the Mac',
-    thenJoins: 'They join once it is approved there.',
+    checkPrompt: 'Check the approval prompt',
+    thenJoins: 'They join once it is approved on the machine that has the organization’s key.',
     /** What became of one that waits no longer, on its card. */
     answered: { confirmed: 'Approved', rejected: 'Refused', gone: 'No longer waiting' },
   },
