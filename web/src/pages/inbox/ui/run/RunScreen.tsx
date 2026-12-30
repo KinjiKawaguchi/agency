@@ -59,8 +59,9 @@ export function RunScreen({ me, conditions, onOpen, onClose, ...input }: RunScre
   const leave = (): void => {
     if (isLeaving.current) return
     isLeaving.current = true
-    run.cancelPending()
-    shrink(box.current, () => onClose([...settled.keys()]))
+    const cancelled = new Set(run.cancelPending())
+    const closed = [...settled.keys()].filter((key) => !cancelled.has(key))
+    shrink(box.current, () => onClose(closed))
   }
   // Nothing is left to do: the list comes back by itself once the last answer was sent.
   useEffect(() => {

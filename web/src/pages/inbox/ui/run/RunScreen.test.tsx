@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type TeamView } from '@/api/teamview'
 import * as envelope from '@/device/envelope'
@@ -112,6 +112,40 @@ describe('going through the requests one after another', () => {
     }
   })
 
+  it('keeps the request open behind the screen when leaving cancels its answer', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const { node } = renderApp({ path: '/desk?item=acme:app:r-20261124-113000-c3d4', node: createTestNode(), keyStore: testKeyStore() })
+    await screen.findByRole('heading', { level: 2, name: PROPOSAL })
+    await user.click(await screen.findByRole('button', { name: 'One by one' }))
+    for (let turn = 0; turn < 3 && within(await run()).queryByRole('heading', { level: 2, name: PROPOSAL }) === null; turn += 1) await user.click(await option(/^Skip/))
+    await isOpen(PROPOSAL)
+    await user.click(await option(/Approve/))
+    await pass(PRESSED)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'One by one' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { level: 2, name: PROPOSAL })).toBeVisible()
+    await pass(HELD_MS)
+    expect(node.decisions()).toEqual([])
+  })
+
+  it('names the request when signing fails after the screen is gone', async () => {
+    const { user, node } = await start()
+    let refuse: (error: Error) => void = () => undefined
+    const sign = vi.spyOn(envelope, 'signEnvelope').mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject }))
+    try {
+      await user.click(await option(/Approve/))
+      await pass(PRESSED + HELD_MS)
+      expect(sign).toHaveBeenCalledOnce()
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'One by one' })).not.toBeInTheDocument())
+      await act(async () => refuse(new Error('Declined')))
+      expect(await screen.findByText(`Answer to “${PROPOSAL}” — Could not send.`, { exact: false })).toBeInTheDocument()
+      expect(node.decisions()).toEqual([])
+    } finally {
+      sign.mockRestore()
+    }
+  })
+
   it('says after a reload that an answer that was held back was not sent, once', async () => {
     window.sessionStorage.setItem('agency.heldAnswers', JSON.stringify([PROPOSAL]))
     const { unmount } = renderApp({ path: '/desk' })
@@ -135,6 +169,7 @@ describe('going through the requests one after another', () => {
     ['while pressed', { context: 'It costs twice as much.' }],
     ['during undo', { context: 'It costs twice as much.' }],
     ['only in its proposal document during undo', { document: '# The plan\n\nIt costs twice as much.' }],
+    ['as the screen closes', { context: 'It costs twice as much.' }],
   ] as const)('does not sign an answer when the request changes %s', async (when, change) => {
     const node = createTestNode()
     let isChanged = false
@@ -160,6 +195,16 @@ describe('going through the requests one after another', () => {
     if (when === 'while pressed') {
       expect(approve).not.toHaveAttribute('data-pressed')
       expect(within(await run()).getByRole('heading', { name: PROPOSAL })).toBeVisible()
+    }
+    if (when === 'as the screen closes') {
+      const close = await option(/^Back to the inbox$/)
+      await act(async () => {
+        vi.advanceTimersByTime(HELD_MS)
+        fireEvent.click(close)
+      })
+      expect(await screen.findByText(`Answer to “${PROPOSAL}” — The request has changed since. Read it again.`)).toBeInTheDocument()
+      expect(node.decisions()).toHaveLength(0)
+      return
     }
     await pass(HELD_MS)
     if (when !== 'while pressed') expect(await screen.findByText('“Approve” could not be sent. The request has changed since. Read it again.')).toBeInTheDocument()

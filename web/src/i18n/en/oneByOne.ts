@@ -14,6 +14,7 @@ export const oneByOne = {
   /** The choice whose time was over and that could not be sent, with why. */
   notDecided: (option: string, why: string) => `“${option}” could not be sent. ${why}`,
   notReplied: (why: string) => `The reply could not be sent. ${why}`,
+  failedAfterLeave: (title: string, why: string) => `Answer to “${title}” — ${why}`,
   again: 'Send again',
   /** The request is not what it was when the choice was made. */
   changed: 'The request has changed since. Read it again.',

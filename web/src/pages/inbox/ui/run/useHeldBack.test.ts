@@ -11,7 +11,7 @@ const B = { key: 'b' }
 function held(answer: () => Promise<Sent> = () => Promise.resolve({ isSent: true })) {
   const send = vi.fn((_choice: { key: string }) => answer())
   const onLeft = vi.fn()
-  const { result, unmount } = renderHook(() => useHeldBack({ send, onLeft }))
+  const { result, unmount } = renderHook(() => useHeldBack({ send, onLeft, onFailedAfterLeave: vi.fn() }))
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
   return { send, onLeft, result, unmount, pass }
 }

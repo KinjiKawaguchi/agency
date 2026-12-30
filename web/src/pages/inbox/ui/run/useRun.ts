@@ -62,7 +62,7 @@ export interface Run {
   /** Leaves the open one for last; none where no other waits. */
   skip: (() => void) | undefined
   undo: () => void
-  cancelPending: () => void
+  cancelPending: () => readonly string[]
   again: () => void
 }
 
@@ -137,7 +137,11 @@ function useAnswers({ items, onSent }: RunInput, { unsettle }: Order, sendAnswer
     keepHeld([])
     toast(unsentWords(words, unsent.map(titleOf)))
   }
-  const back = useHeldBack<Choice>({ send, onLeft })
+  const back = useHeldBack<Choice>({
+    send,
+    onLeft,
+    onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
+  })
   const { held } = back
   useEffect(() => keepHeld(held.map(titleOf)), [held])
   return back

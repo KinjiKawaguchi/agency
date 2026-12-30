@@ -14,6 +14,7 @@ export const oneByOne: Messages['oneByOne'] = {
   undo: '元に戻す',
   notDecided: (option, why) => `「${option}」を送れませんでした。${why}`,
   notReplied: (why) => `返信を送れませんでした。${why}`,
+  failedAfterLeave: (title, why) => `「${title}」への返答。${why}`,
   again: 'もう一度送る',
   changed: '選んだあとでリクエストが変わりました。もう一度読んでください。',
   gone: 'リクエストは、もう返答を待っていません。',
