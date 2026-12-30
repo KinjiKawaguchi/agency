@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { MOCK_VAPID_KEY } from '@/mock/webPush'
@@ -214,6 +214,47 @@ describe('the switch for the notifications of this browser', () => {
     await user.click(await whenClosed())
     await registered(node)
     await waitFor(() => expect(screen.queryByText('Could not turn them on.')).not.toBeInTheDocument())
+  })
+
+  it.each([
+    ['en', 'Get notifications in this browser', 'Get them while Agency is closed too', 'Could not turn them on.', 'The browser didn’t finish setting up notifications in time.'],
+    ['ja', 'このブラウザで通知を受け取る', 'Agencyを閉じている間も受け取る', 'オンにできませんでした。', 'ブラウザで通知の準備が時間内に終わりませんでした。'],
+  ] as const)('stops waiting for the browser worker and lets its notification controls be used again (%s)', async (locale, receive, closed, notOn, reason) => {
+    const push = allowed()
+    const node = createTestNode({ webPush: true })
+    const user = userEvent.setup()
+    open(push, { node, locale })
+    const toggle = await screen.findByRole('switch', { name: receive })
+    const ready = push.browser.registration
+    let release!: (registration: Awaited<ReturnType<typeof ready>>) => void
+    const pending = new Promise<Awaited<ReturnType<typeof ready>>>((resolve) => { release = resolve })
+    const registration = vi.spyOn(push.browser, 'registration').mockReturnValue(pending)
+    vi.spyOn(push.browser, 'currentRegistration').mockImplementation(ready)
+
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(toggle) })
+      expect(registration).toHaveBeenCalled()
+      await act(() => vi.advanceTimersByTimeAsync(9_999))
+      expect(screen.queryByText(notOn)).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByText(notOn)).toBeInTheDocument()
+      expect(screen.getByText(reason)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const waits = registration.mock.calls.length
+    await user.click(toggle)
+    await waitFor(() => expect(screen.queryByText(notOn)).toBeNull())
+    expect(registration).toHaveBeenCalledTimes(waits)
+    await act(async () => { release(await ready()) })
+    expect(push.subscribed()).toHaveLength(0)
+
+    registration.mockImplementation(ready)
+    await user.click(toggle)
+    await registered(node)
+    expect(await screen.findByRole('switch', { name: closed })).toBeChecked()
   })
 
   it('turns the browser off and shows when the node still has its registration', async () => {

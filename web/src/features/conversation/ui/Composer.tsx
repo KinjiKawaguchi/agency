@@ -78,9 +78,10 @@ function DraftNotice({ text, storage }: { text: string; storage: DraftStorage })
   return null
 }
 
-function SigningNotice({ org, retry }: { org: string; retry: () => void }) {
+function SigningNotice({ org, shown, submit }: { org: string; shown: string; submit: (text: string) => Promise<void> }) {
   const { t } = useI18n()
-  const { signing, failed, isPaused, canSign } = useMessageSending()
+  const { signing, failed, isPaused, canSign, send } = useMessageSending()
+  const { textAtClick, ...press } = useTextAtPress(shown)
   if (isPaused || failed?.error instanceof SignInExpiredError) {
     return <DockNotice what={t.chatState.signedOut} why={t.app.signInExpired.message} isTrouble><SignIn /></DockNotice>
   }
@@ -91,7 +92,11 @@ function SigningNotice({ org, retry }: { org: string; retry: () => void }) {
   const why = writeFailureText(t, t.talk.composer.notSent, failed.error)
   return (
     <DockNotice what={t.chatState.signature} why={why} isTrouble>
-      <PlainButton look="outline" disabled={!canSign} onClick={retry}>{t.chatState.sendAgain}</PlainButton>
+      <PlainButton look="outline" disabled={!canSign} {...press} onClick={(event) => {
+        const text = textAtClick(event)
+        if (failed.attempt.fromDraft) void submit(text)
+        else void send(failed.attempt)
+      }}>{t.chatState.sendAgain}</PlainButton>
     </DockNotice>
   )
 }
@@ -126,7 +131,7 @@ export function Composer(props: Props) {
 function Writing({ org, label, draft }: Props & { draft: Draft }) {
   const { t, fmt } = useI18n()
   const { text, cursor, change, clearSent, storage } = draft
-  const { canSign, isSigning, failed, send } = useMessageSending()
+  const { canSign, isSigning, send } = useMessageSending()
   const [preview, setPreview] = useState<VoicePreview>()
   const [notice, setNotice] = useState<HTMLDivElement | null>(null)
   const words = t.talk.composer
@@ -142,10 +147,9 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
     if (await send({ text: submitted, fromDraft: true })) clearSent(submitted)
     cursor.ref.current?.focus()
   }
-  const retry = () => failed?.attempt.fromDraft === false ? void send(failed.attempt) : void submit()
   return (
     <form className="talk-composer" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-      <SigningNotice org={org} retry={retry} />
+      <SigningNotice org={org} shown={shown} submit={submit} />
       <div ref={setNotice} className="talk-composer-note" />
       <DraftNotice text={text} storage={storage} />
       <div id="talk-composer-note" className="talk-composer-note"><TextNotice text={shown} change={change} /></div>

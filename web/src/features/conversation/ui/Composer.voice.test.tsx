@@ -193,6 +193,31 @@ describe('speaking a message into the composer', () => {
       expect(node.messages()[0]?.body.text).toBe('Please check.')
     })
 
+    it('retries the words in focus when a pointer press begins on Send again', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      const box = await field()
+      await user.type(box, 'Please check.')
+      const send = screen.getByRole('button', { name: /^Send \(/ })
+      await waitFor(() => expect(send).toBeEnabled())
+      const sign = vi.spyOn(crypto.subtle, 'sign').mockRejectedValueOnce(new Error('Could not sign'))
+      try {
+        await user.click(send)
+        const retry = await within(document.querySelector('.talk-composer') as HTMLElement).findByRole('button', { name: 'Send again' })
+        await listen(user)
+        hear(guess('the build'))
+        expect(box).toHaveValue('Please check. the build')
+        act(() => box.focus())
+        expect(box).toHaveValue('Please check.')
+        await user.click(retry)
+        await waitFor(() => expect(node.messages()).toHaveLength(1))
+        expect(node.messages()[0]?.body.text).toBe('Please check.')
+      } finally {
+        sign.mockRestore()
+      }
+    })
+
     it('stops listening when the viewer removes hidden characters from the preview', async () => {
       const user = userEvent.setup()
       const node = createTestNode({ conversations: true })

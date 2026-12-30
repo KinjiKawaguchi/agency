@@ -37,6 +37,23 @@ async function read(api: PushApi, browser: WebPushBrowser, device: string | unde
   }
 }
 
+const WORKER_WAIT_MS = 10_000
+
+export class PushWorkerTimeoutError extends Error {}
+
+/** A worker's readiness can stay pending when registration fails. A late worker can serve a new attempt. */
+async function readyRegistration(browser: WebPushBrowser) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waiting = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new PushWorkerTimeoutError()), WORKER_WAIT_MS)
+  })
+  try {
+    return await Promise.race([browser.registration(), waiting])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function subscribe(api: PushApi, browser: WebPushBrowser, device: string | undefined): Promise<WebPushState> {
   // The permission is asked first and at once, inside the click: Firefox and Safari take a request that comes after an
   // await (the node's key is read) as not made by the person, and refuse it.
@@ -44,7 +61,7 @@ async function subscribe(api: PushApi, browser: WebPushBrowser, device: string |
   if (permission !== 'granted') return permission === 'denied' ? { kind: 'denied' } : { kind: 'off' }
   const key = keyBytes((await api.vapidKey()).publicKey)
   if (key === undefined) return failed('on', new Error('The node sent a key that is not one.'))
-  const { pushManager } = await browser.registration()
+  const { pushManager } = await readyRegistration(browser)
   const earlier = await pushManager.getSubscription()
   if (earlier !== null && !isMadeWith(earlier.options.applicationServerKey, key)) await earlier.unsubscribe()
   const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })

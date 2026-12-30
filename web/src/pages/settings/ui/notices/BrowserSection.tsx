@@ -5,7 +5,7 @@ import { quotableReason } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { isOsNoticeOn, useOsNotices } from '@/notifications/osChoice'
-import type { WebPushControl } from '@/pwa/useWebPush'
+import { PushWorkerTimeoutError, type WebPushControl } from '@/pwa/useWebPush'
 import { Button } from '@/shared/ui/button'
 import { browserHere } from '@/shared/lib/browserHere'
 import { SwitchRow } from '@/shared/ui/switch-row'
@@ -19,7 +19,11 @@ import { LoadedHowToAllow } from './LoadedHowToAllow'
 import '@/i18n/areas/settingsNotices'
 
 /** Why it could not be changed: the node's failures in the app's words, and what the browser itself refused as the browser says it. */
-const reasonOf = (t: Messages, error: Error): string => (error instanceof ApiError || error instanceof SignInExpiredError || error instanceof TypeError ? failureText(t, error) : t.settingsNotices.because(quotableReason(error.message)))
+function reasonOf(t: Messages, error: Error): string {
+  if (error instanceof PushWorkerTimeoutError) return t.settingsNotices.workerTimedOut
+  if (error instanceof ApiError || error instanceof SignInExpiredError || error instanceof TypeError) return failureText(t, error)
+  return t.settingsNotices.because(quotableReason(error.message))
+}
 
 function Said({ remark }: { remark: Remark }) {
   const text = useI18n().t.settingsNotices

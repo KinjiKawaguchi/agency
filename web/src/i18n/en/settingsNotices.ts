@@ -24,6 +24,7 @@ export const settingsNotices = {
   /** Stands for the company where the browser's push service is not a known one. */
   someCompany: 'the browser’s maker',
   notOn: 'Could not turn them on.',
+  workerTimedOut: 'The browser didn’t finish setting up notifications in time.',
   stopWhenClosed: 'Stop notifications while Agency is closed',
   notCleared: 'Notifications while Agency is closed are off in this browser. The node could not remove its registration.',
   notOff: 'Could not turn them off.',
