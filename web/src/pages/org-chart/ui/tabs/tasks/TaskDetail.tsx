@@ -1,3 +1,5 @@
+import type { DeskItem } from '@/entities/request'
+import { RequestLine } from '@/entities/request-link'
 import { useI18n } from '@/i18n'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -10,6 +12,7 @@ import { eventsOf, isNotReported, useTeamEvents } from './useTaskEvents'
 import '@/i18n/areas/unitTasks'
 
 interface DetailProps {
+  requests: readonly DeskItem[] | undefined
   org: string
   task: Task
   /** The project of the task, when it has one and it is one the unit shows. */
@@ -21,10 +24,11 @@ interface DetailProps {
 }
 
 /** What the board gives of a task: it never reads the text of the issue, which is on the board. The text says so, and what happened to the task lately. */
-export function TaskDetail({ org, task, project, teamName, onOpenProject, ways }: DetailProps) {
+export function TaskDetail({ requests, org, task, project, teamName, onOpenProject, ways }: DetailProps) {
   const { t } = useI18n()
   const text = t.unitTasks.detail
   const { ticket } = task
+  const related = requests?.filter((item) => item.view.org === org && item.request.issue === ticket.ref)
   return (
     <DetailShell
       ways={ways}
@@ -58,6 +62,7 @@ export function TaskDetail({ org, task, project, teamName, onOpenProject, ways }
       }
     >
       <p className="muted">{text.textOnBoard}</p>
+      {related?.map((item) => <RequestLine key={item.key} item={item} />)}
       <TaskEvents org={org} team={task.team} reference={ticket.ref} />
     </DetailShell>
   )

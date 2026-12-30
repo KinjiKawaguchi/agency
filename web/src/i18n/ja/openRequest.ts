@@ -2,6 +2,13 @@
 import type { Messages } from '../en'
 
 export const openRequest: Messages['openRequest'] = {
+  request: 'リクエスト',
+  openInInbox: 'インボックスで開く',
+  closeRequest: 'リクエストを閉じる',
+  waiting: '返信待ち',
+  decided: (choice) => `「${choice}」に決めました`,
+  replied: '返信しました',
+  choose: '選んで決める',
   tools: 'コメントと決定',
   addComment: (count) => (count === 0 ? 'コメントを付ける' : `コメントを付ける（${count}件）`),
   comments: (count) => (count === 0 ? 'コメント' : `コメント（${count}件）`),

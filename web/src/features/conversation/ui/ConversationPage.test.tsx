@@ -395,3 +395,28 @@ describe('a conversation with an agent', () => {
     expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
   })
 })
+
+describe('a request named in a conversation', () => {
+  const target = '/desk?item=acme%3Aapp%3Ar-20261124-113000-c3d4'
+  const title = 'Add a second frontend agent'
+  async function reply(text: string) {
+    const entries = sample.entries.map((entry) => entry.kind === 'reply' ? { ...entry, text } : entry)
+    const { node, client } = answering(() => json({ ...sample, entries }))
+    renderApp({ path: PATH, node, client, enrolled: true })
+    const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
+    await thread.findByText(/Read this/)
+    return thread
+  }
+
+  it('offers a separate link with the request’s own title and state for a local address', async () => {
+    const thread = await reply('Read this [some other title](' + target + ')')
+    const link = await thread.findByRole('link', { name: /Add a second frontend agent.*Waiting for a reply/ })
+    expect(link).toHaveAttribute('href', PATH + '?request=acme%3Aapp%3Ar-20261124-113000-c3d4')
+    expect(thread.getByText('some other title').closest('a')).toBeNull()
+  })
+
+  it.each([title, '/desk?item=acme:app:gone', 'https://example.org' + target, '[outside](https://example.org' + target + ')'])('leaves %s inert', async (text) => {
+    const thread = await reply('Read this ' + text)
+    expect(thread.queryByRole('link')).toBeNull()
+  })
+})

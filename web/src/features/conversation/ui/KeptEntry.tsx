@@ -8,6 +8,7 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import { SignIn } from './DockNotice'
 import '@/i18n/areas/chatState'
 import '@/i18n/areas/talkRefusal'
+import { RequestMentions } from './RequestMentions'
 import { NotGone, OwnText, Said } from './Said'
 import './thread.css'
 import '@/i18n/areas/talk'
@@ -55,6 +56,7 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
     <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
       <Said who={t.talk.youWrote} isMine at={entry.createdAt} isAfterPause={isAfterPause}>
         <OwnText text={entry.signed.body.text} isPaused={isPaused} waiting={isStopped || isPaused ? undefined : sending} />
+        <RequestMentions text={entry.signed.body.text} />
         {isPaused ? (
           <div className="talk-refusal">
             <NotGone state="failed" what={t.chatState.signedOut}>{t.chatState.resume}</NotGone>
