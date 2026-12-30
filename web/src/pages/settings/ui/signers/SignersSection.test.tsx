@@ -483,21 +483,22 @@ describe('whether this browser keeps its key', () => {
   const storage = (value: unknown): void => void Object.defineProperty(navigator, 'storage', { value, configurable: true })
   afterEach(() => Reflect.deleteProperty(navigator, 'storage'))
 
-  it('says the browser keeps the key when it has promised to', async () => {
+  it('explains how to register again after clearing this browser’s site data', async () => {
     storage({ persisted: () => Promise.resolve(true), persist: () => Promise.resolve(true) })
     renderApp({ path: '/devices', enrolled: true })
-    expect(await screen.findByText(/keeps this device’s key until you clear its site data/)).toBeInTheDocument()
-    expect(screen.queryByText(/may remove this device’s key/)).not.toBeInTheDocument()
+    expect(await screen.findByText('Clearing the site data also removes the key. Then register this browser again.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText(/when it runs short of space/)).not.toBeInTheDocument())
   })
 
   it('says the browser may remove it, and that this browser would have to be added again, when it has not promised or cannot say', async () => {
     storage({ persisted: () => Promise.resolve(false), persist: () => Promise.resolve(false) })
     const first = renderApp({ path: '/devices', enrolled: true })
-    expect(await screen.findByText(/may remove this device’s key if you clear its site data/)).toBeInTheDocument()
+    expect(await screen.findByText('Clearing the site data also removes the key. Then register this browser again.')).toBeInTheDocument()
+    expect(screen.getByText(/when it runs short of space.*The key cannot be copied/)).toBeInTheDocument()
     first.unmount()
     storage(undefined)
     renderApp({ path: '/devices', enrolled: true })
-    expect(await screen.findByText(/may remove this device’s key if you clear its site data/)).toBeInTheDocument()
+    expect(await screen.findByText(/when it runs short of space.*The key cannot be copied/)).toBeInTheDocument()
   })
 
   it('asks the browser to keep the key when the person asks to add this device, not before', async () => {

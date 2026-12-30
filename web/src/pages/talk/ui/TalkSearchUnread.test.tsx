@@ -197,21 +197,24 @@ describe('searching the talk list', () => {
     expect(await screen.findByText('Searching\u2026')).toHaveClass('sr-only')
   })
 
-  it('has its search field while the list is read or could not be, and none when it holds no agent', async () => {
+  it('keeps its search and filter while the list is read or could not be, and hides them when it holds no agent', async () => {
     const waiting = withNode({ conversationSearch: true }, async (request, handle) => (pathOf(request) === '/api/conversations' ? new Promise<Response>(() => undefined) : handle(request)))
     const first = renderApp({ path: '/talk', node: waiting.node, client: waiting.client, enrolled: true })
     expect(await screen.findByRole('searchbox')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: en.talk.head.narrow })).toBeDisabled()
     expect(screen.getByText(en.talk.head.loading)).toBeInTheDocument()
     first.unmount()
     const failed = withNode({ conversationSearch: true }, async (request, handle) => (pathOf(request) === '/api/conversations' ? json({ error: 'The list is not there.' }, 400) : handle(request)))
     const second = renderApp({ path: '/talk', node: failed.node, client: failed.client, enrolled: true })
     await screen.findByRole('alert')
     expect(screen.getByRole('searchbox')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: en.talk.head.narrow })).toBeEnabled()
     second.unmount()
     const none = withNode({ conversationSearch: true, conversationAnswers: { list: { agents: [], unavailable: [] } } })
     renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
     await screen.findByText(en.talk.empty)
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: en.talk.head.narrow })).not.toBeInTheDocument()
   })
 
   it('shows the agents the node answered with and still warns about a team it could not read', async () => {
