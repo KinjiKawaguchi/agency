@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { useI18n } from '../i18n'
 import { Icon } from './Icon'
 import type { IconName } from './registry'
@@ -6,6 +6,7 @@ import '../i18n/areas/core'
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label' | 'children' | 'type'> {
   icon: IconName
+  ref?: Ref<HTMLButtonElement>
   /** A button, unless it sends the form it is in (the composer's send, which Enter sends too). */
   type?: 'button' | 'submit'
   /** What the button does, when the icon's own word is not it (the word of the filter that is removed, say); the word of the icon otherwise. */

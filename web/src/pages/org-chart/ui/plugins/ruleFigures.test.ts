@@ -7,7 +7,7 @@ const rule = (changes: Partial<PanelRule>): PanelRule => ({ rule: 'slow', label:
 
 describe.each([
   ['en', { now: 'Now', limit: 'Limit', minimum: 'Minimum', none: 'No limit', noMinimum: 'No minimum', second: '2.4 s', days: '198d', count: '5' }],
-  ['ja', { now: 'いま', limit: '上限', minimum: '下限', none: '上限がありません', noMinimum: '下限がありません', second: '2.4 秒', days: '198日', count: '5 件' }],
+  ['ja', { now: 'いま', limit: '上限', minimum: '下限', none: '上限がありません', noMinimum: '下限がありません', second: '2.4秒', days: '198日', count: '5件' }],
 ] as const)('the figures of a rule, in %s', (locale, words) => {
   const t = catalogOf(locale)
   const figures = (changes: Partial<PanelRule>) => figuresOf(rule(changes), t.unitPlugins.rules, t.durationUnits)

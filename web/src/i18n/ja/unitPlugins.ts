@@ -1,6 +1,7 @@
 import type { Messages } from '../en'
 export const unitPlugins: Messages['unitPlugins'] = {
   title: 'プラグイン',
+  about: '目標にする数字を、自動で読みます。',
   from: (unit) => `${unit} に付いています`,
   attach: {
     add: '＋ プラグインを足す',
@@ -13,13 +14,30 @@ export const unitPlugins: Messages['unitPlugins'] = {
     failed: 'プラグインを足せませんでした。',
     detach: '外す',
     detachFailed: 'プラグインを外せませんでした。',
+    remove: 'チームから外す',
+    ask: (unit, plugin) => `${unit}から「${plugin}」を外しますか？`,
+    settingsGo: 'この設定は消えます。',
+    settingsAnd: (numbers) => `この設定は消えます。${numbers}`,
+    stops: (numbers) => `${numbers.map((name) => `「${name}」`).join('')}には、数字が入らなくなります。`,
+    stopsUnread: 'どの数字が止まるかは、読めませんでした。',
+    detaching: '外しています',
   },
   settings: {
     open: '設定',
     title: 'プラグインの設定',
+    openFor: (plugin) => `${plugin}の設定`,
     interval: '読む間隔',
-    mark: '組織の木で、チームに印を付ける',
+    mark: '組織図に印を付ける',
     save: '保存',
+    saving: '保存しています…',
+    saved: '保存しました',
+    saveAgain: 'もう一度保存',
+    bound: {
+      atMost: { plain: '以下', count: '件以下', percent: '%以下', seconds: '秒以下' },
+      atLeast: { plain: '以上', count: '件以上', percent: '%以上', seconds: '秒以上' },
+    },
+    badNumber: '7 や 41.5 のように、数字で書いてください。小数点の後ろは6桁までです。',
+    badSpan: '7日、1.5時間、30分、または秒の数字で書いてください。',
     failed: '設定を保存できませんでした。',
   },
   write: {
@@ -30,11 +48,12 @@ export const unitPlugins: Messages['unitPlugins'] = {
   },
   panel: {
     kind: 'プラグイン',
+    about: (reads, every) => `${reads}（${every}）`,
     every: {
-      seconds: (count) => `${count} 秒ごと`,
-      minutes: (count) => `${count} 分ごと`,
-      hours: (count) => `${count} 時間ごと`,
-      days: (count) => `${count} 日ごと`,
+      seconds: (count) => `${count}秒ごと`,
+      minutes: (count) => `${count}分ごと`,
+      hours: (count) => `${count}時間ごと`,
+      days: (count) => `${count}日ごと`,
     },
     unread: '読めません',
     uncounted: {
@@ -61,11 +80,11 @@ export const unitPlugins: Messages['unitPlugins'] = {
     now: (value) => `いま ${value}`,
     limit: { atMost: (value) => `上限 ${value}`, atLeast: (value) => `下限 ${value}` },
     noLimit: { atMost: '上限がありません', atLeast: '下限がありません' },
-    beyond: { label: '守れていない:', separator: '、', count: (count) => `${count} つ` },
+    beyond: { label: '守れていない:', separator: '、', count: (count) => `${count}つ` },
     value: {
-      count: (value) => `${value} 件`,
+      count: (value) => `${value}件`,
       percent: (value) => `${value}%`,
-      seconds: (value) => `${value} 秒`,
+      seconds: (value) => `${value}秒`,
       ratio: (value) => value,
     },
   },
