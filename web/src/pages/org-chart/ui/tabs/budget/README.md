@@ -23,14 +23,19 @@ subscriptions. The answer reader loads after a successful read, keeping unused o
 unit budgets out of the tab's initial download. Its checked reader preserves the node's week, spend state, partial
 flag, given sum and excess flag. The chart selects direct children; a missing row
 fails the region instead of becoming zero. A missing cap is distinct from $0.
-Allocation bars share max(cap, given), or given when uncapped; percentages use
-the parent's cap. A zero cap has no defined percentage. An all-unset split shows
-no numeric scale. An excess notice tells without blocking. Each part
+The weekly heading's information button gives the start of the week when known.
+The sum shows spend and cap together above one bar. Each child shows its own
+spend against its own cap. The bars have no printed scale. A screen reader gets
+both amounts and the meter value. An unset child has an empty track.
+The node's spend state controls the bar colour. The breakdown shows the
+unallocated amount beside its heading or a single warning for the excess.
+Each part
 has its own loading, failure and quiet 403/404 handling, with no further polling
-after refusal. The unset-budget sentence precedes spend. Partial unit spend is
+after refusal. That no budget is set stands under the spend, on one line with the
+button that sets one. Partial unit spend is
 marked incomplete and never has an exact remaining amount. The node's `over`
-notice remains at the cap; the excess line appears only for a positive unrounded
-difference that the money formatter can display as nonzero. Unit amounts keep
+state always shows a warning. It includes the excess only for a complete reading
+and a positive difference that the formatter can display as nonzero. Unit amounts keep
 fractional dollars, so $100.4 against $100 shows an excess of $0.4.
 
 Subscriptions come from the owner-only progress answer's funding overview. Only
@@ -66,12 +71,12 @@ visibility slot consumes `useBudgetAccess`):
 Allocation captures of the four states at phone and wide widths, in light and
 dark themes, are attached to PR #1689.
 
-The budget tab has a named 25,000-byte gzip load limit, including its static lazy dependencies. The allocation view and shared readers need up to 24.2 kB in measured builds; the limit leaves a small margin for build variation. This limit applies only to this tab; the first-script and default chunk budgets stay unchanged.
-
-
 The owner on the org's root node can ask to set, edit or remove a unit's budget
 when the node advertises `unitBudgetChanges`. The editor and its words load only
-for that reader; the sheet and write reader load when opened. The sheet validates
+for that reader. The sheet and write reader load when opened. Edit includes a
+separate button to remove an existing budget. It sends only the clear request,
+even when the amount field has changed. Both writes share the same pending and
+refusal checks. The sheet validates
 whole nonnegative dollars, shows the parent's current budget and the other
 children's allocation, and permits an over-allocation. A refusal stays in the
 sheet with the entered value. A 403 or 404 disables further submission there.

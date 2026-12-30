@@ -1,23 +1,7 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useEscape } from '@/shared/whole'
-import './side.css'
-
-/** The place beside the open page: null until it is drawn, and none where a part is drawn without the page (a test). */
-const Place = createContext<HTMLElement | null | undefined>(undefined)
-
-/** The open page and, beside it, what is opened from it. Where there is no room for the two, that lies over the page. */
-export function WithSide({ children }: { children: ReactNode }) {
-  const [place, setPlace] = useState<HTMLElement | null>(null)
-  return (
-    <Place.Provider value={place}>
-      <div className="units-main">
-        {children}
-        <div ref={setPlace} className="units-side" />
-      </div>
-    </Place.Provider>
-  )
-}
+import { Covered, Place } from './WithSide'
 
 interface SideProps {
   /** The title of what is open. */
@@ -33,7 +17,8 @@ interface SideProps {
 export function Side({ label, opener, onClose, children }: SideProps) {
   const place = useContext(Place)
   const side = useRef<HTMLElement>(null)
-  useEscape(true, onClose, true)
+  const isCovered = useContext(Covered)
+  useEscape(!isCovered, onClose, true)
   useLayoutEffect(() => {
     const drawn = side.current
     return () => {

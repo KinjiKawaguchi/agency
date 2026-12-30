@@ -33,6 +33,9 @@ export const EDGE_VALUES: readonly Node[] = [
   [null],
   { a: null },
   nested(200),
+  // Timestamp readers must accept real UTC boundaries as well as rejecting impossible dates.
+  '2024-02-29T23:59:59.999999999Z',
+  '2027-01-01T00:00:00Z',
 ]
 
 /** The fixture with the value at each place of it replaced by each edge value, as one input each: where the answer could be wrong, one value at a time. */

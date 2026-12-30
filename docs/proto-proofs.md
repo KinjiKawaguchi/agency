@@ -29,8 +29,13 @@ checks #1740 names, not a proof of the whole protocol:
 The display of permissions has a separate exhaustive unit test,
 `only_a_pass_is_shown_as_can_and_neither_result_offers_approval`. It runs
 `PermissionLevel::of` over both possible booleans for seeing and working.
-This checks the translation to `can` or `cannot`. The integration tests
-check scopes, omissions and agreement with the handlers.
+For unit changes, `every_hold_capacity_and_mark_result_has_one_display_decision`
+checks all eight combinations of the hold decision, evidence of room for
+a hold and permission to mark. A hold uses only the waiting list result,
+an uncertain place gives no answer and a mark uses only the mark result.
+These tests cover translation. The integration tests compare displayed
+scopes with actual signed handlers, including generated removal counts,
+allowances and versions that also arm.
 
 ## Properties
 

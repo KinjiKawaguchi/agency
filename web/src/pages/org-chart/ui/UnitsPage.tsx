@@ -17,7 +17,7 @@ import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
 import { useWhole, WholeButton } from '@/shared/whole'
 import { useStartAtTop } from './bar/useStartAtTop'
 import { useSliding } from './useSliding'
-import { WithSide } from './side/Side'
+import { WithSide } from './side/WithSide'
 import { INDENT } from '../model/unitModel'
 import { showsConvergence } from './convergence/access'
 import { ConvergenceShape } from './convergence/ConvergenceShape'
@@ -160,6 +160,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
   const team = useContext(Editing)?.team
   const isOpen = team !== undefined || named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined)
   const { whole, toggle, leave } = useWhole(isOpen)
+  const request = useRouterState({ select: (state) => state.location.search.request })
   useEffect(() => { if (whole === 'list' && team !== undefined) leave() }, [whole, team, leave])
   const step = useRouterState({ select: (state) => state.location.state.__TSR_index })
   const detail = useStartAtTop(isOpen ? JSON.stringify([named, open.unit, open.person, open.seat, tab]) : undefined, step)
@@ -188,7 +189,7 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
           ))}
         </div>
       </Sidebar>
-      <WithSide>
+      <WithSide isCovered={typeof request === 'string' && request !== ''}>
         <div ref={detail} className="units-detail">
           {team !== undefined ? <SettingsSlot kind="team" id={team} /> : named === undefined || !isOpen ? null : (
             <>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useId } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { ShownAgent } from '@/api/conversationAnswers'
+import { hasUndelivered, Undelivered } from '@/entities/message-delivery'
 import { agentNamed, Way, WhoCard, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -75,7 +76,7 @@ function RowWords({ agent, orgLabel, place, state, markId }: Omit<Props, 'onChoo
 /** A state the node does not give, or does not know, has no mark, never the one for idle. */
 const stateOf = (agent: ShownAgent) => (agent.state === 'unknown' ? undefined : agent.state)
 
-/** An agent of the list. At its end stands the count of its new replies, or else when the last thing was written. */
+/** The delivery warning takes the place of the count or the time at the end of a row. */
 export function AgentRow({ agent, orgLabel, place, onChoose }: Props) {
   const { t } = useI18n()
   const markId = useId()
@@ -87,7 +88,7 @@ export function AgentRow({ agent, orgLabel, place, onChoose }: Props) {
   const inner = (
     <>
       <RowWords agent={agent} orgLabel={orgLabel} place={place} state={state} markId={markId} />
-      {unread !== undefined && unread > 0 ? <Unread count={unread} /> : entry === undefined ? null : <Ago at={entry.at} />}
+      {hasUndelivered(agent) ? <Undelivered /> : unread !== undefined && unread > 0 ? <Unread count={unread} /> : entry === undefined ? null : <Ago at={entry.at} />}
     </>
   )
   return (

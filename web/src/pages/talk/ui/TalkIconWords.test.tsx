@@ -3,9 +3,7 @@ import { installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
-// The icons of the talk screen say their word twice, to the eye that hovers (the title) and to a screen reader (the name): the glossary's words, in both languages. The marks of
-// the rows are pinned in TalkPage.test.tsx (their names, in en and ja), the words of the counts' text in the same file; this pins what is left: the titles of the counts, the words of
-// the icon buttons of the head and of the box to write, in en and ja.
+// The words of the controls in the chat heading and message box, in both languages.
 
 const WORDS = {
   en: { agents: '3 agents', waiting: '1 conversation is waiting for a reply', search: 'Search names and teams', filter: 'Filter', mic: 'Voice input', send: /^Send \((⌘|Ctrl) Enter\)$/ },
@@ -17,12 +15,15 @@ describe.each(['en', 'ja'] as const)('the words of the icons of the talk screen,
   let uninstall = (): void => undefined
   afterEach(() => uninstall())
 
-  it('gives each count its words as the title, and says them to a screen reader beside the number', async () => {
-    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale })
+  it('keeps the heading free of totals while each agent keeps its unread pill', async () => {
+    const node = createTestNode({ conversations: true, conversationUnread: true, unreadCounts: { lead: 2 } })
+    renderApp({ path: '/talk', node, enrolled: true, locale })
     await screen.findByRole('list', { name: locale === 'en' ? 'Agents' : 'エージェント' })
-    const counts = [...(document.querySelector('.talk-counts') as HTMLElement).querySelectorAll('li')]
-    expect(counts.map((one) => one.getAttribute('title'))).toEqual([words.agents, words.waiting])
-    expect(counts.map((one) => one.querySelector('.sr-only')?.textContent)).toEqual([words.agents, words.waiting])
+    const head = document.querySelector('.talk-list-head') as HTMLElement
+    expect(within(head).queryByRole('list')).toBeNull()
+    expect(head).not.toHaveTextContent(words.agents)
+    expect(head).not.toHaveTextContent(words.waiting)
+    expect(document.querySelector('.talk-unread')).toHaveTextContent('2')
   })
 
   it('names the search and the filter by their word', async () => {

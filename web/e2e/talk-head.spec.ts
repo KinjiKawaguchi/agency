@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
-// The head of the list of agents in a real browser: the heading, the counts and the filter share one row on a phone, the field and the tree fit the screen, and
+// The head of the list of agents in a real browser: the heading and the filter share one row on a phone, the field and the tree fit the screen, and
 // what is typed or chosen narrows the list.
 
 const DIRECTORY = 'e2e-screenshots'
@@ -51,12 +51,14 @@ for (const theme of ['light', 'dark'] as const) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await page.goto(`/talk?theme=${theme}`)
       await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
-      await expect(page.getByText('8 agents')).toBeAttached()
-      // The heading, the filter and, on a phone, the viewer's face are on one row, with the counts on it too where the window is wide: their centres are within a
+      await expect(page.getByRole('list', { name: 'Agents' }).getByRole('listitem')).toHaveCount(8)
+      await expect(page.getByText('8 agents')).toHaveCount(0)
+      // The heading, the filter and, on a phone, the viewer's face are on one row. Their centres are within a
       // pixel of each other (rounding each centre instead splits a row whose centres lie either side of a half pixel).
-      const onTheRow = viewport.name === 'phone' ? '.talk-title, .talk-list-head-end > :not([popover], .talk-counts)' : '.talk-title, .talk-list-head-end > :not([popover])'
+      const onTheRow = '.talk-title, .talk-list-head-end > :not([popover])'
       const row = await page.evaluate((selector) => [...document.querySelectorAll(selector)].map((one) => one.getBoundingClientRect().top + one.getBoundingClientRect().height / 2), onTheRow)
-      expect(row).toHaveLength(3)
+      expect(row).toHaveLength(viewport.name === 'phone' ? 3 : 2)
+      expect(Math.max(...row) - Math.min(...row)).toBeLessThanOrEqual(1)
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/talk-head-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
@@ -124,18 +126,18 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-test('keeps the heading on one line at the width of a small phone, in Japanese, with every count in two digits', async ({ page, request }) => {
+test('keeps the Japanese heading on one line on a small phone and unread counts in the rows', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true })
   const agents = Array.from({ length: 12 }, (_, index) => ({ org: 'acme', team: 'app', teamLabel: 'App', talkWith: `swe-${index}`, label: `SWE ${index}`, state: 'idle', isAwaitingReply: true, unread: 9 }))
   await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents, unavailable: [] } }))
   await page.addInitScript(() => window.localStorage.setItem('agency.locale', 'ja'))
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/talk')
-  await expect(page.locator('.talk-counts li')).toHaveCount(3)
+  await expect(page.locator('.talk-unread')).toHaveCount(12)
+  await expect(page.locator('.talk-list-head')).not.toContainText(/返信|12 体/)
   const title = await page.locator('.talk-title').boundingBox()
-  const counts = await page.locator('.talk-counts').boundingBox()
-  expect(title?.height ?? 0).toBeLessThan(40)
-  expect(counts?.y ?? 0).toBeGreaterThanOrEqual((title?.y ?? 0) + (title?.height ?? 0) - 1)
+  expect(title).not.toBeNull()
+  expect(title?.height).toBeLessThan(40)
   expect(await pageScrollsSideways(page)).toBe(false)
   expect(await stickingOut(page)).toEqual([])
   await screenshot(page, { path: `${DIRECTORY}/talk-head-small-phone.png`, animations: 'disabled' })

@@ -20,6 +20,7 @@ async function openForm(make?: () => Promise<Response>) {
   renderApp({ path: '/org?page=members', node, client, enrolled: true })
   await userEvent.click(await opener())
   const form = within(screen.getByText('Dan (finance)').closest('li') as HTMLElement)
+  expect(await form.findByLabelText('Their email address')).toHaveFocus()
   return { form, sent }
 }
 

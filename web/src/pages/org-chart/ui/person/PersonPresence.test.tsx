@@ -44,7 +44,7 @@ describe('what a member needs of the viewer, on their page', () => {
     // The mark on the face says what they are doing, as in the tree and on a card; the words and the card say that an answer is waited for.
     await waitFor(() => expect(within(head()).getByRole('img', { name: 'Working' })).toBeInTheDocument())
     await waitFor(() => expect(card()?.textContent).toContain('Which database should the app use in production?'))
-    expect(within(card() as HTMLElement).getByRole('link', { name: 'Reply' })).toHaveAttribute('href', expect.stringContaining('/desk?item='))
+    expect(within(card() as HTMLElement).getByRole('link', { name: 'Reply' })).toHaveAttribute('href', expect.stringContaining('/org/acme/app?person=app-backend&request='))
     expect(card()?.textContent).not.toMatch(/more/)
   })
 

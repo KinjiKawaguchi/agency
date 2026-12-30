@@ -1,6 +1,13 @@
 // The words of an open request's own parts: the buttons of its head and the lines under it. Loaded by the files that read them.
 export const openRequest = {
   /** What the buttons of the head are for. */
+  request: 'Request',
+  openInInbox: 'Open in inbox',
+  closeRequest: 'Close the request',
+  waiting: 'Waiting for a reply',
+  decided: (choice: string) => `Decided on “${choice}”`,
+  replied: 'Replied',
+  choose: 'Choose and decide',
   tools: 'Comment and decide',
   /** The button that opens the comments, with how many there are: where a comment can be written, and where they can only be read. */
   addComment: (count: number) => (count === 0 ? 'Add a comment' : `Add a comment (${count})`),
