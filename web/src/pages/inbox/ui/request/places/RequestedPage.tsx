@@ -1,28 +1,42 @@
 import '@/i18n/areas/requestText'
-import { useEffect, useState, type ComponentProps } from 'react'
+import { lazy, Suspense, useState, type ComponentProps, type LazyExoticComponent } from 'react'
 import { useI18n } from '@/i18n'
-import { onDemand, useOnDemand } from '@/shared/lib/loading'
+import { askAgain } from '@/shared/lib/loading'
 import { printableText } from '@/shared/printable'
 import { FramedNotice } from '@/shared/ui/framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type PageMain from './PageMain'
 
-const pageMain = onDemand(async () => (await import('./PageMain')).default)
+function loadPage(): LazyExoticComponent<typeof PageMain> {
+  return lazy(() => askAgain(() => import('./PageMain')).catch(() => {
+    // Let the next request load its page even if this one had to fall back to text.
+    pageMain = loadPage()
+    return { default: PageFilesMissing }
+  }))
+}
+
+let pageMain = loadPage()
 
 /** The fallback is the author's plain text, including when the page's own client files are unavailable. */
 export function RequestedPage(props: ComponentProps<typeof PageMain>) {
+  const [Page] = useState(() => pageMain)
+  const { t } = useI18n()
+  return (
+    <Suspense fallback={<p className="muted page-drawing" role="status">{t.requestText.explanation.pageDrawing}</p>}>
+      <Page {...props} />
+    </Suspense>
+  )
+}
+
+function PageFilesMissing({ request }: ComponentProps<typeof PageMain>) {
   const { t } = useI18n()
   const text = t.requestText.explanation
-  const { part: Page, failures, ask } = useOnDemand(pageMain)
   const [readsText, setReadsText] = useState(false)
-  useEffect(() => ask(), [ask])
 
   if (readsText) {
-    const fallback = props.request.explanation?.page?.fallback
+    const fallback = request.explanation?.page?.fallback
     return <p className="inbox-post-text page-words" role="status">{typeof fallback === 'string' ? printableText(fallback).trim() : ''}</p>
   }
-  if (Page !== undefined) return <Page {...props} />
-  if (failures === 0) return <p className="muted page-drawing" role="status">{text.pageDrawing}</p>
 
   const actions = <>
     <PlainButton look="outline" onClick={() => window.location.reload()}>{text.pageLoadAgain}</PlainButton>
