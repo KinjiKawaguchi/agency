@@ -49,7 +49,7 @@ export function everyOf(seconds: number): { unit: 'seconds' | 'minutes' | 'hours
 /** Whether the panel is attached to a unit above the one shown: the unit shows it as a reference. */
 export const isReference = (panel: Pick<Panel, 'unit'>, unit: string): boolean => panel.unit !== unit
 
-/** Where a rule stands as the unit's tab says it. Only the node's `ok` is kept: `unknown` is never kept, and nor is a word this page does not know. */
+/** Where a rule stands as the unit's page says it. Only the node's `ok` is kept: `unknown` is never kept, and nor is a word this page does not know. */
 export type RuleStanding = 'kept' | 'broken' | 'off' | 'unknown'
 
 export function ruleStandingOf(rule: Pick<PanelRule, 'state'>): RuleStanding {
@@ -65,22 +65,15 @@ export function ruleStandingOf(rule: Pick<PanelRule, 'state'>): RuleStanding {
   }
 }
 
-/** A rule to keep, with the plugin it is of and where that plugin is attached. */
+/** A rule to keep, with where it stands. */
 export interface RuleToKeep {
-  plugin: string
-  pluginLabel: string
-  /** The unit the plugin is attached to. */
-  attachedTo: string
-  isReference: boolean
   rule: PanelRule
   standing: RuleStanding
 }
 
-/** The rules of a unit's panels, in the node's order (the nearest attachment first, each plugin's rules as it lists them), apart from the targets of its KPIs. */
-export function rulesToKeep(panels: readonly Panel[], unit: string): RuleToKeep[] {
-  return panels.flatMap((panel) =>
-    panel.rules.map((rule) => ({ plugin: panel.plugin, pluginLabel: panel.label, attachedTo: panel.unit, isReference: isReference(panel, unit), rule, standing: ruleStandingOf(rule) })),
-  )
+/** The rules of panels, in the node's order (the nearest attachment first, each plugin's rules as it lists them). */
+export function rulesToKeep(panels: readonly Pick<Panel, 'rules'>[]): RuleToKeep[] {
+  return panels.flatMap((panel) => panel.rules.map((rule) => ({ rule, standing: ruleStandingOf(rule) })))
 }
 
 /** The units the org tree marks with "!": exactly those the node says `marked` for. A count of broken rules marks nothing, and a unit the node leaves `marked` out for is not marked. */

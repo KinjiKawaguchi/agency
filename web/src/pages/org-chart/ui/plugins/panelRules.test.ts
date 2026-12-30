@@ -75,23 +75,23 @@ describe('where a rule stands', () => {
 })
 
 describe('the rules a unit keeps', () => {
-  it('are those of its panels in the node’s order, each with the plugin and the unit it is attached to, and a reference marked', () => {
+  it('are those of its panels in the node’s order, each with where it stands', () => {
     const panels = [panel({ unit: 'app', rules: [rule({ rule: 'slow', state: 'broken', measure: '2.4', limit: '2' })] }), panel({ plugin: 'deps', label: 'Dependency alerts', unit: 'product', rules: [rule({ rule: 'critical', state: 'unknown' }), rule({ rule: 'old', state: 'ok' })] })]
-    expect(rulesToKeep(panels, 'app').map((one) => [one.plugin, one.rule.rule, one.attachedTo, one.isReference, one.standing])).toEqual([
-      ['uptime', 'slow', 'app', false, 'broken'],
-      ['deps', 'critical', 'product', true, 'unknown'],
-      ['deps', 'old', 'product', true, 'kept'],
+    expect(rulesToKeep(panels).map((one) => [one.rule.rule, one.standing])).toEqual([
+      ['slow', 'broken'],
+      ['critical', 'unknown'],
+      ['old', 'kept'],
     ])
-    expect(rulesToKeep(panels, 'app')[0]?.rule).toMatchObject({ measure: '2.4', limit: '2' })
+    expect(rulesToKeep(panels)[0]?.rule).toMatchObject({ measure: '2.4', limit: '2' })
   })
 
   it('are none for a unit with no panel, and for a panel with no rule', () => {
-    expect(rulesToKeep([], 'app')).toEqual([])
-    expect(rulesToKeep([panel({})], 'app')).toEqual([])
+    expect(rulesToKeep([])).toEqual([])
+    expect(rulesToKeep([panel({})])).toEqual([])
   })
 
   it('reads the node’s sample: a broken rule with its figures, and an unknown one with no measure that is not kept', () => {
-    const read = rulesToKeep(sample.unit.panels as Panel[], 'app')
+    const read = rulesToKeep(sample.unit.panels as Panel[])
     expect(read.map((one) => one.standing)).toEqual(['broken', 'unknown'])
     expect(read[1]?.rule).not.toHaveProperty('measure')
   })
