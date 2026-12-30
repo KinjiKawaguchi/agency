@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { agentNamed, WhoCard, WhoName } from '@/entities/participant'
+import { hasUndelivered, Undelivered } from '@/entities/message-delivery'
 import { useI18n } from '../i18n'
 import { SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '../shared/ui/sidebar-sub'
 import { shownCount } from '../shared/lib/navCount'
@@ -46,7 +47,7 @@ export default function EntryRows({ label, rows, isRoomHeld = false }: { label: 
             <span className="nav-row-name">
               <Called row={row} />
             </span>{' '}
-            {row.unread === undefined ? null : (
+            {row.agent !== undefined && hasUndelivered(row.agent) ? <Undelivered /> : row.unread === undefined ? null : (
               <>
                 <span className="nav-row-count" aria-hidden="true">{shownCount(row.unread)}</span>
                 <span className="sr-only">{t.desk.inbox.card.newReplies(row.unread)}</span>

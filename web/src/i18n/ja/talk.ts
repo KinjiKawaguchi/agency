@@ -51,6 +51,7 @@ export const talk: Messages['talk'] = {
   toFirst: '最初の書き込みへ',
   seeInOrg: '組織で見る',
   youWrote: 'あなた',
+  newReplies: (count) => `新しい返信 ${count}件`,
   replyFrom: (label: string) => label,
   writtenAgain: '止めた返信のあとで、書き直した返信です',
   message: {
