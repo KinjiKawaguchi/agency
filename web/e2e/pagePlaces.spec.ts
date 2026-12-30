@@ -30,6 +30,29 @@ const nested = (page: Page) => page.frameLocator(FRAME).frameLocator('iframe')
 const tools = (page: Page) => page.getByRole('group', { name: 'Comment and decide' })
 const about = (page: Page) => page.getByRole('combobox', { name: 'About a place of the page' })
 
+const POSITIONS = '<!doctype html><title>Options</title><section id="cost"><h2>Cost per month</h2><p>A choice between two costs.</p></section><section id="timing"><h2>Timing</h2><p>A choice between two dates.</p></section>'
+
+test('offers a drawer section picker on keyboard focus', async ({ page }) => {
+  await openInApp(page, POSITIONS)
+  const comments = tools(page).getByRole('button', { name: /^Add a comment(?: \(\d+\))?$/ })
+  // Start at the header control just as if the viewer tabbed there before opening the drawer.
+  await comments.press('Enter')
+  const picker = about(page)
+  const drawer = page.getByRole('complementary', { name: 'Comments' })
+  const wrapper = drawer.locator('.inbox-place-picker')
+  await expect(wrapper).toHaveCSS('clip-path', 'inset(50%)')
+  await drawer.getByRole('button', { name: 'Close', exact: true }).focus()
+  for (let i = 0; i < 15 && !(await picker.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab')
+  }
+  await expect(picker).toBeFocused()
+  await expect(wrapper).toHaveCSS('clip-path', 'none')
+  await page.keyboard.press('End')
+  await expect(picker).toHaveValue('timing')
+  await page.keyboard.press('Tab')
+  await expect(wrapper).toHaveCSS('clip-path', 'inset(50%)')
+})
+
 /** Presses the words of the first place: its box runs on under the menu to decide, which lies over the page's right side. */
 const pressText = (page: Page) => nested(page).locator('#cost-body').click({ position: { x: 20, y: 8 } })
 

@@ -50,7 +50,7 @@ export default function CommentDrawer({ id, item, viewerId, draft, signing, isHe
   const foot =
     isComposingAtPlace || !canDecide(item) || !actionsOf(item, draft).hasComment ? null : (
       <DrawerFoot>
-        {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${id}-place`} />}
+        {links === undefined ? null : <PlacePicker links={links} place={draft.place} onChange={(place) => onChange({ place })} id={`${id}-place`} isDrawer />}
         <CommentComposer item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} id={`${id}-words`} focusAsked={focusAsked} />
       </DrawerFoot>
     )

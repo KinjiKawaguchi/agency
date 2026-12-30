@@ -92,9 +92,15 @@
 }
 
 .page-drawer .inbox-post.is-marked {
-  border-radius: var(--radius-control);
+  padding: var(--space-8) var(--space-12);
+  border-radius: 12px;
   background: var(--accent-soft);
-  box-shadow: 0 0 0 6px var(--accent-soft);
+}
+
+.page-drawer .inbox-post.is-marked .inbox-post-text {
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
 }
 
 .page-empty {
