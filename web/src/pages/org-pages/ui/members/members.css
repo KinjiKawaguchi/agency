@@ -15,13 +15,12 @@
 .mb-row-open[data-slot='hover-card-trigger']:is(:hover, [aria-expanded='true']) { box-shadow: none; background: transparent; }
 .mb-who { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mb-who > b { font-weight: var(--weight-strong); }
-.mb-agent-face { display: inline-flex; flex: none; }
 .mb-party { display: flex; flex: 1; align-items: center; gap: var(--space-8); min-width: 0; }
 .mb-party > .mb-who { flex: 0 1 auto; }
 .mb-party > [data-slot='info'] { flex: none; }
 .mb-place { display: flex; gap: 10px; min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
 .mb-place > :not(.participant-way) { flex: none; }
-.mb-place .participant-way:has(.mb-way-more) > .participant-way-end { min-width: min(50%, 8ch); flex: 0 1 auto; }
+.mb-place .participant-way:has(.mb-way-more) > .participant-way-end { min-width: 0; flex: 0 1 auto; }
 .mb-way-more { position: relative; z-index: 1; flex: none; align-self: center; }
 .mb-way-more > [data-slot='info'] { width: 20px; height: 16px; margin: 0; font-weight: var(--weight-strong); }
 .mb-turn { display: inline-flex; flex: none; color: var(--ink-3); transition: rotate var(--time-change) var(--ease-move); }
