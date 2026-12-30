@@ -38,11 +38,11 @@ const formShape = (fields: number): ReactNode => (
 )
 
 /** The version the node says it runs; a bar while it is read. */
-function Version(): ReactNode {
+function Version({ hasAddress }: { hasAddress: boolean }): ReactNode {
   const text = useI18n().t.settingsNode
   const about = useRead(aboutQuery(useApi()))
-  if (about.status === 'complete') return `v${about.value.node}`
-  return about.status === 'unreadable' ? text.versionUnread : <Skeleton kind="short" />
+  if (about.status === 'complete') return <span>{hasAddress ? ' · ' : null}v{about.value.node}</span>
+  return about.status === 'unreadable' ? <span>{hasAddress ? ' ' : null}{text.versionUnread}</span> : <Skeleton kind="short" />
 }
 
 /** The home node this page is from, by the name this browser gave it or by its address. */
@@ -65,9 +65,7 @@ function OwnNode({ name, onRename }: { name: string | undefined; onRename: ((nam
           </ItemTitle>
           <ItemDescription className="settings-node-facts">
             {name === undefined ? null : <span>{host}</span>}
-            <span>
-              <Version />
-            </span>
+            <Version hasAddress={name !== undefined} />
           </ItemDescription>
         </ItemContent>
         {onRename === undefined ? null : (

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
 import type { Device, DeviceList, DeviceRequest } from '@/api/clientApi'
 import { DEVICES_LIVE_MS, devicesQuery } from '@/api/queries'
@@ -38,26 +38,25 @@ function Requests({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList 
 }
 
 function Added({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList }) {
-  const { t } = useI18n()
   const devices = useMemo(() => [...new Map(list.orgs.flatMap((org) => org.devices).map((device) => [device.id, device])).values()], [list])
   const enrollment = enrollmentOf(deviceKey.publicKey, list)
   const kept = useKeyKeeping({ isEnrolled: enrollment.status === 'enrolled' })
   return (
-    <Section title={t.settingsSigners.listed} icon="devices">
+    <SignerList>
       <MovingRows items={devices} keyOf={deviceKeyOf}>
         {(device) => <SignerRow device={device} list={list} ownKey={deviceKey} keeping={kept.keeping} />}
       </MovingRows>
       {enrollment.status === 'enrolled' && enrollment.lacking.length > 0 ? <MissingOrgs deviceKey={deviceKey} list={list} orgs={enrollment.lacking} isAsked={enrollment.request !== undefined} onAsk={kept.ask} /> : null}
-    </Section>
+    </SignerList>
   )
 }
 
-/** Until the node has given the list, a bar stands for each line of it: the heading is a fixed word. */
-function ListComes() {
+/** The heading stays while the registered devices are loading or the read fails. */
+export function SignerList({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   return (
     <Section title={t.settingsSigners.listed} icon="devices">
-      <WaitingRows count={3} />
+      {children}
     </Section>
   )
 }
@@ -67,7 +66,7 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   // While this screen is open the list is read every few seconds (not in a hidden tab), so a device that asks to be added, or that was approved, shows up by itself.
   const devices = useRead(devicesQuery(api, DEVICES_LIVE_MS))
   // A failed read is the row's (signersRow.tsx).
-  if (devices.status !== 'complete') return <ListComes />
+  if (devices.status !== 'complete') return <SignerList><WaitingRows count={3} /></SignerList>
   if (enrollmentOf(deviceKey.publicKey, devices.value).status !== 'enrolled') return <OwnBrowser deviceKey={deviceKey} list={devices.value} />
   return (
     <>
@@ -102,7 +101,7 @@ function Unsupported() {
 export function SignersSection() {
   const { t } = useI18n()
   const key = useDeviceKey()
-  if (key.status === 'loading') return <ListComes />
+  if (key.status === 'loading') return <SignerList><WaitingRows count={3} /></SignerList>
   if (key.status === 'unsupported') return <Unsupported />
   if (key.status === 'failed') return <p className="empty" role="alert">{t.devicesPage.failed(key.reason)}</p>
   return <WithDeviceKey deviceKey={key.key} />

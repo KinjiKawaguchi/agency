@@ -72,7 +72,7 @@ describe('the approver sees what a request claims', () => {
       return new Response(JSON.stringify({ ...body, requests: body.requests.map((one) => ({ ...one, custody: 'enclave' })) }), { status: 200, headers: { 'content-type': 'application/json' } })
     })
     renderApp({ path: '/devices', node, client, keyStore: testKeyStore() })
-    expect((await requestCard('Phone')).getByText('This device named a place for its key that this screen has no word for, so it cannot be approved here.')).toBeInTheDocument()
+    expect((await requestCard('Phone')).getByText('This screen does not recognize the key location reported by Phone.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'The codes match: approve it' })).toBeDisabled()
     expect((await handleOf(node).devices()).orgs[0]?.devices.map((one) => one.label)).toEqual(['Browser'])
   })
@@ -144,7 +144,7 @@ describe('a request this browser cannot add on its own waits for the root key’
     const node = nodeWithBrowser()
     await otherDeviceAsks(node, 'Tablet', 'browser')
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
-    expect((await requestCard('Tablet')).getByText('Approving it here waits for the root key’s node to sign it: this device’s key counts as “file”, which ranks below “browser”.')).toBeInTheDocument()
+    expect((await requestCard('Tablet')).getByText('This browser’s key counts as “file”, which ranks below the requesting device’s “browser”. Registration waits for the node holding the organization’s key to sign.')).toBeInTheDocument()
   })
 
   it('says before the click that a browser cannot add hardware, and says what happened after it: held, and not added', async () => {
@@ -152,7 +152,7 @@ describe('a request this browser cannot add on its own waits for the root key’
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
-    expect((await requestCard('Phone')).getByText('Approving it here waits for the root key’s node to sign it: this device’s key counts as “browser”, which ranks below “hardware”.')).toBeInTheDocument()
+    expect((await requestCard('Phone')).getByText('This browser’s key counts as “browser”, which ranks below the requesting device’s “hardware”. Registration waits for the node holding the organization’s key to sign.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'The codes match: approve it' }))
     expect(await screen.findByText(/Approved here. To register it, run this command on the node that holds the root key/)).toBeInTheDocument()
     expect(screen.queryByText('Phone is added.')).not.toBeInTheDocument()
@@ -163,14 +163,14 @@ describe('a request this browser cannot add on its own waits for the root key’
     const node = nodeWithBrowser()
     await otherDeviceAsks(node, 'Old CLI', 'file')
     renderApp({ path: '/devices', node, keyStore: testKeyStore() })
-    expect((await requestCard('Old CLI')).queryByText(/waits for the root key’s node/)).not.toBeInTheDocument()
+    expect((await requestCard('Old CLI')).queryByText(/Registration waits for the node/)).not.toBeInTheDocument()
   })
 
   it('says the hold in Japanese', async () => {
     const node = nodeWithBrowser('browser')
     await otherDeviceAsks(node, 'Phone', 'hardware')
     renderApp({ path: '/devices', node, keyStore: testKeyStore(), locale: 'ja' })
-    expect(await screen.findByText('ここで承認すると、組織の鍵のノードが署名するまで待ちます。このブラウザの鍵は「ブラウザ」として扱われ、「ハードウェア」より下の順位です。')).toBeInTheDocument()
+    expect(await screen.findByText('このブラウザの鍵は「ブラウザ」として扱われ、登録を求めている鍵の「ハードウェア」より弱い扱いです。そのため、組織の鍵を持つノードが署名するまで登録を待ちます。')).toBeInTheDocument()
   })
 })
 

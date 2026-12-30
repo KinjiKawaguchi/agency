@@ -1,5 +1,4 @@
-.settings-node-facts { display: flex; flex-wrap: wrap; }
-.settings-node-facts > span + span::before { content: '·'; margin: 0 0.35em; }
+.settings-node-facts > .skeleton:not(:first-child) { display: inline-block; margin-inline-start: 0.35em; }
 .settings-node-link { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
 .settings-node-link:hover { text-decoration-color: currentColor; }
 .settings-node-add, .settings-node-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

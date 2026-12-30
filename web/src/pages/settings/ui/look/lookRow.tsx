@@ -8,7 +8,7 @@ import '@/i18n/areas/settingsLook'
 /** What each holds is kept in this browser and takes effect at once, so there is nothing to save and nothing to wait for. */
 function Detail() {
   return (
-    <div>
+    <div className="settings-look">
       <DisplaySection />
       <InputSection />
       <InboxSection />

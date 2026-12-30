@@ -30,6 +30,7 @@ export const latency: Messages['latency'] = {
   unclearCount: (count) => `${count}件は、上限を超えたか分かりません`,
   allWithin: 'すべて上限以内です',
   nothingYet: 'この期間は、まだ計測がありません。',
+  readRefused: 'レイテンシの計測結果を読み込めませんでした。',
   notMeasured: 'このホームノードは、レイテンシの計測に対応していません。',
   median: '中央値',
   count: '回数',

@@ -46,14 +46,15 @@ interface Viewer {
   /** The account's name as the node gives it, or, where that could not be read, what the button leads to. */
   label: string
   mark: ReactNode
+  isLoading?: boolean
 }
 
-/** Nothing while the read is made. Where it failed there is no face to show, but the way out stays. */
-function useViewer(): Viewer | undefined {
+/** The account's face or the neutral account icon while the node has given no name. */
+function useViewer(): Viewer {
   const { t } = useI18n()
   const me = useRead(meQuery(useApi()))
   if (me.status === 'complete') return { label: me.value.account.label, mark: <Face label={me.value.account.label} kind="human" size="sm" /> }
-  return me.status === 'unreadable' ? { label: t.nav.account, mark: <Icon name="person" /> } : undefined
+  return { label: t.nav.account, mark: <Icon name="person" />, isLoading: me.status !== 'unreadable' }
 }
 
 type AccountMenu = typeof import('./AccountMenu').default
@@ -62,7 +63,7 @@ type AccountMenu = typeof import('./AccountMenu').default
  * The menu and what a press of its button does. The first press loads the menu, with the part it opens in: the first load of a page does not carry them. Later presses are the
  * browser's. Where it could not be fetched, the next press tries again.
  */
-function useMenu(label: string | undefined, under?: RefObject<HTMLElement | null>): { menu: ReactNode; press: () => void } {
+function useMenu({ label, isLoading }: Viewer, under?: RefObject<HTMLElement | null>) {
   const [Loaded, setLoaded] = useState<AccountMenu | 'failed'>()
   // stand-in-ok(device): no press of this tab has failed yet
   const [failures, setFailures] = useState(0)
@@ -80,15 +81,15 @@ function useMenu(label: string | undefined, under?: RefObject<HTMLElement | null
         },
       )
   }
-  const menu = Loaded === undefined || label === undefined ? null : Loaded === 'failed' ? <NotLoaded failures={failures} onTryAgain={press} /> : <Loaded id={MENU} label={label} under={under} />
-  return { menu, press }
+  const menu = Loaded === undefined ? null : Loaded === 'failed' ? <NotLoaded failures={failures} onTryAgain={press} /> : <Loaded id={MENU} label={label} under={under} />
+  return { menu, press, isReady: !isLoading || Loaded !== undefined }
 }
 
 /** The viewer, at the foot of the menu: a press opens what is theirs, the limits of their subscriptions and the way out. */
 export function AccountEntry() {
   const viewer = useViewer()
-  const { menu, press } = useMenu(viewer?.label)
-  if (viewer === undefined) return null
+  const { menu, press, isReady } = useMenu(viewer)
+  if (!isReady) return null
   const { label, mark } = viewer
   return (
     <SidebarFooter>
@@ -105,8 +106,8 @@ export function AccountEntry() {
 export function AccountFace() {
   const viewer = useViewer()
   const face = useRef<HTMLButtonElement>(null)
-  const { menu, press } = useMenu(viewer?.label, face)
-  if (viewer === undefined) return null
+  const { menu, press, isReady } = useMenu(viewer, face)
+  if (!isReady) return null
   const { label, mark } = viewer
   return (
     <>

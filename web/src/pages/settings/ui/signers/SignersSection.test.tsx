@@ -120,7 +120,7 @@ describe('devices screen', () => {
     const phone = await otherDeviceAsks(node, 'Phone')
     await refreshQueries()
     expect(await screen.findByLabelText('Pairing code of Phone')).toHaveTextContent(phone.pairingCode)
-    expect(screen.getByText(/If they differ in any character, do not add it/)).toBeInTheDocument()
+    expect(screen.getByText(/If they differ in any character, do not add it/)).toBeVisible()
     // Nothing is added until the person confirms.
     expect((await createApiClient((request) => node.handle(request)).devices()).orgs[0]?.devices).toHaveLength(1)
 
@@ -233,7 +233,10 @@ describe('devices screen', () => {
     await otherDeviceAsks(node, 'Tablet')
     await refreshQueries()
     await user.click(await screen.findByRole('button', { name: 'The codes match: approve it' }))
-    expect(await screen.findByText('Could not add the device. The node did not accept it: “The device is already added.”', { selector: '.signers-error' })).toBeInTheDocument()
+    const refusal = 'Could not add the device. The node did not accept it: “The device is already added.”'
+    expect(await screen.findByText(refusal, { selector: '.signers-error' })).toHaveAttribute('role', 'alert')
+    expect(screen.getAllByText(refusal)).toHaveLength(1)
+    expect(screen.getByText(/The code is the check: approve a device only when you are looking at it/)).toBeVisible()
     expect(await screen.findByRole('button', { name: 'The codes match: approve again' })).toBeEnabled()
     expect(screen.getByLabelText('Pairing code of Tablet')).toBeInTheDocument()
   })
