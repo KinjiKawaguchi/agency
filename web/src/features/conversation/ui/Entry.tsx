@@ -105,7 +105,7 @@ function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnsw
   if (message.state !== 'queued') return undefined
   // Queued covers both hops. Only the agent’s own state tells us it is away.
   if (conversation.state === 'away') return { state: 'queued', what: t.chatState.queued(conversation.label), why: t.chatState.queuedAway }
-  return { state: 'queued', what: t.chatState.checking, why: t.chatState.checkingWhy(conversation.label) }
+  return { state: 'queued', what: t.chatState.checking, why: t.chatState.checkingWhy }
 }
 
 function hasNoReply(message: OwnItem, conversation: ConversationAnswer): boolean {

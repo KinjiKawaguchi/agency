@@ -57,3 +57,20 @@ test('has no row in the menu, and opens the chart, on a node that does not repor
   await expect(page.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'History' })).toHaveCount(0)
 })
+
+test('finds a change by its localized category when the row names the holder', async ({ page, request }) => {
+  await resetNode(request, { history: 3 })
+  await page.goto('/org?page=history&lang=ja')
+  const device = page.locator('.hs-change').filter({ hasText: 'Laptop' })
+  await expect(device).toBeVisible()
+  await page.getByRole('searchbox').fill('ブラウザやアプリ')
+  await expect(device).toBeVisible()
+})
+
+test('a history gap says which record is missing and which versions were compared', async ({ page, request }) => {
+  await resetNode(request, { history: 3 })
+  await page.goto('/org?page=history&lang=en')
+  await page.getByRole('button', { name: 'No record of #2', exact: true }).click()
+  const explanation = page.getByRole('dialog', { name: 'Why: No record of #2' })
+  await expect(explanation).toHaveText('This node does not keep this record. Record #3 compares versions #1 and #3.')
+})

@@ -126,7 +126,7 @@ describe('writing to an agent', () => {
     expect(sent?.body.id).toMatch(/^[0-9a-f]{32}$/)
     expect(sent?.body).not.toHaveProperty('inReplyTo')
     const mine = await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Where are we on the pull request?')
-    await waitFor(() => expect(mine.closest('li')).toHaveTextContent('Waiting for Lead'))
+    await waitFor(() => expect(mine.closest('li')).toHaveTextContent('Delivery has not been confirmed yet.'))
     expect(await field()).toHaveValue('')
   })
 

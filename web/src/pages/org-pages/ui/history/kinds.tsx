@@ -14,7 +14,11 @@ export function useOwnWords(entries: readonly HistoryEntry[]): OwnWords {
   const words = useI18n().t.history
   return useMemo(() => {
     const names = namesIn(entries)
-    return { sayingOf: (fields) => sayingOf(fields, names, words), recovery: words.usedRecovery }
+    return {
+      sayingOf: (fields) => sayingOf(fields, names, words),
+      subjectOf: (about) => Object.hasOwn(words.subjects, about) ? words.subjects[about as keyof typeof words.subjects] : undefined,
+      recovery: words.usedRecovery,
+    }
   }, [entries, words])
 }
 

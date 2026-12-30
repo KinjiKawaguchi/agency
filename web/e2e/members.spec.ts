@@ -42,3 +42,20 @@ test('has no row in the menu, and opens the chart, on a node that does not repor
   await expect(page.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0)
 })
+
+test('shows and searches a department from a node that lists members without units', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {
+    org: 'acme',
+    members: [{ id: 'auditor', label: 'Stock auditor', role: 'member', isHosted: false, department: 'inventory', devices: [] }],
+    seats: [], externals: [],
+  } }))
+  await page.goto('/org?page=members&lang=en')
+  const row = page.getByRole('button', { name: /Stock auditor/ })
+  await expect(page.getByText('Department inventory', { exact: true })).toBeVisible()
+  const filter = page.getByRole('searchbox')
+  await filter.fill('not a department')
+  await expect(row).toHaveCount(0)
+  await filter.fill('inventory')
+  await expect(row).toBeVisible()
+})

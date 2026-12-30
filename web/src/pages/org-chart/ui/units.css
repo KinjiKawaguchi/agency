@@ -13,6 +13,8 @@
 .units-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .units-split[data-open] .units-list { display: none; }
 .units-split:not([data-open]) > .units-main { display: none; }
+.units-detail > .team-slot { display: flex; flex-direction: column; height: 100%; margin: 0; }
+.settings-notice { padding: var(--space-16); }
 @media (min-width: 720px) {
   .units-split[data-open] .units-list { display: flex; }
   /* The two fill the screen from edge to edge, in a page as tall as it that does not scroll. */
@@ -47,6 +49,7 @@
 }
 /* The bar of the page goes from edge to edge on a phone too, and the page has the room beside it. */
 @media (max-width: 719px) {
+  .units-detail > .team-slot { position: fixed; inset: 0 0 var(--tabbar-h); height: auto; background: var(--bg); z-index: 2; }
   .units-list > .org-head { padding-inline: 8px; }
   .org-head > .account-face { flex: none; margin-left: auto; }
   .units-split:not([data-open]) { margin-inline: calc(4px - var(--gutter)); }
@@ -56,7 +59,7 @@
   main.page:has(.units-split[data-open]) > :not(.units-page) { margin-inline: var(--gutter); }
 }
 /* What has no bar (a page that is read, was not read, or is not chosen) has the room that a page has under one. */
-.units-detail > :not(.unit-page, .units-tools) { margin: var(--space-24); }
+.units-detail > :not(.unit-page, .units-tools, .team-slot) { margin: var(--space-24); }
 
 .units-page .empty > .icon { display: block; width: 28px; height: 28px; margin-bottom: var(--space-8); }
 .unit-not-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--text-body); }

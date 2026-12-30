@@ -5,10 +5,10 @@ import { pageScrollsSideways, resetNode, screenshot, trackErrors } from './helpe
 const DIRECTORY = 'e2e-screenshots'
 
 /** The team's view says its agent at work, `lead`, is this agent of the org, and the node lists a conversation with it: the bar then holds all it can. */
-async function atWorkWithAChat(page: Page, id: string, label: string): Promise<void> {
+async function atWorkWithAChat(page: Page, id: string, label: string, waitsForViewer = false): Promise<void> {
   await page.route('**/api/orgs/acme/teams/*/view', async (route) => {
     const view = await (await route.fetch()).json()
-    await route.fulfill({ json: { ...view, agentParties: [{ name: 'lead', id }] } })
+    await route.fulfill({ json: { ...view, agentParties: [{ name: 'lead', id }], ...(waitsForViewer ? { waitingOnViewer: ['lead'] } : {}) } })
   })
   const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label, isAwaitingReply: false, orgAgent: id }
   await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [agent], unavailable: [] } }))
@@ -30,8 +30,8 @@ function overlaps(page: Page): Promise<string[]> {
 /** Whether the words of their state are drawn whole, not cut at the edge of the line under the name. */
 function isStateWhole(page: Page): Promise<boolean> {
   return page.locator('.person-where').evaluate((line) => {
-    const state = line.querySelector('.person-state')
-    return state !== null && state.getBoundingClientRect().right <= line.getBoundingClientRect().right + 0.5
+    const states = [...line.querySelectorAll('.person-state')]
+    return states.length > 0 && states.every((state) => state.getBoundingClientRect().right <= line.getBoundingClientRect().right + 0.5)
   })
 }
 
@@ -108,6 +108,25 @@ test('the agent settings button wraps a name with no spaces on a narrow phone', 
   await page.evaluate(() => document.fonts.ready)
   expect(await pageScrollsSideways(page)).toBe(false)
   expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
+})
+
+test('the path gives way to both states in the English agent bar at 320px', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await atWorkWithAChat(page, 'app-lead', 'App lead', true)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/org/acme/app?person=app-lead&lang=en')
+  const bar = page.locator('.unit-head')
+  await expect(bar.locator('.person-state')).toHaveText(['Agent · Needs your answer', 'Working'])
+  await expect(bar.locator('.person-talk')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const protruding = await bar.locator('.person-where').evaluate((line) => {
+    const edge = line.getBoundingClientRect().right
+    return [...line.querySelectorAll('.person-state')].map((state) => Math.max(0, state.getBoundingClientRect().right - edge))
+  })
+  for (const clipped of protruding) expect(clipped).toBeLessThanOrEqual(0.5)
+  expect(await pageScrollsSideways(page)).toBe(false)
+  await bar.locator('.place-line').click()
+  await expect(page.locator('.place-card:popover-open')).toBeVisible()
 })
 
 for (const one of CASES) {

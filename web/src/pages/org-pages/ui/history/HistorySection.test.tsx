@@ -31,9 +31,9 @@ describe('the owner’s history, on a page of the organization', () => {
     expect(screen.getByText('by root key 3f9c-a1b2-77d0-e4c5')).toBeInTheDocument()
     expect(screen.getByText('No record of #2')).toBeInTheDocument()
     // The third is counted from the first, and its signature was not checked, so who made it is not known.
-    expect(screen.getByText('Everything changed since #1')).toBeInTheDocument()
+    expect(screen.getAllByText('Record #3 compares versions #1 and #3.')).toHaveLength(2)
     expect(screen.getByText('The signature cannot be checked')).toBeInTheDocument()
-    expect(screen.getByText('What they changed is listed together at #3.')).toBeInTheDocument()
+    expect(screen.getByText('This node does not keep this record.')).toBeInTheDocument()
     expect(screen.getAllByText('Who made the change is unknown')).toHaveLength(1)
     expect(screen.getByText('add member bob (Bob)')).toBeInTheDocument()
   })
