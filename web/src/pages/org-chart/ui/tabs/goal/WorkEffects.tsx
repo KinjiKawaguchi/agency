@@ -45,16 +45,22 @@ export function WorkEffects({ kpi, works, teamLabels }: { kpi: KpiInfo; works: r
   // A piece of work that overlaps one of these is named by its title where it is among them, by its reference otherwise.
   const titles = new Map(works.map((one) => [one.epic, one.epicTitle ?? one.epic]))
   const titleOf = (epic: string) => titles.get(epic) ?? epic
+  const ready = works.filter((work) => work.state === 'ready' && effectOf(work) !== undefined)
+  const waiting = works.filter((work) => work.state === 'tooEarly' && effectOf(work) !== undefined)
+  const row = (work: Reading) => <WorkRow key={`${work.team}/${work.epic}`} kpi={kpi} work={work} team={teamLabels.get(work.team) ?? work.team} titleOf={titleOf} />
   return (
-    <section className="unit-goal-works" aria-label={t.unitFigures.works}>
-      <div className="unit-goal-works-head">
-        <Icon name="check" />
-        <h5>{t.unitFigures.works}</h5>
-        <Info label={t.unitFigures.worksAboutLabel}>{t.unitFigures.worksAbout}</Info>
-      </div>
-      <ul>
-        {works.map((work) => <WorkRow key={`${work.team}/${work.epic}`} kpi={kpi} work={work} team={teamLabels.get(work.team) ?? work.team} titleOf={titleOf} />)}
-      </ul>
-    </section>
+    <>
+      {ready.length === 0 ? null : (
+        <section className="unit-goal-works" aria-label={t.unitFigures.works}>
+          <div className="unit-goal-works-head">
+            <Icon name="check" />
+            <h5>{t.unitFigures.works}</h5>
+            <Info label={t.unitFigures.worksAboutLabel}>{t.unitFigures.worksAbout}</Info>
+          </div>
+          <ul>{ready.map(row)}</ul>
+        </section>
+      )}
+      {waiting.length === 0 ? null : <div className="unit-goal-works"><ul>{waiting.map(row)}</ul></div>}
+    </>
   )
 }

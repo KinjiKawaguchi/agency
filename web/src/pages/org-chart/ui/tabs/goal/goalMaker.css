@@ -17,7 +17,7 @@
 
 .goal-new-head { display: flex; align-items: center; gap: 4px; }
 .goal-new-head h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.goal-new small { color: var(--ink-2); font-size: var(--text-support); }
+.goal-new-head small { color: var(--ink-2); font-size: var(--text-support); }
 .goal-new-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .goal-new .goal-new-fields label { display: block; margin: 0 0 8px; }
 .goal-new-fields [data-slot='input'] { display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; }

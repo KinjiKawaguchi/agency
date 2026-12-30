@@ -12,7 +12,6 @@ export const unitFigures: Messages['unitFigures'] = {
   worse: '悪くなった',
   same: '変化なし',
   since: (date) => `${date}から`,
-  targetLine: (value) => `目標 ${value}`,
   works: '終わった仕事の効果',
   worksAboutLabel: '終わった仕事の効果の説明',
   worksAbout: '仕事が終わる前と、終わって14日たった後の数字です。同じ時期の変化なので、その仕事が理由とは限りません。',
