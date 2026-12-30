@@ -13,6 +13,9 @@ import GoalTab from './GoalTab'
 // The owner sets, changes and takes out a unit's target on the 目標 tab (#1897): who is offered it, what is sent, and what the screen says for each answer of the node. The
 // held change is drawn as waiting and never as made; the chart shows only the signed version.
 
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: new Date('2026-11-24T12:00:00Z') }))
+afterEach(() => vi.useRealTimers())
+
 const open = (options: TargetNodeOptions = {}, locale: 'en' | 'ja' = 'en', unit = 'app') => {
   const target = createTargetNode(options)
   const { history } = renderApp({ path: `/org/acme/${unit}?tab=goal`, locale, node: target.node, client: target.client, enrolled: true })
@@ -103,7 +106,7 @@ describe('who is offered a change of a target', () => {
     await screen.findByRole('article', { name: 'Activation' }, { timeout: 5000 })
     await waitFor(() => expect(target.reads.about).toBeGreaterThan(0))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-    expect(screen.queryByRole('button', { name: /^(Add a target|Edit)$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Add a target$|Edit target for )/ })).toBeNull()
     expect(target.writes).toEqual([])
   })
 
@@ -111,14 +114,14 @@ describe('who is offered a change of a target', () => {
     open()
     const activation = await card('Activation')
     expect(await screen.findByRole('button', { name: 'Add a target' })).toBeInTheDocument()
-    expect(activation.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+    expect(activation.getByRole('button', { name: /^Edit target for / })).toBeInTheDocument()
   })
 
   it('offers no action on a card that shows only the target of a unit above, which is a reference and not the unit’s own (#1897)', async () => {
     const target = open({}, 'en', 'web')
     expect(await screen.findAllByText(/^Upper unit \(/, {}, { timeout: 5000 })).not.toHaveLength(0)
     await settle(target)
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Edit target for / })).toBeNull()
   })
 })
 
@@ -199,7 +202,7 @@ describe('setting, changing and taking out a target', () => {
 
   it('opens the unit’s own target with its value and day, and asks for the change only when one of them is different (#1897)', async () => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     expect(dialog.getByLabelText('Value')).toHaveValue('41.5')
     expect(dialog.getByLabelText('Deadline')).toHaveValue('2027-03-31')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
@@ -211,7 +214,7 @@ describe('setting, changing and taking out a target', () => {
 
   it('removes a target with the KPI alone, and offers it only where the unit has a target (#1897)', async () => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await user.click(dialog.getByRole('button', { name: 'Remove the target' }))
     await waitFor(() => expect(target.writes).toHaveLength(1))
     expect(target.writes[0]).toEqual({ path: '/api/orgs/acme/units/app/targets/clear', body: { kpi: 'activation' }, token: expect.any(String) })
@@ -227,7 +230,7 @@ describe('setting, changing and taking out a target', () => {
     let answer: () => void = () => undefined
     const wait = new Promise<void>((resolve) => { answer = resolve })
     const target = open({ wait })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     const send = dialog.getByRole('button', { name: 'Ask for the change' })
     await user.click(send)
@@ -243,7 +246,7 @@ describe('setting, changing and taking out a target', () => {
 describe('the value and the day', () => {
   it.each(['41.5', '0', '-3', '7', '0.000001', '123456789012345', '123456789012345.123456', '1.1'])('takes %s as a value (#1897)', async (value) => {
     open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, value, '2027-03-31')
     if (value === '41.5') await fill(user, dialog, value, '2027-04-30')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeEnabled()
@@ -252,7 +255,7 @@ describe('the value and the day', () => {
 
   it.each(['', ' ', '41.50', '5.0', '01', '00', '1.', '.5', '-0', '-0.0', '1e3', '1,5', '+3', '1 000', 'NaN', 'Infinity', '1234567890123456', '0.0000001', '12.1234567'])('refuses %j as a value, says the form, and sends nothing (#1897)', async (value) => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, value, '2027-04-30')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
     if (value.trim() !== '') expect(dialog.getByText(/^Write /)).toBeInTheDocument()
@@ -261,7 +264,7 @@ describe('the value and the day', () => {
 
   it.each(['', '2027-02-30', '2027-02-29', '2027-04-31', '2100-02-29', '2027-13-01', '2027-3-1', '27-03-31', '2027/03/31'])('refuses %j as a day, and sends nothing (#1897)', async (by) => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', by)
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
     expect(dialog.getByText('Choose a date')).toBeInTheDocument()
@@ -270,7 +273,7 @@ describe('the value and the day', () => {
 
   it.each(['2028-02-29', '2000-02-29', '2027-04-30', '2027-12-31'])('takes %s, a day of the calendar: a leap day in a leap year (and in a year of four centuries), the last day of a month (#1897)', async (by) => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', by)
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeEnabled()
     expect(dialog.queryByText('Choose a date')).toBeNull()
@@ -279,7 +282,7 @@ describe('the value and the day', () => {
 
   it('takes a day that is past, since a target that was missed is still the org’s statement (#1897)', async () => {
     open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2020-01-01')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeEnabled()
   })
@@ -288,7 +291,7 @@ describe('the value and the day', () => {
 describe('the held change', () => {
   it('says it waits for the root key’s signature and for what, keeps the signed target, points at the inbox, and never draws the asked target as made (#1897)', async () => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     const waiting = await waitingLine()
@@ -303,11 +306,11 @@ describe('the held change', () => {
 
   it('disables Edit of the card while a change for its KPI waits, and has it point at the line that says why (#1897)', async () => {
     open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     const waiting = await waitingLine()
-    const edit = (await card('Activation')).getByRole('button', { name: 'Edit' })
+    const edit = (await card('Activation')).getByRole('button', { name: /^Edit target for / })
     expect(edit).toBeDisabled()
     expect(waiting.id).not.toBe('')
     expect(edit.getAttribute('aria-describedby')).toContain(waiting.id)
@@ -324,7 +327,7 @@ describe('the held change', () => {
     const activation = await card('Activation')
     await waitFor(() => expect(waitingLines()).toHaveLength(1))
     expect(waitingLines()[0]).toHaveTextContent(HELD)
-    expect(activation.getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect(activation.getByRole('button', { name: /^Edit target for / })).toBeDisabled()
   })
 
   it('keeps saying a removal waits after a reload, from a held clearTarget of /api/me, and the card cannot ask again (#1897)', async () => {
@@ -335,7 +338,7 @@ describe('the held change', () => {
     expect(waiting).toHaveTextContent(/waits for the root key's signature/)
     expect(waiting).toHaveTextContent(IN_INBOX)
     expect(waiting).not.toHaveTextContent(/A change of the target/)
-    expect(activation.getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect(activation.getByRole('button', { name: /^Edit target for / })).toBeDisabled()
     expect(activation.getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
   })
 
@@ -351,7 +354,7 @@ describe('the held change', () => {
 
   it('says a target is being removed while the change that removes it is held, and still shows the signed target (#1897)', async () => {
     open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await user.click(dialog.getByRole('button', { name: 'Remove the target' }))
     const waiting = await waitingLine()
     expect(waiting).toHaveTextContent(/Activation/)
@@ -362,7 +365,7 @@ describe('the held change', () => {
 
   it('shows the signed version when /api/me no longer lists the change and the chart has it, and the line goes (#1897)', async () => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     await waitingLine()
@@ -374,7 +377,7 @@ describe('the held change', () => {
 
   it('ends the line when /api/me no longer lists a change the owner rejected or let lapse, after one read of the chart, whatever it shows (#1897)', async () => {
     const target = open()
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     await waitingLine()
@@ -384,14 +387,14 @@ describe('the held change', () => {
     await waitFor(() => expect(waitingLines()).toHaveLength(0), { timeout: 15000 })
     expect((await card('Activation')).getByText('Target 41.5%, by Mar 31, 2027')).toBeInTheDocument()
     expect(target.reads.chart, 'the chart is read once when the change is gone, to show what it says').toBe(before + 1)
-    expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeEnabled()
+    expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeEnabled()
   })
 })
 
 describe('what the screen says of the other answers', () => {
   it('says nothing of waiting when the root key signed at once, and reads the chart again to show what it says (#1897)', async () => {
     const target = open({ answer: 'signed' })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     const before = target.reads.chart
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
@@ -407,7 +410,7 @@ describe('what the screen says of the other answers', () => {
     { status: 503, reason: 'busy', words: 'The node could not answer just now. Try again in a moment.' },
   ])('$status: says in our words what the node answered in the sheet, its sentence only for a 400 and a 409 with no code, keeps the draft and the controls, and says nothing was made (#1897)', async ({ status, reason, words }) => {
     const target = open({ answer: { status, error: reason } })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(`The target was not changed. ${words}`)
@@ -420,7 +423,7 @@ describe('what the screen says of the other answers', () => {
 
   it('409 with a code: says the reason of the code in our words and leaves the node’s sentence out (#3052)', async () => {
     open({ answer: { status: 409, error: 'the unit already has this target (node text)', code: 'targetExists' } })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The target was not changed. The unit already has that target.')
@@ -432,7 +435,7 @@ describe('what the screen says of the other answers', () => {
     [404, 'It is no longer there. Open the page again to check.'],
   ])('%d: says what the node answered in our words, and disables the controls, which are never disabled without it (#1897)', async (status, words) => {
     const target = open({ answer: { status, error: 'Not yours to change.' } })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(`The target was not changed. ${words}`)
@@ -445,7 +448,7 @@ describe('what the screen says of the other answers', () => {
 
   it('says a request that did not reach the node failed, with the page’s own failure words, and nothing was made (#1897)', async () => {
     open({ answer: new TypeError('Failed to fetch') })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     await fill(user, dialog, '45', '2027-03-31')
     await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
@@ -469,7 +472,7 @@ describe('the KPI choice, from the definition', () => {
     const target = open({ kpis })
     await settle(target)
     expect(screen.queryByRole('button', { name: 'Add a target' })).toBeNull()
-    expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+    expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeInTheDocument()
   })
 
   it('offers the KPIs of the definition, not only those the chart names, and leaves out those the unit has a target for, which have Edit (#1897)', async () => {
@@ -536,14 +539,10 @@ describe('the KPI choice, from the definition', () => {
   })
 
   it('has the deadline of a new target filled with the last day of the month three months from today, to change (#5743)', async () => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 24, 12) })
-    try {
-      open()
-      const { dialog } = await adding('Satisfaction')
-      expect(dialog.getByLabelText('Deadline')).toHaveValue('2027-02-28')
-    } finally {
-      vi.useRealTimers()
-    }
+    vi.setSystemTime(new Date(2026, 10, 24, 12))
+    open()
+    const { dialog } = await adding('Satisfaction')
+    expect(dialog.getByLabelText('Deadline')).toHaveValue('2027-02-28')
   })
 
   it('begins the tab of a unit with no target with the numbers themselves, and starts over once one is sent (#5743)', async () => {
@@ -651,7 +650,7 @@ describe('the KPI choice, from the definition', () => {
 
   it('shows the unit of the KPI beside the value, as the definition gives it, and none for a KPI that gives none (#1897)', async () => {
     open({ kpis: 'noUnit' })
-    const { user, dialog } = await asking('Edit')
+    const { user, dialog } = await asking('Edit target for Activation')
     expect(dialog.getByText('%')).toBeInTheDocument()
     await user.click(dialog.getByRole('button', { name: 'Cancel' }))
     const second = await adding('Satisfaction')
@@ -663,7 +662,7 @@ describe('the KPI choice, from the definition', () => {
 describe('the words', () => {
   it('are the budget sheet’s in Japanese, with 目標 and not “ゴール” (#1897)', async () => {
     const target = open({}, 'ja')
-    const edit = await asking('編集')
+    const edit = await asking('Activationの目標を編集')
     expect(edit.dialog.getByRole('button', { name: '変更を送る' })).toBeInTheDocument()
     expect(edit.dialog.getByRole('button', { name: 'やめる' })).toBeInTheDocument()
     expect(edit.dialog.getByRole('button', { name: '目標を外す' })).toBeInTheDocument()

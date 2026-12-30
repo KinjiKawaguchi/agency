@@ -18,6 +18,7 @@ export const orgUnits: Messages['orgUnits'] = {
   fold: (name) => `${name}をたたむ`,
   unfold: (name) => `${name}を開く`,
   level: (level) => `${level} 段目`,
+  waiting: (count) => `返信待ち ${count}件`,
   loading: 'チームを読み込み中です。',
   badges: { head: '責任者', also: '兼務', alsoOf: (unit) => `${unit}に所属し、ここの責任者も兼ねています` },
   brokenRule: { title: 'プラグインの決まりを守れていません', label: '決まりを守れていません' },

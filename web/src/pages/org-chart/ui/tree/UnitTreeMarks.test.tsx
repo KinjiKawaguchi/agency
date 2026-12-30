@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -8,7 +8,7 @@ const open = (options: Parameters<typeof createTestNode>[0], locale: 'en' | 'ja'
 /** The units whose row carries the mark, once the tree is drawn. */
 async function markedUnits(label: string): Promise<string[]> {
   const tree = await screen.findByRole('group', { name: label })
-  return [...tree.querySelectorAll<HTMLElement>('[data-unit]')].filter((row) => within(row).queryByRole('img', { name: /./ }) !== null && row.querySelector('.unit-broken') !== null).map((row) => row.dataset.unit ?? '')
+  return [...tree.querySelectorAll<HTMLElement>('[data-unit]')].filter((row) => row.querySelector('.unit-broken') !== null).map((row) => row.dataset.unit ?? '')
 }
 
 describe('the mark of the units tree', () => {

@@ -6,6 +6,14 @@ import { BrokenMark } from '../badges'
 import { peopleUnder, type UnitTree } from '../../model/unitModel'
 import '@/i18n/areas/orgUnits'
 
+/** The node's count of requests still awaiting an answer in the indicated team or branch. */
+export function WaitingMark({ count }: { count?: number | undefined }) {
+  const { t, fmt } = useI18n()
+  if (count === undefined || count === 0) return null
+  const number = fmt.integer(count)
+  return <span className="unit-waiting-count" role="img" aria-label={t.orgUnits.waiting(number)}>{number}</span>
+}
+
 /** How many faces a folded unit shows; the rest are a number. */
 const FACES = 4
 

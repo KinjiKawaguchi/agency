@@ -8,9 +8,9 @@ import { FIRST, serializeState, type WindowState } from '../model/windowState'
 
 // The files of the choice of a conversation come, or do not, when the test says so.
 const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Array<{ arrive: () => void; fail: () => void }> }))
-vi.mock('./parts', () => {
+vi.mock('./parts', async (original) => {
   const source = () => held.source as OnDemand<unknown>
-  return { agentList: { now: () => source().now(), load: () => source().load() } }
+  return { ...await original<typeof import('./parts')>(), agentList: { now: () => source().now(), load: () => source().load() } }
 })
 // How often files are asked for again by themselves is a test of its own (askAgain.test.ts): here each load is one try.
 vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))

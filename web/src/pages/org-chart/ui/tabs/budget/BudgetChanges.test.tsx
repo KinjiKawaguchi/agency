@@ -140,7 +140,7 @@ describe('the budget change sheet', () => {
     expect(await screen.findByRole('status')).toHaveTextContent("Taking the weekly budget off waits for the root key's signature. Until it is signed, the budget stays $50.")
     expect(writes).toEqual([{ path: '/api/orgs/acme/units/research/budget/clear', body: {}, token: expect.any(String) }])
   })
-  it('puts the button that sets a budget on the line that says there is none, and the one that edits it in the heading', async () => {
+  it('puts the button that sets a budget on the line that says there is none, and the one that edits it beside the amount', async () => {
     show({ cap: null })
     const set = await screen.findByRole('button', { name: 'Set budget' })
     expect(set.closest('.budget-unset')).toHaveTextContent('No budget is set')
@@ -148,7 +148,7 @@ describe('the budget change sheet', () => {
     cleanup()
     show()
     const edit = await screen.findByRole('button', { name: 'Edit' })
-    expect(document.querySelector('.part-head')).toContainElement(edit)
+    expect(document.querySelector('.budget-sum')).toContainElement(edit)
     expect(document.querySelector('.budget-unset')).toBeNull()
   })
   it('offers removal only in Edit and clears a signed budget immediately', async () => {

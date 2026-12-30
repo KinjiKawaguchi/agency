@@ -36,6 +36,8 @@ export const unitBudget: Messages['unitBudget'] = {
   total: amount => `合計 ${amount}（100%）`,
   share: (amount, total) => `合計 ${total} のうち ${amount} を使用`,
   subscriptions: '契約',
+  morePlans: count => `ほか${count}件`,
+  foldPlans: 'たたむ',
   allowance: '100%（枠の全部）',
   threshold: percent => `しきい値 ${percent}`,
   usageLabel: percent => `枠の ${percent} を使用`,

@@ -191,3 +191,4 @@
   .ut-top > .ut-add { min-width: var(--height-large); min-height: var(--height-large); }
 }
 @media (prefers-reduced-motion: reduce) { .ut-detail-body { animation: none; } .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card, .ut-views > * { transition: none; } }
+.ut-project-children { grid-column: 1 / -1; min-width: 0; padding-inline: var(--space-8); }

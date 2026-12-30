@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { lazy, Suspense } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ticketsQuery } from '@/api/lazyQueries/tickets'
@@ -7,11 +8,12 @@ import { useI18n } from '@/i18n'
 import { Nothing, PartHead } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { heldBy, shortTitle, StateIcon } from '@/entities/task'
+import { heldBy } from '@/entities/task'
 import type { AgentNames } from '@/entities/presence'
 import './person.css'
 import '@/i18n/areas/unitPerson'
-import '@/i18n/areas/unitTasks'
+
+const HeldRows = lazy(() => import('./HeldRows'))
 
 interface Props {
   org: string
@@ -26,7 +28,6 @@ interface Props {
   /** Whether the owner's access to the tickets is still being read. */
   isAccessAwaited: boolean
 }
-
 /**
  * The tasks an agent holds: in progress, waiting for release and next, by project, and how many are in the backlog. The tickets are the owner's alone, so a viewer the node does
  * not give them to is shown no section at all (`useTasksAccess`), and a read that fails is the section's failure, with its retry. An agent no team names is not counted as holding none.
@@ -35,19 +36,19 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
   const { t } = useI18n()
   const text = t.unitPerson.held
   return (
-    <section className="part person-held" aria-label={text.title}>
+    <section className="part person-held" aria-label={text.assignedTitle}>
       {isAccessAwaited || identity.status === 'loading' ? (
         <Loading quiet>
-          <Head count={undefined} isAwaited />
+          <Head />
           <Skeleton kind="line" />
         </Loading>
       ) : identity.names.size === 0 ? (
         <>
-          <Head count={undefined} isAwaited={false} />
+          <Head />
           <Nothing icon="tasks">{identity.unread.length === 0 ? (kind === 'agent' ? text.unnamed : text.unnamedMember) : text.unread(identity.unread)}</Nothing>
         </>
       ) : (
-        <Region what={text.title} skeleton={<Head count={undefined} isAwaited />}>
+        <Region what={text.assignedTitle} skeleton={<><Head /><Skeleton kind="line" /></>}>
           <HeldRead org={org} chart={chart} member={member} via={via} names={identity.names} unreadViews={identity.unread} />
         </Region>
       )}
@@ -55,21 +56,9 @@ export function HeldTasks({ org, chart, kind, member, via, identity, isAccessAwa
   )
 }
 
-/** The heading with the number of tasks held: the words stay while the number is read, and only the number is a bar. */
-function Head({ count, isAwaited }: { count: number | undefined; isAwaited: boolean }) {
-  const { t, fmt } = useI18n()
-  return (
-    <PartHead
-      title={t.unitPerson.held.title}
-      icon="tasks"
-      beside={
-        <>
-          {count !== undefined ? <span className="count">{fmt.integer(count)}</span> : null}
-          {isAwaited ? <Skeleton kind="short" /> : null}
-        </>
-      }
-    />
-  )
+function Head() {
+  const { t } = useI18n()
+  return <PartHead title={t.unitPerson.held.assignedTitle} icon="tasks" />
 }
 
 function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string; chart: OrgChart; member: string; via: string | undefined; names: ReadonlyMap<string, string>; unreadViews: readonly string[] }) {
@@ -80,28 +69,14 @@ function HeldRead({ org, chart, member, via, names, unreadViews }: { org: string
   const held = heldBy(data, names)
   // A team the tickets lack and a team whose view could not be read are both ones whose tasks of the member are not known; each is named once.
   const unread = [...new Set([...held.unread.map((team) => chart.units.find((unit) => unit.id === team)?.label ?? team), ...unreadViews])]
-  const count = held.groups.reduce((sum, group) => sum + group.tasks.length, 0)
+  const holder = chart.members.find((one) => one.id === member)
   return (
     <>
-      {/* With a team unread the number would count only the others and read as the whole. */}
-      <Head count={unread.length === 0 ? count : undefined} isAwaited={false} />
+      <Head />
       {held.groups.length === 0 && unread.length === 0 ? <Nothing icon="tasks">{text.empty}</Nothing> : null}
-      {held.groups.map((group) => (
-        <div key={group.project === undefined ? 'no-project' : group.project.key} className="person-held-group">
-          <h4>{group.project === undefined ? text.noProject : group.project.title}</h4>
-          <ul className="person-rows">
-            {group.tasks.map(({ key, team, ticket }) => (
-              <li key={key} className="person-row">
-                <StateIcon state={ticket.status} decorative />
-                <Link className="person-held-task" to="/org/{-$org}/{-$unit}" params={{ org, unit: team }} search={{ tab: 'tasks', task: key, heldBy: member, ...(via === undefined ? {} : { via }) }}>
-                  {shortTitle(ticket.title)}
-                </Link>
-                <span className="muted">{t.unitTasks.states[ticket.status]}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {held.groups.length === 0 ? null : <Suspense fallback={<Skeleton kind="line" />}>
+        <HeldRows held={held} place={{ org, member, via, holder }} />
+      </Suspense>}
       {held.backlog.map(({ team, name, count: backlogCount }) => {
         return (
           <p key={team} className="muted">

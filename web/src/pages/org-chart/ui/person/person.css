@@ -6,7 +6,9 @@
 .unit-head:has(.person-where) { gap: 10px; }
 .unit-title:has(> .person-where) { min-width: 0; margin-left: var(--space-4); }
 .unit-title:has(> .person-where) h2 { font-size: var(--text-body); }
-.unit-title:has(> .person-where) + .unit-badge { flex: none; }
+.unit-title:has(> .person-where):has(> .unit-badge) { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; column-gap: 10px; }
+.unit-title > .person-where { grid-area: 2 / 1; }
+.unit-title:has(> .person-where) > .unit-badge { grid-area: 1 / 2 / 3; }
 
 /* The padding leaves room around the place button and its focus ring. */
 .person-where { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin-inline: calc(var(--space-8) * -1); padding-inline: var(--space-8); overflow-x: clip; color: var(--ink-2); font-size: var(--text-note); white-space: nowrap; }
@@ -14,12 +16,14 @@
 .person-where > .place-line { min-width: 0; }
 /* The units they head besides stand under "where they are" too. */
 @media (max-width: 719px) { .person-also { display: none; } }
-/* Keep the beginning of the path readable and let a long state use the next line. */
+/* The path gives up width before the states. */
 @container (max-width: 480px) {
-  .person-where { flex-wrap: wrap; row-gap: 0; }
+  .unit-title:has(.person-state) > .unit-badge { grid-area: 1 / 2; }
+  .unit-title:has(.person-state) > .person-where { grid-column: 1 / -1; }
+  .person-where .place-above { flex: 0 0 auto; max-width: 100%; }
   .person-where .place-name:first-child { flex-shrink: 0; max-width: 6em; }
+  .person-where .place-end { flex: 0 1 auto; min-width: 0; }
   .person-where .place-mark + .place-end { max-width: 45%; }
-  .person-state { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
 .person-state[data-state='working'] { color: var(--flow); }
 /* "Talk to" with its word is as low as a button where there is a pointer. It is 44 px across where a finger presses it, and where the bar has no room for the word and the icon is all there is. */
@@ -43,5 +47,7 @@
 
 .person-held-group { display: flex; flex-direction: column; gap: var(--space-4); }
 .person-held-group h4 { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
-.person-held-task { flex: 1 1 auto; min-width: 0; padding: var(--space-8) 0; color: inherit; overflow-wrap: anywhere; }
+.person-held .lineage-title { margin: 0; }
+.person-held .lineage li + li { margin-top: 0; }
+.person-held-task { color: inherit; }
 .person-held-task:hover { text-decoration: underline; text-underline-offset: 3px; }
