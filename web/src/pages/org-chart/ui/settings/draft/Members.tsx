@@ -14,7 +14,7 @@ export function Delegations({ editor, unit }: Panel) {
   const { base, org, changes, put, words, undo, onMember } = editor
   const { fmt } = useI18n()
   const { id } = unit
-  const root = base.definition.root
+  const { root, units } = base.definition
   const all = [...entriesOf(root.delegations), ...entriesOf(root.agentDelegations)].filter((one) => one.unit === id)
   return <Part title={words.delegates} icon="shield" about={words.delegatesAbout}
     className="team-delegates" beside={<Icon name="check" />}>
@@ -24,7 +24,8 @@ export function Delegations({ editor, unit }: Panel) {
           : org.people.find((person) => person.account === one.account)
         const key = 'agent' in one ? one.agent : one.account
         const name = printable(who?.label ?? key)
-        const place = org.units?.find((one) => one.id === who?.unit)?.label ?? org.label
+        const place = units?.find((one) => one.id === who?.unit)?.label
+          ?? org.units?.find((one) => one.id === who?.unit)?.label ?? org.label
         const index = changes.findIndex((edit) => edit.kind === 'endDelegation' && edit.id === id && (
           'agent' in one ? 'agent' in edit && one.agent === edit.agent : 'account' in edit && edit.account === one.account))
         const limits = 'agent' in one ? words.limits(fmt.money(one.weeklyBudgetCeilingUsd), one.until && fmt.dayWithYear(one.until))
