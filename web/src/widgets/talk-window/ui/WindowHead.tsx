@@ -4,10 +4,11 @@ import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { useEffect, useId } from 'react'
 import { WhoFace } from '@/entities/participant'
-import { onDemand, useOnDemand } from '@/shared/lib/loading'
+import { useOnDemand } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { Dragging } from '../model/useDragging'
 import { UnreadCount } from './UnreadCount'
+import { agentWay } from './parts'
 import '@/i18n/areas/talkWindow'
 import '@/i18n/areas/talk'
 
@@ -30,10 +31,8 @@ interface HeadProps {
   onClose: () => void
 }
 
-const way = onDemand(() => import('./WindowPlaces').then((module) => module.AgentWay))
-
 function Team({ agent }: { agent: ShownAgent }) {
-  const { ask, part: AgentWay } = useOnDemand(way)
+  const { ask, part: AgentWay } = useOnDemand(agentWay)
   useEffect(ask, [ask])
   return <small aria-hidden="true">{AgentWay === undefined ? agent.teamLabel : <AgentWay agent={agent} />}</small>
 }

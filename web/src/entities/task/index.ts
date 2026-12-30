@@ -2,3 +2,5 @@ export { itemsOf, keyOf, keysOf, levelOf, shortTitle, taskKeyOf, type Copies, ty
 export { heldBy } from './model/heldBy'
 export { priorityWord } from './model/priorityWord'
 export { PriorityIcon, StateIcon } from './ui/icons'
+export type { LineageNode } from './model/lineage'
+export { branchesOfProject, progressOf, type Branches, type BranchTask } from './model/projectBranches'

@@ -46,8 +46,7 @@ export function splitDone<T extends ShownTicket>(items: ReadonlyArray<Placed<T>>
   return { open: items.filter(({ item }) => item.status !== 'done'), done: items.filter(({ item }) => item.status === 'done') }
 }
 
-/** How far an epic is: its children that are done, out of all of them. */
-export const progressOf = (epic: ShownEpic): { done: number; total: number } => ({ done: epic.children.filter((child) => child.status === 'done').length, total: epic.children.length })
+export { progressOf } from '@/entities/task'
 
 /** Where a ticket's place in the order comes from: its own priority, its epic's, or nowhere. */
 export function sourceOf(ticket: ShownTicket): 'own' | 'epic' | 'none' {

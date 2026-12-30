@@ -142,7 +142,7 @@ describe('the detail of a project', () => {
   it('lists its tasks by state, the finished ones folded, and opens one of them, with the way back naming the project', async () => {
     const user = await opened()
     expect(screen.getAllByRole('button').filter((button) => button.classList.contains('ut-group-head')).map((head) => head.textContent)).toEqual(['In progress, 1', 'Backlog, 1', 'Done, 1'])
-    await user.click(screen.getByText('Ask for a passkey on the sign-in page'))
+    await user.click(detail().getByText('Ask for a passkey on the sign-in page'))
     expect(screen.getByRole('heading', { level: 2, name: 'Ask for a passkey on the sign-in page' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '‹ Project' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Sign in with a passkey' })).toBeInTheDocument()

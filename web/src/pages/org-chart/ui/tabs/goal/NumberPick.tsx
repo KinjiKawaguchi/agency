@@ -3,7 +3,7 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Button } from '@/shared/ui/button'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import type { Numbers } from './GoalCard'
 import type { NumberGroup } from './numberGroups'
 import { Spark } from './Spark'
@@ -51,7 +51,7 @@ function NumberCard({ kpi, numbers, onPick }: { kpi: Kpi; numbers: Numbers; onPi
     <Button variant="outline" className="goal-number" onClick={() => onPick(kpi)}>
       <span>{kpi.label}</span>
       {numbers.state === 'loading' ? <Loading quiet><Skeleton kind="short" /></Loading> : null}
-      {numbers.state !== 'ready' ? null : last === undefined ? <span className="muted">{t.outcomes.chartNoData}</span> : <b>{formatKpiValue(last.value, kpi, locale, t.durationUnits)}</b>}
+      {numbers.state !== 'ready' ? null : last === undefined ? <span className="muted">{t.outcomes.chartNoData}</span> : <b>{formatGoalValue(last.value, kpi, locale, t.durationUnits)}</b>}
       {points === undefined ? null : <Spark values={points.map((point) => point.value)} />}
     </Button>
   )

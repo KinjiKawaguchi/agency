@@ -67,6 +67,8 @@ export const outcomes = {
   history: {
     show: 'Show history',
     hide: 'Hide history',
+    showFor: (name: string) => `Show history for ${name}`,
+    hideFor: (name: string) => `Hide history for ${name}`,
     title: 'History',
     empty: 'No number has been entered yet.',
     manual: 'Entered by hand',

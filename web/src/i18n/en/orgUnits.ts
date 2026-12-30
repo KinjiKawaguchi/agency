@@ -16,6 +16,7 @@ export const orgUnits = {
   fold: (name: string) => `Fold ${name}`,
   unfold: (name: string) => `Open ${name}`,
   level: (level: number) => `Level ${level}`,
+  waiting: (count: string) => `Awaiting an answer: ${count}`,
   loading: 'Reading the units.',
   badges: { head: 'Head', also: 'Also', alsoOf: (unit: string) => `Sits in ${unit}, and is the head here too` },
   /** The mark on a unit in the tree, and on its tab, of which a plugin's rule is not kept. */

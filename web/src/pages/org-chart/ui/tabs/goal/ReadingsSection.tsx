@@ -2,7 +2,7 @@ import type { KpiInfo, Reading, Readings } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
-import { formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
+import { formatGoalChange, formatGoalValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 import { refusalOf } from './refusal'
 import '@/i18n/areas/outcomes'
@@ -26,7 +26,7 @@ interface RowProps {
 function ReadingRow({ reading, kpi, titleOf }: RowProps) {
   const { t, fmt, locale } = useI18n()
   const text = t.outcomes.readings
-  const show = (value: number): string => (kpi === undefined ? String(value) : formatKpiValue(value, kpi, locale, t.durationUnits))
+  const show = (value: number): string => (kpi === undefined ? String(value) : formatGoalValue(value, kpi, locale, t.durationUnits))
   const { before, after, change } = reading
   const refusal = refusalOf(reading, text.states, fmt.shortDate)
   return (
@@ -65,7 +65,7 @@ function Move({ before, after, change, changeRatio, kpi }: MoveProps) {
   return (
     <p className={`unit-goal-move${movement.quality === undefined ? '' : ` is-${movement.quality}`}`}>
       {`${words.lead(words[movement.direction])} `}
-      {formatKpiChange(change, kpi, locale, t.durationUnits)}
+      {formatGoalChange(change, kpi, locale, t.durationUnits)}
       {changeRatio === undefined ? '' : ` (${signedRatio(changeRatio, fmt.percent)})`}
       {movement.quality === undefined ? null : <b className="unit-goal-quality">{words[movement.quality]}</b>}
     </p>

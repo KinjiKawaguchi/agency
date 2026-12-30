@@ -11,7 +11,7 @@ import { Input } from '@/shared/ui/input'
 import { IconButton } from '@/icons/IconButton'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import { checkNumber, replacedIn, type Problem } from '@/outcomes/numberInput'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { useToast } from '@/shared/Toasts'
@@ -35,7 +35,7 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
   const save = useMutation({
     mutationFn: (input: Parameters<ReturnType<typeof outcomesCalls>['enterNumber']>[1]) => api.calls(outcomesCalls).enterNumber(org, input),
     onSuccess: (entry) => {
-      toast(text.saved(formatKpiValue(entry.value, kpi, locale, t.durationUnits), entry.date))
+      toast(text.saved(formatGoalValue(entry.value, kpi, locale, t.durationUnits), entry.date))
       setForm((now) => ({ ...now, value: '' }))
       void queryClient.invalidateQueries({ queryKey: ['outcomes', org] })
       void queryClient.invalidateQueries({ queryKey: ['readings', org] })
@@ -93,7 +93,7 @@ export function History({ org, kpi }: { org: string; kpi: KpiInfo }) {
     <ol className="unit-goal-history" aria-label={`${text.title}: ${kpi.label}`}>
       {entries.map((entry, index) => (
         <li key={`${entry.enteredAt}/${entry.date}/${index}`} className={replaced[index] === true ? 'is-replaced' : undefined}>
-          <span className="muted">{fmt.shortDate(entry.date)}</span> {formatKpiValue(entry.value, kpi, locale, t.durationUnits)}
+          <span className="muted">{fmt.shortDate(entry.date)}</span> {formatGoalValue(entry.value, kpi, locale, t.durationUnits)}
           {replaced[index] === true ? <i className="muted"> {text.replaced}</i> : null}
         </li>
       ))}

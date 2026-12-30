@@ -3,6 +3,16 @@
 .unit-plugin-row { min-width: 0; border-bottom: 1px solid var(--border); font-size: var(--text-body); }
 .unit-plugin-line { display: flex; align-items: center; gap: var(--space-8); min-height: 44px; }
 .unit-plugin-line > .icon-button, .unit-plugin-line > [data-slot='button'] { flex: none; }
+.unit-plugin-start h3 { margin: 0 0 var(--space-8); font-size: var(--text-support); }
+.unit-plugin-start .unit-goal-empty h3 { margin: 0; font-size: var(--text-title); }
+.unit-plugin-start .unit-goal-empty p { margin: 0; }
+.unit-plugin-catalog { display: grid; gap: var(--space-8); }
+.unit-plugin-catalog > li { padding: var(--space-12) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); }
+.unit-plugin-catalog b { min-width: 0; overflow-wrap: anywhere; }
+.unit-plugin-catalog button[data-slot='button'] { margin-inline-start: auto; }
+.unit-plugin-kind { display: grid; flex: none; width: 36px; height: 36px; place-items: center; background: var(--hover); border-radius: var(--radius-control); }
+.unit-plugin-output { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
+.unit-plugin-output > span { border-radius: var(--radius-control); background: var(--hover); padding-inline: var(--space-8); font-size: var(--text-note); }
 .unit-plugin-name { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); min-width: 0; }
 .unit-plugin-name b { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .unit-plugin-name small { font-size: var(--text-support); overflow-wrap: anywhere; }
@@ -15,6 +25,7 @@
 .unit-plugin-broken { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0 0 var(--space-12); color: var(--destructive-text); font-size: var(--text-support); line-height: var(--leading-row); }
 .unit-plugin-broken > .icon { flex: none; width: 18px; height: 18px; }
 .unit-plugin-broken > span { min-width: 0; overflow-wrap: anywhere; }
+.unit-plugin-broken-lines { display: flex; flex-direction: column; gap: 2px; }
 .unit-plugin-broken strong { font-weight: var(--weight-strong); }
 .unit-plugin-unread, .unit-plugin-stale { margin: 0 0 var(--space-12); font-size: var(--text-support); }
 .unit-plugin-stale { color: var(--hold); }

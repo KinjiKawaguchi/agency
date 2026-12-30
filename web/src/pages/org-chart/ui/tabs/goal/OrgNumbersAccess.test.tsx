@@ -38,7 +38,7 @@ it('draws the org’s other KPIs under the targets for the owner, from one read,
 })
 
 describe('a viewer the node refuses the org’s numbers', () => {
-  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  beforeEach(() => vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true }))
   afterEach(() => vi.useRealTimers())
 
   it.each([403, 404])('sees the targets, and nothing that says there is more, when the first answer is %s; it is not asked again', async (status) => {

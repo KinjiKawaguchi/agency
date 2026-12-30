@@ -11,6 +11,9 @@ import GoalTab from './GoalTab'
 
 // What the 目標 tab reads again after a change of a target, and what it says before the node has told the identity again: the window the answer alone fills.
 
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true, now: new Date('2026-11-24T12:00:00Z') }))
+afterEach(() => vi.useRealTimers())
+
 const open = (options: TargetNodeOptions = {}, unit = 'app') => {
   const target = createTargetNode(options)
   renderApp({ path: `/org/acme/${unit}?tab=goal`, node: target.node, client: target.client, enrolled: true })
@@ -20,7 +23,7 @@ const card = async (name: string) => within(await screen.findByRole('article', {
 const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature/.test(one.textContent ?? ''))
 const ask = async (kpi: string, value: string) => {
   const user = userEvent.setup()
-  await user.click(await (await card(kpi)).findByRole('button', { name: 'Edit' }, { timeout: 5000 }))
+  await user.click(await (await card(kpi)).findByRole('button', { name: /^Edit target for / }, { timeout: 5000 }))
   const dialog = within(await screen.findByRole('dialog'))
   const field = dialog.getByLabelText('Value')
   await user.clear(field)
@@ -42,7 +45,7 @@ describe('the tab and the sheet', () => {
   it('opens the sheet named for the unit, and Cancel takes it away', async () => {
     open()
     const user = userEvent.setup()
-    await user.click(await (await card('Activation')).findByRole('button', { name: 'Edit' }, { timeout: 5000 }))
+    await user.click(await (await card('Activation')).findByRole('button', { name: /^Edit target for / }, { timeout: 5000 }))
     const dialog = await screen.findByRole('dialog', { name: 'App: target' })
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -62,8 +65,8 @@ describe('a change held for one KPI', () => {
     const target = open({}, 'product')
     await ask('Monthly revenue', '6000000')
     await waitFor(() => expect(waitingLines()).toHaveLength(1))
-    expect((await card('Monthly revenue')).getByRole('button', { name: 'Edit' })).toBeDisabled()
-    expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeEnabled()
+    expect((await card('Monthly revenue')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
+    expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeEnabled()
     expect(target.writes).toHaveLength(1)
   })
 })
@@ -104,7 +107,7 @@ describe('after the node answered a change', () => {
     await ask('Activation', '45')
     await waitFor(() => expect(waitingLines()).toHaveLength(1))
     expect(waitingLines()[0]).toHaveTextContent('to 45% by Mar 31, 2027 waits for the root key')
-    expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
     release()
     await quiet()
     expect(waitingLines()).toHaveLength(1)
@@ -116,7 +119,7 @@ describe('after the node answered a change', () => {
     await waitFor(() => expect(waitingLines()).toHaveLength(1))
     await quiet()
     expect(waitingLines()).toHaveLength(1)
-    expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
   })
 })
 
@@ -126,7 +129,7 @@ describe('toward a node that does not list targetChanges', () => {
     await card('Activation')
     await quiet()
     expect(target.reads.definition).toBe(0)
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Edit target for / })).toBeNull()
   })
 })
 
@@ -187,10 +190,10 @@ describe('a change asked for while another one of the unit already waits', () =>
     let release: () => void = () => undefined
     const meAfterWrite = new Promise<void>((resolve) => { release = resolve })
     open({ held, meAfterWrite }, 'product')
-    await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeDisabled())
+    await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeDisabled())
     await ask('Monthly revenue', '6000000')
     await waitFor(() => expect(waitingLines()).toHaveLength(2))
-    expect((await card('Monthly revenue')).getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect((await card('Monthly revenue')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
     release()
     await quiet()
     expect(waitingLines()).toHaveLength(2)
@@ -198,10 +201,10 @@ describe('a change asked for while another one of the unit already waits', () =>
 
   it('keeps saying it when the identity cannot be read after the change', async () => {
     open({ held, meAfterWrite: 500 }, 'product')
-    await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: 'Edit' })).toBeDisabled())
+    await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeDisabled())
     await ask('Monthly revenue', '6000000')
     await quiet()
     expect(waitingLines()).toHaveLength(2)
-    expect((await card('Monthly revenue')).getByRole('button', { name: 'Edit' })).toBeDisabled()
+    expect((await card('Monthly revenue')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
   })
 })

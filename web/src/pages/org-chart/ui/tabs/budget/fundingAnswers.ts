@@ -30,6 +30,9 @@ const distinct = <T,>(values: T[], key: (value: T) => string): T[] => {
 
 const STATUSES = ['unused', 'onPace', 'willRunOut'] as const
 
+/** Whether the node says that the window will run out. */
+export const reportsRunOut = (window: UsageWindow): boolean => window.forecast?.status === 'willRunOut'
+
 /** The node's word on where a window is going; the status is one of the three it names, and a word it does not know is a malformed answer. */
 function forecastOf(value: unknown): WindowForecast {
   const raw = object(value)

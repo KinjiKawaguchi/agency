@@ -2,7 +2,7 @@ import { useState, type PointerEvent } from 'react'
 import type { KpiSeries } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { useDays } from '@/trends/useDays'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import { axisOf, monthsBetween, nearestTo, shareOf } from './trendModel'
 import '@/i18n/areas/outcomes'
 import '@/i18n/areas/durationUnits'
@@ -24,7 +24,7 @@ export function KpiTrend({ series, target }: { series: Pick<KpiSeries, 'kpi' | '
   const [first, last] = [points[0], points.at(-1)]
   if (first === undefined || last === undefined) return null
 
-  const show = (value: number): string => formatKpiValue(value, kpi, locale, t.durationUnits)
+  const show = (value: number): string => formatGoalValue(value, kpi, locale, t.durationUnits)
   const { ticks, format } = axisOf([...points.map((point) => point.value), ...(target === undefined ? [] : [target])], kpi, locale, t.durationUnits)
   const [bottom, top] = [Math.min(...ticks), Math.max(...ticks)]
   const down = (value: number): number => 100 - ((value - bottom) / (top - bottom)) * 100

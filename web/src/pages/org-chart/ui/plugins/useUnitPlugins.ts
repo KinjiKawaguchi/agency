@@ -23,5 +23,13 @@ export function useMarkedUnits(org: string): ReadonlySet<string> {
   return useMemo(() => (answer === undefined ? NONE : markedUnits(answer)), [answer])
 }
 
+/** The Goals tab calls attention to the rules it shows, including those inherited from above. */
+export function useHasBrokenRule(org: string, units: readonly string[]): boolean {
+  const read = useOrgPlugins(org)
+  return read.status === 'available' && read.value.attachments.some((attachment) =>
+    units.includes(attachment.unit) && (attachment.broken > 0 || attachment.marked === true),
+  )
+}
+
 /** The node's plugins with what the owner may set when attaching one: read when a sheet that attaches opens, and kept as the node's list is. */
 export const usePluginSpecs = (): PluginRead<PluginSpec[]> => usePluginRead((api) => pluginSpecsQuery(api))

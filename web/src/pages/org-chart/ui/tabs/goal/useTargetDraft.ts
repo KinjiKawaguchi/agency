@@ -3,18 +3,21 @@ import type { Kpi } from '../../../../../../../bindings/Kpi'
 import type { Target } from '../../../../../../../bindings/Target'
 import { useI18n } from '@/i18n'
 import { durationSeconds } from '@/trends/durationText'
-import { formatKpiValue } from './format'
+import { formatDuration, type DurationUnits } from '@/trends/duration'
 import { isCalendarDay, valueProblem } from './targetForm'
 import '@/i18n/areas/durationUnits'
+
+/** The entry field uses the duration units accepted by its reader. */
+const enteredDuration = (seconds: number, units: DurationUnits): string =>
+  seconds < 0 ? `−${formatDuration(-seconds, units)}` : formatDuration(seconds, units)
 
 /**
  * What the owner is writing of a target of a KPI, new or the unit's own: the value and the day as typed, what is wrong with them, and what would be asked of the node.
  * `startDay` is what the day field holds at first.
  */
 export function useTargetDraft(kpi: Kpi, own: Target | undefined, startDay: string) {
-  const { t, locale } = useI18n()
-  // The field opens with the target as the card writes it: a duration for a KPI in seconds, else the definition's own text.
-  const ownText = own === undefined ? '' : kpi.unit === 'seconds' ? formatKpiValue(Number(own.value), kpi, locale, t.durationUnits) : own.value
+  const { t } = useI18n()
+  const ownText = own === undefined ? '' : kpi.unit === 'seconds' ? enteredDuration(Number(own.value), t.durationUnits) : own.value
   const [value, setValue] = useState(ownText)
   const [day, setDay] = useState(startDay)
   const [isDayTouched, setIsDayTouched] = useState(false)
