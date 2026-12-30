@@ -19,6 +19,8 @@ import { pluginsCalls } from '../../api/calls/plugins'
 import { seatClaimsCalls } from '../../api/calls/seatClaims'
 import { WAITING_CLAIM } from '../../mock/features/members'
 import { ticketsCalls } from '../../api/calls/tickets'
+import { permissionsCalls } from '../../api/calls/orgPermissions'
+import { agentPermissions } from '../permissions'
 import { timelinesCalls } from '../../api/calls/timelines'
 import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { usageCalls } from '../../api/calls/usage'
@@ -131,6 +133,7 @@ export const SURFACES: readonly Surface[] = [
   { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.calls(outcomesCalls).readings(ORG) },
   { name: 'unitReadings', path: `/api/orgs/${ORG}/units/product/readings`, fixtures: [unitReadingsAt(ORG, 'product') as unknown as Node], run: (api) => api.calls(outcomesCalls).unitReadings(ORG, 'product') },
   { name: 'orgTickets', path: `/api/orgs/${ORG}/tickets`, fixtures: [read('client/tickets.json')], run: (api) => api.calls(ticketsCalls).orgTickets(ORG) },
+  { name: 'orgPermissions', path: `/api/orgs/${ORG}/permissions/agent/app-lead`, fixtures: [agentPermissions], run: (api) => api.calls(permissionsCalls).permissions(agentPermissions) },
   { name: 'metrics', path: '/api/metrics', fixtures: [read('metrics.sample.json')], run: (api) => api.calls(metricsCalls).metrics(7) },
 ]
 
