@@ -230,13 +230,14 @@ describe('a recovery that was started, on this page', () => {
   const time = createFormatters('en').dateTime(AT)
 
   it.each([
-    ['moves the org', { takesEffectAt: AT, newRootKey: 'b7c8d9e0f1a2' }, 'A move of Acme to another machine was started', `From ${time} it can be finished, and then this machine no longer manages the organization.`],
-    ['changes the words alone', { takesEffectAt: AT, replacesRecoveryKey: true }, 'A change of the recovery key of Acme was started', `From ${time} it can be finished, and then the words you have now no longer hold.`],
-    ['is of a kind the node did not say', { takesEffectAt: AT }, 'A recovery of Acme was started', `From ${time} it can be finished.`],
+    ['moves the org', { takesEffectAt: AT, newRootKey: 'b7c8d9e0f1a2' }, 'A move of Acme to another machine was started', 'Once finished, this machine no longer manages the organization.'],
+    ['changes the words alone', { takesEffectAt: AT, replacesRecoveryKey: true }, 'A change of the recovery key of Acme was started', 'Once finished, the words you have now no longer hold.'],
+    ['is of a kind the node did not say', { takesEffectAt: AT }, 'A recovery of Acme was started', `The recovery can be finished from ${time}.`],
   ])('says what it does when it %s, with the command that cancels it', async (_what, recovery, title, until) => {
     await openPage({ recoveryKeys: MADE, recoveries: { acme: recovery } })
     const one = await started()
     expect(within(one).getByRole('heading', { level: 3 })).toHaveTextContent(title)
+    expect(one).toHaveTextContent(`The recovery can be finished from ${time}.`)
     expect(one).toHaveTextContent(until)
     expect(within(one).getByText('agency root-cancel-recovery --org acme')).toBeInTheDocument()
     expect(one.compareDocumentPosition(screen.getByRole('region', { name: 'Recovery key of Acme' })) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
@@ -252,6 +253,6 @@ describe('a recovery that was started, on this page', () => {
     await openPage({ recoveryKeys: MADE, recoveries: { acme: recovery } })
     const one = await started()
     expect(one).toHaveTextContent('The recovery key was used.')
-    expect(one).not.toHaveTextContent(/soon|it can be finished/)
+    expect(one).not.toHaveTextContent(/soon|can be finished/)
   })
 })

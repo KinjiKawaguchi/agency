@@ -26,7 +26,11 @@ export function StartedRecovery({ recovery }: { recovery: Recovery }) {
           </Info>
         )}
       </div>
-      <p>{takesEffectAt !== undefined && fmt.isTime(takesEffectAt) ? text.usedUntil[kind](fmt.dateTime(takesEffectAt)) : text.used}</p>
+      <p>
+        {text.used}
+        {takesEffectAt !== undefined && fmt.isTime(takesEffectAt) ? <> {t.desk.recovery.canFinishFrom(fmt.dateTime(takesEffectAt))}</> : null}
+        {kind === 'other' ? null : <> {text.finished[kind]}</>}
+      </p>
       <p>{text.cancel}</p>
       <Command>{cancelCommandOf(recovery.org.id)}</Command>
     </section>

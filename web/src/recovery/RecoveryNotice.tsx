@@ -1,6 +1,6 @@
 import type { Me } from '../api/clientApi'
 import { useI18n } from '../i18n'
-import { cancelCommandOf, isId, recoveriesOf, type Recovery } from './recoveries'
+import { cancelCommandOf, isId, recoveriesOf } from './recoveries'
 import './recovery.css'
 
 /**
@@ -12,11 +12,6 @@ import './recovery.css'
 export function RecoveryNotice({ me }: { me: Me }) {
   const { t, fmt } = useI18n()
   const { recovery } = t.desk
-  const headline = (one: Recovery): string => {
-    const at = one.takesEffectAt === undefined ? undefined : fmt.dateTime(one.takesEffectAt)
-    if (one.isRoot) return at === undefined ? recovery.started(one.org.label) : recovery.startedTakingEffect(one.org.label, at)
-    return at === undefined ? recovery.underway(one.org.label) : recovery.underwayTakingEffect(one.org.label, at)
-  }
   return (
     <>
       {recoveriesOf(me).map((one) => (
@@ -24,8 +19,9 @@ export function RecoveryNotice({ me }: { me: Me }) {
           <span className="recovery-mark" aria-hidden="true">{'\u26A0\uFE0E'}</span>
           <div className="recovery-body">
             <p>
-              <strong>{headline(one)}</strong>
+              <strong>{one.isRoot ? recovery.started(one.org.label) : recovery.underway(one.org.label)}</strong>
             </p>
+            {one.takesEffectAt !== undefined && fmt.isTime(one.takesEffectAt) ? <p>{recovery.canFinishFrom(fmt.dateTime(one.takesEffectAt))}</p> : null}
             {one.newRootKey === undefined ? null : <p>{recovery.newRootKey(one.newRootKey)}</p>}
             {one.replacesRecoveryKey ? <p>{recovery.replacesRecoveryKey}</p> : null}
             {one.isRoot ? (

@@ -24,11 +24,12 @@ const notice = () => screen.findByRole('alert', { name: /Recovery of an org|組�
 const noticeOf = async (text: string) => (await screen.findAllByRole('alert', { name: /Recovery of an org|組織の鍵の復旧/ })).find((one) => one.textContent?.includes(text))
 
 describe('a recovery of an org that waits', () => {
-  it('is at the top of the desk, says when it takes effect, and gives the command that cancels it with the org’s id', async () => {
+  it('says when recovery can be finished and gives the command that cancels it', async () => {
     renderApp({ node: createMockNode({ recoveries: { acme: STARTED } }), path: '/desk', enrolled: true })
     const one = await notice()
     const time = createFormatters('en').dateTime(AT)
-    expect(one).toHaveTextContent(`A recovery of Acme was started. It takes effect at ${time}.`)
+    expect(one).toHaveTextContent('A recovery of Acme was started.')
+    expect(one).toHaveTextContent(`The recovery can be finished from ${time}.`)
     expect(one).toHaveTextContent('If this wasn’t you, cancel it on the root key’s node: agency root-cancel-recovery --org acme')
     expect(within(one).getByText('agency root-cancel-recovery --org acme').tagName).toBe('CODE')
     expect(one).toHaveTextContent('New root key: b7c8d9e0f1a2')
@@ -95,7 +96,8 @@ describe('a recovery of an org that waits', () => {
     renderApp({ node: createMockNode({ recoveries: { acme: STARTED } }), path: '/desk', enrolled: true, locale: 'ja' })
     const one = await notice()
     const time = createFormatters('ja').dateTime(AT)
-    expect(one).toHaveTextContent(`Acme の組織の鍵の復旧が始まりました。${time} に有効になります。`)
+    expect(one).toHaveTextContent('Acme の組織の鍵の復旧が始まりました。')
+    expect(one).toHaveTextContent(`${time}から復旧の手続きを終えられます。`)
     expect(one).toHaveTextContent('新しい組織の鍵: b7c8d9e0f1a2')
     expect(one).toHaveTextContent('リカバリーキーも取り替えます。')
     expect(one).toHaveTextContent('心当たりがないときは、組織の鍵のノードで取り消してください: agency root-cancel-recovery --org acme')
@@ -146,12 +148,13 @@ describe('the command that cancels it', () => {
 })
 
 describe('a recovery of an org whose root key is on another node', () => {
-  it('is told as under way, with when it takes effect and that its owner can cancel it, and with no command to run', async () => {
+  it('says when the remote recovery can be finished and who can cancel it, with no command to run', async () => {
     const node = createMockNode({ recoveries: { acme: STARTED } })
     renderApp({ node, client: heldByOthers(node, 'acme'), path: '/desk', enrolled: true })
     const one = await note()
     const time = createFormatters('en').dateTime(AT)
-    expect(one).toHaveTextContent(`Acme’s root key is being recovered; it takes effect at ${time}.`)
+    expect(one).toHaveTextContent('Acme’s root key is being recovered.')
+    expect(one).toHaveTextContent(`The recovery can be finished from ${time}.`)
     expect(one).toHaveTextContent('Its owner can cancel it.')
     expect(one).toHaveTextContent('New root key: b7c8d9e0f1a2')
     expect(one).toHaveTextContent('It also replaces the recovery key.')
@@ -180,7 +183,8 @@ describe('a recovery of an org whose root key is on another node', () => {
     renderApp({ node, client: heldByOthers(node, 'acme'), path: '/desk', enrolled: true, locale: 'ja' })
     const one = await note()
     const time = createFormatters('ja').dateTime(AT)
-    expect(one).toHaveTextContent(`Acme の組織の鍵の復旧が進んでいます。${time} に有効になります。`)
+    expect(one).toHaveTextContent('Acme の組織の鍵の復旧が進んでいます。')
+    expect(one).toHaveTextContent(`${time}から復旧の手続きを終えられます。`)
     expect(one).toHaveTextContent('取り消せるのは、その組織の鍵のノードの管理者です。')
     expect(one.textContent).not.toMatch(/root-cancel-recovery|心当たり/)
   })

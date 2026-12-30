@@ -94,7 +94,7 @@ function ClaimCard({ card: { claim, isGone }, place, orgLabel, members, answers 
         </p>
         <strong>{claim.pairingCode}</strong>
         <p className="claim-device">
-          <Icon name="devices" />
+          <Icon name="browser" />
           <span>{claim.deviceLabel}</span>
         </p>
       </div>
@@ -146,13 +146,11 @@ function Answer({ claim, outcome, isHeld, answers }: { claim: WaitingClaim; outc
     <>
       {isWaitingForRoot ? (
         <span className="claim-waits" role="status">
+          <Icon name="clock" />
           {isAsking ? (
-            <>
-              <Icon name="clock" />
-              {text.claims.onMac}
-            </>
+            text.claims.checkPrompt
           ) : (
-            <Info label={text.aboutHeld} said={text.heldWaits}>{text.claims.thenJoins}</Info>
+            <Info label={text.aboutHeld} said={text.held}>{text.claims.thenJoins}</Info>
           )}
         </span>
       ) : null}

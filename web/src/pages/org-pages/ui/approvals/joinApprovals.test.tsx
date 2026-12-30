@@ -98,18 +98,21 @@ describe('who waits for the owner, on a page of their own', () => {
     open({ claimsHeld: true })
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     const waiting = await card()
-    expect(await waiting.findByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
+    expect(await waiting.findByText('Waiting for the root key')).toBeInTheDocument()
+    await userEvent.click(waiting.getByRole('button', { name: 'Waiting for the root key' }))
+    expect(await screen.findByText(/The node did not name the machine/)).toBeVisible()
+    expect(waiting.getByText('3f2a-9c01-77be')).toBeVisible()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
   })
 
   const prompted = (screenPrompt: string) => ({ claims: [{ id: 'acme.dan', org: 'acme', seat: 'dan', seatLabel: 'Dan (finance)', deviceLabel: 'Firefox on Windows', pairingCode: '3f2a-9c01-77be', redeemedAt: '2026-11-20T09:00:00Z', screenPrompt }] })
 
-  it('says to look at the Mac while the node asks there, and offers no approval', async () => {
+  it('says to check the open prompt and offers no approval', async () => {
     open({}, (_request, path) => (path === '/api/claims' ? json(prompted('up')) : undefined))
     const waiting = await card()
-    expect(waiting.getByText('Check on the Mac')).toBeInTheDocument()
-    expect(waiting.queryByText('Waits for approval on the machine that runs this node')).not.toBeInTheDocument()
+    expect(waiting.getByText('Check the approval prompt')).toBeInTheDocument()
+    expect(waiting.queryByText('Waiting for the root key')).not.toBeInTheDocument()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     expect(waiting.getByRole('button', { name: 'Refuse' })).toBeInTheDocument()
   })
@@ -117,7 +120,7 @@ describe('who waits for the owner, on a page of their own', () => {
   it('offers the approval of a held claim again where sending it raises the prompt', async () => {
     const { sent } = open({}, (_request, path) => (path === '/api/claims' ? json(prompted('ready')) : undefined))
     const waiting = await card()
-    expect(waiting.getByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
+    expect(waiting.getByText('Waiting for the root key')).toBeInTheDocument()
     await userEvent.click(waiting.getByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(sent).toEqual([{ path: '/api/claims/acme.dan/confirm', body: { pairingCode: '3f2a-9c01-77be' } }]))
   })
@@ -180,7 +183,7 @@ describe('who waits for the owner, on a page of their own', () => {
     open({ claimsHeld: true }, (_request, path) => (path.endsWith('/members') ? json(membersOf('acme')) : undefined))
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     expect(await (await card()).findByRole('button', { name: 'Approve' })).toBeEnabled()
-    expect((await card()).queryByText('Waits for approval on the machine that runs this node')).not.toBeInTheDocument()
+    expect((await card()).queryByText('Waiting for the root key')).not.toBeInTheDocument()
   })
 
   it('goes on saying the node holds it while the people cannot be read again', async () => {
@@ -191,7 +194,7 @@ describe('who waits for the owner, on a page of their own', () => {
     })
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     await waitFor(async () => expect((await card()).getByRole('button', { name: 'Refuse' })).toBeEnabled())
-    expect((await card()).getByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
+    expect((await card()).getByText('Waiting for the root key')).toBeInTheDocument()
     expect((await card()).queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
@@ -203,7 +206,7 @@ describe('who waits for the owner, on a page of their own', () => {
   it('knows a held confirmation from the node’s list by the seat and the key, and lists it once', async () => {
     open({}, (_request, path) => (path.endsWith('/members') ? json(heldFor('d-3f2a9c0177be')) : undefined))
     const waiting = await card()
-    expect(waiting.getByText('Waits for approval on the machine that runs this node')).toBeInTheDocument()
+    expect(waiting.getByText('Waiting for the root key')).toBeInTheDocument()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Members' }))
     expect(await screen.findByRole('list', { name: 'People' })).toBeInTheDocument()
@@ -214,7 +217,7 @@ describe('who waits for the owner, on a page of their own', () => {
     open({}, (_request, path) => (path.endsWith('/members') ? json(heldFor('d-000000000000')) : undefined))
     const waiting = await card()
     expect(waiting.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
-    expect(waiting.queryByText('Waits for approval on the machine that runs this node')).not.toBeInTheDocument()
+    expect(waiting.queryByText('Waiting for the root key')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Members' }))
     expect(await screen.findByRole('list', { name: 'Waiting for the root key' })).toBeInTheDocument()
   })

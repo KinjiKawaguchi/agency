@@ -51,8 +51,8 @@ export const members = {
     reject: 'Refuse',
     failed: 'This could not be sent',
     unread: 'The people waiting for approval could not be read.',
-    onMac: 'Check on the Mac',
-    thenJoins: 'They join once it is approved there.',
+    checkPrompt: 'Check the approval prompt',
+    thenJoins: 'The node did not name the machine that can approve this. They join once the organization’s key approves it.',
     /** What became of one that waits no longer, on its card. */
     answered: { confirmed: 'Approved', rejected: 'Refused', gone: 'No longer waiting' },
   },

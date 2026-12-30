@@ -1,5 +1,7 @@
 /* The plugins of the node: a row each, and what a plugin needs and who uses it hanging from its mark. */
 .plugins, .plugin-uses { margin: 0; padding: 0; list-style: none; }
+.plugin-loading > div { display: flex; align-items: center; min-height: 56px; border-bottom: 1px solid var(--border); }
+.plugin-loading .skeleton { width: 112px; }
 /* The first row has room over it already. */
 .plugins { margin-top: calc(-1 * var(--space-4)); }
 .plugin { padding: var(--space-4) 0; }
