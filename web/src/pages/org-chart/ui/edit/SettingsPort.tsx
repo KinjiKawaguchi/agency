@@ -1,4 +1,5 @@
 import { lazy, Suspense, useContext, type ReactNode } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import type { OrgChart } from '@/api/clientApi'
 import { ApiError } from '@/api/errors'
 import { askAgain } from '@/shared/lib/loading'
@@ -8,6 +9,7 @@ import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Editing } from '../tree/Editable'
 import { AgentSettings, TeamSettings } from '../settings/draft/lazy'
+import { DraftBar } from './DraftBar'
 import { useDraft } from './localDraft'
 import '@/i18n/areas/chartEdit'
 import './settingsPort.css'
@@ -31,6 +33,7 @@ export function BaseNotice({ children, leave, chart, failure }: { children: Reac
 
 export function SettingsPort({ check, stale }: { check: () => void; stale: boolean }) {
   const { base, changes, definition, error, update } = useDraft()
+  const navigate = useNavigate()
   const editing = useContext(Editing)
   const { t: { chartEdit: words } } = useI18n()
   const panel = editing?.panel
@@ -46,16 +49,24 @@ export function SettingsPort({ check, stale }: { check: () => void; stale: boole
     if (invalid) invalid.focus()
     else next()
   }
+  const openMember = (member: string, unit: string | undefined) => valid(() => {
+    close()
+    void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: definition.org, unit }, search: { person: member } })
+  })
+  const backToChart = () => valid(() => {
+    close()
+    void navigate({ to: '/org/{-$org}/{-$unit}', params: { org: definition.org, unit: undefined } })
+  })
   const notice = stale ? words.stale : missing ? words.unavailable : error
   return createPortal(<>
     {notice && <p className="chart-issue" role="alert">{notice}</p>}
     {!stale && !missing && <Suspense fallback={<Loading><Skeleton kind="title" /></Loading>}>
-      {team ? <TeamSettings key={panel.id} {...common} unit={panel.id} onClose={close} />
+      {team ? <TeamSettings key={panel.id} {...common} unit={panel.id} onClose={close} onMember={openMember} />
         : <AgentSettings key={panel.id} {...common} agent={panel.id} />}
     </Suspense>}
-    <footer className="settings-actions">
-      {team && <PlainButton look="outline" onClick={() => valid(close)}>{words.doneSettings}</PlainButton>}
-      {changes.length > 0 && <PlainButton look="primary" aria-haspopup="dialog" onClick={() => valid(check)}>{words.check}</PlainButton>}
-    </footer>
+    <div className="settings-actions">
+      {team && <PlainButton look="outline" onClick={backToChart}>{words.doneSettings}</PlainButton>}
+      <DraftBar check={() => valid(check)} />
+    </div>
   </>, panel.element)
 }

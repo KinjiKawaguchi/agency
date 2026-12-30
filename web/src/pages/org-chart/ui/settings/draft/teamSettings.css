@@ -85,6 +85,7 @@
 .team-value:has(small) > span, .team-list .team-value > span { font-weight: var(--weight-heading); }
 .team-holder, .team-list li, .team-edits li { justify-content: space-between; }
 .team-holder { flex: 1; }
+.team-holder[data-slot=button] { height: auto; padding-block: var(--space-8); white-space: normal; text-align: start; }
 .team-list li { min-height: var(--height-large); border-bottom: 1px solid var(--border); font-size: var(--text-support); }
 .team-list [data-removed] > :first-child { text-decoration: line-through; color: var(--ink-3); }
 .team-settings .team-changed { font-weight: var(--weight-strong); white-space: nowrap; }
@@ -97,6 +98,9 @@
 .team-picker input { margin-bottom: var(--space-8); }
 .team-picker [aria-current] { justify-content: space-between; }
 .team-picker li { overflow-wrap: anywhere; }
+.team-picker-tree ul { margin-inline-start: var(--space-12); padding-inline-start: var(--space-8); border-inline-start: 1px solid var(--border); }
+.team-picker-branch { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; padding-inline: var(--space-8); color: var(--ink-2); }
+.team-picker-branch .icon { width: 16px; height: 16px; }
 .team-edits { max-height: 35%; overflow: auto; border-top: 1px solid var(--border); }
 .team-edits summary { cursor: pointer; padding-block: var(--space-12); font-weight: var(--weight-strong); }
 .team-edits li { min-height: 44px; }

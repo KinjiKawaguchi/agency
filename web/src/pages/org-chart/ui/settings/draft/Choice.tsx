@@ -7,23 +7,25 @@ import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
 import { PlainPopover } from '@/shared/ui/plain-popover'
-import { validName } from './inputs'
+import { ChoiceTree, type ChoiceUnit } from './ChoiceTree'
+import { pickerPosition, validName } from './inputs'
 
 export interface Choice {
   id: string
   label: string
   kind?: 'human' | 'agent' | 'node' | 'team'
   place?: string | undefined
+  unit?: string | undefined
 }
 
-export function Value({ one }: { one: Choice }) {
+export function Value({ one, isGrouped }: { one: Choice; isGrouped?: boolean }) {
   const { kind, label, place } = one
   return (
     <span className="team-value">
       {kind === 'team' ? <Icon name="org-chart" /> : kind === 'node' ? <Icon name="devices" /> :
         kind && <WhoFace who={{ kind, name: label }} size="xs" />}
       <span>{printable(label)}</span>
-      {place && <small>{printable(place)}</small>}
+      {place && <small className={isGrouped ? 'sr-only' : undefined}>{printable(place)}</small>}
     </span>
   )
 }
@@ -42,18 +44,12 @@ interface PickProps {
   create?: 'team' | 'agent'
   taken?: (name: string) => boolean
   search?: boolean
+  units?: readonly ChoiceUnit[]
   children?: ReactNode
 }
 
-function place(box: DOMRect): CSSProperties {
-  const { clientWidth: width, clientHeight: height } = document.documentElement
-  const left = Math.max(8, Math.min(box.left, width - 288))
-  const up = height - box.bottom < 280 && box.top > height - box.bottom
-  const room = up ? box.top : height - box.bottom
-  return { left, top: up ? 'auto' : box.bottom + 5, bottom: up ? height - box.top + 5 : 'auto', maxHeight: Math.min(400, room - 12) }
-}
 
-function Choices({ options, choose, selected, create, add, taken, search, close }: PickProps & { close: () => void }) {
+function Choices({ options, choose, selected, create, add, taken, search, units, close }: PickProps & { close: () => void }) {
   const { t: { teamSettings: text } } = useI18n()
   const [query, setQuery] = useState('') // stand-in-ok(device): the picker's search or the name being added
   const name = query.trim()
@@ -65,6 +61,9 @@ function Choices({ options, choose, selected, create, add, taken, search, close 
   const make = () => {
     if (!duplicate && validName(name) && add?.(name)) close()
   }
+  const row = (one: Choice) => <PlainButton look="row" aria-current={one.id === selected || undefined} onClick={() => { choose?.(one); close() }}>
+    <Value one={one} isGrouped={units !== undefined} />{one.id === selected && <Icon name="check" />}
+  </PlainButton>
   return (
     <>
       {search || create ? <PlainInput type="search" aria-label={placeholder} placeholder={placeholder} value={query}
@@ -72,17 +71,12 @@ function Choices({ options, choose, selected, create, add, taken, search, close 
         onKeyDown={(event) => { if (team && event.key === 'Enter' && !event.nativeEvent.isComposing) make() }} /> : null}
       {create && invalid && <p role="alert">{text.invalid}</p>}
       {team && duplicate && <p role="alert">{text.duplicate}</p>}
-      {team ? <PlainButton look="primary" disabled={!validName(name) || duplicate} onClick={make}>{text.add}</PlainButton> :
-        <ul>
-          {shown.map((one) => <li key={one.id}>
-            <PlainButton look="row" aria-current={one.id === selected || undefined} onClick={() => { choose?.(one); close() }}>
-              <Value one={one} />{one.id === selected && <Icon name="check" />}
-            </PlainButton>
-          </li>)}
-          {create && validName(name) && !duplicate ?
-            <li><PlainButton look="row" onClick={make}><Icon name="add" />{text.newAgent(name)}</PlainButton></li>
-            : shown.length === 0 && <li>{text.noMatches}</li>}
-        </ul>}
+      {team ? <PlainButton look="primary" disabled={!validName(name) || duplicate} onClick={make}>{text.add}</PlainButton> : <>
+        {units ? <ChoiceTree units={units} options={shown} row={row} /> : <ul>{shown.map(one => <li key={one.id}>{row(one)}</li>)}</ul>}
+        {create && validName(name) && !duplicate
+          ? <PlainButton look="row" onClick={make}><Icon name="add" />{text.newAgent(name)}</PlainButton>
+          : shown.length === 0 && <p>{text.noMatches}</p>}
+      </>}
     </>
   )
 }
@@ -97,7 +91,7 @@ export function Pick(props: PickProps) {
     <>
       <PlainButton look={children ? 'bare' : 'outline'} className={children ? 'team-select' : 'team-add'}
         aria-label={title} aria-expanded={open} aria-haspopup="dialog" popoverTarget={id}
-        onClick={(event) => setStyle(place(event.currentTarget.getBoundingClientRect()))}>
+        onClick={(event) => setStyle(pickerPosition(event.currentTarget.getBoundingClientRect()))}>
         {children ? <>{children}<Icon name="open" /></> : <><Icon name="add" />{title}</>}
       </PlainButton>
       <PlainPopover id={id} className="team-picker" aria-label={title} style={style} onToggle={(event) => setOpen(event.newState === 'open')}>

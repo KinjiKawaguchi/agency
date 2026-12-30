@@ -15,7 +15,7 @@ const DiscardTeamEdits = lazy(() => askAgain(() => import('./DiscardTeamEdits'))
 
 function Changes({ editor }: { editor: Editor }) {
   const { locale } = useI18n()
-  const { rows, words, undo } = editor
+  const { rows, words, undo, canDiscard, ask } = editor
   if (rows.length === 0) return null
   return <details className="team-edits">
     <summary>{words.changes(rows.length)}</summary>
@@ -25,6 +25,7 @@ function Changes({ editor }: { editor: Editor }) {
         <PlainButton look="ghost" onClick={() => undo(index)}>{words.undo}</PlainButton>
       </li>
     ))}</ol>
+    {canDiscard && <PlainButton look="ghost" onClick={() => ask(true)}>{words.discard}</PlainButton>}
   </details>
 }
 
@@ -47,7 +48,7 @@ function Panel({ editor }: { editor: Editor }) {
     }
   }
   return <>
-    <div className="team-tabs" role="tablist" aria-label={words.title(printable(unit.label))}>
+    <div className="team-tabs" role="tablist" aria-label={words.title(printable(editor.previous?.label ?? unit.label))}>
       {tabs.map((one) => <PlainButton look="bare" key={one} id={id + one} role="tab"
         aria-controls={id} aria-selected={tab === one} tabIndex={tab === one ? 0 : -1}
         onKeyDown={select} onClick={() => setTab(one)}>
@@ -71,7 +72,7 @@ export default function TeamSettings(props: TeamSettingsProps) {
   const unit = current ?? previous
   const parent = org.units?.find((one) => one.id === unit?.parent)?.label ?? org.label
   const deleted = props.changes.findIndex((edit) => edit.kind === 'deleteEmptyTeam' && edit.id === props.unit)
-  const title = words.title(printable(unit?.label ?? props.unit))
+  const title = words.title(printable(previous?.label ?? unit?.label ?? props.unit))
   return <article className="team-settings" aria-label={title}>
     <header>
       <IconButton className="team-back" icon="back" label={words.back} onClick={leave} />

@@ -14,16 +14,17 @@ function open(unit = 'app', incoming: readonly OrgChange[] = [], locale: 'en' | 
   const base = example(locale)
   const original = structuredClone(base)
   const onClose = vi.fn()
+  const onMember = vi.fn()
   const changed = vi.fn()
   function Page() {
     const [changes, set] = useState(incoming)
     return <I18nProvider initial={locale}><ToastProvider>
       <TeamSettings base={base} at={at} unit={unit} changes={changes}
-        onChange={(next) => { set(next); changed(next) }} onClose={onClose} />
+        onChange={(next) => { set(next); changed(next) }} onClose={onClose} onMember={onMember} />
     </ToastProvider></I18nProvider>
   }
   render(<Page />)
-  return { base, original, onClose, changed }
+  return { base, original, onClose, onMember, changed }
 }
 
 const button = (name: string) => screen.getByRole('button', { name })
@@ -40,7 +41,7 @@ function pick(name: string) {
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
 
 it('changes settings in one draft across both tabs, without changing the supplied base', () => {
-  const { changed, base, original } = open()
+  const { changed, base, original, onMember } = open()
   expect(screen.getAllByRole('tab')).toHaveLength(2)
   expect(button('Delete team')).toBeDisabled()
   const input = screen.getByRole('textbox', { name: 'Name' })
@@ -49,12 +50,16 @@ it('changes settings in one draft across both tabs, without changing the supplie
   expect(changed).not.toHaveBeenCalled()
   type(input, 'Tablet')
   type(input, 'Mobile')
+  expect(screen.getByRole('heading', { name: 'App settings' })).toBeVisible()
   expect(screen.getByText('Changed')).toBeVisible()
   fireEvent.click(pick('Lead').getByRole('button', { name: /Designer/ }))
   const parents = pick('Team above')
   expect(parents.queryByText('Mobile')).toBeNull()
   fireEvent.click(parents.getByText('Web'))
   fireEvent.click(pick('Node').getByText('Server'))
+  const delegates = within(screen.getByRole('region', { name: 'Who can change the organization' }))
+  fireEvent.click(delegates.getByRole('button', { name: /Lead.*Up to/ }))
+  expect(onMember).toHaveBeenCalledWith('lead', 'app')
   fireEvent.click(button('End the delegation to Lead'))
   expect(fireEvent.keyDown(tab('Basics'), { key: 'End' })).toBe(false)
   expect(tab('Agents')).toHaveFocus()
@@ -123,19 +128,25 @@ it('brings an agent, adds one and takes one out, each with its own undo', () => 
   expect(changed).toHaveBeenLastCalledWith([])
 })
 
-it('asks before leaving, keeps edits on cancel and discards only edits made on this visit', async () => {
+it('keeps edits on close and asks before discarding only edits made on this visit', async () => {
   const incoming: OrgChange[] = [{ kind: 'addSeat', id: 'tester', label: 'Tester', unit: 'web' }]
   const { changed, onClose } = open('app', incoming)
   type(screen.getByRole('textbox'), 'Tablet')
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false)
   fireEvent.click(button('Close settings'))
-  fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }))
-  expect(onClose).not.toHaveBeenCalled()
-  expect(screen.getByRole('textbox')).toHaveValue('Tablet')
-  fireEvent.click(button('Close settings'))
-  fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }))
-  expect(changed).toHaveBeenLastCalledWith(incoming)
   expect(onClose).toHaveBeenCalledOnce()
+  expect(changed).toHaveBeenLastCalledWith([...incoming, { kind: 'renameTeam', id: 'app', label: 'Tablet' }])
+  const edits = screen.getByText('2 changes')
+  fireEvent.click(edits)
+  fireEvent.click(button('Discard changes'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }))
+  expect(onClose).toHaveBeenCalledOnce()
+  expect(screen.getByRole('textbox')).toHaveValue('Tablet')
+  fireEvent.click(button('Discard changes'))
+  const discard = await screen.findByRole('alertdialog')
+  fireEvent.click(within(discard).getByRole('button', { name: 'Discard changes' }))
+  expect(changed).toHaveBeenLastCalledWith(incoming)
+  expect(onClose).toHaveBeenCalledTimes(2)
 })
 
 it('removes a reverted field from the changes, with no prompt when nothing would be lost', () => {

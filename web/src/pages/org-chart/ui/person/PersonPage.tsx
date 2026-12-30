@@ -151,8 +151,8 @@ function Member({ org, chart, member, via }: { org: string; chart: OrgChart; mem
           </Suspense>
         ) : null}
         <Places org={org} chart={chart} member={member} />
-        <PermissionsPart org={org} chart={chart} member={member} />
         {isAgent && <AgentEntry org={org} chart={chart} member={member} />}
+        <PermissionsPart org={org} chart={chart} member={member} />
       </div>
     </>
   )

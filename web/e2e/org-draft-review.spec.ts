@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DraftApproval } from '../../bindings/DraftApproval'
 import type { OrgDefinition } from '../../bindings/OrgDefinition'
 import { canonicalJson, type Json } from '../src/device/canonical'
@@ -7,6 +7,16 @@ import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './hel
 
 const canonical = (value: unknown) => canonicalJson(value as Json)
 const digest = (value: unknown) => createHash('sha256').update(canonical(value)).digest('hex')
+const widths = [390, 1280, 1440] as const
+
+async function pressCheck(check: Locator) {
+  await check.scrollIntoViewIfNeeded()
+  await expect.poll(() => check.evaluate((button) => {
+    const bounds = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+  })).toBe(true)
+  await check.click()
+}
 
 async function prompt(page: Page, settingsLine?: string) {
   const sent: DraftApproval[] = []
@@ -38,16 +48,17 @@ async function prompt(page: Page, settingsLine?: string) {
   return sent
 }
 
-for (const width of [390, 1280]) for (const kind of ['team', 'agent']) {
+for (const width of widths) for (const kind of ['team', 'agent']) {
   test(`send just one approval from ${kind} settings at ${width}px`, async ({ page, request }) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width, height: 900 })
-    await resetNode(request, { chart: 'sample' })
+    await resetNode(request, { chart: 'sample', conversations: true })
     await enrolBrowser(page, request)
     const team = kind === 'team'
     const expected = team ? 'units[app].label: "App" → "Mobile"' : 'agents[app-lead].job: add "Review"'
     const sent = await prompt(page, expected)
     await page.goto('/org/acme/app?lang=en' + (team ? '' : '&person=app-lead'))
+    await expect(page.locator('.tw-pill')).toBeVisible()
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button(team ? 'Settings of App' : 'Settings of App lead').click()
     if (!team) await button('Change job').click()
@@ -58,7 +69,7 @@ for (const width of [390, 1280]) for (const kind of ['team', 'agent']) {
       const box = await button('Check').boundingBox()
       expect(box!.y + box!.height).toBeLessThanOrEqual(900 - 56)
     }
-    await button('Check').click()
+    await pressCheck(button('Check'))
     const dialog = page.getByRole('dialog', { name: 'Check the changes' })
     await expect(dialog).toContainText(team ? 'Rename the team App (app) to Mobile.' : 'The new job takes effect the next time App lead starts.')
     await expect(button('Approve 1 change')).toBeVisible()
@@ -73,14 +84,15 @@ for (const width of [390, 1280]) for (const kind of ['team', 'agent']) {
   })
 }
 
-for (const width of [390, 1280]) {
+for (const width of widths) {
   test(`keep the approved draft and its code visible at ${width}px`, async ({ page, request }) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width, height: 900 })
-    await resetNode(request, { chart: 'sample' })
+    await resetNode(request, { chart: 'sample', conversations: true })
     await enrolBrowser(page, request)
     const sent = await prompt(page)
     await page.goto('/org?lang=en')
+    await expect(page.locator('.tw-pill')).toBeVisible()
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await button('Change the organization').click()
     await button('Add to Development').click()
@@ -92,7 +104,7 @@ for (const width of [390, 1280]) {
     expect(finish!.y).toBeGreaterThanOrEqual(heading!.y)
     expect(finish!.y + finish!.height).toBeLessThanOrEqual(search!.y)
     await button('Add').click()
-    await button('Check').click()
+    await pressCheck(button('Check'))
     const dialog = page.getByRole('dialog', { name: 'Check the changes' })
     await expect(dialog.getByText(/After approving, allow/)).toBeVisible()
     await expect(button('Approve 1 change')).toBeInViewport()
