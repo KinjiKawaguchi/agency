@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { enrolBrowser, openComments, resetNode } from './helpers'
-import { FRAME } from './pageHarness'
+import { FRAME, REQUEST } from './pageHarness'
 import { openInApp } from './pageRun'
 import { withStandInRecognition } from './standInRecognition'
 
@@ -20,6 +20,29 @@ const DOCUMENT = `<!doctype html>
   <p style="text-align: right"><span id="other">Allocation</span> by team.</p>
 </section>
 <p><span id="outside">Overview</span> for the whole page.</p>`
+
+test('keeps the asker readable and omits the empty first comment beside a page', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enrolBrowser(page, request)
+  await page.route('**/api/orgs/acme/teams/app/view*', async (route) => {
+    const response = await route.fetch()
+    const snapshot = await response.json()
+    const requests = snapshot.view.requests.map((item: { id: string }) => item.id === REQUEST.split(':').at(-1) ? {
+      ...item, context: '', document: undefined, explanation: {
+        summary: '', background: { about: '', whyNow: '', ifNobodyDecides: '' }, parts: [], page: { html: DOCUMENT, fallback: 'Cost per month.' },
+      },
+    } : item)
+    await route.fulfill({ response, json: { ...snapshot, view: { ...snapshot.view, requests } } })
+  })
+  await page.goto(`/desk?item=${REQUEST}`)
+  await expect(page.locator(FRAME)).toBeVisible()
+  const asker = page.locator('.request-from')
+  await expect(asker).toHaveText('Lead')
+  await expect.poll(() => asker.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  const drawer = await openComments(page)
+  await expect(drawer.locator('.inbox-post.is-first')).toBeHidden()
+  await expect(drawer.getByRole('textbox', { name: 'Comment' })).toBeVisible()
+})
 
 test('offers a comment on a selected word in a known section and shows the quote before sending', async ({ page, request }) => {
   await withStandInRecognition(page)

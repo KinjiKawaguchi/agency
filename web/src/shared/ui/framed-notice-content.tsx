@@ -9,15 +9,17 @@ export interface FramedNoticeProps {
   children?: ReactNode
   actions?: ReactNode
   isWaiting?: boolean
+  plainMark?: ReactNode
   isPolite?: boolean
 }
 
 /** Keep the same controls mounted while the frame's styles arrive. */
-export function FramedNoticeContent({ title, reason, id, className, children, actions, isWaiting = false, isPolite = false, isFramed }: FramedNoticeProps & { isFramed: boolean }) {
+export function FramedNoticeContent({ title, reason, id, className, children, actions, isWaiting = false, plainMark, isPolite = false, isFramed }: FramedNoticeProps & { isFramed: boolean }) {
   const classes = isFramed ? (className === undefined ? 'framed-notice' : `framed-notice ${className}`) : className
+  const plain = isWaiting && plainMark !== undefined
   return (
-    <div id={id} className={classes} data-waiting={isWaiting || undefined} role={isWaiting || isPolite ? 'status' : 'alert'}>
-      {isFramed ? <AlertMark /> : null}
+    <div id={id} className={classes} data-waiting={isWaiting || undefined} data-plain={plain || undefined} role={isWaiting || isPolite ? 'status' : 'alert'}>
+      {isFramed ? plain ? plainMark : <AlertMark /> : null}
       <div className="framed-notice-words">
         <strong>{title}</strong>
         <div className="framed-notice-reason">{reason}</div>

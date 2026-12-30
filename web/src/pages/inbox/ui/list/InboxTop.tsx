@@ -54,18 +54,20 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
   const inForce = chips.length + (conditions.kind === 'all' ? 0 : 1) + (conditions.sort === 'recent' ? 0 : 1)
   return (
     <div className="inbox-applied" role="group" aria-label={text.applied.label}>
-      {chips.map((chip) => (
-        <PlainButton key={chip.id} look="bare" className="inbox-achip" aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
-          {chip.mark}
-          <span className="inbox-achip-name">{chip.label}</span>
-          <Icon name="close" />
-        </PlainButton>
-      ))}
-      {inForce > 1 ? (
-        <PlainButton look="ghost" onClick={() => onChange(NO_CONDITIONS)}>
-          {text.applied.clear}
-        </PlainButton>
-      ) : null}
+      <div className="inbox-applied-chips">
+        {chips.map((chip) => (
+          <PlainButton key={chip.id} look="bare" className="inbox-achip" data-query={chip.id === 'query' || undefined} aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
+            {chip.mark}
+            <span className="inbox-achip-name">{chip.label}</span>
+            <Icon name="close" />
+          </PlainButton>
+        ))}
+        {inForce > 1 ? (
+          <PlainButton look="ghost" onClick={() => onChange(NO_CONDITIONS)}>
+            {text.applied.clear}
+          </PlainButton>
+        ) : null}
+      </div>
       {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
       {isLess && shownCount !== undefined ? (
         <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">

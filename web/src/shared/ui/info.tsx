@@ -9,12 +9,12 @@ const AWAY = 150
 const GAP = 6
 const EDGE = 8
 
-/** Where it stands in the window: under the mark, or over it where there is no room below, and never past an edge. */
-function placeOf(mark: DOMRect, width: number, height: number, page: { width: number; height: number }): { left: number; top: number } {
+/** Where it stands in the window, with room above taking precedence when the caller asks for it. */
+function placeOf(mark: DOMRect, width: number, height: number, page: { width: number; height: number }, preferAbove = false): { left: number; top: number } {
   const left = Math.max(EDGE, Math.min(mark.left, page.width - width - EDGE))
   const below = mark.bottom + GAP
   const above = mark.top - GAP - height
-  return { left, top: below + height + EDGE > page.height && above >= EDGE ? above : below }
+  return { left, top: above >= EDGE && (preferAbove || below + height + EDGE > page.height) ? above : below }
 }
 
 /**
@@ -26,6 +26,7 @@ function Info({
   isWide = false,
   isTrouble = false,
   ellipsis = false,
+  preferAbove = false,
   said,
   children,
 }: {
@@ -37,6 +38,7 @@ function Info({
   isTrouble?: boolean
   /** The words it opens are cut from the line at this point. */
   ellipsis?: boolean
+  preferAbove?: boolean
   /** Words that are part of the mark: it stands before them, mark and words are one button, and they are its name. `label` then names only what it opens. */
   said?: string
   children: React.ReactNode
@@ -55,7 +57,7 @@ function Info({
     opened.showPopover()
     // A stable scrollbar gutter reserves space even when the root's clientWidth includes it.
     const width = document.documentElement.getBoundingClientRect().width
-    const { left, top } = placeOf(mark.current.getBoundingClientRect(), opened.offsetWidth, opened.offsetHeight, { width, height: window.innerHeight })
+    const { left, top } = placeOf(mark.current.getBoundingClientRect(), opened.offsetWidth, opened.offsetHeight, { width, height: window.innerHeight }, preferAbove)
     opened.style.left = `${left}px`
     opened.style.top = `${top}px`
   }

@@ -35,6 +35,7 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
   const asked = rowOf(selected, (row) => offerOf(row) !== 'no')
   const offer = asked === undefined ? 'no' : offerOf(asked)
   const open = asked !== undefined && offer === 'yes' ? asked : offer === 'loading' ? 'loading' : 'chart'
+  const pendingMembers = asked?.id === 'members' && open === 'loading' ? asked : undefined
   const count = claims.status === 'read' ? claims.claims.length : 0
   const waiting: RowMarkOf | undefined = count === 0 ? undefined : { id: 'approvals', count, label: t.orgPages.waiting(count) }
   const chart: MenuPage = {
@@ -44,12 +45,12 @@ export function useOrgPages(selected: unknown, org?: string): OrgPagesNow {
     link: <Link to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} activeOptions={{ exact: true }} />,
     isOpen: open === 'chart',
   }
-  const rows = ROWS.filter((row) => offerOf(row) === 'yes').map((row): MenuPage => ({
+  const rows = ROWS.filter((row) => row === pendingMembers || offerOf(row) === 'yes').map((row): MenuPage => ({
     id: row.id,
     icon: row.icon,
     title: row.title(t),
     link: <Link to="/org/{-$org}/{-$unit}" params={{ org: undefined, unit: undefined }} search={{ page: row.id }} activeOptions={{ exact: true }} />,
-    isOpen: row === open,
+    isOpen: row === open || row === pendingMembers,
   }))
   return { pages: [chart, ...rows], marks: [waiting, keyMark].filter((mark) => mark !== undefined), open, context, claims }
 }

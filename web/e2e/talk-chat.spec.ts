@@ -196,6 +196,16 @@ test('keeps the way back to the list in the row of the head on a phone, before t
     return 'middle'
   }))).toEqual(['right', 'left', 'left', 'right', 'left'])
   const loadingComposer = page.locator('.talk-dock[inert]')
+  const hint = loadingComposer.locator('.talk-field')
+  await expect(hint).toBeVisible()
+  expect(await hint.evaluate((element) => {
+    const reference = document.createElement('span')
+    reference.style.color = 'var(--ink-3)'
+    element.append(reference)
+    const same = getComputedStyle(element).color === getComputedStyle(reference).color
+    reference.remove()
+    return same
+  })).toBe(true)
   await expect(loadingComposer.locator('button')).toHaveCount(2)
   for (const button of await loadingComposer.locator('button').all()) await expect(button).toBeDisabled()
   expect(await place()).toEqual(before)

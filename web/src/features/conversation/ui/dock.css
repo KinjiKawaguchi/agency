@@ -17,6 +17,7 @@
 .talk-composer-row:has(.talk-field[aria-invalid="true"]) { border-color: var(--destructive-text); box-shadow: none; }
 .talk-field { box-sizing: border-box; flex: 1; width: 100%; min-width: 0; min-height: 42px; max-height: 12.5rem; padding: 9px 4px 9px 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.7; resize: none; field-sizing: content; }
 .talk-field:focus-visible { outline: none; }
+.talk-dock[inert] .talk-field { color: var(--ink-3); }
 .talk-send { background: var(--accent); color: var(--on-accent); transition: transform var(--time-change) var(--ease-move), opacity var(--time-change); }
 .talk-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
 .talk-composer-row .icon-button { width: 32px; height: 32px; margin-block: 5px; }
