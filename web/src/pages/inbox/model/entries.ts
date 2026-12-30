@@ -24,8 +24,6 @@ export interface RequestEntry {
   raisedBy: string
   /** When the last post was made: the last message of the thread, or the request itself. */
   lastAt: string
-  /** The posts of the request: the first explanation and each message after it. */
-  posts: number
   /** How many members cannot go on until it is decided. */
   waiting: number
 }
@@ -45,7 +43,6 @@ export type InboxEntry = RequestEntry | SignEntry
 const orgLabelOf = (me: Me, id: string): string => me.orgs.find((org) => org.id === id)?.label ?? id
 
 export function requestEntryOf(me: Me, item: DeskItem): RequestEntry {
-  const thread = item.request.thread ?? [] /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */
   return {
     type: 'request',
     key: item.key,
@@ -58,7 +55,6 @@ export function requestEntryOf(me: Me, item: DeskItem): RequestEntry {
     teamLabel: item.view.label,
     raisedBy: item.drafter?.label ?? printable(item.request.from),
     lastAt: lastAtOf(item.request),
-    posts: 1 + thread.length,
     waiting: blockedPeople(item).length,
   }
 }

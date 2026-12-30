@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, SIGN_IN_AGAIN } from '../api/client'
 import type { createMockNode } from '../mock/node'
-import { handledNow, openDecide } from '@/test/inboxMenus'
+import { handledNow, openDecide, openFailedAnswer } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { ENVELOPE_MAX_AGE_SECONDS } from './expiry'
@@ -13,7 +13,7 @@ import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
-// The states of a decision that is kept until the node has it, as the owner reads them in the recent decisions of the inbox. Their names are the ones the
+// The states of a decision that is kept until the node has it, as the owner reads them in the inbox. Their names are the ones the
 // iPhone and Android suites use: retrying, refused (home node), expired, sign-in paused (one row, several rows). "Refused later (team)" is the log's own row (RecentDecisions.test.tsx),
 // and "unconfirmed" and "not reached" are never drawn on the web (`unconfirmedWords.test.ts` keeps the words one).
 
@@ -68,11 +68,7 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
   it('is not sent: the row says so with the discard sentence, offers only to discard it, and the node is not asked', async () => {
     const { user, later } = await keptFor(8)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
-    const row = await waitFor(() => {
-      const found = rows()[0]
-      expect(found).toBeDefined()
-      return found as HTMLElement
-    })
+    const row = await openFailedAnswer(PROPOSAL)
     expect(row).toHaveTextContent('Could not be sent')
     expect(row).toHaveTextContent('This decision was signed more than seven days ago. Discard it and decide again.')
     expect(row).toHaveTextContent('Discarding it puts the request back in the list, with what you wrote.')
@@ -92,12 +88,12 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     await waitFor(() => expect(later.attempts()).toBe(1))
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     expect(loadOutbox()[0]?.isExpired).toBeUndefined()
-    expect(rows()[0]).not.toHaveTextContent('signed more than seven days ago')
+    expect(await openFailedAnswer(PROPOSAL)).not.toHaveTextContent('signed more than seven days ago')
   })
 
   it('says it in Japanese', async () => {
     await keptFor(8, 0, 'ja')
-    await waitFor(() => expect(handledNow('対応済み')).toHaveTextContent('署名から 7 日を過ぎています。破棄して、もう一度決めてください。'))
+    expect(await openFailedAnswer(PROPOSAL)).toHaveTextContent('署名から 7 日を過ぎています。破棄して、もう一度決めてください。')
   })
 })
 
@@ -158,14 +154,15 @@ describe('state: sign-in paused', () => {
     const stopped = { ...waiting, id: 'second', itemKey: 'acme:app:second', itemTitle: 'A second request', phase: 'failed', reason: 'The node refused it.', envelope: { ...waiting.envelope, body: { ...waiting.envelope.body, id: 'second' } } }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([waiting, stopped]))
     renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
-    await waitFor(() => expect(rows()).toHaveLength(2))
+    const stoppedRow = await openFailedAnswer('A second request')
+    await waitFor(() => expect(rows()).toHaveLength(1))
     state.signedOut = true
     await act(async () => {
       await client.me().catch(() => undefined)
     })
     await waitFor(() => expect(within(recent()).getAllByText(SIGNED_OUT)).toHaveLength(1))
     expect(within(recent()).queryByRole('status')).not.toBeInTheDocument()
-    const [waitingRow, stoppedRow] = [rows().find((row) => row.textContent?.includes(PROPOSAL)), rows().find((row) => row.textContent?.includes('A second request'))]
+    const waitingRow = rows().find((row) => row.textContent?.includes(PROPOSAL))
     expect(waitingRow).toHaveTextContent(SIGNED_OUT)
     expect(stoppedRow).not.toHaveTextContent('Sign in again')
     expect(stoppedRow).toHaveTextContent('The node refused the decision.')

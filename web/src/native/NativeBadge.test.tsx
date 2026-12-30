@@ -22,6 +22,7 @@ afterEach(() => {
 })
 
 const counts = (native: Native): number[] => native.setBadge.mock.calls.map(([count]) => count as number)
+const signature = { id: 'join', org: 'acme', receivedAt: '2026-11-24T09:00:00Z' }
 
 describe('the app icon’s badge', () => {
   it('shows the number of requests waiting for the owner, the same number the desk’s tab shows, and never a 0 on the way', async () => {
@@ -30,6 +31,15 @@ describe('the app icon’s badge', () => {
     await waitFor(() => expect(counts(native)).toContain(3))
     expect(screen.getByRole('link', { name: /Inbox/ }).parentElement).toHaveTextContent('3')
     expect(counts(native).every((count) => count === 3)).toBe(true)
+  })
+
+  it('includes a pending signature in both counts', async () => {
+    const native = installApp()
+    const node = createTestNode({ rootChanges: [signature] })
+    renderApp({ node, enrolled: true })
+    await waitFor(() => expect(counts(native)).toContain(4))
+    expect(screen.getByRole('link', { name: 'Inbox, 4 waiting for you' }).parentElement).toHaveTextContent('4')
+    expect(new Set(counts(native))).toEqual(new Set([4]))
   })
 
   it('does not count what waits on someone else', async () => {
@@ -75,9 +85,9 @@ describe('the app icon’s badge', () => {
     expect(native.setBadge).not.toHaveBeenCalled()
   })
 
-  it('says nothing when one team cannot be read, since the number would be short', async () => {
+  it('says nothing when a signature is known and a team cannot be read', async () => {
     const native = installApp()
-    const node = createTestNode()
+    const node = createTestNode({ rootChanges: [signature] })
     const client = createApiClient((request) =>
       request.url.includes('/teams/site/view') ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })) : node.handle(request),
     )

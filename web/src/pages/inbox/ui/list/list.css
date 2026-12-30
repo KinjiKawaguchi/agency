@@ -6,14 +6,14 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .inbox-group-body { animation: inbox-unfold var(--time-change) var(--ease-move); }
-  .inbox-group-body[inert] { animation-name: inbox-fold; }
+  .inbox-group-body[inert] { animation-name: inbox-fold; animation-fill-mode: forwards; }
   .inbox-group-body > div { min-height: 0; overflow: clip; }
 }
 
 @keyframes inbox-unfold { from { grid-template-rows: 0fr; } }
 @keyframes inbox-fold { to { grid-template-rows: 0fr; } }
 
-/* What only the list itself draws, never its skeleton: what is in force, files that did not come, and the numbers of the folded list. It comes with the list, so it does not weigh on every page. */
+/* What only the list itself draws, never its skeleton: what is in force and files that did not come. */
 /* The files of the search, or of a menu, did not come: said where they would be. */
 .inbox-not-loaded {
   display: flex;
@@ -45,7 +45,7 @@
   align-items: center;
   gap: var(--space-4);
   max-width: 100%;
-  min-height: var(--height-small);
+  min-height: 28px;
   padding: 0 var(--space-8) 0 10px;
   border: none;
   border-radius: var(--radius-control);
@@ -60,7 +60,7 @@
 }
 
 @keyframes inbox-rise {
-  from { opacity: 0; translate: 0 var(--space-8); }
+  from { opacity: 0; translate: 0 6px; }
 }
 
 .inbox-achip:hover {
@@ -94,44 +94,6 @@
   .inbox-achip {
     min-height: var(--height-normal);
   }
-}
-
-/* The list folded: a column of numbers, the open one filled. */
-.inbox-numbers {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-8);
-  margin: var(--space-4) 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-number {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--height-normal);
-  height: var(--height-normal);
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-support);
-  font-weight: var(--weight-heading);
-}
-
-.inbox-number[aria-current='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.inbox-number .inbox-new-dot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
 }
 
 .inbox-request-row {

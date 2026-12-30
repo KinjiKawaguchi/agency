@@ -144,8 +144,6 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // What is open can have the whole window, which it keeps as the next one opens in its place.
   const whole = useWhole(current !== undefined || answer !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
-  // The list is hidden only beside an open request: alone it is the page, and on a phone it is a screen of its own.
-  const isListHidden = list.isHidden && !isPhone && !isListAlone
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
   if (me === undefined) {
@@ -154,18 +152,18 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     return (
       <div className="desk" data-screen={isPhone ? 'list' : 'alone'}>
         <div className="desk-pile">
-          <InboxUnread error={unread} onRetry={retry} isNoneOpen />
+          <InboxUnread error={unread} onRetry={retry} />
         </div>
       </div>
     )
   }
   const copies = teams.flatMap(({ view, source }) => (hasReplicaNotice(source) ? [{ org: view.org, team: view.team, label: view.label, source }] : []))
-  const listVisible = !isListHidden && (!isPhone || isListAlone)
+  const listVisible = whole.whole !== 'page' && (!isPhone || isListAlone)
   const pile = (
     <div className="desk-pile">
       <div className="inbox-stage">
         {listVisible ? <RecoveryNotice me={me} /> : null}
-        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} isNoneOpen={isListAlone} /> : <InboxList me={me} items={items} selected={openInRun ?? (answer === undefined ? requested : decidedKeyOf(answer.id))} onStart={setRunning} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={!isPhone || requested === undefined} onRetry={retry} fold={isPhone || isListAlone ? undefined : { isFolded: isListHidden, onFold: list.setHidden }} />}
+        {isLoading && items.length === 0 ? <InboxUnread error={failing} onRetry={retry} /> : <InboxList me={me} items={items} selected={openInRun ?? (answer === undefined ? requested : decidedKeyOf(answer.id))} onStart={setRunning} onSelect={pick} conditions={conditions} onConditionsChange={setConditions} onOrder={setOrder} isLoading={isLoading} error={listError} unreadTeams={unreadTeams} copies={copies} isSeen={listVisible} onRetry={retry} />}
       </div>
     </div>
   )
@@ -173,8 +171,8 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   return (
     <DraftStorageProvider value={draftStorage}>
       {listVisible ? null : <RecoveryNotice me={me} />}
-      <div className="desk" data-screen={isPhone ? (isListAlone ? 'list' : 'detail') : isListAlone ? 'alone' : undefined} data-list={isListHidden ? 'hidden' : undefined} data-still={openedWith === undefined ? undefined : ''}>
-        <Sidebar sidebar={isListAlone ? { ...list, isHidden: false } : list} id="desk-list" folded={pile} hasOwnHide>
+      <div className="desk" data-screen={isPhone ? (isListAlone ? 'list' : 'detail') : isListAlone ? 'alone' : undefined} data-still={openedWith === undefined ? undefined : ''}>
+        <Sidebar sidebar={{ ...list, isHidden: false }} id="desk-list" isAlone={isListAlone} hasOwnHide onHide={() => whole.toggle('page')}>
           {pile}
         </Sidebar>
         {isListAlone ? null : (

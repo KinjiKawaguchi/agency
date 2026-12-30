@@ -56,10 +56,6 @@ export const desk: Messages['desk'] = {
       sheet: '決める',
       close: '閉じる',
     },
-    sidebar: {
-      hide: '一覧を隠す',
-      show: '一覧を表示',
-    },
     confirm: {
       label: '送信の確認',
       title: 'この内容で送ります',
