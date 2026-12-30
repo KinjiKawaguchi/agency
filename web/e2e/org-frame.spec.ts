@@ -114,7 +114,7 @@ for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['full',
       await expect(activation.locator('.kpi-trend-tip')).toHaveText('43.2%Nov 24')
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
-      await activation.screenshot({ path: `${DIRECTORY}/org-frame-course-${theme}-${size}.png`, animations: 'disabled' })
+      await screenshot(activation, { path: `${DIRECTORY}/org-frame-course-${theme}-${size}.png`, animations: 'disabled' })
     })
 
     test(`the page of a seat in ${theme} at ${size} width`, async ({ page, request }) => {
