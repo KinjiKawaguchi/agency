@@ -61,10 +61,13 @@ describe('a link to a request that is not on the desk', () => {
 
   it('says it is not there, once every team was read, and opens no other request in its place', async () => {
     renderApp({ path: GONE })
-    expect(await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox')).toBeInTheDocument()
     const pane = screen.getByRole('article')
     expect(within(pane).queryByRole('heading')).toBeNull()
-    expect(within(pane).queryByRole('button')).toBeNull()
+    expect(within(pane).getAllByRole('button')).toEqual([
+      within(pane).getByRole('button', { name: 'This request is not in the inbox' }),
+      within(pane).getByRole('button', { name: 'Back to the Inbox' }),
+    ])
     expect(within(pane).queryByRole('textbox')).toBeNull()
     const list = await screen.findByRole('region', { name: 'Inbox' })
     expect(within(list).getAllByRole('option').length).toBeGreaterThan(1)
@@ -78,7 +81,7 @@ describe('a link to a request that is not on the desk', () => {
     window.addEventListener('error', onError)
     try {
       const { node } = renderApp({ path: GONE })
-      await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')
+      await screen.findByText('This request is not in the inbox')
       await user.keyboard('{Meta>}{Enter}{/Meta}')
       await new Promise((resolve) => setTimeout(resolve, 100))
       expect(errors).toEqual([])
@@ -91,7 +94,7 @@ describe('a link to a request that is not on the desk', () => {
   it('says it may be in a team that could not be read, when one could not', async () => {
     renderApp({ path: GONE, moreOrgs: true })
     expect(await screen.findByText('This request was not found. It may be in a team that could not be read.')).toBeInTheDocument()
-    expect(screen.queryByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeNull()
+    expect(screen.queryByText('This request is not in the inbox')).toBeNull()
   })
 
   it('waits while a team is still being read, and opens no other request meanwhile', async () => {
@@ -108,7 +111,7 @@ describe('a link to a request that is not on the desk', () => {
     expect(screen.queryByText(/is not in the inbox/)).toBeNull()
     expect(screen.queryByRole('heading', { level: 2, name: PROPOSAL })).toBeNull()
     release()
-    expect(await screen.findByText('This request is not in the inbox. It was decided, or it no longer waits for your answer.')).toBeInTheDocument()
+    expect(await screen.findByText('This request is not in the inbox')).toBeInTheDocument()
   })
 
   it('keeps waiting for the team a request may be in while others are read, and then opens it', async () => {
@@ -129,7 +132,7 @@ describe('a link to a request that is not on the desk', () => {
 
   it('says it in Japanese', async () => {
     renderApp({ path: GONE, locale: 'ja' })
-    expect(await screen.findByText('このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。')).toBeInTheDocument()
+    expect(await screen.findByText('このリクエストはありません')).toBeInTheDocument()
   })
 
   it('opens the first request when the link names none, as before, and a request that is there when it names one', async () => {
@@ -175,13 +178,22 @@ describe('decision desk', () => {
     expect(waiting()).toHaveLength(3)
   })
 
-  it('sends the chosen option and the note with the request’s own answer target, and opens the next document at once', async () => {
+  it('keeps the answer and note on the proposal until the reader chooses the next request', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 
+    const receipt = await screen.findByText('Decided on “Approve”')
+    const paper = within(screen.getByRole('article', { name: PROPOSAL }))
+    expect(paper.getByText('Start next week.')).toBeInTheDocument()
+    expect(receipt).toBeVisible()
+    const handled = await screen.findByRole('region', { name: 'Handled' })
+    await waitFor(() => expect(within(handled).getByRole('button', { name: PROPOSAL })).toHaveAttribute('aria-current', 'true'))
+    expect(paper.queryByRole('button', { name: 'Decide' })).toBeNull()
+    await user.keyboard('{Control>}{Enter}{/Control}')
+    await user.click(paper.getByRole('button', { name: 'Next request' }))
     expect(await screen.findByRole('heading', { level: 2, name: PENDING })).toBeInTheDocument()
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()).toEqual([
@@ -271,12 +283,13 @@ describe('decision desk', () => {
     renderApp({ path: PROPOSAL_OPEN })
     await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
-    // The answer is signed before the page lets go of the document, so it is waited for: a check right after the click raced
-    // the signing on a busy machine.
+    // The request leaves the pile after signing. Its answer stays in the open document.
     await waitFor(() => expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument())
-    expect(screen.getByRole('article')).toHaveTextContent(PENDING)
+    expect(await screen.findByText('Decided on “Reject”')).toBeVisible()
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending decisions' })).not.toBeInTheDocument())
     expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument()
+    expect(screen.getByRole('article')).toHaveTextContent(PROPOSAL)
+    expect(screen.getByRole('article')).toHaveTextContent('Decided on “Reject”')
   })
 
   it('picks options with number keys and sends with Cmd+Enter', async () => {

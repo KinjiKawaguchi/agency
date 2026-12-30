@@ -8,6 +8,7 @@ export const orgUnits: Messages['orgUnits'] = {
     back: (unit) => `‹ ${unit}`,
     kinds: { agent: 'エージェント', person: '人' },
   },
+  talkToNamed: (label: string) => `${label}に話しかける`,
   treeLabel: 'チームの木',
   notJoined: '未参加',
   seatLabel: (name) => `${name}、未参加`,

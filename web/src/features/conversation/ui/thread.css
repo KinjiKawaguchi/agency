@@ -36,11 +36,15 @@ p.talk-status { display: flex; align-items: center; gap: var(--space-4); }
 }
 @keyframes talk-nudge { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
 
-/* A reply that comes while the chat is open. */
-.talk-item.is-coming { animation: talk-fade var(--time-change) var(--ease-move); }
+/* A new entry opens its place in the thread as it comes. */
+.talk-item.is-coming { display: grid; grid-template-rows: 1fr; animation: talk-room var(--time-appear) var(--ease-move); }
+.talk-item.is-coming > .talk-entry-content { min-height: 0; animation: talk-reveal var(--time-appear); }
+.talk-item.is-agent.is-coming > .talk-entry-content { animation: talk-reveal var(--time-appear), talk-fade var(--time-change) var(--ease-move); }
+@keyframes talk-room { from { grid-template-rows: 0fr; padding-top: 0; } }
+@keyframes talk-reveal { from, to { overflow: clip; } }
 @keyframes talk-fade { from { opacity: 0; transform: translateY(4px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .talk-item.is-coming { animation: none; }
+  .talk-item.is-coming, .talk-item.is-coming > .talk-entry-content { animation: none; }
   .talk-item.is-sending .talk-own, .talk-item.is-sending .talk-own-mark { animation: none; }
 }

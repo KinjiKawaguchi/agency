@@ -20,13 +20,26 @@
 
 /* A decision reads as a row of the list: its title as a request's, the rest small. */
 .decided {
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-panel);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-12);
+  overflow-wrap: anywhere;
+  padding: var(--space-12) var(--space-12) var(--space-12) 62px;
+  border-radius: var(--radius-row);
+}
+
+.decided-top .inbox-sign-mark {
+  position: absolute;
+  left: var(--space-12);
+  top: var(--space-12);
 }
 
 .decided-top {
   display: flex;
-  align-items: baseline;
+  width: 100%;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-8);
 }
@@ -34,7 +47,7 @@
 .decided-title {
   min-width: 0;
   font-size: var(--text-body);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-row);
   overflow-wrap: anywhere;
 }
@@ -107,13 +120,22 @@
 
 .decided-answer {
   display: -webkit-box;
+  min-width: 0;
+  font-size: var(--text-note);
+  line-height: 20px;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
 }
 
+.decided:not(.is-failed, .is-kept) .decided-answer b {
+  color: var(--ok);
+  font-weight: var(--weight-medium);
+}
+
 .decided-detail {
+  width: 100%;
   color: var(--ink);
 }
 

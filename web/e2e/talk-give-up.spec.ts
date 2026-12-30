@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
-// A message the home node has not taken an hour after it was written: the conversation says that the node cannot be reached, with the owner's words.
+// A message the home node has not taken an hour after it was written: the conversation explains the wait in the owner's words.
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -23,7 +23,7 @@ test.afterEach(() => {
 for (const lang of ['en', 'ja'] as const) {
   for (const theme of ['light', 'dark'] as const) {
     for (const viewport of VIEWPORTS) {
-      test(`says the home node cannot be reached after the hour, in ${lang} ${theme} at ${viewport.name} width`, async ({ page, request }) => {
+      test(`explains that the home node did not take the message within an hour in ${lang} ${theme} at ${viewport.name} width`, async ({ page, request }) => {
         await resetNode(request, { chart: 'sample', conversations: true })
         const createdAt = new Date(Date.now() - 2 * 3_600_000).toISOString()
         const id = 'c0c1c2c3c4c5c6c7c8c9cacbcccdcecf'
@@ -39,8 +39,10 @@ for (const lang of ['en', 'ja'] as const) {
         await page.goto(`/talk/acme/app/lead?theme=${theme}&lang=${lang}`)
         const row = page.locator('.talk-thread li.is-kept')
         const name = lang === 'en' ? 'Not sent' : '送れませんでした'
-        await expect(row.getByRole('button', { name, exact: true })).toBeVisible()
-        await expect(row.locator('[data-slot="info-content"]')).toHaveText(lang === 'en' ? 'The home node cannot be reached.' : 'ホームノードに届きません。')
+        await row.getByRole('button', { name, exact: true }).click()
+        const why = row.locator('[data-slot="info-content"]')
+        await expect(why).toBeVisible()
+        await expect(why).toHaveText(lang === 'en' ? 'The home node could not take the message within an hour.' : 'ホームノードが1時間以内にメッセージを受け取りませんでした。')
         expect(await pageScrollsSideways(page)).toBe(false)
         await screenshot(page, { path: `${DIRECTORY}/talk-give-up-${lang}-${theme}-${viewport.name}.png`, animations: 'disabled' })
       })

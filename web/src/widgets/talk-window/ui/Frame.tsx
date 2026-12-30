@@ -55,17 +55,6 @@ function bounds({ state, reserved, isPhone, dock, viewport }: Props, shown: Plac
   return small ? { right, bottom: shown.bottom + height - HEAD_HEIGHT, width, height: HEAD_HEIGHT } : { right, bottom: shown.bottom, width, height }
 }
 
-/** Where a floating window was picked up, and where letting it go would dock it. */
-function Targets({ held }: { held: ReturnType<typeof useDragging>['held'] }) {
-  const at = held?.origin
-  return (
-    <>
-      {at == null ? null : <div className="tw-ghost" style={{ right: at.right, bottom: at.bottom, width: at.width, height: at.height }} />}
-      {held?.isOverDock ? <div className="tw-dock-target" aria-hidden="true" /> : null}
-    </>
-  )
-}
-
 /** One frame stays in place as the tab, window, sidebar, head or phone sheet. Only what can be read or pressed is mounted. */
 export function Frame(props: Props) {
   const { t } = useI18n()
@@ -88,7 +77,7 @@ export function Frame(props: Props) {
   const minimize = (): void => change(minimized)
   return (
     <>
-      <Targets held={held} />
+      {held?.isOverDock ? <div className="tw-dock-target" aria-hidden="true" /> : null}
       {isPhone && isOpen ? <div className="tw-scrim" role="presentation" onClick={minimize} /> : null}
       <div ref={frame} id={WINDOW_ID} tabIndex={isClosed ? undefined : -1} className={classes} style={style}
         role={role} aria-modal={role === 'dialog' || undefined} aria-label={isClosed ? undefined : t.talkWindow.name}>

@@ -6,6 +6,7 @@ export const orgUnits = {
     back: (unit: string) => `‹ ${unit}`,
     kinds: { agent: 'Agent', person: 'Person' },
   },
+  talkToNamed: (label: string) => `Talk to ${label}`,
   treeLabel: 'Tree of units',
   notJoined: 'Not joined',
   seatLabel: (name: string) => `${name}, not joined`,

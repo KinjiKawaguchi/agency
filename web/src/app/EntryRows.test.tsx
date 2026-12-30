@@ -296,6 +296,16 @@ describe('what waits under the entries of the main menu', () => {
     expect(rows.length).toBeGreaterThan(2)
     expect(rows.slice(2).filter((row) => row.querySelector('small') !== null)).toEqual([])
   })
+
+  it('says the team when another agent of the same name has no sidebar row', async () => {
+    const [first, second, ...rest] = complete.agents
+    const list = { ...complete, agents: [{ ...first, label: 'Lead', teamLabel: 'App' }, { ...second, label: 'Lead', team: 'web', teamLabel: 'Web' }, ...rest] }
+    const unreadCounts = Object.fromEntries(complete.agents.slice(0, 1).map((agent) => [agent.talkWith, 1]))
+    renderApp({ path: '/org', node: talkNode({ conversationAnswers: { list }, unreadCounts }), enrolled: true })
+    const rows = within(await within(await menu()).findByRole('list', { name: /^Talk, / })).getAllByRole('link')
+    expect(rows[0]?.querySelector('.nav-row-name small')).toHaveTextContent('App')
+    expect(rows.some((row) => row.querySelector('.nav-row-name small')?.textContent === 'Web')).toBe(false)
+  })
 })
 
 describe('the last row under an entry', () => {
