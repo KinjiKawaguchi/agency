@@ -47,12 +47,13 @@ test('the head badge stays beside a short name and path at both widths', async (
   const badge = bar.locator('.unit-badge')
   await expect(badge).toBeVisible()
   await expect(bar.locator('.place-line')).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'State unknown' })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
     const name = await bar.locator('.unit-title').evaluate((title) => {
       const { top, height } = title.getBoundingClientRect()
-      const right = Math.max(...Array.from(title.querySelectorAll('h2, .place-line'), (line) => {
+      const right = Math.max(...Array.from(title.querySelectorAll('h2, .place-line, [data-slot="info"]'), (line) => {
         const range = document.createRange()
         range.selectNodeContents(line)
         return range.getBoundingClientRect().right
