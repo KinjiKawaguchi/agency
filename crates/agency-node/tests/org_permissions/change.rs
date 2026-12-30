@@ -355,6 +355,20 @@ async fn only_reached_seats_count_and_the_owner_holds_a_batch_over_the_limit() {
 }
 
 #[tokio::test]
+async fn a_held_agent_version_is_never_a_device_approval() {
+    let root = delegated_without_limits().await;
+    submit(&root, agent_version(&root, arm), Level::NeedsApproval, 202).await;
+    agency_core::held_approvals::set(&root.node, &acme(), true).unwrap();
+    let group = &read(&root, "person/alice").await.groups[3];
+    assert_eq!(level(group, Action::ApproveHeldUnit, 0), Level::Cannot);
+    let waiting = root.node.store().pending_roots().unwrap();
+    let error =
+        agency_core::held_approvals::terms(&root.node, &acme(), &waiting[0].id).unwrap_err();
+    assert_eq!(error.kind, agency_core::ErrorKind::Forbidden);
+    assert_eq!(root.node.store().pending_roots().unwrap(), waiting);
+}
+
+#[tokio::test]
 async fn a_full_waiting_list_does_not_offer_another_hold() {
     let root = delegated_with(5, 1, 5).await;
     for _ in 0..agency_core::pending_root::MOST_HELD_PER_ACCOUNT {

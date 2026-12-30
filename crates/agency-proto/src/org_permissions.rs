@@ -81,6 +81,15 @@ pub enum PermissionScope {
     Unit {
         unit: Id,
     },
+    Delegation {
+        unit: Id,
+        #[serde(rename = "alsoRemoves")]
+        also_removes: Vec<Id>,
+    },
+    Kpi {
+        org: Id,
+        kpi: Id,
+    },
     Org {
         org: Id,
     },
@@ -153,6 +162,13 @@ pub enum PermissionAction {
     SetWeeklyBudget,
     ExceedBudgetLimit,
     ChangeDelegatedUnit,
+    AddKpi,
+    ChangeKpi,
+    RemoveKpi,
+    SetFirstRecoveryKey,
+    RemoveDelegation,
+    ApproveHeldUnit,
+    ApproveHeldKpi,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -177,6 +193,10 @@ pub enum PermissionRule {
     RemovalLimit,
     Arming,
     BudgetLimit,
+    KpiLimit,
+    KpiInUse,
+    RecoveryKeyExists,
+    TerminalOnly,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]

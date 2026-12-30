@@ -5,4 +5,4 @@ import type { Id } from "./Id.js";
 /**
  * A team, a delegated unit, a range of removals in one version, or the org itself.
  */
-export type PermissionScope = { team: Id, party?: Id, custody?: Custody, } | { unit: Id, minimum: number, maximum: number, } | { unit: Id, } | { org: Id, };
+export type PermissionScope = { team: Id, party?: Id, custody?: Custody, } | { unit: Id, minimum: number, maximum: number, } | { unit: Id, } | { unit: Id, alsoRemoves: Array<Id>, } | { org: Id, kpi: Id, } | { org: Id, };
