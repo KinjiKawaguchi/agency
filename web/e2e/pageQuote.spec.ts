@@ -11,6 +11,8 @@ const DOCUMENT = `<!doctype html>
 <section id="cost">
   <h2>Cost per month</h2>
   <p><span id="amount">Forecast</span> for the coming week.</p>
+  <p><span id="first-line">First paragraph</span></p>
+  <p><span id="second-line">Second paragraph</span></p>
 </section>
 <section id="allocation" style="margin-top: 180px">
   <h2>Team allocations</h2>
@@ -46,4 +48,23 @@ test('offers no comment for text selected outside the page’s listed sections',
   await embedded.locator('#outside').dblclick()
   await expect.poll(() => embedded.locator('#outside').evaluate(() => window.getSelection()?.toString())).toBe('Overview')
   await expect(page.getByRole('button', { name: 'Comment on selection' })).toBeHidden()
+})
+
+test('quotes both selected paragraphs with a space between them', async ({ page }) => {
+  await openInApp(page, DOCUMENT)
+  const embedded = page.frameLocator(FRAME).frameLocator('iframe')
+  const selected = await embedded.locator('#first-line').evaluate((start) => {
+    const end = document.getElementById('second-line')
+    if (end === null) throw new Error('The second paragraph is missing.')
+    const range = document.createRange()
+    range.setStart(start, 0)
+    range.setEnd(end, end.childNodes.length)
+    const selection = window.getSelection()
+    selection?.removeAllRanges()
+    selection?.addRange(range)
+    return selection?.toString()
+  })
+  expect(selected).toMatch(/First paragraph[\r\n\t]+Second paragraph/)
+  await page.getByRole('button', { name: 'Comment on selection' }).click()
+  await expect(page.getByRole('region', { name: 'About “Cost per month”' }).getByText('“First paragraph Second paragraph”')).toBeVisible()
 })

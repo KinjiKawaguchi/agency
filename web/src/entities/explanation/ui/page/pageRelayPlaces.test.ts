@@ -227,8 +227,7 @@ describe('selected text in a listed place', () => {
       word('Cost', 'elsewhere'),
       word(''),
       word({ text: 'Cost' }),
-      word('Cost\tamount'),
-      word('Cost\namount'),
+      word('Cost\u0000amount'),
       word('Cost\u202eamount'),
       word('Cost\u2067amount'),
       word('Cost\ud800amount'),
@@ -239,6 +238,20 @@ describe('selected text in a listed place', () => {
     ]) relay.fromFrame(invalid)
     await vi.advanceTimersByTimeAsync(100)
     expect(relay.said()).toEqual([])
+  })
+
+  it('turns each run of line breaks and tabs into a space before checking the whole selection', async () => {
+    const relay = watching(TWO)
+    relay.fromFrame(word('Cost\r\n\n\tamount\t\tper\rweek'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([word('Cost amount per week')])
+    const first = 'x'.repeat(MOST_SELECTION - 2)
+    relay.fromFrame(word(first + '\n\t\r\nend'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toHaveLength(1)
+    relay.fromFrame(word(first + '\n\t\r\nx'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said().at(-1)).toBe(word(first + ' x'))
   })
 
   it('takes text only from the active scripted page’s frame', async () => {

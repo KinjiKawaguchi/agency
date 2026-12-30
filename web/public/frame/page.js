@@ -46,6 +46,7 @@
   var MOST_HEADING = 200
   var MOST_OPTION = 200
   var MOST_SELECTION = 3998
+  var SELECTION_BREAKS = /[\r\n\t]+/g
   var UNQUOTABLE = /[\p{Cc}\p{Cs}\p{Bidi_Control}\u2028\u2029]/u
   var CONTROL = /[\u0000-\u001f\u007f-\u009f]/
   var PROBE_MS = 150
@@ -98,7 +99,7 @@
    * (a frame the page makes is a fresh window with fresh constructors). It also answers the relay's `ping`, which is how the relay knows the page's thread still runs. It is a deny list, so it holds only in a
    * browser where the browser tests (`web/e2e/page.spec.ts`) pass on it; the app runs a page's scripts in no other.
    */
-  function guard(selectionWord, mostSelection) {
+  function guard(selectionWord, mostSelection, selectionBreaks) {
     'use strict'
     var up = parent
     var define = Object.defineProperty
@@ -394,7 +395,7 @@
       if (selected === null || selected.isCollapsed || selected.rangeCount !== 1) return
       var placeId = watchedPlace(selected.anchorNode)
       if (placeId === undefined || placeId !== watchedPlace(selected.focusNode)) return
-      var text = selectionText.call(selected)
+      var text = selectionText.call(selected).replace(selectionBreaks, ' ')
       if (text.length > 2 * mostSelection) return
       up.postMessage(selectionWord + stringify({ placeId: placeId, text: text }), '*')
     }
@@ -464,7 +465,7 @@
 
   /** The guard as the text of a script that runs once: the relay's own source of it, so that what is tested is what runs. */
   function guardScript() {
-    return '(' + guard.toString() + ')(' + JSON.stringify(SELECTION_WORD) + ',' + MOST_SELECTION + ')'
+    return '(' + guard.toString() + ')(' + JSON.stringify(SELECTION_WORD) + ',' + MOST_SELECTION + ',' + SELECTION_BREAKS + ')'
   }
 
   function isLocal(value) {
@@ -936,7 +937,9 @@
     if (selected === null || typeof selected !== 'object' || Array.isArray(selected) || Object.keys(selected).length !== 2) return
     var text = selected.text
     var id = selected.placeId
-    if (typeof id !== 'string' || drawn.ids.indexOf(id) < 0 || typeof text !== 'string' || text.trim() === '' || UNQUOTABLE.test(text) || Array.from(text).length > MOST_SELECTION) return
+    if (typeof id !== 'string' || drawn.ids.indexOf(id) < 0 || typeof text !== 'string') return
+    text = text.replace(SELECTION_BREAKS, ' ')
+    if (text.trim() === '' || UNQUOTABLE.test(text) || Array.from(text).length > MOST_SELECTION) return
     var active = drawn
     active.selection = SELECTION_WORD + JSON.stringify({ placeId: id, text: text })
     if (active.selectionTimer !== null) return
