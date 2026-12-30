@@ -8,7 +8,6 @@ export const unitPerson = {
     titleYou: 'What you are doing now',
     live: 'Live',
     unreadable: 'The team does not report its state.',
-    human: 'A member’s state is shown only when the team’s runtime gives it.',
     teamFailed: 'The team could not be read, so the state is not known.',
     waiting: {
       title: 'Requests for you',

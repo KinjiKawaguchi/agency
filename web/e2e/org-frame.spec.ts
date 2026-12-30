@@ -5,6 +5,34 @@ const DIRECTORY = 'e2e-screenshots'
 const bar = (page: Page) => page.locator('.unit-top')
 const top = async (page: Page, selector: string): Promise<number> => (await page.locator(selector).boundingBox())!.y
 
+test('the Japanese plugin catalog introduction fits on one line at 390px', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', plugins: 'sample' })
+  await enrolBrowser(page, request)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/plugins', (route) => route.fulfill({ json: {
+    plugins: [{ id: 'uptime', label: 'Uptime', reads: 'Reads response time.', isOn: true, attachedTo: [], settings: [], rules: [], outputs: [{ id: 'delay', label: 'Response time', unit: 'seconds' }] }],
+  } }))
+  await page.route('**/api/orgs/acme/units/*/plugins*', route => route.fulfill({ json: { org: 'acme', unit: 'app', panels: [] } }))
+  await page.goto('/org/acme/app?tab=goal&lang=ja')
+
+  const intro = page.locator('.unit-plugin-start > header')
+  const description = intro.getByText('プラグインが読む数字に、目標と期限を決められます。')
+  await expect(description).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await expect(description).toHaveCSS('font-size', '13px')
+  expect(await description.evaluate((node) => {
+    const words = document.createRange()
+    words.selectNodeContents(node)
+    return new Set(Array.from(words.getClientRects(), (rect) => rect.top)).size
+  })).toBe(1)
+  const catalog = page.getByRole('heading', { name: 'プラグインを追加', exact: true })
+  const boxes = await Promise.all([description.boundingBox(), catalog.boundingBox()])
+  const [words, heading] = boxes
+  if (words === null || heading === null) throw Error('the catalog is missing')
+  expect(heading.y - words.y - words.height).toBe(24)
+  await expect(intro).toHaveCSS('padding-top', '13px')
+})
+
 test('beside each other the list and the page scroll by themselves, and the bar of the page stays at the top of the window', async ({ page, request }) => {
   await resetNode(request, { chart: 'goals', outcomes: true, tickets: true })
   // Without it a line about the browser stands over the panes.

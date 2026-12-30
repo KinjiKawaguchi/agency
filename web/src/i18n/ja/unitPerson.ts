@@ -7,7 +7,6 @@ export const unitPerson: Messages['unitPerson'] = {
     titleYou: 'いまやっていること',
     live: 'ライブ',
     unreadable: 'チームは、状態を知らせていません。',
-    human: 'メンバーの状態は、チームのランタイムが返すときだけ出ます。',
     teamFailed: 'チームを読めませんでした。状態は分かりません。',
     waiting: {
       title: 'あなた宛てのリクエスト',
