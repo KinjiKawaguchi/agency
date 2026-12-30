@@ -59,10 +59,13 @@ struct PersonPageWordsTieTests {
         ]
     }
 
-    /// What one is in a unit, which the web says in the branch of its page, out of the words of `whoCard`.
+    /// A person's place and remaining requests from `whoCard`, with the app's spaces around the count.
     private static func cardPairs() -> [(key: String, args: [String], app: String)] {
         typealias W = Ja.UnitPerson.Where
-        return [("main", [], W.main), ("also", [], W.also), ("head", [], W.head)]
+        return [
+            ("main", [], W.main), ("also", [], W.also), ("head", [], W.head),
+            ("moreRequests", [" 2 "], Ja.UnitPerson.Participants.moreRequests(2)),
+        ]
     }
 
     /// Only the web shows the live mark, the other teams a member heads in the bar, and the Assigned tasks heading.
@@ -82,6 +85,12 @@ struct PersonPageWordsTieTests {
         let differences = chart.mismatches(Self.headerPairs()) + person.mismatches(Self.pairs())
             + participants.mismatches(Self.participantPairs()) + card.mismatches(Self.cardPairs())
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+    }
+
+    @Test("the member's first pending request says whose reply it awaits and names the request")
+    func firstPendingRequest() {
+        let line = Ja.UnitPerson.Participants.waitingForAnswer("Which database?")
+        #expect(line == "あなたの返事を待っています: 「Which database?」")
     }
 
     @Test("every word of the web's page is either compared here or named as not built: none is forgotten")

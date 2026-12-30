@@ -7,7 +7,7 @@ extension Ja.Settings {
         public static func version(_ number: Int) -> String { "版 \(number)" }
 
         public static let empty = "このノードは、この組織の版を保管していません。"
-        public static let noChanges = "変更は書かれていません。"
+        public static let noChanges = "変更はありません"
         public static let notKept = "このノードは、この版を保管していません。"
         public static let fork = "ひとつ前の版に続いていません: 組織の変更履歴がここで分かれています。"
         public static func comparedWith(_ number: Int) -> String { "間の版がこのノードにないため、変更は版 \(number) からの分です。" }
