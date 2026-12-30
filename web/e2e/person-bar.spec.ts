@@ -119,12 +119,21 @@ test('the path gives way to both states in the English agent bar at 320px', asyn
   await expect(bar.locator('.person-state')).toHaveText(['Agent · Needs your answer', 'Working'])
   await expect(bar.locator('.person-talk')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  const protruding = await bar.locator('.person-where').evaluate((line) => {
-    const edge = line.getBoundingClientRect().right
-    return [...line.querySelectorAll('.person-state')].map((state) => Math.max(0, state.getBoundingClientRect().right - edge))
-  })
-  for (const clipped of protruding) expect(clipped).toBeLessThanOrEqual(0.5)
-  expect(await pageScrollsSideways(page)).toBe(false)
+  const checkStates = async () => {
+    const protruding = await bar.locator('.person-where').evaluate((line) => {
+      const edge = line.getBoundingClientRect().right
+      return [...line.querySelectorAll('.person-state')].map((state) => {
+        const words = document.createRange()
+        words.selectNodeContents(state)
+        return Math.max(0, state.getBoundingClientRect().right - edge, words.getBoundingClientRect().right - edge)
+      })
+    })
+    for (const clipped of protruding) expect(clipped).toBeLessThanOrEqual(0.5)
+    expect(await pageScrollsSideways(page)).toBe(false)
+  }
+  await checkStates()
+  await bar.locator('.person-where').evaluate((line: HTMLElement) => line.style.setProperty('--text-note', '14px'))
+  await checkStates()
   await bar.locator('.place-line').click()
   await expect(page.locator('.place-card:popover-open')).toBeVisible()
 })

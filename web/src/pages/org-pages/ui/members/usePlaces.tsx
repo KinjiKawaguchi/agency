@@ -12,9 +12,9 @@ import { Skeleton } from '@/shared/Skeleton'
 import { Info } from '@/shared/ui/info'
 import '@/i18n/areas/members'
 
-/** Where someone is in the org, and what they head there, as its chart says. */
+/** Where someone is in the org, and what they head there. */
 export interface Place {
-  /** The units from the top of the org down to theirs; the org itself for one in no unit. Left out where the chart does not say it. */
+  /** The named chart path, or the department a member's answer supplies when there is no named path. */
   way?: readonly string[]
   /** Whether the chart that says it is still being read. */
   isReading?: true
@@ -63,16 +63,14 @@ export function placeIn(chart: OrgChart, { member, unit, department }: Placed): 
 export function useChartOf(org: string, members: OrgMembers | undefined): { chart: Reading<OrgChart>; placeOf: (one: Placed) => Place } {
   const { t } = useI18n()
   const capability = useCapability('orgChart')
-  const reportsChart = completeOf(capability) === true
-  const hasChart = reportsChart || (members !== undefined && namesUnits(members))
+  const hasChart = completeOf(capability) === true || (members !== undefined && namesUnits(members))
   const chart = useChart(org, hasChart)
   const read = hasChart ? completeOf(chart) : undefined
   const placeOf = (one: Placed): Place => {
-    const place = read === undefined ? undefined : placeIn(read, one)
-    if (!reportsChart && capability.status !== 'loading' && place?.way === undefined && one.unit === undefined && one.department !== undefined) {
-      return { ...place, way: [t.members.department(one.department)] }
-    }
-    return place ?? (hasChart && chart.status !== 'unreadable' ? { isReading: true } : {})
+    if (hasChart && read === undefined && chart.status !== 'unreadable') return { isReading: true }
+    const place = read === undefined ? {} : placeIn(read, one)
+    if (one.member === undefined || one.department === undefined || place.way !== undefined || capability.status === 'loading') return place
+    return { ...place, way: [t.members.department(one.department)] }
   }
   return { chart, placeOf }
 }

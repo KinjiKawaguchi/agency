@@ -27,7 +27,8 @@
 }
 @container (max-width: 340px) {
   .unit-head:has(.person-state + .person-state) { column-gap: var(--space-4); }
-  .person-where:has(.person-state + .person-state) { gap: var(--space-4); padding-inline: var(--space-4) 0; }
+  .person-where:has(.person-state + .person-state) { flex-wrap: wrap; gap: 0 var(--space-4); padding-inline: var(--space-4) 0; }
+  .person-where:has(.person-state + .person-state) > .person-state { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
   .person-where:has(.person-state + .person-state) > .place-line { flex: none; margin: 0; padding-inline: 0; font-size: var(--text-note); }
   .person-where:has(.person-state + .person-state) > .place-line::before { content: '…'; }
   .person-where:has(.person-state + .person-state) > .place-line > span { display: none; }
