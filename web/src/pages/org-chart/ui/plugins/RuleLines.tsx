@@ -23,11 +23,16 @@ function Figures({ rule }: { rule: PanelRule }) {
   ))
 }
 
-/** "Not kept: a, b": the names are the first the plugin gave, never all of them. */
+/** The names supplied by the plugin and the total number of items that break the rule. */
 function BeyondLine({ beyond }: { beyond: Beyond }) {
   const { t } = useI18n()
   const words = t.unitPlugins.rules.beyond
-  return <span className="unit-plugin-rule-beyond">{`${words.label} ${beyond.items.join(words.separator)}`}</span>
+  return (
+    <span className="unit-plugin-rule-beyond">
+      {`${words.label} ${beyond.items.join(words.separator)}`}{' · '}
+      <span className="unit-plugin-figure">{words.count(beyond.count)}</span>
+    </span>
+  )
 }
 
 /** A rule that is not kept, on the row of its plugin: which one, its figures, and what breaks it. */
@@ -46,26 +51,23 @@ export function BrokenRule({ one }: { one: RuleToKeep }) {
   )
 }
 
-/** Every rule of a plugin, each with where it stands and its figures. How many things break one, when the plugin named some, stands in place of the word. */
+/** The rules shown inside a plugin, each with its standing and figures. */
 export function RuleList({ rules }: { rules: readonly RuleToKeep[] }) {
   const { t } = useI18n()
   const text = t.unitPlugins.rules
   return (
     <ul className="unit-plugin-rule-list" aria-label={text.title}>
-      {rules.map((one) => {
-        const beyond = beyondOf(one)
-        return (
-          <li key={one.rule.rule} className={`unit-plugin-rule is-${one.standing}`}>
-            <span className="unit-plugin-rule-text">
-              <strong>{one.rule.label}</strong>
-              <span className="muted unit-plugin-rule-meta">
-                <Figures rule={one.rule} />
-              </span>
+      {rules.map((one) => (
+        <li key={one.rule.rule} className={`unit-plugin-rule is-${one.standing}`}>
+          <span className="unit-plugin-rule-text">
+            <strong>{one.rule.label}</strong>
+            <span className="muted unit-plugin-rule-meta">
+              <Figures rule={one.rule} />
             </span>
-            <span className="unit-plugin-rule-state">{beyond === undefined ? text.states[one.standing] : <span className="unit-plugin-figure">{text.beyond.count(beyond.count)}</span>}</span>
-          </li>
-        )
-      })}
+          </span>
+          <span className="unit-plugin-rule-state">{text.states[one.standing]}</span>
+        </li>
+      ))}
     </ul>
   )
 }

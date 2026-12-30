@@ -93,6 +93,7 @@ for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['full',
       await expect(uptime.locator('.unit-plugin-broken')).toContainText('Answers within')
       await uptime.getByRole('button', { name: 'Uptime', exact: true }).click()
       await expect(uptime.getByText('Answered 200 in 2.4 s')).toBeVisible()
+      await expect(uptime.getByText('Answers within', { exact: true })).toHaveCount(1)
       await page.evaluate(() => document.fonts.ready)
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
@@ -102,6 +103,9 @@ for (const [size, viewport] of [['wide', { width: 1280, height: 800 }], ['full',
       const box = page.getByRole('dialog', { name: 'Settings of Uptime' })
       await button.click()
       await expect(box.getByRole('textbox', { name: 'Answers within' })).toBeVisible()
+      await expect(box.getByText('How often it is read', { exact: true })).toHaveCSS('font-weight', '500')
+      await expect(box.locator('.unit-plugin-field label')).toHaveCSS('font-weight', '600')
+      await expect(box.locator('.unit-plugin-switch label')).toHaveCSS('font-weight', '600')
       await box.getByRole('textbox', { name: 'Answers within' }).fill('3')
       await expect(box.getByRole('button', { name: 'Save' })).toBeEnabled()
       // It is whole inside the window, and under its button or over it, never on it.

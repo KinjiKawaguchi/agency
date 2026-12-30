@@ -21,10 +21,10 @@ describe('a rule that is not kept, on the row of its plugin', () => {
     expect(screen.getByText('守れていません')).toHaveClass('sr-only')
   })
 
-  it('names what breaks it, in the order the plugin gave, and nothing when the plugin named none', () => {
-    broken(rule({ beyond: NAMES })).unmount()
+  it('gives the names in the supplied order and keeps the full count', () => {
     broken(rule({ beyond: NAMES }), 'ja')
-    expect(screen.getByText('守れていない: repo-a、repo-b')).toBeInTheDocument()
+    const names = screen.getByText(/^守れていない: repo-a、repo-b/)
+    expect(within(names).getByText('12つ')).toBeInTheDocument()
   })
 
   it('says nothing of names when there are none, however many the count says', () => {
@@ -33,16 +33,10 @@ describe('a rule that is not kept, on the row of its plugin', () => {
   })
 })
 
-describe('every rule of a plugin', () => {
+describe('the rules inside a plugin', () => {
   it('says where each stands, in the words of the proposal', () => {
-    list(['ok', 'broken', 'off', 'unknown'].map((state, index) => rule({ rule: `r${index}`, state: state as PanelRule['state'] })), 'ja')
-    expect(within(screen.getByRole('list', { name: '守る決まり' })).getAllByRole('listitem').map((one) => one.querySelector('.unit-plugin-rule-state')?.textContent)).toEqual(['守れています', '守れていません', '決めていません', '読めていません'])
-  })
-
-  it('says how many break one, in place of the word, when the plugin named some', () => {
-    list([rule({ beyond: NAMES })])
-    expect(screen.getByText('12 in all').closest('.unit-plugin-rule-state')).not.toBeNull()
-    expect(screen.queryByText('Not kept')).not.toBeInTheDocument()
+    list(['ok', 'off', 'unknown'].map((state, index) => rule({ rule: `r${index}`, state: state as PanelRule['state'] })), 'ja')
+    expect(within(screen.getByRole('list', { name: '守る決まり' })).getAllByRole('listitem').map((one) => one.querySelector('.unit-plugin-rule-state')?.textContent)).toEqual(['守れています', '決めていません', '読めていません'])
   })
 
   it('keeps the word for one that is kept, whatever names came with it', () => {

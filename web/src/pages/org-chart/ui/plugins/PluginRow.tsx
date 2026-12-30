@@ -37,17 +37,18 @@ function useStateLine(panel: Panel): { text: string; isStale: boolean } | undefi
 
 /**
  * One plugin of a unit: its name with what it reads, what is not as it should be (a rule that is not kept, an answer that is not current), and the way to change it. A press on the name
- * opens every rule with its figures and what the plugin shows itself. One that is attached to a unit above says so, and is not changed here.
+ * opens the other rules with their figures and what the plugin shows itself. One that is attached to a unit above says so, and is not changed here.
  */
 export function PluginRow({ org, panel, unit, chart }: Props) {
   const [isOpen, setOpen] = useState(false)
   // What is inside is drawn once it was asked for, and stays, so that it can fold away.
   const [wasOpened, setWasOpened] = useState(false)
   const rules = rulesToKeep([panel])
+  const foldedRules = rules.filter((one) => one.standing !== 'broken')
   const isWaiting = standingOf(panel).kind === 'waiting'
   const model = modelOf({ parts: partsOf(panel) } as unknown as Explanation)
   const state = useStateLine(panel)
-  const hasMore = rules.length > 0 || isWaiting || model !== undefined
+  const hasMore = foldedRules.length > 0 || isWaiting || model !== undefined
   const toggle = (): void => {
     setWasOpened(true)
     setOpen(!isOpen)
@@ -66,7 +67,7 @@ export function PluginRow({ org, panel, unit, chart }: Props) {
         <Fold isOpen={isOpen}>
           {wasOpened ? (
             <div className="unit-plugin-detail">
-              {rules.length === 0 ? null : <RuleList rules={rules} />}
+              {foldedRules.length === 0 ? null : <RuleList rules={foldedRules} />}
               {isWaiting ? (
                 <Loading quiet>
                   <Skeleton kind="box" />

@@ -33,10 +33,14 @@ describe('a unit’s plugins on its page', () => {
     expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
   })
 
-  it('open at a press on the name, on every rule and on what the plugin shows itself, and fold at the next', async () => {
-    open('app', { unitPanels: [own] })
+  it('open on the other rules and plugin details while showing broken rules once', async () => {
+    const rules = [...(own?.rules ?? []), { ...own?.rules[0], rule: 'available', label: 'Address available', state: 'ok' }]
+    open('app', { unitPanels: withState({ rules }) })
     const uptime = await opened('Uptime')
-    expect(within(uptime.getByRole('list', { name: 'Rules to keep' })).getByText('Answers within')).toBeInTheDocument()
+    expect(within(uptime.getByRole('list', { name: 'Rules to keep' })).getByText('Address available')).toBeInTheDocument()
+    const [broken] = uptime.getAllByText('Answers within')
+    expect(uptime.getAllByText('Answers within')).toHaveLength(1)
+    expect(broken?.closest('.unit-plugin-broken')).toHaveTextContent('Now 2.4 s · Limit 2 s')
     expect(uptime.getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
     await userEvent.click(uptime.getByRole('button', { name: 'Uptime' }))
     expect(uptime.getByRole('button', { name: 'Uptime' })).toHaveAttribute('aria-expanded', 'false')
@@ -78,8 +82,10 @@ describe('a unit’s plugins on its page', () => {
     ['settingsChanged', 'Cannot be read: the plugin’s settings changed, so attach it again.'],
   ])('say on the row why a plugin whose read ended as %s cannot be read, with no part of it', async (reason, words) => {
     open('app', { unitPanels: withState({ state: 'unreadable', reason, readAt: undefined }) })
-    expect((await row('Uptime')).getByText(words)).toBeInTheDocument()
-    expect((await opened('Uptime')).queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+    const uptime = await row('Uptime')
+    expect(uptime.getByText(words)).toBeInTheDocument()
+    expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+    expect(uptime.queryByRole('button', { name: 'Uptime' })).not.toBeInTheDocument()
   })
 
   it('say only that it cannot be read for a reason the page does not know, or none, and open on nothing where there is nothing', async () => {
@@ -91,8 +97,10 @@ describe('a unit’s plugins on its page', () => {
 
   it('draw a state it does not know as one that cannot be read, never as current', async () => {
     open('app', { unitPanels: withState({ state: 'paused' }) })
-    expect((await row('Uptime')).getByText('Cannot be read')).toBeInTheDocument()
-    expect((await opened('Uptime')).queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+    const uptime = await row('Uptime')
+    expect(uptime.getByText('Cannot be read')).toBeInTheDocument()
+    expect(uptime.queryByText('Answered 200 in 2.4 s')).not.toBeInTheDocument()
+    expect(uptime.queryByRole('button', { name: 'Uptime' })).not.toBeInTheDocument()
   })
 
   it('draw an address in a plugin’s text as text, never as a link, and no mock', async () => {
@@ -191,7 +199,7 @@ describe('a unit’s plugins on its page', () => {
   it('say it in Japanese', async () => {
     open('app', { unitPanels: [own] }, 'ja')
     const uptime = await row('Uptime')
-    expect(uptime.getByText('Whether an address answers, and how fast（1 時間ごと）')).toBeInTheDocument()
+    expect(uptime.getByText('Whether an address answers, and how fast（1時間ごと）')).toBeInTheDocument()
     expect(uptime.getByRole('button', { name: 'Uptimeの設定' })).toBeInTheDocument()
     expect(screen.getByText('目標にする数字を、自動で読みます。')).toBeInTheDocument()
   })

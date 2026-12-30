@@ -30,18 +30,18 @@
 .unit-plugin-rule-text strong { font-weight: var(--weight-strong); }
 .unit-plugin-rule-meta { font-size: var(--text-support); font-variant-numeric: tabular-nums; }
 .unit-plugin-rule-state { flex: none; text-align: right; white-space: nowrap; font-size: var(--text-support); color: var(--ink-2); }
-.unit-plugin-rule.is-broken .unit-plugin-rule-state { color: var(--destructive-text); font-weight: var(--weight-strong); }
 .unit-plugin-rule.is-kept .unit-plugin-rule-state { color: var(--ok); }
 
 /* The settings of a plugin, in the box beside their button (shared/ui/edit-box.tsx). */
 .unit-plugin-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); font-size: var(--text-support); }
 .unit-plugin-form h3 { margin: 0; font-size: var(--text-body); overflow-wrap: anywhere; }
 .unit-plugin-field { display: grid; justify-items: start; gap: var(--space-8); }
-.unit-plugin-field > span:first-child, .unit-plugin-field label { font-size: var(--text-support); font-weight: 500; }
+.unit-plugin-field > span:first-child { font-weight: var(--weight-medium); }
+.unit-plugin-form label { font-size: var(--text-support); font-weight: var(--weight-strong); }
 .unit-plugin-field > span:has(input) { display: flex; align-items: center; gap: var(--space-8); width: 100%; }
 .unit-plugin-field small { flex: none; color: var(--ink-2); font-size: var(--text-support); }
 .unit-plugin-switch { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
-.unit-plugin-switch label { min-width: 0; font-size: var(--text-support); font-weight: 400; line-height: var(--leading-row); }
+.unit-plugin-switch label { min-width: 0; line-height: var(--leading-row); }
 .unit-plugin-form-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
 .unit-plugin-form-end [type='submit'] { margin-left: auto; }
 

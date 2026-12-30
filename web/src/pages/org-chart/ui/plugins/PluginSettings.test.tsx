@@ -216,9 +216,11 @@ describe('the settings of a plugin on a unit', () => {
 
   it('say it in Japanese', async () => {
     setup({ panels: sample.unit.panels, put: answered }, 'ja')
-    expect(within(screen.getByRole('group', { name: '読む間隔' })).getByRole('button', { name: '1 時間ごと' })).toHaveAttribute('aria-pressed', 'true')
+    const intervals = within(screen.getByRole('group', { name: '読む間隔' }))
+    expect(intervals.getByRole('button', { name: '1時間ごと' })).toHaveAttribute('aria-pressed', 'true')
+    expect(intervals.getByRole('button', { name: '1日ごと' })).toBeInTheDocument()
     expect(screen.getByText('秒以下')).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: '組織の木で、チームに印を付ける' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: '組織図に印を付ける' })).toBeChecked()
     expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
   })
 
