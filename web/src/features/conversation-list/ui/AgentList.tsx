@@ -1,14 +1,14 @@
 import { useRef, useState, type ComponentType, type ReactNode } from 'react'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { useTalkCapabilities, type TalkAccess } from '@/entities/conversation'
-import { matchedOf, totalUnread } from '../model/agentFilter'
+import { matchedOf } from '../model/agentFilter'
 import { agentKey, NO_PLACE, type PlaceOf } from '../model/place'
 import { useKeptTo } from '../model/useKeptTo'
 import { useNodeSearch } from '../model/useNodeSearch'
 import { OpenAgent, type OnChoose } from './AgentRow'
 import type { FilterProps } from './filterProps'
 import { ListBody } from './ListBody'
-import { Counts, ListHead } from './ListHead'
+import { ListHead } from './ListHead'
 import { SearchField } from './SearchField'
 import '@/shared/ui/theme.css'
 import './conversationList.css'
@@ -54,7 +54,6 @@ export function AgentList({ access, title, end, current, onChoose, placeOf = NO_
   return (
     <>
       <ListHead title={title} end={end}>
-        {answer === undefined || isEmpty ? null : <Counts shown={shown} unread={totalUnread(answer)} />}
         {/* A list that could not be read keeps the button in its place. */}
         {Filter === undefined || access.status === 'loading' || isEmpty ? null : <Filter agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />}
       </ListHead>

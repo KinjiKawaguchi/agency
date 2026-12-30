@@ -75,15 +75,16 @@ describe('a screen before the node has answered', () => {
     expect(await screen.findByRole('region', { name: 'Handled' })).toBeInTheDocument()
   })
 
-  it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
+  it('shows placeholders until the talk list arrives, then agent rows without totals in the heading', async () => {
     const { release } = await held('/talk', [/\/api\/conversations$/], { conversations: true })
     await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())
     expect(document.querySelector('.talk-counts')).toBeNull()
     expect(screen.queryByText(/\d+ agents?|waiting for a reply/)).not.toBeInTheDocument()
     await release()
-    await waitFor(() => expect(document.querySelector('.talk-counts')).not.toBeNull())
+    const list = await screen.findByRole('list', { name: 'Agents' })
     expect(document.querySelector('.talk-list-pane .skeleton')).toBeNull()
-    expect(screen.getByText('3 agents')).toBeInTheDocument()
+    expect(list.querySelectorAll('.talk-row')).toHaveLength(3)
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent(/\d+ agents?|waiting for a reply/)
   })
 })
 

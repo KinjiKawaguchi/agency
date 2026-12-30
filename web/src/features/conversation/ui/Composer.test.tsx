@@ -9,6 +9,12 @@ import { writeAgain } from '../model/writeAgain'
 import { createTestNode } from '@/test/testDevice'
 
 const PATH = '/talk/acme/app/lead'
+/** Check the short button label and its explanation separately. */
+const expectStopped = (scope: ParentNode, why: string, what = 'Not sent') => waitFor(() => {
+  const status = scope.querySelector('.talk-status.is-failed')
+  expect(status?.querySelector('button')?.textContent).toBe(what)
+  expect(status?.querySelector('[data-slot="info-content"]')).toHaveTextContent(why)
+})
 const field = () => screen.findByRole('textbox', { name: 'Message to Lead' })
 const send = () => screen.getByRole('button', { name: /^Send \(/ })
 const sendIsOn = () => waitFor(() => expect(send()).toBeEnabled())
@@ -199,7 +205,7 @@ describe('writing to an agent', () => {
     await waitFor(() => expect(sends).toBeGreaterThanOrEqual(1))
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
     expect(mine.closest('li')).toHaveTextContent('Not sent yet')
-    expect(mine.closest('li')).not.toHaveTextContent(/Not sent\.|Next try/)
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent(?! yet)|Next try/)
     expect(actionsOf(mine.closest('li') as HTMLElement)).toEqual([])
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
     expect(node.messages()).toHaveLength(0)
@@ -244,7 +250,7 @@ describe('writing to an agent', () => {
     await waitFor(() => expect(sends).toBe(1))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument())
     expect(await field()).toHaveValue('')
-    expect(screen.queryByText(/Not sent\./)).not.toBeInTheDocument()
+    expect(screen.queryByText('Not sent')).not.toBeInTheDocument()
   })
 
   it('treats the node’s limit on waiting messages (503 with Retry-After) as a moment to wait: it is kept and tried again after the wait, with no error', async () => {
@@ -263,8 +269,8 @@ describe('writing to an agent', () => {
     const mine = await inThread.findByText('One more')
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'retrying' }))
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
-    expect(mine.closest('li')).not.toHaveTextContent(/Not sent\.|Next try/)
-    expect(screen.queryByText(/^Not sent\. /)).not.toBeInTheDocument()
+    expect(mine.closest('li')).not.toHaveTextContent(/Not sent(?! yet)|Next try/)
+    expect(screen.queryByText('Not sent')).not.toBeInTheDocument()
     const kept = JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]') as Array<{ nextAt: string }>
     expect(Date.parse(kept[0]?.nextAt ?? '') - Date.now()).toBeGreaterThanOrEqual(4_000)
     expect(await field()).toHaveValue('')
@@ -290,7 +296,7 @@ describe('writing to an agent', () => {
     await user.type(await field(), 'Please look at #12')
     await sendNow(user)
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please look at #12')).closest('li') as HTMLElement
-    await waitFor(() => expect(row).toHaveTextContent('Not sent. The node did not accept it: “only the owner of this team writes to its agents”'))
+    await expectStopped(row, 'The node did not accept it: “only the owner of this team writes to its agents”')
     expect(await field()).toHaveValue('')
     // No other part of the page tells it: the buttons are the conversation's.
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
@@ -307,7 +313,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'Hello')
     await sendNow(user)
-    await waitFor(() => expect(document.querySelector('.talk-status.is-failed')).toHaveTextContent('Not sent. The node did not accept it: “only the ?owner writes'))
+    await expectStopped(document, 'The node did not accept it: “only the ?owner writes')
     expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
@@ -317,7 +323,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'first')
     await sendNow(user)
-    await waitFor(() => expect(document.querySelector('.talk-status.is-failed')).toHaveTextContent('Not sent. The node did not accept it: “refused”'))
+    await expectStopped(document, 'The node did not accept it: “refused”')
     await user.type(await field(), 'second')
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('first')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Discard' }))
@@ -392,7 +398,7 @@ describe('writing to an agent', () => {
       await sendNow(user)
       const thread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
       const row = (await thread.findByText('Please look at #12')).closest('li') as HTMLElement
-      await waitFor(() => expect(row).toHaveTextContent('Not sent. The node did not accept it: “only the owner writes to its agents”'))
+      await expectStopped(row, 'The node did not accept it: “only the owner writes to its agents”')
       return { row, node }
     }
 
@@ -426,7 +432,7 @@ describe('writing to an agent', () => {
       await user.type(await field(), 'Once more')
       await sendNow(user)
       const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Once more')).closest('li') as HTMLElement
-      await waitFor(() => expect(row).toHaveTextContent('Not sent. The node does not allow this.'))
+      await expectStopped(row, 'The node does not allow this.')
       isRefusing = false
       await user.click(within(row).getByRole('button', { name: 'Send again' }))
       await waitFor(() => expect(node.messages()).toHaveLength(1))
@@ -442,10 +448,10 @@ describe('writing to an agent', () => {
       await user.type(await field(), 'Once more')
       await sendNow(user)
       const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Once more')).closest('li') as HTMLElement
-      await waitFor(() => expect(row).toHaveTextContent('Not sent. The node does not allow this.'))
+      await expectStopped(row, 'The node does not allow this.')
       isRefusing = false
       await user.click(within(row).getByRole('button', { name: 'Send again' }))
-      await waitFor(() => expect(row).not.toHaveTextContent('Not sent.'))
+      await waitFor(() => expect(within(row).queryByRole('button', { name: 'Not sent' })).toBeNull())
     })
 
     it('gives the row of the message its own anchor in the conversation', async () => {
@@ -513,7 +519,7 @@ describe('writing to an agent', () => {
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true })
       const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
-      await waitFor(() => expect(row).toHaveTextContent('Not sent. The home node cannot be reached.'))
+      await expectStopped(row, 'The home node cannot be reached.')
       expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
       expect(JSON.parse(window.localStorage.getItem(OUTBOX_STORAGE_KEY) ?? '[]')[0]).toMatchObject({ phase: 'failed', isUnreachable: true })
     })
@@ -523,7 +529,7 @@ describe('writing to an agent', () => {
       const { node, client } = down()
       renderApp({ path: PATH, node, client, enrolled: true, locale: 'ja' })
       const row = (await within(await screen.findByRole('list', { name: 'Leadとのチャット' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
-      await waitFor(() => expect(row).toHaveTextContent('送れませんでした。ホームノードに届きません。'))
+      await expectStopped(row, 'ホームノードに届きません。', '送れませんでした')
     })
 
     it('does not say the home node cannot be reached of a message that is still in its hour', async () => {
