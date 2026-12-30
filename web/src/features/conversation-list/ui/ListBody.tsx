@@ -45,10 +45,11 @@ export function ListBody({ access, ...found }: Found & { access: Exclude<TalkAcc
 
 function Listed({ answer, shown, search, query, isNodeSearch, chosen, onChange, ...rows }: Found & { answer: ConversationListAnswer }) {
   const { t } = useI18n()
+  const missing = answer.unavailable.length === 0 ? null : <Missing {...answer} />
   if (answer.agents.length === 0) {
     return (
       <>
-        <Missing answer={answer} />
+        {missing}
         {/* "No agent takes messages" is said only when every team was read: a team that could not be is not one with no agent. */}
         {answer.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null}
       </>
@@ -58,7 +59,7 @@ function Listed({ answer, shown, search, query, isNodeSearch, chosen, onChange, 
   return (
     <>
       <Chips chosen={chosen} onChange={onChange} />
-      <Missing answer={answer} />
+      {missing}
       {isNodeSearch && wordsOfSearch(query) !== '' ? <SearchLine search={search} /> : null}
       {shown.length === 0 && !isUnanswered ? <p className="talk-no-match">{t.talk.head.nothingFound}</p> : <Rows agents={shown} {...rows} />}
     </>
