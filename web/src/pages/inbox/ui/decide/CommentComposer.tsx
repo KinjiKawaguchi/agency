@@ -51,7 +51,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
   // Talk's voice: what is heard goes into the words for the owner to read and send. Sending stops it first, on the desk.
   const quote = embeddedQuoteOf(draft.text, quotePrefix)
   const text = quote?.note ?? draft.text
-  const write = (words: string): void => onChange({ text: (quote?.prefix ?? '') + words })
+  const write = (words: string): void => onChange({ text: quote === undefined ? words : quote.prefix + words })
   const voice = useInboxVoice(text, item.key, write)
   const field = voice.ref
   useEffect(() => {
