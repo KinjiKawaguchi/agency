@@ -192,6 +192,13 @@ fn offers(root: &Running, memory: &Memory) {
         "statusWith":"app#1","assignWith":"app#1","pullRequests":[]}]
     });
     state.tickets = Some(Ok(serde_json::from_value(tickets).unwrap()));
+    state.node_writes.description = Some(Ok(agency_proto::runtime::Describe {
+        runtimes: vec!["agency-runtime/1".into()],
+        ops: vec!["view".into(), "ask".into()],
+        label: "Test harness".into(),
+        version: None,
+        features: vec![],
+    }));
 }
 
 const TOOLS: &str = "/fed/v1/teams/acme/app/agents/lead";
@@ -207,6 +214,23 @@ async fn the_agent_needs_a_live_unambiguous_match_and_the_read_never_files_a_req
     assert_eq!(levels(&page, Action::MessageOtherAgent, None), [Level::Can]);
     assert_eq!(levels(&page, Action::AnswerRequest, None), [Level::Cannot]);
     assert!(memory.lock().unwrap().asked.is_empty());
+    memory
+        .lock()
+        .unwrap()
+        .node_writes
+        .description
+        .as_mut()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .ops = vec!["view".into()];
+    let without_ask = read(&root, path).await;
+    assert!(levels(&without_ask, Action::SendRequest, None).is_empty());
+    assert_eq!(
+        levels(&without_ask, Action::MessageOtherAgent, None),
+        [Level::Can]
+    );
+    offers(&root, &memory);
     let question = json!({"kind":"question","title":"Test?","context":"A test."});
     let ask = format!("{TOOLS}/ask");
     assert_eq!(call(&root, 5, "POST", &ask, &question).await.0, 200);

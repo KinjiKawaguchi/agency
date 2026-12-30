@@ -42,8 +42,12 @@ fn words(current: &SignedOrg, change: &PendingRootChange) -> Option<String> {
     else {
         return None;
     };
-    let place = pending_root::seat_words(&current.body, seat)
-        .unwrap_or_else(|| format!("seat {seat} ({seat_label}) as a member"));
+    let place = pending_root::seat_words(&current.body, seat).unwrap_or_else(|| {
+        format!(
+            "seat {seat} ({}) as a member",
+            pending_root::quoted_label(seat_label)
+        )
+    });
     Some(format!(
         "Sign 1 change for {}: host {} (pairing code {})",
         current.body.org,
@@ -82,6 +86,14 @@ pub async fn sign(node: &Node, prompt: Prompt, signer: AllowedSigner) -> Result<
         return Err(Error::new(
             ErrorKind::Conflict,
             format!("the root key of org {org} changed while the prompt was up"),
+        ));
+    }
+    if !words(&current, &change)
+        .is_some_and(|purpose| prompt.matches(current.body.version, &purpose))
+    {
+        return Err(Error::new(
+            ErrorKind::Conflict,
+            "Review the current seat and confirm the claim again.",
         ));
     }
     let run = pending_root::run_signatures_with(
