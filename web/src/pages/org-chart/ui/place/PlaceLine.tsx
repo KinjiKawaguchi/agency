@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { useI18n } from '@/i18n'
 import { onDemand, useOnDemand } from '@/shared/lib/loading'
@@ -26,6 +26,8 @@ export interface PlaceLineProps {
   way: readonly string[]
   /** What the page is of: a unit, a person or a seat. */
   name: string
+  /** A direct way to the seat's unit, in place of the last unit's name. */
+  unitLink?: ReactNode
 }
 
 /** Puts the place under its line, or over it where there is no room below, and never past an edge of the window. */
@@ -49,7 +51,7 @@ const WaitingLevels = ({ count }: { count: number }) => (
  * Where a unit, a person or a seat is, on one line: the units above it. Resting on the line or pressing it shows the place in the org, level by level. The browser itself closes it at Escape
  * and at a press outside. Nothing for what stands at the top.
  */
-export function PlaceLine({ org, way, name }: PlaceLineProps) {
+export function PlaceLine({ org, way, name, unitLink }: PlaceLineProps) {
   const { t } = useI18n()
   const id = useId()
   const line = useRef<HTMLButtonElement>(null)
@@ -144,7 +146,7 @@ export function PlaceLine({ org, way, name }: PlaceLineProps) {
         onPointerEnter={enter}
         onPointerLeave={leave}
       >
-        {!isDrawn ? null : Levels !== undefined ? <Levels org={org} way={way} name={name} /> : failures > 0 ? <PartNotLoaded failures={failures} onTryAgain={ask} /> : <WaitingLevels count={way.length + 2} />}
+        {!isDrawn ? null : Levels !== undefined ? <Levels org={org} way={way} name={name} unitLink={unitLink} /> : failures > 0 ? <PartNotLoaded failures={failures} onTryAgain={ask} /> : <WaitingLevels count={way.length + 2} />}
       </div>
     </>
   )
