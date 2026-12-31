@@ -109,15 +109,14 @@ describe('the settings of the organization itself', () => {
 
   it('opens the settings of the organization whose row is pressed, where there are several', async () => {
     const { user, history } = show('/org', { moreOrgs: true })
-    // The chips above the trees have the same names.
-    // Each tree comes when its organization was read, in any order: a row is looked for anew until its tree is there.
-    const rowOf = (at: number, name: string) => waitFor(() => within(screen.getAllByRole('group', { name: 'Tree of units' })[at] as HTMLElement).getByRole('button', { name }))
-    await user.click(await rowOf(1, 'Lab'))
+    // Each organization is drawn when it was read, in any order: a row is looked for anew until its own is there.
+    const rowOf = (name: string) => waitFor(() => within(screen.getByRole('region', { name })).getByRole('button', { name }))
+    await user.click(await rowOf('Lab'))
     await settings('Lab settings')
     expect(history.location.pathname).toBe('/org/lab')
-    expect(await rowOf(1, 'Lab')).toHaveAttribute('aria-current', 'true')
-    expect(await rowOf(0, 'Acme')).not.toHaveAttribute('aria-current')
-    await user.click(await rowOf(0, 'Acme'))
+    expect(await rowOf('Lab')).toHaveAttribute('aria-current', 'true')
+    expect(await rowOf('Acme')).not.toHaveAttribute('aria-current')
+    await user.click(await rowOf('Acme'))
     await settings()
     expect(screen.queryByRole('article', { name: 'Lab settings' })).toBeNull()
   })

@@ -12,7 +12,8 @@ import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { DecideSheet } from '@/shared/sheet'
-import { EditButton, Editing, type DrawTree } from '../tree/Editable'
+import { AtPlace } from '../tree/AtPlace'
+import { Editing, SessionButton, useHold, type DrawTree } from '../tree/Editable'
 import { BaseNotice, SettingsPort } from './SettingsPort'
 import { Context, useLocalDraft } from './localDraft'
 import { editRows, newPlace, previewRows } from './Rows'
@@ -32,10 +33,10 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   const draft = useLocalDraft(base)
   const editor = useContext(Editing)
   const panel = editor?.panel
-  // Begun from settings, the chart beside them only marks what changes.
-  const [isEditing, edit] = useState(editor?.team === undefined && editor?.first === undefined)
+  const isEditing = editor?.isOn === true
   const [leaving, setLeaving] = useState(false)
   const dirty = draft.changes.length > 0
+  useHold(org, dirty)
   const stale = chart.org !== org || chart.version !== base.definition.version || (initial.definition.version >= base.definition.version && initial.digest !== base.digest) || chart.shape !== 2
   const blocker = useBlocker({
     disabled: !dirty,
@@ -51,8 +52,8 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   const mark = (unit?: string) => draft.marked.has(unit) ? words.changed : undefined
   return (
     <Context value={draft}>
-      {isEditing ? <EditButton finish={() => dirty ? edit(false) : leave()} />
-        : <EditButton start={() => edit(true)} />}
+      {isEditing ? <SessionButton org={org} finish={() => dirty ? editor.turn(false) : leave()} />
+        : <SessionButton org={org} start={() => editor?.turn(true)} />}
       {stale || draft.error ? <p role="alert" className="chart-issue">{stale ? words.stale : draft.error}</p> : null}
       {children(stale ? undefined : editor?.team !== undefined ? previewRows : !isEditing ? undefined : {
         ...editRows,
@@ -60,11 +61,11 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
         replacedHead: (unit) => draft.changes.some((change) => change.kind === 'setHead' && change.id === unit),
       }, stale || (isEditing && editor?.team === undefined) ? undefined : mark)}
       {panel ? <SettingsPort stale={stale} check={() => check(true)} />
-        : <DraftBar count={draft.rows.length} check={() => check(true)} discard={isEditing ? undefined : () => setLeaving(true)} />}
-      {checking && <OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}
+        : <AtPlace place="bar"><DraftBar count={draft.rows.length} check={() => check(true)} discard={isEditing ? undefined : () => setLeaving(true)} /></AtPlace>}
+      {checking && <AtPlace place="bar"><OnDemandPart source={review} shape={<Loading><Skeleton kind="short" /></Loading>}
         around={(notice) => <>{notice}<PlainButton look="ghost" onClick={() => check(false)}>{words.keep}</PlainButton></>}>
         {({ Review }) => <Review canWait={canWait} stale={stale} close={() => check(false)} done={leave} replace={replace} />}
-      </OnDemandPart>}
+      </OnDemandPart></AtPlace>}
       {!checking && (leaving || blocker.status === 'blocked') ? createPortal(
         <DecideSheet title={words.discardTitle} onClose={cancel} hasCloseWord={false}>
           <p>{words.unsaved}</p>
@@ -96,7 +97,7 @@ export function ChartEdit(props: Props) {
   if (valid) return <Session base={data} {...props} />
   return (
     <>
-      <EditButton finish={leave} />
+      <SessionButton org={org} finish={leave} />
       <BaseNotice leave={leave} chart={props.chart} failure={failure}>{reading.status === 'loading' ? <Loading><Skeleton kind="short" /></Loading> : (
         <div role="alert" className="chart-issue">
           {failure ? writeFailureText(t, t.chartEdit.unavailable, failure) : t.chartEdit.unavailable}

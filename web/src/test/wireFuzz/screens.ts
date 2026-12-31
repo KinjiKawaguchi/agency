@@ -22,7 +22,6 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   orgMembers: ['/org?page=members'],
   waitingClaims: ['/org?page=members', '/org?page=approvals'],
   orgHistory: ['/org?page=history'],
-  orgConvergence: ['/org/acme/app'],
   outcomes: ['/org/acme/product?tab=goal'],
   readings: ['/org/acme/app?tab=goal'],
   unitReadings: ['/org/acme/product?tab=goal'],

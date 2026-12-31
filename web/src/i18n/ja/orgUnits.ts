@@ -3,7 +3,7 @@ import type { Messages } from '../en'
 
 export const orgUnits: Messages['orgUnits'] = {
   title: 'チーム',
-  edit: { open: '組織を変更', short: '組織を変更', finish: '変更を終える', done: '終える' },
+  edit: { open: '組織を変更', short: '組織を変更', finish: '変更を終える', done: '終える', fixed: '変更できません', later: (name) => `${name}の変更が先です` },
   personHeader: {
     back: (unit) => `‹ ${unit}`,
     kinds: { agent: 'エージェント', person: '人' },
@@ -27,13 +27,12 @@ export const orgUnits: Messages['orgUnits'] = {
   seat: { about: 'まだ誰も参加していません。', noUnit: 'チームに入っていません。', notFound: { title: 'この人は見つかりません', text: 'まだ参加していない人の中にいません。もう参加したのかもしれません。' } },
   notLoaded: 'この部分を読み込めませんでした。',
   mates: (names) => `${names.join('、')}`,
-  only: { button: (name) => `${name}だけを表示`, way: '表示している範囲', whole: '組織全体を表示' },
+  only: { button: (name) => `${name}だけを表示`, way: '表示している範囲', whole: '組織全体を表示', all: 'すべての組織を表示' },
   search: {
     field: '名前、チーム',
     none: '見つかりませんでした',
   },
   empty: { title: 'まだ何もありません', text: '組織にチームができると、ここに表示されます。' },
-  chooseOrg: '組織',
   oldNode: { title: 'ホームノードが古いようです', text: '組織の画面を出せません。ノードを更新すると出ます。' },
   what: 'チーム',
   page: {

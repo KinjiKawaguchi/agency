@@ -7,7 +7,6 @@ import { budgetCalls } from '../../api/calls/budget'
 import { draftCalls } from '../../api/calls/orgDraft'
 import { chartCalls } from '../../api/calls/chart'
 import { claimCalls } from '../../api/calls/claim'
-import { convergenceCalls } from '../../api/calls/convergence'
 import { destinationCalls } from '../../api/calls/destinations'
 import { heldApprovalCalls } from '../../api/calls/heldApprovals'
 import { historyCalls } from '../../api/calls/history'
@@ -25,7 +24,6 @@ import { timelinesCalls } from '../../api/calls/timelines'
 import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { usageCalls } from '../../api/calls/usage'
 import { at } from '../../api/routes'
-import { convergenceAt } from '../../mock/features/convergence'
 import { projectsProgressAt } from '../../mock/features/projectProgress'
 import { unitReadingsAt } from '../../mock/features/unitReadings'
 import { readProjectsProgress } from '../../pages/org-chart/ui/tabs/tasks/progress/projectsProgressAnswers'
@@ -120,7 +118,6 @@ export const SURFACES: readonly Surface[] = [
   { name: 'pushTokens', path: '/api/push/tokens', fixtures: [read('client/push-token-list.json')], run: (api) => api.calls(destinationCalls).pushTokens() },
   { name: 'activity', path: `/api/orgs/${ORG}/teams/${TEAM}/activity`, fixtures: [read('client/activity.json'), read('activity.sample.json')], run: (api) => api.calls(activityCalls).activity(ORG, TEAM, '2026-11-23T00:00:00Z') },
   { name: 'orgHistory', path: `/api/orgs/${ORG}/history`, fixtures: [read('history.sample.json')], run: (api) => api.calls(historyCalls).orgHistory(ORG, {}) },
-  { name: 'orgConvergence', path: `/api/orgs/${ORG}/convergence`, fixtures: [convergenceAt(ORG, new Date('2026-12-07T12:00:00Z')) as unknown as Node], run: (api) => api.calls(convergenceCalls).orgConvergence(ORG) },
   { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.calls(membersCalls).orgMembers(ORG) },
   { name: 'waitingClaims', path: '/api/claims', fixtures: [{ claims: [WAITING_CLAIM] } as unknown as Node], run: (api) => api.calls(seatClaimsCalls).waitingClaims() },
   {

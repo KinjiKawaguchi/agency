@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
@@ -7,6 +7,8 @@ import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { Row } from '../../model/unitModel'
+import { AtPlace } from './AtPlace'
+import { InPane } from './pane'
 import '@/i18n/areas/orgUnits'
 
 const source = onDemand(() => import('../edit/ChartEdit'))
@@ -26,25 +28,67 @@ export type UnitMarker = (unit?: string) => string | undefined
 export type DrawTree = (edit?: RowEditor, mark?: UnitMarker) => ReactNode
 type Panel = { kind: 'team' | 'agent' | 'org'; id: string; element: HTMLElement }
 
-/** The chart keeps one session. Its settings render at the open place: of a team, an agent, or the organization. */
+/**
+ * The chart keeps one session, of one organization (`org`). Its settings render at the open place: of a team, an agent, or the organization. Where several organizations
+ * stand in one tree, each that may be changed is ready to begin it while editing is on (`isOn`), and the first change `hold`s it for its organization.
+ */
 export function useEditing(canWait: boolean, roots: readonly string[]) {
   const [org, select] = useState<string>()
+  // Whether the rows have their controls. Begun from a team's settings, the chart beside them only marks what changes.
+  const [isOn, turn] = useState(false)
   const [team, open] = useState<string>()
   const [panel, place] = useState<Panel>()
   // The name of the team that begins the session, for the draft to take once it is there.
   const [first, begin] = useState<string>()
-  const choose = (org?: string, unit?: string, first?: string) => {
-    select(org)
+  const choose = (next?: string, unit?: string, first?: string) => {
+    select(next)
+    if (next === undefined) turn(false)
+    else if (next !== org && unit === undefined && first === undefined) turn(true)
     open(unit)
     begin(first)
   }
-  return { org, choose, canWait, team, panel, place, roots, first, taken: () => begin(undefined) }
+  const hold = useCallback((next: string) => select((now) => now ?? next), [])
+  const release = useCallback((held: string) => select((now) => (now === held ? undefined : now)), [])
+  return { org, choose, isOn, turn, hold, release, canWait, team, panel, place, roots, first, taken: () => begin(undefined) }
 }
 export const Editing = createContext<ReturnType<typeof useEditing> | undefined>(undefined)
 
 export function useSettings(org: string, shape?: number) {
   const editing = useContext(Editing)
   if (shape === 2 && editing?.roots.includes(org) && (!editing.org || editing.org === org)) return editing
+}
+
+/** Whether the viewer may change an organization here: only the one who holds its root key, and only a chart written in units. */
+export const mayChange = (roots: readonly string[], org: string, chart: OrgChart | undefined): boolean => roots.includes(org) && chart?.org === org && chart.shape === 2
+
+/** Why an organization among several has no controls while editing is on: it is not the viewer's to change, or the changes of another come first. */
+export function useWhyFixed(org: string, chart: OrgChart): string | undefined {
+  const { t } = useI18n()
+  const editing = useContext(Editing)
+  const shared = useContext(InPane)
+  if (shared === undefined || !editing?.isOn || editing.org === org) return undefined
+  if (!mayChange(editing.roots, org, chart)) return t.orgUnits.edit.fixed
+  const first = editing.org === undefined ? undefined : shared.nameOf(editing.org)
+  return first === undefined ? undefined : t.orgUnits.edit.later(first)
+}
+
+/**
+ * Among several organizations, takes the session for this one once its draft has a change, and gives it back once nothing of it is left: no change, and no settings open.
+ * So no two organizations have a draft at a time, and none is lost for another.
+ */
+export function useHold(org: string, isDirty: boolean) {
+  const editing = useContext(Editing)
+  const isAmongOthers = useContext(InPane) !== undefined
+  const isUsed = isDirty || editing?.team !== undefined || editing?.panel !== undefined || editing?.first !== undefined
+  const wasUsed = useRef(false)
+  const hold = editing?.hold
+  const release = editing?.release
+  useEffect(() => {
+    if (!isAmongOthers) return
+    if (isDirty) hold?.(org)
+    else if (wasUsed.current && !isUsed) release?.(org)
+    wasUsed.current = isUsed
+  }, [org, isAmongOthers, isDirty, isUsed, hold, release])
 }
 
 export function SettingsSlot({ kind, id }: Pick<Panel, 'kind' | 'id'>) {
@@ -68,13 +112,23 @@ export function EditButton({ finish, start, pending }: { finish?: () => void; st
   )
 }
 
+/** The button of the session: beside its tree, or, among several organizations, over them all, where it is that of the one that holds the session. */
+export function SessionButton({ org, ...button }: { org: string } & Parameters<typeof EditButton>[0]) {
+  const editing = useContext(Editing)
+  const isAmongOthers = useContext(InPane) !== undefined
+  if (isAmongOthers && editing?.org !== org) return null
+  return <AtPlace place="button"><EditButton {...button} /></AtPlace>
+}
+
 /** The normal tree keeps its search, scroll and folds. Only pressing the button asks for the editor. */
 export function Editable({ chart, org, children }: { org: string; chart: OrgChart; children: DrawTree }) {
   const editing = useContext(Editing)
+  const isAmongOthers = useContext(InPane) !== undefined
   const { t } = useI18n()
   if (!editing || (editing.org !== undefined && editing.org !== org)) return children()
   if (editing.org === undefined && (chart.org !== org || chart.shape !== 2)) return children()
-  if (editing.org === undefined) return <><EditButton start={() => editing.choose(chart.org)} />{children()}</>
+  if (editing.org === undefined && !isAmongOthers) return <><EditButton start={() => editing.choose(chart.org)} />{children()}</>
+  if (editing.org === undefined && !(editing.isOn && mayChange(editing.roots, org, chart))) return children()
   const leave = () => editing.choose()
   const ownPanel = editing.panel?.kind === 'agent' ? undefined : editing.panel?.element
   const showNotice = (notice: ReactNode) => {
@@ -86,7 +140,7 @@ export function Editable({ chart, org, children }: { org: string; chart: OrgChar
   }
   return (
     <OnDemandPart source={source} shape={<Loading><Skeleton kind="short" /></Loading>}
-      around={(notice) => <><EditButton finish={leave} />{showNotice(notice)}{children()}</>}>
+      around={(notice) => <><SessionButton org={org} finish={leave} />{showNotice(notice)}{children()}</>}>
       {({ ChartEdit }) => <ChartEdit canWait={editing.canWait} org={org} chart={chart} leave={leave}>{children}</ChartEdit>}
     </OnDemandPart>
   )
