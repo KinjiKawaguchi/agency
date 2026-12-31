@@ -20,6 +20,7 @@ import { GroupBody, GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
 import { InboxSkeleton } from '../InboxSkeleton'
+import { DonePicture } from '../DonePicture'
 import { raisersOf } from './narrow/people'
 import type { RunPlace } from '../run/RunPlace'
 import { isToAnswer } from '../../model/toAnswer'
@@ -87,10 +88,7 @@ function NothingWaits() {
   const { t } = useI18n()
   return (
     <div className="inbox-nothing is-done">
-      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <circle cx="24" cy="24" r="18" />
-        <path d="m16 24.5 5.5 5.5 11-11.5" />
-      </svg>
+      <DonePicture />
       <p>{t.inboxPage.empty.line}</p>
     </div>
   )
