@@ -1,7 +1,5 @@
-import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useI18n } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { IconButton } from '@/icons/IconButton'
 import { askAgain } from '@/shared/lib/loading'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -10,9 +8,9 @@ import { DraftBar } from '../../edit/DraftBar'
 import { Basics } from './Basics'
 import { Agents, Delegations, Subteams } from './Members'
 import { pickerPosition } from './inputs'
+import { SettingsHead, SettingsTabs, type SettingsTab } from './SettingsFrame'
 import { useTeamDraft, type Editor, type TeamSettingsProps } from './useTeamDraft'
 import '@/i18n/areas/teamSettings'
-import './teamSettings.css'
 
 const DiscardTeamEdits = lazy(() => askAgain(() => import('./DiscardTeamEdits')))
 
@@ -42,46 +40,23 @@ function Changes({ editor, label }: { editor: Editor; label: string }) {
   </>
 }
 
-const tabs = ['basics', 'agents'] as const
-type Tab = typeof tabs[number]
-
-function Panel({ editor, tab, setTab }: { editor: Editor; tab: Tab; setTab: (tab: Tab) => void }) {
+function Panel({ editor, tab, setTab }: { editor: Editor; tab: SettingsTab; setTab: (tab: SettingsTab) => void }) {
   const { current: unit, words } = editor
-  const id = useId()
   if (!unit) return null
-  const select = (event: KeyboardEvent) => {
-    const { key } = event
-    const next = key === 'Home' ? 'basics' : key === 'End' ? 'agents' :
-      ['ArrowRight', 'ArrowLeft'].includes(key) ? tab === 'basics' ? 'agents' : 'basics' : undefined
-    if (next) {
-      event.preventDefault()
-      setTab(next)
-      document.getElementById(id + next)?.focus()
-    }
-  }
-  return <>
-    <div className="team-tabs" role="tablist" aria-label={words.title(printable(editor.previous?.label ?? unit.label))}>
-      {tabs.map((one) => <PlainButton look="bare" key={one} id={id + one} role="tab"
-        aria-controls={id} aria-selected={tab === one} tabIndex={tab === one ? 0 : -1}
-        onKeyDown={select} onClick={() => setTab(one)}>
-        <Icon name={one === 'basics' ? 'settings' : 'agent'} />{words[one]}
-      </PlainButton>)}
-    </div>
-    <div className="team-content" key={tab} id={id} role="tabpanel" aria-labelledby={id + tab}>
-      {tab === 'agents' ? <Agents editor={editor} unit={unit} /> : <>
-        <Basics editor={editor} unit={unit} />
-        <Delegations editor={editor} unit={unit} />
-        <Subteams editor={editor} unit={unit} />
-      </>}
-    </div>
-  </>
+  return <SettingsTabs title={words.title(printable(editor.previous?.label ?? unit.label))} tab={tab} setTab={setTab}>
+    {tab === 'agents' ? <Agents editor={editor} unit={unit} /> : <>
+      <Basics editor={editor} unit={unit} />
+      <Delegations editor={editor} unit={unit} />
+      <Subteams editor={editor} unit={unit} />
+    </>}
+  </SettingsTabs>
 }
 
 /** The caller owns a single draft for the whole chart. No approval or node request is made here. */
 export default function TeamSettings(props: TeamSettingsProps) {
   const editor = useTeamDraft(props)
   const { current, previous, org, words, leave, error, asking, ask, undo } = editor
-  const [tab, setTab] = useState<Tab>('basics')
+  const [tab, setTab] = useState<SettingsTab>('basics')
   const [asked, setAsked] = useState(0) // stand-in-ok(device): focus requests made from the settings controls
   const panel = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
@@ -97,11 +72,7 @@ export default function TeamSettings(props: TeamSettingsProps) {
   const deleted = props.changes.findIndex((edit) => edit.kind === 'deleteEmptyTeam' && edit.id === props.unit)
   const title = words.title(printable(previous?.label ?? unit?.label ?? props.unit))
   return <article ref={panel} className="team-settings" aria-label={title}>
-    <header>
-      <IconButton className="team-back" icon="back" label={words.back} onClick={leave} />
-      <div><h2>{title}</h2><small>{printable(parent)}</small></div>
-      <IconButton icon="close" label={words.close} onClick={leave} />
-    </header>
+    <SettingsHead title={title} place={printable(parent)} leave={leave} />
     <Panel editor={{
       ...editor,
       onMember: props.onMember === undefined ? undefined : (member, unit) => whenValid(() => props.onMember?.(member, unit)),

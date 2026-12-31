@@ -26,6 +26,9 @@ interface Props {
   /** The unit that is open, if any. */
   selected: string | undefined
   onSelect: (unit: string) => void
+  /** Opens the settings of the organization itself, and whether they are open. */
+  onOpenOrg: () => void
+  isOrgOpen?: boolean
   /** Opens the page of a person or an agent, from the unit it was shown under (none for one the org put in no unit). */
   onOpenPerson: (member: string, unit: string | undefined) => void
   /** The member whose page is open, if any. */
@@ -175,7 +178,8 @@ function TreeView({ props, state, edit, mark }: { props: Props; state: ReturnTyp
         </div>
         <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
           {root === undefined ? (
-            <OrgBranch name={props.chart.label} searching={narrowed !== undefined} folded={foldedOrg} edit={edit} onToggle={toggleOrg}>{branches}</OrgBranch>
+            <OrgBranch name={props.chart.label} searching={narrowed !== undefined} folded={foldedOrg} edit={edit} onToggle={toggleOrg}
+              pending={mark?.()} isOpen={props.isOrgOpen === true} onOpen={props.onOpenOrg}>{branches}</OrgBranch>
           ) : branches}
         </div>
       </div>

@@ -7,6 +7,7 @@ export const teamSettings: Messages['teamSettings'] = {
     title: '設定', job: '担当', edit: '担当を変える', product: '製品', model: 'モデル', effort: '推論の強さ', brief: '指示書',
     about: '変更は、承認したあと、エージェントが次に起動したときから使われます。',
   },
+  org: { name: '今は変更できません。', head: 'ホームノードのコマンド agency org-head で変更します。' },
   title: (name) => `${name}の設定`,
   back: '組織図へ戻る', close: '設定を閉じる',
   basics: '基本', team: 'チーム', agents: 'エージェント', name: '名前',

@@ -12,7 +12,7 @@ import type { Editor, Unit } from './useTeamDraft'
 
 export type Panel = { editor: Editor; unit: Unit }
 
-function Field({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
+export function Field({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
   return <div>
     <dt>{title}{about && <PartAbout title={title}>{about}</PartAbout>}</dt>
     <dd>{children}</dd>
