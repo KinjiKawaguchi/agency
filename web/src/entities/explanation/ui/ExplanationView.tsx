@@ -1,6 +1,6 @@
 import '@/i18n/areas/requestText'
 import { useI18n } from '@/i18n'
-import { LinkedText } from '@/links/LinkedText'
+import { LinkedText } from '@/shared/ui/links'
 import { wideFlagsOf, type BackgroundModel, type ExplanationModel } from '../model/model'
 import { PageFrame } from './page/PageFrame'
 import { PartView } from './PartViews'
