@@ -178,7 +178,7 @@ What an agent plans, does now, and did in the last day (`docs/protocol.md`, "Tim
 - **Work plan**. The steps an agent means to take, in order. Not shown as a term: a screen shows the steps themselves. It is not the team's *plan* (方針).
 - **Step** (手順). One piece of the work an agent plans and does, possibly made of other steps. It is not a *task* (タスク), which is an item of the team's board.
 - **Step state** (`StepState`). `todo` (未着手), `doing` (進行中), `blocked` (ブロック中), `done` (完了), or `dropped` (やめた *(proposed)*), begun and then given up; and, of a step being done, `waiting` (待ち *(proposed)*), for a permission or an answer, or `paused` (一時停止 *(proposed)*), left without being finished.
-- **Background run** (背景の実行 *(proposed)*). Something an agent started and lets run while it does other work, such as a test run. It is shown by the agent's own words for it and its times, never by its command or output.
+- **Background run** (背景の実行 *(proposed)*). Something an agent started and lets run while it does other work, such as a test run. It is shown by the agent's own words for it and its times, never by its command or output. One that is over is *ended* (終了 *(proposed)*), not done: the node does not say how it went.
 
 ## How data moves
 

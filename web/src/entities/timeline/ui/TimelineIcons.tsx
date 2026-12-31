@@ -43,6 +43,17 @@ export function StepMark({ kind, label }: { kind: ShownKind; label: string }) {
   )
 }
 
+/** The mark of a run that is over, whatever came of it. */
+export function EndedMark({ label }: { label: string }) {
+  return (
+    <span className="tl-mark" role="img" aria-label={label}>
+      <svg viewBox="0 0 18 18" aria-hidden="true">
+        {reached(<rect x="6" y="6" width="6" height="6" rx="1" fill="currentColor" />)}
+      </svg>
+    </span>
+  )
+}
+
 export function Chevron() {
   return (
     <span className="tl-chevron">
