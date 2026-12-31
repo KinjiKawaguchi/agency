@@ -215,10 +215,20 @@ internal class Resolver(private val probeName: String) : AutoCloseable {
 
     fun lookups(name: String): Int = seen[name]?.get() ?: 0
 
-    fun requireProbe(timeoutSeconds: Long) {
-        val ready = probe.await(timeoutSeconds, TimeUnit.SECONDS)
+    /** Fails when the probe's lookup did not come in the time given. It then listens for `lateSeconds` more, only to say whether the lookup came late or not at all: a late one fails too. */
+    fun requireProbe(timeoutSeconds: Long, lateSeconds: Long = 0) {
+        val asked = System.nanoTime()
+        if (receivedProbeIn(timeoutSeconds)) return
+        val cameLate = receivedProbeIn(lateSeconds)
+        val milliseconds = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - asked)
+        val came = if (cameLate) "it came late, after $milliseconds ms" else "it had not come after $milliseconds ms"
+        error("the test's resolver on UDP port $PORT received no device DNS lookup for $probeName in ${timeoutSeconds}s: page reach was not measured; $came; the other names it was asked for: ${seen.keys - probeName}")
+    }
+
+    private fun receivedProbeIn(seconds: Long): Boolean {
+        val received = probe.await(seconds, TimeUnit.SECONDS)
         failure?.let { throw IllegalStateException("the test's resolver stopped on UDP port $PORT", it) }
-        check(ready) { "the test's resolver on UDP port $PORT received no device DNS lookup for $probeName in ${timeoutSeconds}s: page reach was not measured" }
+        return received
     }
 
     init {
