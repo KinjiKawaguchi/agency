@@ -6,9 +6,9 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { isNarrowed, isSameFrom, needleOf, NO_CONDITIONS, type Conditions } from '../../model/conditions'
-import type { SearchAndKindsProps } from './controls/SearchAndKinds'
 import { NotLoaded } from './controls/NotLoaded'
-import { KindsShape, SearchShape } from '../InboxSkeleton'
+import { SearchShape, ToolsShape } from '../InboxSkeleton'
+import type { NarrowProps } from './narrow/Narrow'
 import type { Raiser } from './narrow/people'
 
 interface AppliedProps {
@@ -79,31 +79,29 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
 }
 
 interface InboxTopProps extends AppliedProps {
-  /** The search and the kinds, once their files are here. */
-  SearchAndKinds: ComponentType<SearchAndKindsProps> | undefined
+  /** The search, the kinds and the two menus, once their files are here. */
+  SearchAndKinds: ComponentType<NarrowProps> | undefined
   /** How many times in a row the files did not come. */
   failures: number
   onTryAgain: () => void
-  /** Goes through what the list shows one after another; none where fewer than two wait. */
-  onStart: SearchAndKindsProps['onStart']
   /** A pointer came to the place of the controls, while it is held for them. */
   onPointerEnter?: (() => void) | undefined
 }
 
 /**
- * What narrows the inbox and is always in view: the search, the kinds, and what is in force. What is in force stands with the list from its first draw, as an org that was chosen is kept between
- * visits; the search and the kinds are shapes of their size until their files are here.
+ * What narrows the inbox and is always in view: the search, the kinds, the two menus, and what is in force. What is in force stands with the list from its first draw, as an org that was chosen is kept between
+ * visits; the others are shapes of their size until their files are here.
  */
-export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, onStart, ...applied }: InboxTopProps) {
+export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, ...applied }: InboxTopProps) {
   return (
     <div className="inbox-top" onPointerEnter={onPointerEnter}>
       {SearchAndKinds === undefined ? (
         <>
           {failures > 0 ? <NotLoaded failures={failures} onTryAgain={onTryAgain} /> : <SearchShape />}
-          <KindsShape reserveRun={onStart !== undefined} />
+          <ToolsShape />
         </>
       ) : (
-        <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} onStart={onStart} />
+        <SearchAndKinds me={applied.me} raisers={applied.raisers} conditions={applied.conditions} onChange={applied.onChange} />
       )}
       <Applied {...applied} />
     </div>
