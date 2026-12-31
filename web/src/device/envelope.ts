@@ -1,7 +1,6 @@
 import type { DecisionAnswer, Envelope, Signed } from '../api/clientApi'
 import type { DeviceKey } from './deviceKey'
-import { newDocumentId, signDocument } from './signing'
-import { timestampOf } from './time'
+import { newDocumentId, signDocument, timestampOf } from '@/shared/signed-text'
 
 /** 16 random bytes as 32 lowercase hex characters, the shape of an envelope id. */
 export const newEnvelopeId = newDocumentId

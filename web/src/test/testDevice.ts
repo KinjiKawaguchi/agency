@@ -2,7 +2,7 @@ import type { Custody, DecisionAnswer } from '../api/clientApi'
 import type { ApiClient } from '../api/client'
 import { deviceKeyOf, generateKeyPair, type DeviceKey, type KeyStore } from '../device/deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
-import { deviceIdOf } from '../device/fingerprint'
+import { deviceIdOf } from '@/shared/public-key'
 import { createMockNode } from '../mock/node'
 
 /** One device key for the whole test file: making a key is cheap, but each test should not have to. */

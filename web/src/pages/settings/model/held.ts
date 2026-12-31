@@ -1,5 +1,5 @@
 import type { Me } from '@/api/clientApi'
-import { deviceIdOf } from '@/device/fingerprint'
+import { deviceIdOf } from '@/shared/public-key'
 import { rootChangesOf } from '@/entities/root-change'
 
 /**

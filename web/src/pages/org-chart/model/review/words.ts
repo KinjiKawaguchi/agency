@@ -1,6 +1,6 @@
 import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import type { OrgDefinition } from '@/api/clientApi'
-import { canonicalJson, type Json } from '@/device/canonical'
+import { canonicalJson, type Json } from '@/shared/signed-text'
 import { printable } from '@/shared/printable'
 import type { OrgChange, OrgDraft } from '../draft'
 import { changedParticipants, withParticipants } from '../draft/participants'

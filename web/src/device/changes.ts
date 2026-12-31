@@ -1,8 +1,7 @@
 import type { Custody, DeviceChange, DeviceRequest, Signed } from '../api/clientApi'
 import type { DeviceKey } from './deviceKey'
 import { claimOf, custodyToSign } from './custody'
-import { signDocument } from './signing'
-import { timestampOf } from './time'
+import { signDocument, timestampOf } from '@/shared/signed-text'
 
 /** The custody the add states for the device: what it claimed, and nothing when it claimed nothing. */
 const custodyField = (request: DeviceRequest): { custody?: Custody } => {

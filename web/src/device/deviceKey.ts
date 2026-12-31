@@ -1,6 +1,5 @@
-import { toBase64 } from './bytes'
-import { pairingCodeOf } from './fingerprint'
-import type { Signer } from './signing'
+import { pairingCodeOf, toBase64 } from '@/shared/public-key'
+import type { Signer } from '@/shared/signed-text'
 
 /**
  * This device's signing key. The private half is a non-extractable WebCrypto key: the page can ask it to

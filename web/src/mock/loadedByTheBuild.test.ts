@@ -40,13 +40,13 @@ describe('what the build’s configuration loads with the mock node', () => {
 
   it('reaches the files that the mock shares with the client (a walk that finds nothing would pass)', () => {
     const names = [...files.keys()].map((file) => relative(SRC, file))
-    expect(names).toEqual(expect.arrayContaining(['mock/node.ts', 'features/approve-root-change/model/heldApproval.ts', 'features/approve-root-change/model/offer.ts', 'device/canonical.ts']))
+    expect(names).toEqual(expect.arrayContaining(['mock/node.ts', 'features/approve-root-change/model/heldApproval.ts', 'features/approve-root-change/model/offer.ts', 'shared/signed-text/canonical.ts']))
   })
 
   it.each([
-    ["import { toHex } from '@/device/bytes'", ['@/device/bytes']],
-    ["import { canonicalJson, type Json } from '@/device/canonical'", ['@/device/canonical']],
-    ["export { toHex } from '@/device/bytes'", ['@/device/bytes']],
+    ["import { toHex } from '@/shared/public-key'", ['@/shared/public-key']],
+    ["import { canonicalJson, type Json } from '@/shared/signed-text'", ['@/shared/signed-text']],
+    ["export { toHex } from '@/shared/public-key'", ['@/shared/public-key']],
     ["import type { HeldTerms } from '@/api/heldTerms'", []],
     ["import { type HeldTerms, type Other } from '@/api/heldTerms'", []],
   ])('reads from %s what is run', (source, places) => {

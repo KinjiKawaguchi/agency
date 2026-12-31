@@ -1,7 +1,7 @@
 // What the pages of the members and of the approvals decide about a waiting claim, apart from drawing it.
 import type { WaitingClaim } from '@/api/calls/seatClaims'
 import type { OrgMember, RootChangeRef } from '@/api/clientApi'
-import { deviceIdOf } from '@/device/fingerprint'
+import { deviceIdOf } from '@/shared/public-key'
 
 /**
  * Whether a held change is the confirmation of `claim`: of its seat, and of the key its person sent, since a confirmation held for an earlier person stays when that claim goes.

@@ -1,6 +1,6 @@
 import type { DeviceChange, DeviceList } from '../api/clientApi'
 import { deviceIdIn } from './enrollment'
-import { timestampOf } from './time'
+import { timestampOf } from '@/shared/signed-text'
 
 /** The most characters a label has: the node refuses a longer one (docs/protocol.md, "Devices"). */
 export const MAX_LABEL = 80

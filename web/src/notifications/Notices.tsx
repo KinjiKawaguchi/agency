@@ -14,7 +14,7 @@ import { navigationOf, readChartOf, shouldTellOs, showOsNotice } from './osNotic
 import { useIsOsNoticeOn } from './osChoice'
 import { noticesFor, type NoticeTarget } from './present'
 import { conversationOnScreen, conversationReadingOf, decisionStatesOf, deviceKeysOf, teamReadings } from './readings'
-import { sentDecisionIds } from './sent'
+import { sentDecisionIds } from '@/entities/outbox'
 import { useConversationReadings } from './useConversationReadings'
 
 /**
