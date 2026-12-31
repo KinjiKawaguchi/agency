@@ -15,10 +15,13 @@ export function nextAfter(order: readonly string[], at: string | undefined, isWa
 /** The one that is open: the one it stood at while that waits, and else the next that does. */
 export const openIn = ({ order, at }: Queue, isWaiting: (key: string) => boolean): string | undefined => (at !== undefined && isWaiting(at) ? at : nextAfter(order, at, isWaiting))
 
+/** The same queue with one of its requests as the last. */
+export const lastIn = (queue: Queue, key: string): Queue => ({ ...queue, order: [...queue.order.filter((one) => one !== key), key] })
+
 /** Leaves the open one for last and goes on to the next. The queue is as it was where no other waits. */
 export function skipIn(queue: Queue, isWaiting: (key: string) => boolean): Queue {
   const open = openIn(queue, isWaiting)
   const next = nextAfter(queue.order, open, isWaiting)
   if (open === undefined || next === undefined) return queue
-  return { order: [...queue.order.filter((key) => key !== open), open], at: next }
+  return { ...lastIn(queue, open), at: next }
 }

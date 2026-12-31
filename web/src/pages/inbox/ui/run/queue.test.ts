@@ -1,4 +1,4 @@
-import { nextAfter, openIn, queueOf, skipIn } from './queue'
+import { lastIn, nextAfter, openIn, queueOf, skipIn } from './queue'
 
 const all = () => true
 const but = (...gone: string[]) => (key: string) => !gone.includes(key)
@@ -26,6 +26,12 @@ describe('the requests gone through one after another', () => {
     const queue = skipIn(queueOf(['a', 'b', 'c']), all)
     expect(queue).toEqual({ order: ['b', 'c', 'a'], at: 'b' })
     expect(skipIn(skipIn(queue, all), all)).toEqual({ order: ['a', 'b', 'c'], at: 'a' })
+  })
+
+  it('take one that comes back as the last, so that leaving the others for last reaches it, and stay at the open one', () => {
+    const queue = lastIn({ order: ['a', 'b', 'c'], at: 'b' }, 'a')
+    expect(queue).toEqual({ order: ['b', 'c', 'a'], at: 'b' })
+    expect(skipIn(skipIn(queue, all), all).at).toBe('a')
   })
 
   it('stay as they are where nothing else waits', () => {

@@ -11,9 +11,10 @@ import { useToast } from '@/shared/Toasts'
 import type { SignEntry } from '../../model/entries'
 import { isToAnswer } from '../../model/toAnswer'
 import { sendFailureText, useSendAnswer } from '../decide/useSendAnswer'
+import type { PuttingOff } from '../put-off/useHold'
 import { heldWords } from '../put-off/words'
 import { choiceOf, standingOf, type Choice } from './choice'
-import { nextAfter, openIn, queueOf, skipIn } from './queue'
+import { lastIn, nextAfter, openIn, queueOf, skipIn } from './queue'
 import { forgetHeld, keepHeld } from './unsent'
 import { AnswerCheckError } from '../decide/useCheckAnswer'
 import { unsentWords } from './UnsentNotice'
@@ -90,7 +91,7 @@ export interface Run {
   isOver: boolean
   answer: (item: DeskItem, draft: Draft) => void
   comment: (item: DeskItem, shownText?: string) => void
-  putOff: (item: DeskItem, until: Date | undefined, takeBack: () => void) => void
+  putOff: (item: DeskItem, until: Date | undefined, asked: PuttingOff) => void
   approved: (entry: SignEntry) => void
   /** Leaves the open one for last; none where no other waits. */
   skip: (() => void) | undefined
@@ -99,8 +100,12 @@ export interface Run {
   again: () => void
 }
 
+type Say = (words: string, undo?: () => void) => number
+/** Ends what is said, or, given its number, only that. */
+type SayNothing = (id?: number) => void
+
 /** What was done, kept for as long as it is said. */
-function useSaid(): [Said | undefined, (words: string, undo?: () => void) => void, () => void] {
+function useSaid(): [Said | undefined, Say, SayNothing] {
   const [said, setSaid] = useState<Said>()
   useEffect(() => {
     if (said === undefined) return undefined
@@ -111,8 +116,9 @@ function useSaid(): [Said | undefined, (words: string, undo?: () => void) => voi
   const say = useCallback((words: string, undo?: () => void) => {
     count.current += 1
     setSaid({ id: count.current, words, ...(undo === undefined ? {} : { undo }) })
+    return count.current
   }, [])
-  return [said, say, useCallback(() => setSaid(undefined), [])]
+  return [said, say, useCallback((id?: number) => setSaid((now) => (id === undefined || now?.id === id ? undefined : now)), [])]
 }
 
 /** Which one is open, and what became of the others. */
@@ -136,6 +142,11 @@ function useOrder({ keys, items, signs }: Pick<RunInput, 'keys' | 'items' | 'sig
     total: queue.order.filter((key) => settled.has(key) || isWaiting(key)).length,
     settle: (key: string, how: Settled): void => setSettled((now) => new Map([...now, [key, how]])),
     unsettle: (key: string): void => setSettled((now) => new Map([...now].filter(([one]) => one !== key))),
+    /** It waits again after the others, where `how` is still what came of it: it may have been taken back and answered meanwhile. */
+    comeBack: (key: string, how: Settled): void => {
+      setSettled((now) => new Map([...now].filter(([one, came]) => one !== key || came !== how)))
+      setQueue((now) => lastIn(now, key))
+    },
     reopen: setWanted,
     skip: nextAfter(queue.order, open, isWaiting) === undefined ? undefined : (): void => setQueue(skipIn(queue, isWaiting)),
   }
@@ -184,8 +195,33 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
   return back
 }
 
+/** What is put off goes at once, and comes back to be answered where the node did not take it. */
+function usePutOff({ settle, unsettle, comeBack, reopen }: Order, say: Say, sayNothing: SayNothing) {
+  const { t, fmt } = useI18n()
+  // stand-in-ok(device): how many of this page's own writes have no answer yet; no value of the node's
+  const [onWay, setOnWay] = useState(0)
+  const putOff: Run['putOff'] = (item, until, { isTaken, takeBack }) => {
+    const how: Settled = { is: 'putOff', freed: 0 }
+    settle(item.key, how)
+    const saying = say(heldWords(t, fmt, until === undefined ? {} : { until: timestampOf(until) }, new Date()), () => {
+      sayNothing()
+      unsettle(item.key)
+      reopen(item.key)
+      takeBack()
+    })
+    setOnWay((count) => count + 1)
+    void isTaken.then((wasTaken) => {
+      setOnWay((count) => count - 1)
+      if (wasTaken) return
+      comeBack(item.key, how)
+      sayNothing(saying)
+    })
+  }
+  return { putOff, isOnWay: onWay > 0 }
+}
+
 /** A comment starts a discussion immediately. */
-function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, say: (words: string) => void, sendAnswer: SendAnswer) {
+function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, say: Say, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const toast = useToast()
   const commenting = useRef(new Set<string>())
@@ -220,14 +256,15 @@ function undoLast(said: Said | undefined, back: ReturnType<typeof useAnswers>, o
 
 /** The queue advances immediately. Leaving cancels every answer still within its five seconds. */
 export function useRun(input: RunInput): Run {
-  const { t, fmt } = useI18n()
+  const { t } = useI18n()
   const outbox = useOutbox()
   const order = useOrder(input)
-  const { open, settled, total, settle, unsettle, reopen, skip } = order
+  const { open, settled, total, settle, skip } = order
   const [said, say, sayNothing] = useSaid()
   const sendAnswer = useSendAnswer()
   const back = useAnswers(input, order, sendAnswer)
   const { held } = back
+  const { putOff, isOnWay } = usePutOff(order, say, sayNothing)
   const comment = useComment(input, order, say, sendAnswer)
   const outcomes = useAnswerOutcomes(settled, outbox)
   const results = [...settled.values()].map((result) => resultOf(result, outbox, outcomes))
@@ -239,7 +276,7 @@ export function useRun(input: RunInput): Run {
     held: held.at(-1),
     said,
     failed: back.failed,
-    isOver: open === undefined && said === undefined && held.length === 0 && back.sending.length === 0 && back.failed === undefined && results.every(({ is }) => is !== 'waiting' && is !== 'failed'),
+    isOver: open === undefined && said === undefined && !isOnWay && held.length === 0 && back.sending.length === 0 && back.failed === undefined && results.every(({ is }) => is !== 'waiting' && is !== 'failed'),
     answer: (item, draft) => {
       sayNothing()
       input.onDraft(item.key, { choice: draft.choice })
@@ -247,15 +284,7 @@ export function useRun(input: RunInput): Run {
       back.hold(choiceOf(item, draft))
     },
     comment: (item, shownText) => void comment(item, shownText),
-    putOff: (item, until, takeBack) => {
-      settle(item.key, { is: 'putOff', freed: 0 })
-      say(heldWords(t, fmt, until === undefined ? {} : { until: timestampOf(until) }, new Date()), () => {
-        sayNothing()
-        unsettle(item.key)
-        reopen(item.key)
-        takeBack()
-      })
-    },
+    putOff,
     approved: (entry) => {
       settle(entry.key, { is: 'decided', freed: 0 })
       say(t.oneByOne.approved)

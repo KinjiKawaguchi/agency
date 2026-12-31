@@ -1,8 +1,8 @@
 /** A decision made on another device, or before a reload: this browser keeps nothing of it, and only the node's log says it is queued. */
-import { waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient, type ApiClient } from '@/api/client'
 import { pile } from '@/test/pile'
-import { currentQueryClient, renderApp } from '@/test/render'
+import { currentQueryClient, refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
@@ -35,14 +35,16 @@ async function waiting(node: Node): Promise<Open[]> {
   return found.flat()
 }
 
-/** A client of the node whose log holds a queued entry of the given kind, target and choice for each. */
+/** A log that holds a queued entry of the given kind, target and choice for each. */
+function queuedLog(...held: Held[]): Response {
+  const state = { kind: 'queued', attempts: 1, nextAt: '2026-11-24T12:05:00Z' }
+  const entries = held.map(({ org, team, answerWith, choice }, index) => ({ id: `e-${index}`, org, team, ...answerWith, ...(choice === undefined ? {} : { choice }), text: 'go', decidedAt: '2026-11-24T12:00:00Z', state }))
+  return Response.json({ entries })
+}
+
+/** A client of the node with such a log. */
 const clientHolding = (node: Node, ...held: Held[]): ApiClient =>
-  createApiClient(async (asked) => {
-    if (new URL(asked.url, 'http://mock.local').pathname !== '/api/decisions' || asked.method !== 'GET') return node.handle(asked)
-    const state = { kind: 'queued', attempts: 1, nextAt: '2026-11-24T12:05:00Z' }
-    const entries = held.map(({ org, team, answerWith, choice }, index) => ({ id: `e-${index}`, org, team, ...answerWith, ...(choice === undefined ? {} : { choice }), text: 'go', decidedAt: '2026-11-24T12:00:00Z', state }))
-    return Response.json({ entries })
-  })
+  createApiClient(async (asked) => (new URL(asked.url, 'http://mock.local').pathname === '/api/decisions' && asked.method === 'GET' ? queuedLog(...held) : node.handle(asked)))
 
 describe('a request whose decision the node holds as queued', () => {
   afterEach(() => window.localStorage.clear())
@@ -87,5 +89,34 @@ describe('a request whose decision the node holds as queued', () => {
     // A judgement in words decides, and its request leaving the pile says the log has been read.
     await waitFor(() => expect(pile.queryByText(judged.title)).not.toBeInTheDocument())
     expect(pile.queryByText(commented.title)).toBeInTheDocument()
+  })
+
+  it('is in talk while a comment on it is queued, and where the first reading after that puts it: a reading from before does not bring it back', async () => {
+    const node = createTestNode({ requestHolds: true })
+    const commented = (await waiting(node)).find((request) => request.answerWith.kind === 'answer' && request.options.length > 0)
+    if (commented === undefined) throw new Error('The sample node has no request with options.')
+    const { org, team, answerWith } = commented
+    let isQueued = true
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let gate = Promise.resolve()
+    const client = createApiClient(async (asked) => {
+      const { pathname } = new URL(asked.url, 'http://mock.local')
+      if (pathname.endsWith('/view')) await gate
+      return isQueued && pathname === '/api/decisions' && asked.method === 'GET' ? queuedLog({ org, team, answerWith }) : node.handle(asked)
+    })
+    const isInTalk = () => screen.queryByRole('button', { name: /^In talk/ }) !== null
+    renderApp({ path: '/desk', node, client, enrolled: true })
+    await waitFor(() => expect(isInTalk()).toBe(true))
+    expect(within(screen.getByRole('listbox', { name: 'Inbox' })).queryByText(commented.title)).not.toBeInTheDocument()
+    // The team's node refused it: the entry leaves the queue, and the team is read again.
+    gate = held
+    isQueued = false
+    await refreshQueries(['decisions'])
+    await waitFor(() => expect(currentQueryClient().isFetching({ queryKey: ['team'] })).toBeGreaterThan(0))
+    expect(isInTalk()).toBe(true)
+    release()
+    await waitFor(() => expect(isInTalk()).toBe(false))
+    expect(within(screen.getByRole('listbox', { name: 'Inbox' })).getByText(commented.title)).toBeInTheDocument()
   })
 })
