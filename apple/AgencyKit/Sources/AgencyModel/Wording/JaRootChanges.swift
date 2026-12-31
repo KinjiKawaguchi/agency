@@ -24,14 +24,14 @@ extension Ja {
             "チーム「\(team)」の方針で、プロジェクト「\(epic)」の狙いを KPI「\(from)」から KPI「\(to)」に変える"
         }
         public static func clearAim(team: String, epic: String, kpi: String) -> String { "チーム「\(team)」の方針から、プロジェクト「\(epic)」の KPI「\(kpi)」への狙いを外す" }
-        public static func setTarget(unit: String, kpi: String, value: String, by: String) -> String { "単位「\(unit)」の KPI「\(kpi)」の目標を、\(by) までに \(value) にする" }
+        public static func setTarget(unit: String, kpi: String, value: String, by: String) -> String { "チーム「\(unit)」の KPI「\(kpi)」の目標を、\(by) までに \(value) にする" }
         public static func changeTarget(unit: String, kpi: String, currentValue: String, currentBy: String, value: String, by: String) -> String {
-            "単位「\(unit)」の KPI「\(kpi)」の目標を、\(currentBy) までに \(currentValue) から、\(by) までに \(value) に変える"
+            "チーム「\(unit)」の KPI「\(kpi)」の目標を、\(currentBy) までに \(currentValue) から、\(by) までに \(value) に変える"
         }
-        public static func clearTarget(unit: String, kpi: String) -> String { "単位「\(unit)」から、KPI「\(kpi)」の目標を外す" }
-        public static func setUnitBudget(unit: String, usd: Int) -> String { "単位「\(unit)」の週次予算を \(usd) 米ドルにする" }
-        public static func changeUnitBudget(unit: String, from: Int, to: Int) -> String { "単位「\(unit)」の週次予算を、\(from) 米ドルから \(to) 米ドルに変える" }
-        public static func clearUnitBudget(unit: String, usd: Int) -> String { "単位「\(unit)」の週次予算（\(usd) 米ドル）を取り除く" }
+        public static func clearTarget(unit: String, kpi: String) -> String { "チーム「\(unit)」から、KPI「\(kpi)」の目標を外す" }
+        public static func setUnitBudget(unit: String, usd: Int) -> String { "チーム「\(unit)」の週次予算を \(usd) 米ドルにする" }
+        public static func changeUnitBudget(unit: String, from: Int, to: Int) -> String { "チーム「\(unit)」の週次予算を、\(from) 米ドルから \(to) 米ドルに変える" }
+        public static func clearUnitBudget(unit: String, usd: Int) -> String { "チーム「\(unit)」の週次予算（\(usd) 米ドル）を取り除く" }
         public static func addKpi(kpi: String, unit: String, better: String) -> String { "組織の KPI「\(kpi)」を足す（単位: \(unit)、\(better)）" }
         /// What a new KPI is measured in and which way is better, as its sentence says them.
         public static let kpiPercent = "%"
@@ -45,7 +45,7 @@ extension Ja {
         public static func talkWithHardwareOnly(team: String) -> String { "チーム「\(team)」のエージェントに書けるのを、鍵をハードウェアに置くブラウザやアプリだけにする" }
         /// The frame of a unit's change an agent signed; the node's own English lines (`changes`) follow it, unchanged.
         public static func unitChange(agent: String, unit: String, changes: [String]) -> String {
-            "エージェント \(agent) が単位「\(unit)」で変えた内容への署名: \(changes.joined(separator: "; "))"
+            "エージェント \(agent) がチーム「\(unit)」で変えた内容への署名: \(changes.joined(separator: "; "))"
         }
 
         /// Said on a device's request once this device approved it and the root's node holds the change.

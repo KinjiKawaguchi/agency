@@ -1,6 +1,10 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { askAgain } from './askAgain'
 import { onDemand, useOnDemand, type OnDemand } from './onDemand'
+
+// How often and when files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('./askAgain', () => ({ askAgain: vi.fn((load: () => Promise<unknown>) => load()) }))
 
 function Harness({ source }: { source: OnDemand<string> }) {
   const { part, failures, ask, warm } = useOnDemand(source)
@@ -25,6 +29,7 @@ describe('a part whose files come when they are asked for', () => {
     render(<Harness source={source} />)
     expect(screen.getByRole('button')).toHaveTextContent('the part')
     expect(load).toHaveBeenCalledOnce()
+    expect(askAgain).toHaveBeenCalledExactlyOnceWith(load)
   })
 
   it('says how many loads in a row failed, and asks again at the next press', async () => {

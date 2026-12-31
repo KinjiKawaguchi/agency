@@ -20,7 +20,8 @@ export const latency = {
   },
   aboutKind: (kind: string) => `About “${kind}”`,
   ms: (count: string) => `${count} ms`,
-  slowerThan: (time: string) => `over ${time}`,
+  /** A time past the last step, which is given in seconds. */
+  slowerThan: (seconds: string) => `over ${seconds} s`,
   limit: (time: string) => `Limit ${time}`,
   isOver: 'Over the limit',
   isUnclear: 'It cannot be told whether it is over the limit',
@@ -29,6 +30,9 @@ export const latency = {
   overCount: (count: number) => `${count} over the limit`,
   unclearCount: (count: number) => `For ${count}, it cannot be told whether the limit was kept`,
   allWithin: 'All within the limits',
+  nothingYet: 'Nothing was measured in this period yet.',
+  readRefused: 'Could not read the latency measurements.',
+  notMeasured: 'This home node does not measure its latency.',
   median: 'Median',
   count: 'Calls',
   errors: 'Errors',
@@ -41,6 +45,8 @@ export const latency = {
   slowestHours: 'A point is the 95% of the slowest call of that hour. The whole group was at most that, so a point above the limit does not say that the group was.',
   onlyShort: 'The hours are there for up to 7 days.',
   noCalls: 'No calls',
+  /** The hour that starts at a time, which is given with its hour alone. */
+  hourFrom: (time: string) => time,
   calls: (count: string) => `${count} calls`,
   /** One hour, as it is read aloud. */
   hour: (parts: readonly string[]) => parts.join(', '),

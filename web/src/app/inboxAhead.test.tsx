@@ -40,4 +40,15 @@ describe('the inbox, asked for before it is drawn', () => {
     askForInbox()
     expect(asked).toHaveBeenCalledTimes(1)
   })
+
+  it('is told as over when its fetch has failed, so that the first drawing goes on', async () => {
+    openAt('/desk', 'interactive')
+    await expect(askForInbox()).resolves.toBeUndefined()
+  })
+
+  it('holds back no drawing of another page', async () => {
+    openAt('/settings', 'interactive')
+    await expect(askForInbox()).resolves.toBeUndefined()
+    expect(asked).not.toHaveBeenCalled()
+  })
 })

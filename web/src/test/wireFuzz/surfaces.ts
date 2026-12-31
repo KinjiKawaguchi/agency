@@ -4,6 +4,7 @@ import type { ApiClient } from '../../api/client'
 import { checked } from '../../api/calls/transport'
 import { activityCalls } from '../../api/calls/activity'
 import { budgetCalls } from '../../api/calls/budget'
+import { draftCalls } from '../../api/calls/orgDraft'
 import { chartCalls } from '../../api/calls/chart'
 import { claimCalls } from '../../api/calls/claim'
 import { convergenceCalls } from '../../api/calls/convergence'
@@ -12,16 +13,21 @@ import { heldApprovalCalls } from '../../api/calls/heldApprovals'
 import { historyCalls } from '../../api/calls/history'
 import { membersCalls } from '../../api/calls/members'
 import { metricsCalls } from '../../api/calls/metrics'
+import { kpiSourcesCalls } from '../../api/calls/kpiSources'
 import { outcomesCalls } from '../../api/calls/outcomes'
 import { pluginsCalls } from '../../api/calls/plugins'
 import { seatClaimsCalls } from '../../api/calls/seatClaims'
 import { WAITING_CLAIM } from '../../mock/features/members'
 import { ticketsCalls } from '../../api/calls/tickets'
+import { permissionsCalls } from '../../api/calls/orgPermissions'
+import { agentPermissions } from '../permissions'
+import { timelinesCalls } from '../../api/calls/timelines'
 import { unitPluginsCalls } from '../../api/calls/unitPlugins'
 import { usageCalls } from '../../api/calls/usage'
 import { at } from '../../api/routes'
 import { convergenceAt } from '../../mock/features/convergence'
 import { projectsProgressAt } from '../../mock/features/projectProgress'
+import { unitReadingsAt } from '../../mock/features/unitReadings'
 import { readProjectsProgress } from '../../pages/org-chart/ui/tabs/tasks/progress/projectsProgressAnswers'
 import { fundingFor } from '../../pages/org-chart/ui/tabs/budget/funding'
 import { readFunding } from '../../pages/org-chart/ui/tabs/budget/fundingAnswers'
@@ -65,8 +71,15 @@ export const SURFACES: readonly Surface[] = [
   { name: 'decisions', path: '/api/decisions', fixtures: [read('client/decision-log.json'), read('client/decision-log-member.json')], run: (api) => api.decisions(50) },
   { name: 'decision', path: '/api/decisions/01010101010101010101010101010101', fixtures: [read('client/decision-entry.json')], run: (api) => api.decision('01010101010101010101010101010101') },
   { name: 'devices', path: '/api/devices', fixtures: [read('client/device-list.json'), read('client/device-list-p256.json')], run: (api) => api.devices() },
+  {
+    name: 'draftAsked', path: `/api/orgs/${ORG}/draft/asked/${'a'.repeat(32)}`,
+    fixtures: [{ org: ORG, once: 'a'.repeat(32), state: 'waiting', code: '0000-0000-0000', machine: 'Studio' }],
+    run: (api) => api.calls(draftCalls).draftAsked(ORG, 'a'.repeat(32), new AbortController().signal),
+  },
+  { name: 'draftBase', path: `/api/orgs/${ORG}/draft`, fixtures: [{ definition: read('client/org-in-units.json'), digest: 'a'.repeat(64) }], run: (api) => api.calls(draftCalls).draftBase(ORG, new AbortController().signal) },
   { name: 'orgChart', path: `/api/orgs/${ORG}/chart`, fixtures: [read('client/org-chart.json'), read('client/org-chart-in-units.json'), read('orgchart.sample.json')], run: (api) => api.calls(chartCalls).orgChart(ORG) },
   { name: 'budget', path: `/api/orgs/${ORG}/teams/${TEAM}/budget`, fixtures: [read('budget.sample.json')], run: (api) => api.calls(budgetCalls).budget(ORG, TEAM) },
+  { name: 'timelines', path: `/api/orgs/${ORG}/teams/${TEAM}/timelines`, fixtures: [read('timelines.sample.json')], run: (api) => api.calls(timelinesCalls).timelines(ORG, TEAM) },
   { name: 'conversations', path: '/api/conversations', fixtures: [read('conversation-list.sample.json')], run: (api) => api.conversations() },
   {
     name: 'conversation',
@@ -76,6 +89,7 @@ export const SURFACES: readonly Surface[] = [
   },
   { name: 'usage', path: `/api/orgs/${ORG}/teams/${TEAM}/usage`, fixtures: [read('client/usage.json'), read('tokenusage.sample.json')], run: (api) => api.calls(usageCalls).usage(ORG, TEAM, 7) },
   { name: 'claimState', path: '/api/claim', fixtures: [{ state: 'waiting', seat: 'Frontend', org: 'acme', pairingCode: '123456' }, { state: 'in', seat: 'Frontend', org: 'acme', pairingCode: '123456' }], run: (api) => api.calls(claimCalls).claimState() },
+  { name: 'kpiSources', path: `/api/orgs/${ORG}/kpi-sources`, fixtures: [{ sources: [{ kpi: 'lead-time', unit: 'app', plugin: 'uptime', output: 'answers' }] }], run: (api) => api.calls(kpiSourcesCalls).kpiSources(ORG) },
   {
     name: 'numberHistory',
     path: `/api/orgs/${ORG}/outcomes/observations`,
@@ -109,9 +123,17 @@ export const SURFACES: readonly Surface[] = [
   { name: 'orgConvergence', path: `/api/orgs/${ORG}/convergence`, fixtures: [convergenceAt(ORG, new Date('2026-12-07T12:00:00Z')) as unknown as Node], run: (api) => api.calls(convergenceCalls).orgConvergence(ORG) },
   { name: 'orgMembers', path: `/api/orgs/${ORG}/members`, fixtures: [read('client/org-members.json'), read('client/org-members-in-units.json')], run: (api) => api.calls(membersCalls).orgMembers(ORG) },
   { name: 'waitingClaims', path: '/api/claims', fixtures: [{ claims: [WAITING_CLAIM] } as unknown as Node], run: (api) => api.calls(seatClaimsCalls).waitingClaims() },
+  {
+    name: 'claimLinkStatus',
+    path: `/api/orgs/${ORG}/seats/${WAITING_CLAIM.seat}/claim-link-status`,
+    fixtures: [{ state: 'none' }, { state: 'waiting', until: '2027-01-05T09:00:00Z' }, { state: 'used', until: '2027-01-07T09:00:00Z' }, { state: 'ended' }, { state: 'ended', until: '2026-12-01T12:00:00Z' }],
+    run: (api) => api.calls(seatClaimsCalls).claimLinkStatus(ORG, WAITING_CLAIM.seat),
+  },
   { name: 'outcomes', path: `/api/orgs/${ORG}/outcomes`, fixtures: [read('outcomes.sample.json')], run: (api) => api.calls(outcomesCalls).outcomes(ORG, 30) },
   { name: 'readings', path: `/api/orgs/${ORG}/outcomes/readings`, fixtures: [read('readings.sample.json')], run: (api) => api.calls(outcomesCalls).readings(ORG) },
+  { name: 'unitReadings', path: `/api/orgs/${ORG}/units/product/readings`, fixtures: [unitReadingsAt(ORG, 'product') as unknown as Node], run: (api) => api.calls(outcomesCalls).unitReadings(ORG, 'product') },
   { name: 'orgTickets', path: `/api/orgs/${ORG}/tickets`, fixtures: [read('client/tickets.json')], run: (api) => api.calls(ticketsCalls).orgTickets(ORG) },
+  { name: 'orgPermissions', path: `/api/orgs/${ORG}/permissions/agent/app-lead`, fixtures: [agentPermissions], run: (api) => api.calls(permissionsCalls).permissions(agentPermissions) },
   { name: 'metrics', path: '/api/metrics', fixtures: [read('metrics.sample.json')], run: (api) => api.calls(metricsCalls).metrics(7) },
 ]
 

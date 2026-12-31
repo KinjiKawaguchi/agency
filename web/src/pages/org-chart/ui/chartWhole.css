@@ -1,27 +1,43 @@
 /* One part of the chart page over the whole window (shared/whole): the head of the org and the other part step aside with the main menu. */
 .units-split, .units-list, .units-detail { position: relative; }
-.units-whole.whole-button { position: absolute; top: 0; right: 0; z-index: 3; }
+.units-whole.whole-button { position: absolute; top: var(--space-16); right: calc(var(--chart-edge) + 4px); z-index: 3; }
+/* Over the end of the bar of the open page, which stays at the top. */
+.units-tools { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); height: 0; }
+.units-tools > .whole-button { position: absolute; top: 14px; right: var(--space-16); }
 
 @media (min-width: 720px) {
   /* The room of the button, which stands at the end of the first line of either part. */
-  .units-list .units-count, .units-list .units-org-name { padding-right: 40px; }
-  .units-detail :is(.unit-head, .person-head) { padding-right: 40px; }
+  .unit-top > .unit-head { padding-right: 60px; }
+  .units-list > .org-head, [data-whole='list'] .units-list .unit-seek { padding-right: 40px; }
 
   [data-whole] .org-head { display: none; }
-  [data-whole] .page:has(.units-page) { max-width: none; padding-block: var(--space-24); }
-  [data-whole] .units-split { grid-template-columns: minmax(0, 1fr); }
-  [data-whole='page'] .units-orgs { display: none; }
+  /* The move of full screen draws the panes itself. */
+  [data-whole-moves] .units-split > .sidebar { transition: none; }
   [data-whole='list'] #units-list { width: 100%; }
   [data-whole='list'] #units-list > :is(.sidebar-edge, .sidebar-hide) { display: none; }
-  /* What stands over the tree and the room under it: the window itself does not scroll. */
+  /* What stands over the tree and the room under it. */
   [data-whole='list'] .unit-tree { max-height: calc(100dvh - 192px); }
   [data-whole='list']:has(.shell-top) .unit-tree { max-height: calc(100dvh - 226px); }
   /* The page keeps a line that can be read. */
-  [data-whole='page'] .units-detail { width: 100%; max-width: 1200px; margin-inline: auto; }
-  /* Out of sight and out of reach, with its size: the tree keeps its place in the list, which a part that is not laid out loses. */
-  [data-whole='page'] #units-list { position: absolute; top: 0; left: 0; visibility: hidden; }
-  [data-whole='list'][data-whole] .units-split > .units-detail { display: none; }
+  [data-whole='page'] .units-split[data-open] > .units-main { border-left: 0; }
+  [data-whole='page'] .unit-body { max-width: 1080px; }
+  /* Out of sight and out of reach, with its size: the list and the tree keep their places, which a part that is not laid out loses. */
+  [data-whole='page'] #units-list { position: absolute; inset: 0 auto 0 0; visibility: hidden; }
+  [data-whole='list'][data-whole] .units-split > .units-main { display: none; }
 }
 
 [data-whole-moves] #units-list { view-transition-name: units-list; }
-[data-whole-moves] .units-detail { view-transition-name: units-detail; }
+[data-whole-moves] .units-main { view-transition-name: units-detail; }
+
+.units-of-org > .chart-edit { margin:0 0 8px auto; display:flex; }
+.chart-edit > .icon { width:18px; height:18px; }
+.units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { position:absolute; top:var(--space-16); right:calc(var(--chart-edge) + 44px); z-index:2; }
+.chart-short, .units-split[data-open] .chart-edit > span { display:none; }
+[data-whole='list'] .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { position:static; margin-right:44px; }
+.units-page:not(:first-child) .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:2px; }
+@media (max-width:719px) {
+  .chart-edit:has(.chart-short) > span:first-of-type { display:none; }
+  .chart-edit > .chart-short { display:inline; }
+  .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:calc(4px + var(--chart-head-shift, 0px)); right:8px; }
+  .units-list:has(> .org-head > .account-face) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { right:52px; }
+}

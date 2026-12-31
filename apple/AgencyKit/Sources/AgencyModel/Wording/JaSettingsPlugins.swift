@@ -8,7 +8,7 @@ extension Ja.Settings {
         public static let onHeading = "入れてあるもの"
         public static let availableHeading = "入れられるもの"
         public static let noneOn = "ありません。"
-        public static let attachedTo = "付いている単位: "
+        public static let attachedTo = "付いているチーム: "
         public static let keys = "使う鍵: "
         public static let keysUnreadable = "使う鍵を読めませんでした"
         public static let separator = "、"
@@ -20,7 +20,7 @@ extension Ja.Settings {
         public static let turningOff = "外しています"
         public static func turnOnLabel(_ name: String) -> String { "\(name)を入れる" }
         public static func turnOffLabel(_ name: String) -> String { "\(name)を外す" }
-        public static let attachHint = "プラグインを単位に付けるのは、組織の画面の単位の「状態」からです。"
+        public static let attachHint = "プラグインをチームに付けるのは、組織の画面のチームの「状態」からです。"
         public static let unreadable = "読み込めません。"
 
         /// What a switch that failed says, by kind: never the node's own words.

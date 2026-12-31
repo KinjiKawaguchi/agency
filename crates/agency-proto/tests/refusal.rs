@@ -58,8 +58,7 @@ fn the_list_holds_each_code_once_and_all_of_them() {
 }
 
 #[test]
-fn a_code_of_400_is_for_a_malformed_input_a_code_of_401_for_a_sign_in_or_a_signature_and_a_code_of_409_for_a_state(
-) {
+fn a_400_and_a_409_have_a_code_of_their_own_and_a_401_a_403_and_a_404_only_the_reasons_listed() {
     assert_eq!(RefusalCode::Invalid.status(), 400);
     assert_eq!(RefusalCode::Conflict.status(), 409);
     assert_eq!(RefusalCode::for_status(400), Some(RefusalCode::Invalid));
@@ -68,20 +67,25 @@ fn a_code_of_400_is_for_a_malformed_input_a_code_of_401_for_a_sign_in_or_a_signa
         assert_eq!(RefusalCode::for_status(status), None, "{status}");
     }
     for &code in RefusalCode::ALL {
-        assert!([400, 401, 409].contains(&code.status()), "{code:?}");
+        assert!(
+            [400, 401, 403, 404, 409].contains(&code.status()),
+            "{code:?}"
+        );
     }
-    let of_401: Vec<_> = RefusalCode::ALL
-        .iter()
-        .filter(|code| code.status() == 401)
-        .collect();
+    let of = |status: u16| -> Vec<RefusalCode> {
+        let all = RefusalCode::ALL.iter().copied();
+        all.filter(|code| code.status() == status).collect()
+    };
     assert_eq!(
-        of_401,
+        of(401),
         [
-            &RefusalCode::SignInAgain,
-            &RefusalCode::DeviceNotListed,
-            &RefusalCode::SignatureDoesNotMatch
+            RefusalCode::SignInAgain,
+            RefusalCode::DeviceNotListed,
+            RefusalCode::SignatureDoesNotMatch
         ]
     );
+    assert_eq!(of(403), [RefusalCode::MessageNotAllowed]);
+    assert_eq!(of(404), [RefusalCode::AgentGone, RefusalCode::TeamGone]);
 }
 
 #[test]
@@ -108,6 +112,18 @@ fn a_refusal_has_the_code_of_its_status_or_a_reason_of_that_status() {
     );
     assert_eq!(of(404, Some(RefusalCode::KpiExists)).code, None);
     assert_eq!(of(403, None).code, None);
+    assert_eq!(of(404, None).code, None);
+    assert_eq!(
+        of(403, Some(RefusalCode::MessageNotAllowed))
+            .code
+            .as_deref(),
+        Some("messageNotAllowed")
+    );
+    assert_eq!(
+        of(404, Some(RefusalCode::AgentGone)).code.as_deref(),
+        Some("agentGone")
+    );
+    assert_eq!(of(403, Some(RefusalCode::TeamGone)).code, None);
     // A 401 has a reason of its own or none: never a 400's or a 409's, and never another 401's in its place.
     assert_eq!(of(401, None).code, None);
     assert_eq!(

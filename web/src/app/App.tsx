@@ -8,12 +8,11 @@ import { ApiProvider } from '../api/context'
 import { createApiClient, type ApiClient } from '../api/client'
 import { I18nProvider } from '../i18n'
 import type { Locale } from '../i18n/locale'
-import { NativeBadge } from '../native/NativeBadge'
 import { NativePushRegistration } from '../native/NativePushRegistration'
 import { SignInExpiredProvider } from '../shared/SignInExpired'
 import { WebPushBrowserProvider } from '../pwa/WebPushBrowserContext'
 import { WebPushRegistration } from '../pwa/WebPushRegistration'
-import type { WebPushBrowser } from '../pwa/useWebPush'
+import type { WebPushBrowser } from '../pwa/pushRegistration'
 import { OutboxProvider } from '../outbox/OutboxProvider'
 import { createTelemetry, type Telemetry } from '../telemetry/telemetry'
 import { TelemetryReporting } from '../telemetry/TelemetryReporting'
@@ -53,7 +52,6 @@ export function App({ client, telemetry: givenTelemetry, history, locale, keySto
                     <OutboxProvider>
                       <NativePushRegistration />
                       <WebPushRegistration />
-                      <NativeBadge />
                       <IconSprite />
                       <TelemetryReporting telemetry={telemetry} />
                       <RouterProvider router={router} />

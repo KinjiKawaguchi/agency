@@ -77,10 +77,10 @@ class HostSettingsTest {
         assertEquals(emptyList<String>(), securityRows(null, null, null).map { it.id })
     }
 
-    @Test fun aGuestHasNoNodeRowAndNoPeopleRowAndItsGroupsHaveNoRow() {
+    @Test fun aGuestHasTheNodeRowToLeaveByAndNoRowInTheOtherGroups() {
         val sections = settingsSections(HostState(address = "https://node.example", nodeFacts = null), words, voice, SettingsReads())
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.SECURITY))
-        assertEquals(emptyList<String>(), rows(sections, SettingsGroup.CONNECTIONS))
+        assertEquals(listOf("node"), rows(sections, SettingsGroup.CONNECTIONS))
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.ORG))
         assertEquals(emptyList<String>(), rows(sections, SettingsGroup.NOTICES))
         assertEquals(listOf("voice"), rows(sections, SettingsGroup.INPUT))

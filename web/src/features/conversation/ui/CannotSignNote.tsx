@@ -1,7 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useApi } from '@/api/context'
+import { devicesQuery } from '@/api/queries'
+import { plainLook, PlainButton } from '@/shared/ui/plain-button'
+import '@/i18n/areas/chatState'
 import { Link } from '@tanstack/react-router'
 import { MISSING_ORGS_ID } from '@/device/missingOrgs'
 import { useOrgLabel } from '@/device/orgLabel'
-import { useHasAskedToBeAdded, type SigningState } from '@/device/useDecide'
+import { useHasAskedToBeAdded, type SigningState } from '@/device/signingState'
 import { useI18n } from '@/i18n'
 import { DockNotice } from './DockNotice'
 import '@/i18n/areas/talk'
@@ -18,20 +23,26 @@ interface Props {
  */
 export function CannotSignNote({ signing, org }: Props) {
   const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const api = useApi()
   const words = t.talk.composer
   const labelOf = useOrgLabel()
   const hasAsked = useHasAskedToBeAdded()
-  if (signing === 'unsupported') return <DockNotice what={words.cannotLead.unsupported} why={words.cannotUnsupported} isTrouble className="talk-cannot" />
-  if (signing === 'unknown') return <DockNotice what={words.cannotLead.unknown} why={words.cannotUnknown} isTrouble role="status" className="talk-cannot" />
+  if (signing === 'unsupported') return <DockNotice what={t.chatState.leads.unsupported} why={window.isSecureContext === false ? t.chatState.insecureWhy : t.chatState.unsupportedWhy} isTrouble className="talk-cannot" />
+  if (signing === 'unknown') return (
+    <DockNotice what={t.chatState.leads.unknown} isTrouble role="status" className="talk-cannot">
+      <PlainButton look="outline" onClick={() => void queryClient.refetchQueries({ queryKey: devicesQuery(api).queryKey })}>{t.talk.readAgain}</PlainButton>
+    </DockNotice>
+  )
   if (signing !== 'not-added') return null
   const toBrowsers = { to: '/settings', search: { item: 'browsers' }, hash: MISSING_ORGS_ID } as const
   return hasAsked ? (
-    <DockNotice what={words.cannotLead.asked} why={words.cannotAsked(labelOf(org))} className="talk-cannot">
-      <Link {...toBrowsers}>{words.cannotAskedHow}</Link>
+    <DockNotice what={t.chatState.leads.asked} why={words.cannotAsked(labelOf(org))} className="talk-cannot">
+      <Link className={plainLook('outline')} {...toBrowsers}>{words.cannotAskedHow}</Link>
     </DockNotice>
   ) : (
-    <DockNotice what={words.cannotLead.notAdded} why={words.cannotAddIn(labelOf(org))} isTrouble className="talk-cannot">
-      <Link {...toBrowsers}>{t.desk.paper.cannotSign.add}</Link>
+    <DockNotice what={t.chatState.leads.notAdded} why={words.cannotAddIn(labelOf(org))} isTrouble className="talk-cannot">
+      <Link className={plainLook('outline')} {...toBrowsers}>{t.chatState.register}</Link>
     </DockNotice>
   )
 }

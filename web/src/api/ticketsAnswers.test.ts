@@ -14,6 +14,9 @@ const answerWith = (edit: (team: Record<string, unknown>) => void): unknown => {
 
 const firstLoose = (answer: ReturnType<typeof readTickets>) => answer.teams[0]?.withoutEpic[0]
 
+const readTeam = (fields: Record<string, unknown>) =>
+  readTickets({ ...sample, teams: [{ ...teamSample, ...fields }] }).teams[0]
+
 describe('reading the tickets answer', () => {
   it('reads the node’s own answer as it is', () => {
     expect(readTickets(sample)).toEqual(sample)
@@ -28,6 +31,41 @@ describe('reading the tickets answer', () => {
     )
     expect(firstLoose(answer)).toMatchObject({ priority: 'unknown', effectivePriority: 'unknown', status: 'unknown' })
     expect(answer.teams[0]?.epics[0]?.children).toHaveLength(3)
+  })
+
+  it('reads a reason for a block that it does not know as unknown, and leaves out a service it does not know', () => {
+    const team = readTeam({
+      tracker: 'paper',
+      withoutEpic: [{ ...teamSample.withoutEpic[0], blocked: { reason: 'weather', since: '2026-11-20' } }],
+    })
+    expect(team?.withoutEpic[0]?.blocked).toEqual({ reason: 'unknown', since: '2026-11-20' })
+    expect(team).not.toHaveProperty('tracker')
+  })
+
+  it('keeps apart a team that names no milestone and one that does not say', () => {
+    const silent = readTeam({ milestones: undefined, iterations: undefined })
+    expect(silent).not.toHaveProperty('milestones')
+    expect(silent).not.toHaveProperty('iterations')
+    const empty = readTeam({ milestones: [], iterations: [] })
+    expect(empty).toMatchObject({ milestones: [], iterations: [] })
+  })
+
+  it('makes the title of a milestone and of an iteration printable', () => {
+    const team = readTeam({
+      milestones: [{ id: 'm', title: dirty('OneX') }],
+      iterations: [{ id: 'i', title: dirty('XTwo'), start: '2026-11-16', end: '2026-11-29' }],
+    })
+    expect(team).toMatchObject({ milestones: [{ title: 'One?' }], iterations: [{ title: '?Two' }] })
+  })
+
+  it.each([
+    ['a nonexistent day', { milestones: [{ id: 'm', title: 'One', due: '2026-02-31' }] }],
+    ['an iteration without its last day', { iterations: [{ id: 'i', title: 'One', start: '2026-11-16' }] }],
+    ['an iteration ending before its start', { iterations: [{ id: 'i', title: 'One', start: '2026-11-16', end: '2026-11-15' }] }],
+    ['a negative count', { milestones: [{ id: 'm', title: 'One', tasks: { total: 3, done: -1 } }] }],
+    ['more tasks done than listed in the total', { milestones: [{ id: 'm', title: 'One', tasks: { total: 3, done: 4 } }] }],
+  ])('does not take %s', (_, given) => {
+    expect(() => readTeam(given)).toThrow(MalformedAnswer)
   })
 
   it('leaves a priority out when the node gave none, which is not unknown', () => {

@@ -1,12 +1,16 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openComments, openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { FIRST, parseState, serializeState, type WindowState } from '../model/windowState'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
+import { agentList } from './parts'
 
-beforeAll(() => warmInbox())
+// The list is here before a name is pressed, as it is once the window has stood for a moment: ListArrives.test.tsx has it come late.
+beforeAll(() => Promise.all([warmInbox(), agentList.load()]))
 
 const KEY = 'agency.talk.window.alice'
 const LEAD = { org: 'acme', team: 'app', talkWith: 'lead' }
@@ -55,8 +59,14 @@ describe('the window on a page', () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     noFrame()
+    const box = (await tab()).parentElement
     await user.click(await tab())
     const window = await frame()
+    expect(window).toBe(box)
+    expect(window).toHaveStyle({ width: '372px', height: '540px' })
+    await user.click(within(window).getByRole('button', { name: 'Dock to the side' }))
+    expect(window).toHaveClass('is-docked')
+    await user.click(within(window).getByRole('button', { name: 'Float' }))
     expect(await within(window).findByRole('heading', { name: 'Choose a conversation' })).toBeInTheDocument()
     await user.click(await within(window).findByRole('button', { name: 'Open the conversation with Lead' }))
     expect(await within(window).findByRole('textbox', { name: 'Message to Lead' })).toBeInTheDocument()
@@ -68,21 +78,31 @@ describe('the window on a page', () => {
     expect(within(window).queryByRole('link', { name: 'See in the org' })).not.toBeInTheDocument()
   })
 
-  it('offers the agents by their team’s name and does not ask for the org’s chart, which is the page’s to read', async () => {
+  it('uses the org’s chart for the way to each team in the choice', async () => {
     keep({ ...FIRST, presence: 'open' })
     const { node, client, calls } = watched({ chart: 'sample' })
     renderApp({ path: '/desk', node, client, enrolled: true })
     const lead = await within(await frame()).findByRole('button', { name: 'Open the conversation with Lead' })
-    expect(within(lead).getByText('Team App')).toBeInTheDocument()
-    expect(calls.filter((call) => call.endsWith('/chart'))).toEqual([])
+    expect(within(lead).getByText('App')).toBeInTheDocument()
+    expect(await within(lead).findByTitle('Product › Development › App')).toBeInTheDocument()
+    expect(calls.filter((call) => call.endsWith('/chart'))).toEqual(['GET /api/orgs/acme/chart'])
   })
 
-  it('does not ask for the org’s chart for the open conversation either, nor does the menu', async () => {
-    keep(OPEN_LEAD)
+  it('reads the chart for the open name only after opening, and marks that agent in the choice', async () => {
+    const user = userEvent.setup()
+    keep({ ...OPEN_LEAD, presence: 'closed' })
     const { node, client, calls } = watched({ chart: 'sample' })
     renderApp({ path: '/desk', node, client, enrolled: true })
-    expect(await within(await frame()).findByRole('list', { name: 'Conversation with Lead' })).toBeInTheDocument()
+    const button = await tab()
     expect(calls.filter((call) => call.endsWith('/chart'))).toEqual([])
+    await user.click(button)
+    const window = within(await frame())
+    const who = await window.findByRole('button', { name: 'Lead Team App' })
+    expect(await within(who).findByTitle('Product › Development › App')).toBeInTheDocument()
+    expect(who).toHaveAccessibleDescription('Working')
+    await user.click(who)
+    expect(await window.findByRole('button', { name: 'Open the conversation with Lead' })).toHaveAttribute('aria-current', 'page')
+    expect(calls.filter((call) => call.endsWith('/chart'))).toEqual(['GET /api/orgs/acme/chart'])
   })
 
   it('opens the choice from the other party’s name, and goes back to the conversation from there', async () => {
@@ -92,7 +112,7 @@ describe('the window on a page', () => {
     const window = await frame()
     await user.click(await within(window).findByRole('button', { name: 'Lead Team App' }))
     expect(within(window).getByRole('heading', { name: 'Choose a conversation' })).toBeInTheDocument()
-    await user.click(within(window).getByRole('button', { name: 'Back' }))
+    await user.click(within(window).getByRole('button', { name: 'Back to the conversation' }))
     expect(await within(window).findByRole('textbox', { name: 'Message to Lead' })).toBeInTheDocument()
   })
 
@@ -116,13 +136,13 @@ describe('the window on a page', () => {
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     const window = await frame()
     expect(within(window).getByRole('heading', { name: 'Choose a conversation' })).toBeInTheDocument()
-    expect(within(window).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument()
+    expect(within(window).queryByRole('button', { name: 'Back to the conversation' })).not.toBeInTheDocument()
     await user.click(await within(window).findByRole('button', { name: 'Open the conversation with Lead' }))
     expect(await within(window).findByRole('textbox', { name: 'Message to Lead' })).toBeInTheDocument()
   })
 
   it('is on no page of an account the node has no conversations for', async () => {
-    renderApp({ path: '/desk', node: createTestNode(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: createTestNode(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     noFrame()
     expect(screen.queryByRole('button', { name: 'Talk' })).not.toBeInTheDocument()
@@ -166,22 +186,22 @@ describe('what the window keeps', () => {
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     await user.type(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' }), 'one more thing')
     await user.click(screen.getByRole('button', { name: 'Minimize' }))
-    await user.click(await screen.findByRole('button', { name: /^Lead/ }))
+    await user.click(await screen.findByRole('button', { name: 'Lead Team App' }))
     expect(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })).toHaveValue('one more thing')
   })
 
   it('keeps a draft of the page and one of the window together, when each is written while the other is open', async () => {
     const user = userEvent.setup()
     keep(OPEN_LEAD)
-    const first = renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    const first = renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     const field = await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })
-    await user.click(await screen.findByRole('checkbox', { name: /Reject/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Reject/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Not this quarter.')
     await user.type(field, 'one more thing')
-    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), ' Later.')
+    await user.type((await openDecide()).getByRole('textbox', { name: /^Comment/ }), ' Later.')
     first.unmount()
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
-    expect(await screen.findByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter. Later.')
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
+    expect((await openDecide()).getByRole('textbox', { name: /^Comment/ })).toHaveValue('Not this quarter. Later.')
     expect(await within(await frame()).findByRole('textbox', { name: 'Message to Lead' })).toHaveValue('one more thing')
   })
 
@@ -215,13 +235,13 @@ describe('what the window keeps', () => {
     renderApp({ path: '/settings', node: nodeWith(), enrolled: true })
     const window_ = await frame()
     const edge = within(window_).getByRole('separator', { name: 'Width of Talk' })
-    expect(edge).toHaveAttribute('aria-valuenow', '330')
-    expect(window_.style.width).toBe('330px')
+    expect(edge).toHaveAttribute('aria-valuenow', '360')
+    expect(window_.style.width).toBe('360px')
     edge.focus()
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
-    expect(window_.style.width).toBe('362px')
-    expect(document.documentElement.style.getPropertyValue('--talk-docked-w')).toBe('362px')
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.talk') ?? '{}')).toMatchObject({ width: 362 })
+    expect(window_.style.width).toBe('392px')
+    expect(document.documentElement.style.getPropertyValue('--talk-docked-w')).toBe('392px')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.talk') ?? '{}')).toMatchObject({ width: 392 })
     await user.keyboard('{Enter}')
     expect(kept().presence).toBe('minimized')
     expect(within(window_).queryByRole('separator', { name: 'Width of Talk' })).toBeNull()
@@ -301,8 +321,8 @@ describe('the states of the window', () => {
     expect(window).toHaveStyle({ right: '120px', bottom: '80px', width: '420px', height: '500px' })
     await user.click(within(window).getByRole('button', { name: 'Minimize' }))
     expect(window).toHaveClass('is-minimized')
-    expect(window).toHaveStyle({ right: '120px', top: `${globalThis.innerHeight - 80 - 500}px`, width: '420px' })
-    expect(window.style.height).toBe('')
+    expect(window).toHaveStyle({ right: '120px', bottom: '524px', width: '420px' })
+    expect(window.style.height).toBe('56px')
     expect(kept()).toMatchObject({ presence: 'minimized', position: { right: 120, bottom: 80 }, size: made })
     await user.click(within(window).getByRole('button', { name: 'Expand' }))
     expect(window).toHaveStyle({ right: '120px', bottom: '80px', width: '420px', height: '500px' })
@@ -382,7 +402,7 @@ describe('the states of the window', () => {
 })
 
 describe('"Talk to" on another page', () => {
-  const agentOf = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead', isAwaitingReply: false }
+  const agentOf = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead', isAwaitingReply: false, takesCustody: ['hardware', 'browser', 'file'] }
   const orgNode = () => nodeWith({ chart: 'sample', conversationAnswers: { list: { agents: [agentOf], unavailable: [] } } })
 
   it('opens the conversation in the window and leaves the page where it is', async () => {
@@ -426,11 +446,10 @@ describe('moving the window', () => {
     const grip = await head()
     fireEvent.pointerDown(grip, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: 500, clientY: 300, pointerId: 1 })
-    // Held: it is where the pointer is, and the dotted outline is where it was.
+    // The frame follows the pointer, leaving no mark where it started.
     expect((await frame()).style.right).toBe('116px')
-    expect(document.querySelector('.tw-ghost')).toHaveStyle({ right: '16px', bottom: '16px' })
-    fireEvent.pointerUp(grip, { clientX: 500, clientY: 300, pointerId: 1 })
     expect(document.querySelector('.tw-ghost')).toBeNull()
+    fireEvent.pointerUp(grip, { clientX: 500, clientY: 300, pointerId: 1 })
     expect(kept().position).toEqual({ right: 116, bottom: 116 })
     await act(async () => history.push('/settings'))
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
@@ -441,13 +460,14 @@ describe('moving the window', () => {
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
     const grip = await head()
+    const initialRight = (await frame()).style.right
     fireEvent.pointerDown(within(grip).getByRole('button', { name: 'Minimize' }), { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: 100, clientY: 100, pointerId: 1 })
-    expect(document.querySelector('.tw-ghost')).toBeNull()
+    expect((await frame()).style.right).toBe(initialRight)
     fireEvent.pointerDown(grip, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: -9000, clientY: 9000, pointerId: 1 })
     fireEvent.pointerUp(grip, { clientX: -9000, clientY: 9000, pointerId: 1 })
-    expect(kept().position).toEqual({ right: window.innerWidth - 340, bottom: 16 })
+    expect(kept().position).toEqual({ right: window.innerWidth - 372, bottom: 16 })
   })
 
   it('is moved by holding the other party’s name too, which a press alone still opens the choice from', async () => {
@@ -521,12 +541,12 @@ describe('making the window bigger or smaller', () => {
     const corner = await handle('nw')
     fireEvent.pointerDown(corner, { button: 0, clientX: 600, clientY: 300, pointerId: 1 })
     fireEvent.pointerMove(corner, { clientX: 520, clientY: 250, pointerId: 1 })
-    expect(await frame()).toHaveStyle({ width: '420px', height: '480px', right: '16px', bottom: '16px' })
+    expect(await frame()).toHaveStyle({ width: '452px', height: '590px', right: '16px', bottom: '16px' })
     fireEvent.pointerUp(corner, { clientX: 520, clientY: 250, pointerId: 1 })
-    expect(kept().size).toEqual({ width: 420, height: 480 })
+    expect(kept().size).toEqual({ width: 452, height: 590 })
     await act(async () => history.push('/settings'))
     await screen.findByRole('heading', { level: 1, name: 'Settings' })
-    expect(await frame()).toHaveStyle({ width: '420px', height: '480px' })
+    expect(await frame()).toHaveStyle({ width: '452px', height: '590px' })
   })
 
   it('cannot be made smaller than the least or bigger than the most it can be', async () => {
@@ -535,7 +555,7 @@ describe('making the window bigger or smaller', () => {
     const side = await handle('w')
     fireEvent.pointerDown(side, { button: 0, clientX: 600, clientY: 300, pointerId: 1 })
     fireEvent.pointerUp(side, { clientX: 2000, clientY: 300, pointerId: 1 })
-    expect(kept().size?.width).toBe(280)
+    expect(kept().size?.width).toBe(300)
     fireEvent.pointerDown(side, { button: 0, clientX: 600, clientY: 300, pointerId: 1 })
     fireEvent.pointerUp(side, { clientX: -4000, clientY: 300, pointerId: 1 })
     expect(kept().size?.width).toBe(Math.min(720, window.innerWidth - 16))
@@ -548,20 +568,20 @@ describe('making the window bigger or smaller', () => {
     const window = await frame()
     const [height, width] = within(window).getAllByRole('separator', { name: 'Talk' }) as [HTMLElement, HTMLElement]
     expect(width).toHaveAttribute('aria-orientation', 'vertical')
-    expect(width).toHaveAttribute('aria-valuenow', '340')
+    expect(width).toHaveAttribute('aria-valuenow', '372')
     expect(height).toHaveAttribute('aria-orientation', 'horizontal')
-    expect(height).toHaveAttribute('aria-valuenow', '430')
+    expect(height).toHaveAttribute('aria-valuenow', '540')
     width.focus()
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
-    expect(kept().size).toEqual({ width: 372, height: 430 })
-    expect(width).toHaveAttribute('aria-valuenow', '372')
+    expect(kept().size).toEqual({ width: 404, height: 540 })
+    expect(width).toHaveAttribute('aria-valuenow', '404')
     await user.keyboard('{ArrowRight}{ArrowUp}')
-    expect(kept().size).toEqual({ width: 356, height: 430 })
+    expect(kept().size).toEqual({ width: 388, height: 540 })
     height.focus()
     await user.keyboard('{ArrowUp}')
-    expect(kept().size).toEqual({ width: 356, height: 446 })
+    expect(kept().size).toEqual({ width: 388, height: 556 })
     await user.keyboard('{ArrowDown}{ArrowDown}')
-    expect(kept().size).toEqual({ width: 356, height: 414 })
+    expect(kept().size).toEqual({ width: 388, height: 524 })
   })
 
   it('has no edges to hold while it is docked or minimized', async () => {
@@ -578,64 +598,34 @@ describe('making the window bigger or smaller', () => {
   })
 })
 
-describe('the bar of the inbox’s sign buttons', () => {
-  const watchers: Array<{ callback: IntersectionObserverCallback; target: Element | undefined }> = []
-
-  function stubIntersectionObserver(): void {
-    watchers.length = 0
-    class Stub {
-      private readonly watcher: (typeof watchers)[number]
-      constructor(callback: IntersectionObserverCallback) {
-        this.watcher = { callback, target: undefined }
-        watchers.push(this.watcher)
-      }
-      observe(target: Element): void {
-        this.watcher.target = target
-      }
-      disconnect(): void {}
-      unobserve(): void {}
-      takeRecords(): IntersectionObserverEntry[] {
-        return []
-      }
-    }
-    Object.defineProperty(window, 'IntersectionObserver', { value: Stub, configurable: true })
-  }
-
-  const setBoxInView = (isInView: boolean): void => {
-    for (const { callback, target } of watchers) if (target?.classList.contains('inbox-act')) act(() => callback([{ isIntersecting: isInView, intersectionRatio: isInView ? 1 : 0, target } as IntersectionObserverEntry], {} as IntersectionObserver))
-  }
-
-  /** A bar is as high as the layout makes it, which a test has no layout for: it is 56 px. */
-  const barIs56 = (): void => {
+describe('the inbox’s box to comment', () => {
+  /** The box is as high as the layout makes it, which a test has no layout for: it is 56 px. */
+  const boxIs56 = (): void => {
     const real = HTMLElement.prototype.getBoundingClientRect
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('inbox-bar') ? ({ height: 56, width: 400, top: 0, left: 0, right: 400, bottom: 56, x: 0, y: 0, toJSON: () => ({}) } as DOMRect) : real.call(this)
+      return this.classList.contains('page-drawer-foot') ? ({ height: 56, width: 400, top: 0, left: 0, right: 400, bottom: 56, x: 0, y: 0, toJSON: () => ({}) } as DOMRect) : real.call(this)
     })
   }
 
-  it('is kept above while it is drawn, and the window goes back to where it was moved to when the bar goes', async () => {
-    stubIntersectionObserver()
-    barIs56()
+  it('is kept above while it is drawn, and the window goes back to where it was moved to when the comments close', async () => {
+    boxIs56()
     keep(OPEN_LEAD)
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     const window = await frame()
     expect(window.style.bottom).toBe('16px')
-    setBoxInView(false)
-    await screen.findByRole('group', { name: 'Decide or comment' })
+    await openComments()
     await waitFor(() => expect(window.style.bottom).toBe('68px'))
-    setBoxInView(true)
+    fireEvent.click(within(screen.getByRole('complementary', { name: 'Comments' })).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(window.style.bottom).toBe('16px'))
   })
 
-  it('cannot be moved onto the bar, and the window is no taller than the room above it', async () => {
-    stubIntersectionObserver()
-    barIs56()
+  it('cannot be moved onto the box, and the window is no taller than the room above it', async () => {
+    boxIs56()
     keep(OPEN_LEAD)
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
-    setBoxInView(false)
-    await screen.findByRole('group', { name: 'Decide or comment' })
+    await openComments()
     const grip = (await frame()).querySelector('.tw-head') as HTMLElement
     fireEvent.pointerDown(grip, { button: 0, clientX: 600, clientY: 400, pointerId: 1 })
     fireEvent.pointerMove(grip, { clientX: 600, clientY: 9000, pointerId: 1 })
@@ -645,16 +635,14 @@ describe('the bar of the inbox’s sign buttons', () => {
   })
 
   it('is kept above by the tab too', async () => {
-    stubIntersectionObserver()
-    barIs56()
+    boxIs56()
     keep({ ...OPEN_LEAD, presence: 'closed' })
-    renderApp({ path: '/desk', node: nodeWith(), enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node: nodeWith(), enrolled: true })
     await screen.findByRole('heading', { level: 2, name: 'Add a second frontend agent' })
     const pill = await tab()
-    expect(pill.style.bottom).toBe('calc(var(--tabbar-h) + 16px)')
-    setBoxInView(false)
-    await screen.findByRole('group', { name: 'Decide or comment' })
-    await waitFor(() => expect(pill.style.bottom).toBe('calc(var(--tabbar-h) + 68px)'))
+    expect(pill.parentElement?.style.bottom).toBe('calc(var(--tabbar-h) + 12px)')
+    await openComments()
+    await waitFor(() => expect(pill.parentElement?.style.bottom).toBe('calc(var(--tabbar-h) + 68px)'))
   })
 })
 
@@ -713,9 +701,9 @@ describe('its words', () => {
     keep(OPEN_LEAD)
     renderApp({ path: '/desk', node: nodeWith(), enrolled: true, locale: 'ja' })
     const window = await screen.findByRole('complementary', { name: 'チャット' })
-    for (const name of ['横に固定', '小さくする', '閉じる']) expect(await within(window).findByRole('button', { name })).toBeInTheDocument()
-    await user.click(within(window).getByRole('button', { name: '横に固定' }))
-    expect(within(window).getByRole('button', { name: '浮かせる' })).toBeInTheDocument()
+    for (const name of ['横に固定する', '最小化', '閉じる']) expect(await within(window).findByRole('button', { name })).toBeInTheDocument()
+    await user.click(within(window).getByRole('button', { name: '横に固定する' }))
+    expect(within(window).getByRole('button', { name: '窓にする' })).toBeInTheDocument()
     await user.click(within(window).getByRole('button', { name: /^Lead チーム/ }))
     expect(within(window).getByRole('heading', { name: 'チャットを選ぶ' })).toBeInTheDocument()
     await user.click(within(window).getByRole('button', { name: '閉じる' }))

@@ -9,4 +9,14 @@ export default defineConfig([
     files: ['./src/features/talk-to/**'],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
+  {
+    // An agent's timeline is kept apart from the organization's page: it is the one part for every screen that shows an agent, a name card as much as the page.
+    files: ['./src/entities/timeline/**'],
+    rules: { 'fsd/insignificant-slice': 'off' },
+  },
+  {
+    // The organization's page uses these, and so does the card on a name (`entities/participant`), through `@x`: a use that the rule does not count.
+    files: ['./src/entities/presence/**', './src/entities/task/**'],
+    rules: { 'fsd/insignificant-slice': 'off' },
+  },
 ])

@@ -41,6 +41,18 @@
       "status": 401
     },
     {
+      "code": "messageNotAllowed",
+      "status": 403
+    },
+    {
+      "code": "agentGone",
+      "status": 404
+    },
+    {
+      "code": "teamGone",
+      "status": 404
+    },
+    {
       "code": "conflict",
       "status": 409
     },
@@ -118,6 +130,18 @@
     },
     {
       "code": "claimEmailIsGuest",
+      "status": 409
+    },
+    {
+      "code": "rootKeyAtTerminal",
+      "status": 409
+    },
+    {
+      "code": "promptUp",
+      "status": 409
+    },
+    {
+      "code": "promptPaused",
       "status": 409
     }
   ]

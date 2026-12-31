@@ -25,27 +25,6 @@
   border-left-color: var(--seal);
 }
 
-.replica-notice {
-  margin: 12px 0;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--hold);
-  color: var(--ink-2);
-  font-size: 13.5px;
-}
-
 .signin-notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin: 12px 0;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--seal);
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.signin-notice p {
-  margin: 0;
+  margin-block: var(--space-12);
 }

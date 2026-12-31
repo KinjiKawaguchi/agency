@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openDecide } from '@/test/inboxMenus'
 import { createApiClient } from '../api/client'
 import { sampleTeamView } from '../api/teamview'
 import { createMockNode } from '../mock/node'
@@ -10,6 +11,7 @@ import { guestOf } from './provisional'
 import { isGuestPage } from './useStanding'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -122,8 +124,8 @@ describe('what a member hosted by the node has', () => {
     const node = guestNode()
     const keyStore = memoryKeyStore()
     const deviceId = await enrol(node, keyStore)
-    renderApp({ node, keyStore })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    renderApp({ path: PROPOSAL_OPEN, node, keyStore })
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go ahead.')
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.envelopes()).toHaveLength(1))

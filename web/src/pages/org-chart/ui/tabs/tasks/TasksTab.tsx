@@ -3,10 +3,11 @@ import type { OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { ticketsQuery } from '@/api/lazyQueries/tickets'
 import { useI18n } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import type { OpeningTask } from '..'
+import { ViewsShape } from './shapes'
+import { useOpenRequests } from '@/entities/request-link'
 import { TasksView } from './TasksView'
 import '@/i18n/areas/unitTasks'
 
@@ -20,17 +21,13 @@ export interface TasksTabProps {
   opening?: OpeningTask | undefined
 }
 
-/**
- * The shape of the tab while its answer is read: the words the tab always has stay, and only the values that come from the node are bars (the counts on the switch, and
- * the rows).
- */
+/** The shape of the tab while its answer is read: the row of views, whose words the tab always has, stands, and what comes from the node is bars. */
 function TasksSkeleton() {
   const { t } = useI18n()
   return (
     <Loading>
-      <div className="ut-reading" aria-hidden="true">
-        <span><Icon name="tasks" />{t.unitTasks.tasks('')}<Skeleton kind="short" /></span>
-        <span><Icon name="target" />{t.unitTasks.projects('')}<Skeleton kind="short" /></span>
+      <div className="ut-top" aria-hidden="true">
+        <ViewsShape view="tree" />
       </div>
       {[0, 1, 2, 3, 4].map((row) => (
         <div key={row} className="ut-skeleton-row"><Skeleton /></div>
@@ -43,7 +40,8 @@ function TasksSkeleton() {
 function TasksOfOrg({ org, chart, unit, assignee, onAssignee, opening }: TasksTabProps) {
   const api = useApi()
   const { data } = useSuspenseQuery(ticketsQuery(api, org))
-  return <TasksView chart={chart} unit={unit} answer={data} assignee={assignee} onAssignee={onAssignee} opening={opening} />
+  const requests = useOpenRequests()
+  return <TasksView requests={requests} chart={chart} unit={unit} answer={data} assignee={assignee} onAssignee={onAssignee} opening={opening} />
 }
 
 /**

@@ -7,6 +7,7 @@ import { warmInbox } from '@/test/warmPages'
 beforeAll(() => warmInbox())
 
 const PROPOSAL = 'Add a second frontend agent'
+const FAILED = 'The node could not answer just now. Try again in a moment.'
 
 /** A node whose teams answer 503 (not ready) for their first `failures` reads, and then answer. */
 function failingFirst(failures: number) {
@@ -36,13 +37,13 @@ describe('the inbox while its requests cannot be read yet', () => {
     await waitFor(() => expect(reads.size).toBeGreaterThan(0))
     // At 500 ms (5 seconds) three tries have failed: it is still the skeleton.
     await wait(500)
-    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
-    expect(await screen.findByText('Requests could not be read', {}, { timeout: 2000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+    expect(await screen.findByText(FAILED, { selector: '.load-failed p' }, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
     // It was said while the tries went on: the fifth read has not been made.
     expect(Math.max(...reads.values())).toBeLessThanOrEqual(4)
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 6000 })).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(FAILED)).not.toBeInTheDocument())
   })
 
   it('shows the skeleton, not the failure, while the first three tries have failed and the fourth answers', async () => {
@@ -50,10 +51,10 @@ describe('the inbox while its requests cannot be read yet', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
     await waitFor(() => expect(reads.size).toBeGreaterThan(0))
     await wait(500)
-    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 4000 })).toBeInTheDocument()
-    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
   })
 
   it('says it too, at the same time, when the viewer’s own read is the one that fails, and is the list once it answers', async () => {
@@ -66,8 +67,8 @@ describe('the inbox while its requests cannot be read yet', () => {
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
     await waitFor(() => expect(reads).toBeGreaterThan(0))
     await wait(500)
-    expect(screen.queryByText('Requests could not be read')).not.toBeInTheDocument()
-    expect(await screen.findByText('Requests could not be read', {}, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+    expect(await screen.findByText(FAILED, {}, { timeout: 2000 })).toBeInTheDocument()
     expect(reads).toBeLessThanOrEqual(4)
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) }, { timeout: 6000 })).toBeInTheDocument()
   })

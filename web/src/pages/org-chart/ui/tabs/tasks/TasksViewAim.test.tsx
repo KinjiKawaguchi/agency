@@ -49,6 +49,7 @@ const definitionOf = (aims: Aims) => ({
   org: 'acme',
   label: 'Acme',
   version: 7,
+  people: [],
   kpis: KPIS,
   teams: Object.entries(aims).map(([id, held]) => ({
     id,
@@ -95,7 +96,7 @@ async function aimOf(definition: Definition, { chart = CHART, locale = 'en', pag
       <TasksView chart={chart} unit={page} answer={readTickets(sample)} />
     </TabProviders>,
   )
-  await user.click(screen.getByRole('button', { name: locale === 'en' ? 'Projects 1' : 'プロジェクト 1' }))
+  await user.click(screen.getByRole('button', { name: locale === 'en' ? 'Projects' : 'プロジェクト' }))
   await user.click(screen.getByRole('button', { name: /Sign in with a passkey/ }))
   const properties = screen.getByRole('complementary', { name: locale === 'en' ? 'Properties' : '性質' })
   // A property is a name (`dt`) and what it says (`dd`) beside it.
@@ -199,7 +200,7 @@ describe('the aim of a project before and without an answer', () => {
   })
 
   it('says the aim could not be read when the node answers a definition that is not one, as it does for a node that could not answer (agency#2308)', async () => {
-    for (const raw of [{}, { teams: 'none' }, { teams: [{ id: 'app', plan: { allocation: {}, aims: 3 } }] }, { teams: [], kpis: 'none' }, null, 'text']) {
+    for (const raw of [{}, { people: [], teams: 'none' }, { people: [], teams: [{ id: 'app', plan: { allocation: {}, aims: 3 } }] }, { people: [], teams: [], kpis: 'none' }, null, 'text']) {
       const aim = await aimOf({ raw })
       expect(await aim.findByRole('alert')).toHaveTextContent(FAILED)
       expect(aim.queryByText(NONE)).not.toBeInTheDocument()
@@ -246,7 +247,7 @@ describe('the aim of a project in Japanese', () => {
     expect(above.getByText('Unit appには、この KPI の目標がありません。')).toBeInTheDocument()
     cleanup()
     const own = await aimOf({ aims: { app: [{ epic: 'app#10', kpi: 'revenue' }] } }, { locale: 'ja', page: 'app' })
-    expect(await own.findByText('この KPI の、この単位の目標は、まだありません。')).toBeInTheDocument()
+    expect(await own.findByText('この KPI の、このチームの目標は、まだありません。')).toBeInTheDocument()
   })
 
   it('says that there is no aim, and that it could not be read with a way to read it again (#1896)', async () => {

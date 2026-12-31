@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { MOST_EDGE, MOST_HEADING, MOST_OPTION, MOST_PLACES } from '../../model/places'
+import { MOST_SELECTION } from '../../model/selection'
 import { FROM_RELAY, FROM_RELAY_ABOUT, TO_GUARD } from './relayWords'
 import { RELAY_SOURCE, runRelay } from '@/test/pageRelayRealm'
 
@@ -131,6 +132,38 @@ describe('a pick in the page', () => {
     expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
   })
 
+  it('spaces answers to consecutive section picks by 100 ms', async () => {
+    vi.useFakeTimers()
+    try {
+      const relay = drawn(TWO)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}cost`)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}option-keep`)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
+      await vi.advanceTimersByTimeAsync(100)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`, `${FROM_RELAY_ABOUT.picked}option-keep`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops a deferred section pick when the viewer cancels it', async () => {
+    vi.useFakeTimers()
+    try {
+      const relay = drawn(TWO)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}cost`)
+      relay.command({ kind: 'pick' })
+      relay.fromFrame(`${FROM_RELAY_ABOUT.picked}option-keep`)
+      relay.command({ kind: 'pick-end' })
+      await vi.advanceTimersByTimeAsync(100)
+      expect(relay.said()).toEqual([`${FROM_RELAY_ABOUT.picked}cost`])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('is taken from the page’s frame only, and its end is said only while a pick was asked', () => {
     const relay = drawn(TWO)
     relay.command({ kind: 'pick' })
@@ -195,6 +228,92 @@ describe('the relay’s bounds', () => {
     expect(SOURCE).toContain(`var MOST_HEADING = ${MOST_HEADING}`)
     expect(SOURCE).toContain(`var MOST_OPTION = ${MOST_OPTION}`)
     expect(SOURCE).toContain(`var MOST_EDGE = ${MOST_EDGE}`)
+    expect(SOURCE).toContain(`var MOST_SELECTION = ${MOST_SELECTION}`)
+  })
+})
+
+describe('selected text in a listed place', () => {
+  const word = (text: unknown, placeId = 'cost') => FROM_RELAY_ABOUT.selection + JSON.stringify({ placeId, text, left: 13.5, bottom: 67 })
+
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it('keeps only the latest selection in a burst, and keeps all of its text', async () => {
+    const relay = watching(TWO)
+    for (let i = 0; i < 50; i += 1) relay.fromFrame(word(`Cost ${i}`))
+    const full = '🌱'.repeat(MOST_SELECTION)
+    relay.fromFrame(word(full))
+    expect(relay.said()).toEqual([])
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([word(full)])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(relay.said()).toEqual([word(full)])
+  })
+
+  it('refuses unfamiliar places, other shapes, hidden characters and text over the limit', async () => {
+    const relay = watching(TWO)
+    for (const invalid of [
+      word('Cost', 'elsewhere'),
+      word(''),
+      word({ text: 'Cost' }),
+      word('Cost\u0000amount'),
+      word('Cost\u202eamount'),
+      word('Cost\u2067amount'),
+      word('Cost\ud800amount'),
+      word('x'.repeat(MOST_SELECTION + 1)),
+      word('x'.repeat(MOST_SELECTION * 3)),
+      FROM_RELAY_ABOUT.selection + '{"placeId":"cost","text":"Cost","left":1,"bottom":2,"extra":true}',
+      FROM_RELAY_ABOUT.selection + '{',
+    ]) relay.fromFrame(invalid)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([])
+  })
+
+  it.each([
+    ['a missing coordinate', '{"placeId":"cost","text":"a","left":1}'],
+    ['a string left coordinate', '{"placeId":"cost","text":"a","left":"1","bottom":2}'],
+    ['a null bottom coordinate', '{"placeId":"cost","text":"a","left":1,"bottom":null}'],
+    ['an infinite left coordinate', '{"placeId":"cost","text":"a","left":1e999,"bottom":2}'],
+    ['an infinite bottom coordinate', '{"placeId":"cost","text":"a","left":1,"bottom":-1e999}'],
+  ])('refuses %s', async (_problem, json) => {
+    const relay = watching(TWO)
+    relay.fromFrame(FROM_RELAY_ABOUT.selection + json)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([])
+  })
+
+  it('turns each run of line breaks and tabs into a space before checking the whole selection', async () => {
+    const relay = watching(TWO)
+    relay.fromFrame(word('Cost\r\n\n\tamount\t\tper\rweek'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([word('Cost amount per week')])
+    const first = 'x'.repeat(MOST_SELECTION - 2)
+    relay.fromFrame(word(first + '\n\t\r\nend'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toHaveLength(1)
+    relay.fromFrame(word(first + '\n\t\r\nx'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said().at(-1)).toBe(word(first + ' x'))
+  })
+
+  it('takes text only from the active scripted page’s frame', async () => {
+    const relay = watching(TWO)
+    relay.deliver(word('Cost'))
+    relay.deliver(word('Cost'), window)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).toEqual([])
+    relay.fromFrame(word('Cost'))
+    relay.frame()?.dispatchEvent(new Event('load'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(relay.said()).not.toContain(word('Cost'))
+    vi.restoreAllMocks()
+    const staticPage = watching(TWO, false)
+    staticPage.fromFrame(word('Cost'))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(staticPage.said()).toEqual([])
   })
 })
 

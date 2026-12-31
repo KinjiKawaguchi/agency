@@ -9,6 +9,5 @@ export const overview: Messages['overview'] = {
   blocked: (count) => `止まっている項目 ${count} 件`,
   usage: (amount) => `今週 ${amount} (API 換算)`,
   neverRead: (reason) => `まだ読めていません: ${reason}`,
-  loadFailed: (reason) => `このチームを読み込めませんでした: ${reason}`,
   funding: '利用上限',
 }

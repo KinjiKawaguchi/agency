@@ -26,6 +26,7 @@ for (const language of ['en', 'ja']) {
   const { funding } = await import(new URL(`../../web/src/i18n/${language}/funding.ts`, import.meta.url))
   const { costs } = await import(new URL(`../../web/src/i18n/${language}/costs.ts`, import.meta.url))
   const { unitPerson: person } = await import(new URL(`../../web/src/i18n/${language}/unitPerson.ts`, import.meta.url))
+  const { whoCard: card } = await import(new URL(`../../web/src/i18n/${language}/whoCard.ts`, import.meta.url))
   const { unitPlugins: plugins } = await import(new URL(`../../web/src/i18n/${language}/unitPlugins.ts`, import.meta.url))
   const { unitTargetEditor: editor } = await import(new URL(`../../web/src/i18n/${language}/unitTargetEditor.ts`, import.meta.url))
   const { teamTalk } = await import(new URL(`../../web/src/i18n/${language}/teamTalk.ts`, import.meta.url))
@@ -45,7 +46,7 @@ for (const language of ['en', 'ja']) {
     'plugins.settings.onBroken': '決まりを守れていないとき',
     'plugins.settings.notify': '通知する',
     'plugins.settings.request': 'インボックスにリクエストを出す',
-    'plugins.settings.requestNote': 'リクエストはチームのビューに入り、チームのエージェントとチームを読むノードが見ます。見えるのは、単位が決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。',
+    'plugins.settings.requestNote': 'リクエストはエージェントのチームのビューに入り、そのチームのエージェントと、そのビューを読むノードが見ます。見えるのは、組織のチームが決まりを守れていないことといつからかだけで、どの決まりかと数字は見えません。',
     'plugins.limits.unit.count': '件数', 'plugins.limits.unit.percent': '割合', 'plugins.limits.unit.seconds': '時間', 'plugins.limits.unit.ratio': '比',
     'plugins.limits.side.atMost': '以下なら守れています', 'plugins.limits.side.atLeast': '以上なら守れています',
     'plugins.limits.suffix.count': '件', 'plugins.limits.suffix.percent': '%',
@@ -54,11 +55,11 @@ for (const language of ['en', 'ja']) {
     'plugins.limits.problems.notANumber': '0 以上の数を入れてください。',
     'plugins.limits.problems.notWhole': '件数は整数で入れてください。',
     'plugins.limits.problems.outOfRange': '大きすぎるか、小数点以下が長すぎます。',
-    'goal.below.title': '下の単位の目標', 'goal.below.none': 'なし', 'goal.below.count.one': '1 件', 'goal.below.count.many': '{count} 件',
-    'results.noTarget.title': 'この単位には、まだ目標がありません',
-    'results.noTarget.text': '「目標」で、この単位の目標を決めると、その KPI の数字が、ここに出ます。',
+    'goal.below.title': '下のチームの目標', 'goal.below.none': 'なし', 'goal.below.count.one': '1 件', 'goal.below.count.many': '{count} 件',
+    'results.noTarget.title': 'このチームには、まだ目標がありません',
+    'results.noTarget.text': '「目標」で、このチームの目標を決めると、その KPI の数字が、ここに出ます。',
     'goal.noKpi.title': '目標は、組織で共有する KPI ごとに決めます',
-    'goal.noKpi.text': 'この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）は単位ごとに決めます。',
+    'goal.noKpi.text': 'この組織には、KPI がまだありません。KPI（何を測るか）は組織全体で共有し、目標（いつまでに、いくつにするか）はチームごとに決めます。',
     'goal.kpi.add': '組織の KPI を足す',
     'goal.kpi.sheetTitle': 'KPI を足す',
     'goal.kpi.name': '名前',
@@ -72,7 +73,10 @@ for (const language of ['en', 'ja']) {
     'goal.kpi.lower': '低いほどよい',
     'goal.kpi.waiting': 'KPI「{label}」を足す変更が、組織の鍵の署名を待っています。',
     'goal.kpi.notAdded': 'KPI は追加されませんでした。',
+    // What stands beside the tree on a wide screen while no unit is open; the web draws the tree alone there.
+    'page.choose': 'チームを選んでください。',
   } : {
+    'page.choose': 'Choose a unit.',
     'plugins.settings.onBroken': 'When a rule is not kept',
     'plugins.settings.notify': 'Notify me',
     'plugins.settings.request': 'File a request in the inbox',
@@ -149,18 +153,20 @@ for (const language of ['en', 'ja']) {
     'plugins.rules.beyond.label': plugins.rules.beyond.label, 'plugins.rules.beyond.separator': plugins.rules.beyond.separator,
     ...counted('plugins.rules.beyond.count', count => plugins.rules.beyond.count(count)),
     ...Object.fromEntries(['count', 'percent', 'seconds', 'ratio'].map(key => [`plugins.rules.value.${key}`, plugins.rules.value[key]('{value}')])),
-    'plugins.mark.title': plugins.mark.title, 'plugins.mark.label': plugins.mark.label,
+    'plugins.mark.title': words.brokenRule.title, 'plugins.mark.label': words.brokenRule.label,
     'plugins.kind': plugins.panel.kind, 'plugins.unread': plugins.panel.unread, 'plugins.from': plugins.from('{unit}'),
     ...Object.fromEntries(['nothingToCount', 'countedElsewhere', 'noTeamOrRepository', 'sharedRepository']
       .map(key => [`plugins.uncounted.${key}`, plugins.panel.uncounted[key]])),
     'plugins.rules.prefix': rulesPrefix, 'plugins.rules.separator': rulesSeparator, 'plugins.rules.suffix': rulesSuffix,
     ...Object.fromEntries(['seconds', 'minutes', 'hours', 'days'].flatMap(unit => Object.entries(counted(`plugins.every.${unit}`, count => plugins.panel.every[unit](count))))),
-    'person.back': person.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,
-    'person.kinds.agent': person.kinds.agent, 'person.kinds.person': person.kinds.person,
+    'person.back': words.personHeader.back('{unit}'), 'person.notFound.title': person.notFound.title, 'person.notFound.text': person.notFound.text,
+    'person.kinds.agent': words.personHeader.kinds.agent, 'person.kinds.person': words.personHeader.kinds.person,
     ...Object.fromEntries(['title', 'decides', 'signs', 'reads', 'orgChanges', 'none', 'holdsNoKey', 'ownTeam', 'addressedToThem', 'rootKeyHere']
       .map(key => [`person.permissions.${key}`, person.permissions[key]])),
     'person.permissions.line': person.permissions.line('{label}', '{value}'),
-    ...Object.fromEntries(['title', 'main', 'also', 'head'].map(key => [`person.where.${key}`, person.where[key]])),
+    'person.where.title': person.where.title,
+    // What one is in a unit, which the web says on the card of a name and in the branch of a member's page.
+    ...Object.fromEntries(['main', 'also', 'head'].map(key => [`person.where.${key}`, card[key]])),
     ...Object.fromEntries(['title', 'titleYou', 'live', 'unreadable', 'human', 'teamFailed'].map(key => [`person.now.${key}`, person.now[key]])),
     ...Object.fromEntries(['title', 'empty', 'noTeam'].map(key => [`person.recent.${key}`, person.recent[key]])),
     'person.recent.unread': person.recent.unread(['{teams}']),
@@ -213,7 +219,7 @@ for (const language of ['en', 'ja']) {
     ...counted('progress.doneSegment', count => progress.doneSegment('{window}', count)),
     ...counted('progress.doneBefore', count => progress.doneBefore(count)),
     ...Object.fromEntries(Object.entries(durationUnits).map(([key, value]) => [`duration.${key}`, value])),
-    ...Object.fromEntries(['page.back', 'page.choose', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
+    ...Object.fromEntries(['page.back', 'page.notFound.title', 'page.notFound.text', 'page.tabs.state']
       .map(key => [key, lookup(words, key)])),
     'page.head': words.page.head('{name}'), 'page.tabsLabel': words.page.tabsLabel('{name}'),
     ...Object.fromEntries(['title', 'live', 'agents.title', 'agents.none', 'agents.unreadable', 'flow.title', 'flow.empty', 'flow.messageTo']

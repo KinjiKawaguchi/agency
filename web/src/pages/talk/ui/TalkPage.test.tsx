@@ -2,6 +2,7 @@ import listSample from '../../../../../testdata/conversation-list.sample.json' w
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { openMenu } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createMockNode } from '@/mock/node'
 import { createTestNode } from '@/test/testDevice'
@@ -26,29 +27,28 @@ describe('a time the node gave that cannot be read, in a row', () => {
     const { node, client } = answering(() => json({ ...listSample, agents: [broken, ...others] }))
     renderApp({ path: '/talk', node, client, enrolled: true })
     const row = (await screen.findByRole('link', { name: 'Open the conversation with Lead' })).closest('li') as HTMLElement
-    expect(row.querySelector('.talk-last')?.textContent).toBe('Time not known')
+    expect(row.querySelector('.talk-ago')?.textContent).toBe('Time not known')
     expect(row.textContent).not.toContain('x')
     expect(await screen.findByRole('link', { name: 'Open the conversation with SWE 1' })).toBeInTheDocument()
   })
 })
 
 describe('the agents one can talk to', () => {
-  it('lists them newest conversation first, with their team, what each is doing, and which wait for a reply', async () => {
+  it('lists them newest conversation first, with their team, what each is doing, and when the last was written', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Talk' })).toBeInTheDocument()
     const rows = within(await screen.findByRole('list', { name: 'Agents' })).getAllByRole('listitem')
     expect(rows.map((row) => within(row).getByText(/^(Lead|SWE 1|Designer)$/).textContent)).toEqual(['Lead', 'SWE 1', 'Designer'])
     const [lead, swe, designer] = rows
-    expect(within(lead as HTMLElement).getByText('Team App')).toBeInTheDocument()
+    expect(within(lead as HTMLElement).getByText('App')).toBeInTheDocument()
     // The list shows what each is doing as a mark, with its word for a screen reader, and no word on the screen.
     expect(within(lead as HTMLElement).getByRole('img', { name: 'Working' })).toBeInTheDocument()
     expect((lead as HTMLElement).querySelector('.talk-state')).toBeNull()
-    expect(within(lead as HTMLElement).queryByText('Waiting for a reply')).not.toBeInTheDocument()
     expect(within(swe as HTMLElement).getByRole('img', { name: 'Not running' })).toBeInTheDocument()
     expect((swe as HTMLElement).querySelector('.participant-stated')).toHaveClass('is-away')
     expect((lead as HTMLElement).querySelector('.participant-stated')).not.toHaveClass('is-away')
-    expect(within(swe as HTMLElement).getByText('Waiting for a reply')).toBeInTheDocument()
-    expect(within(designer as HTMLElement).getByText('Nothing written yet')).toBeInTheDocument()
+    // One with no chat has its name and way alone.
+    expect((designer as HTMLElement).textContent).toBe('DeDesignerWeb')
   })
 
   it('draws no state for an agent whose state the node does not give, never "idle"', async () => {
@@ -71,18 +71,18 @@ describe('the agents one can talk to', () => {
     expect(screen.getByRole('link', { name: 'SWE 1とのチャットを開く' })).toHaveAccessibleDescription('起動していません')
   })
 
-  it('names the teams the node could not read, so that an agent missing from the list is not taken for one that does not exist', async () => {
-    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
-    expect(await screen.findByText('These teams could not be read, so their agents are not listed:')).toBeInTheDocument()
-    expect(screen.getByText('acme / ios')).toBeInTheDocument()
-  })
-
-  it('says it as a thin rule at the left with the text and the team list, the shape of the custody note and no box', async () => {
-    renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
-    const sentence = await screen.findByText('These teams could not be read, so their agents are not listed:')
-    const notice = sentence.closest('[role="status"]')
-    expect(notice).toHaveClass('talk-rule')
-    expect(notice).toContainElement(screen.getByText('acme / ios'))
+  it('names a known unavailable team and retries the conversation list without clearing the other rows', async () => {
+    const user = userEvent.setup()
+    const available = listSample.agents.filter((agent) => agent.team !== 'app')
+    let restore = false
+    const { node, client } = answering(() => json(restore ? { ...listSample, unavailable: [] } : { agents: available, unavailable: [{ org: 'acme', team: 'app' }] }))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    expect(await screen.findByText('Could not read agents from App')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the conversation with Designer' })).toBeInTheDocument()
+    restore = true
+    await user.click(screen.getByRole('button', { name: 'Read again' }))
+    expect(await screen.findByRole('link', { name: 'Open the conversation with Lead' })).toBeInTheDocument()
+    expect(screen.queryByText('Could not read agents from App')).not.toBeInTheDocument()
   })
 
   it('says who turns messages on and where, in Japanese too, and names no settings screen', async () => {
@@ -98,7 +98,8 @@ describe('the agents one can talk to', () => {
     unmount()
     const unread = answering(() => json({ agents: [], unavailable: [{ org: 'acme', team: 'ios' }] }))
     renderApp({ path: '/talk', node: unread.node, client: unread.client, enrolled: true })
-    expect(await screen.findByText('acme / ios')).toBeInTheDocument()
+    expect(await screen.findByText('Could not read agents from some teams')).toBeInTheDocument()
+    expect(screen.queryByText(/acme \/ ios/)).not.toBeInTheDocument()
     expect(screen.queryByText(/No agent of your teams takes messages yet/)).not.toBeInTheDocument()
   })
 
@@ -126,91 +127,61 @@ describe('the head of the list of agents', () => {
     await screen.findByRole('list', { name: locale === 'en' ? 'Agents' : 'エージェント' })
     return user
   }
+  const choose = async (user: ReturnType<typeof userEvent.setup>, name: string): Promise<void> => {
+    await user.click(await openMenu(/^Filter/).findByRole('checkbox', { name }))
+  }
   const shownNames = () => within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('listitem').map((row) => within(row).getByText(/^(Lead|SWE 1|Designer)$/).textContent)
 
-  it('counts the agents and the conversations that wait for a reply as an icon and a number, each with its words', async () => {
+  it('keeps the title and filter on the heading row without agent or waiting totals', async () => {
     await openList()
-    expect(screen.getByText('3 agents')).toBeInTheDocument()
-    expect(screen.getByText('1 conversation is waiting for a reply')).toBeInTheDocument()
-    const counts = document.querySelector('.talk-counts') as HTMLElement
-    expect([...counts.querySelectorAll('li')].map((one) => one.querySelector('[aria-hidden="true"]:not(svg)')?.textContent)).toEqual(['3', '1'])
-    expect(counts.querySelectorAll('svg.icon')).toHaveLength(2)
+    const head = document.querySelector('.talk-list-head') as HTMLElement
+    expect(within(head).getByRole('heading', { name: 'Talk' })).toBeInTheDocument()
+    expect(within(head).getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+    expect(head).not.toHaveTextContent(/agents|waiting for a reply/)
+    expect(shownNames()).toHaveLength(3)
   })
 
-  it('has the search and the filter as icon buttons that name themselves, and no field until the search is opened', async () => {
-    const user = await openList()
-    const search = screen.getByRole('button', { name: 'Search' })
-    expect(search).toHaveAttribute('title', 'Search')
+  it('has the search field open from the start, and the filter as an icon button that names itself', async () => {
+    await openList()
+    expect(screen.getByRole('searchbox', { name: 'Search names and teams' })).toHaveAttribute('placeholder', 'Names and teams')
     expect(screen.getByRole('button', { name: 'Filter' })).toHaveAttribute('title', 'Filter')
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(search).toHaveAttribute('aria-expanded', 'false')
-    await user.click(search)
-    expect(search).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveAttribute('placeholder', 'Names and teams')
-    const filter = screen.getByRole('button', { name: 'Filter' })
-    expect(filter).toHaveAttribute('aria-expanded', 'false')
-    await user.click(filter)
-    expect(filter).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
   })
 
-  it('keeps what was typed narrowing the list when the field is closed, says so as a chip that comes off, and marks the search as on', async () => {
-    const user = await openList()
-    const search = screen.getByRole('button', { name: 'Search' })
-    expect(search).not.toHaveClass('is-on')
-    await user.click(search)
-    await user.type(screen.getByRole('searchbox'), ' design ')
-    expect(search).toHaveClass('is-on')
-    // The field shows the words while it is open: no second copy of them as a chip.
-    expect(screen.queryByText('“design”')).not.toBeInTheDocument()
-    await user.click(search)
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(shownNames()).toEqual(['Designer'])
-    expect(screen.getByText('“design”')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Remove the search design' }))
-    expect(shownNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
-    expect(search).not.toHaveClass('is-on')
-    expect(screen.queryByText('“design”')).not.toBeInTheDocument()
-  })
 
-  it('narrows the loaded list by a name or a team as it is typed, and the numbers follow what is shown', async () => {
+  it('narrows the loaded list by a name or a team as it is typed without adding totals', async () => {
     const user = await openList()
-    await user.click(screen.getByRole('button', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox'), 'app')
     expect(shownNames()).toEqual(['Lead', 'SWE 1'])
-    expect(screen.getByText('2 agents')).toBeInTheDocument()
+    expect(screen.queryByText('2 agents')).not.toBeInTheDocument()
     await user.clear(screen.getByRole('searchbox'))
     await user.type(screen.getByRole('searchbox'), 'design')
     expect(shownNames()).toEqual(['Designer'])
-    expect(screen.getByText('1 agent')).toBeInTheDocument()
-    expect(screen.getByText('0 conversations are waiting for a reply')).toBeInTheDocument()
+    expect(screen.queryByText('1 agent')).not.toBeInTheDocument()
+    expect(screen.queryByText('0 conversations are waiting for a reply')).not.toBeInTheDocument()
   })
 
   it('says that no agent matches, never that none takes messages, when the words match none', async () => {
     const user = await openList()
-    await user.click(screen.getByRole('button', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox'), 'zzz')
-    expect(screen.getByText('No agent matches.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing found')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Agents' })).not.toBeInTheDocument()
     expect(screen.queryByText(/No agent of your teams takes messages yet/)).not.toBeInTheDocument()
-    expect(screen.getByText('0 agents')).toBeInTheDocument()
+    expect(screen.queryByText('0 agents')).not.toBeInTheDocument()
   })
 
-  it('chooses teams from the filter, shows each chosen team as a chip that comes off, and marks the filter as on', async () => {
+  it('chooses teams from the tree of the filter, shows each as a chip that comes off, and marks the filter as on', async () => {
     const user = await openList()
     const filter = screen.getByRole('button', { name: 'Filter' })
     expect(filter).not.toHaveClass('is-on')
-    await user.click(filter)
-    const choices = screen.getByRole('group', { name: 'Teams' })
-    await user.click(within(choices).getByRole('button', { name: 'Web' }))
+    await choose(user, 'Web')
     expect(shownNames()).toEqual(['Designer'])
     expect(filter).toHaveClass('is-on')
-    // The choices show what is chosen while they are open; the chip stands for it once they are closed.
-    expect(screen.queryByRole('button', { name: 'Remove the team filter Web' })).not.toBeInTheDocument()
-    await user.click(filter)
-    await user.click(screen.getByRole('button', { name: 'Remove the team filter Web' }))
+    expect(filter).toHaveAccessibleName('Filter, 1 chosen')
+    await user.click(screen.getByRole('button', { name: 'Remove Web' }))
     expect(shownNames()).toEqual(['Lead', 'SWE 1', 'Designer'])
     expect(filter).not.toHaveClass('is-on')
-    expect(screen.queryByRole('button', { name: 'Remove the team filter Web' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove Web' })).not.toBeInTheDocument()
   })
 
   it('does not keep filtering by a chosen team whose agents have left the list, with no chip or darker icon to clear it by', async () => {
@@ -219,18 +190,16 @@ describe('the head of the list of agents', () => {
     const user = userEvent.setup()
     renderApp({ path: '/talk', node, client, enrolled: true })
     await screen.findByRole('list', { name: 'Agents' })
-    const filter = screen.getByRole('button', { name: 'Filter' })
-    await user.click(filter)
-    await user.click(within(screen.getByRole('group', { name: 'Teams' })).getByRole('button', { name: 'Web' }))
+    await choose(user, 'Web')
     expect(shownNames()).toEqual(['Designer'])
     // The next read does not list the Web team (its node could not be read): nothing of it is left to be chosen.
     agents = [agentOf('Lead', 'app', 'App')]
     await refreshQueries(['conversations'])
     await waitFor(() => expect(shownNames()).toEqual(['Lead']))
-    expect(screen.queryByText('No agent matches.')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Remove the team filter/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing found')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Filter' })).not.toHaveClass('is-on')
-    expect(screen.getByText('1 agent')).toBeInTheDocument()
+    expect(screen.queryByText('1 agent')).not.toBeInTheDocument()
   })
 
   it('does not call the node again to filter', async () => {
@@ -244,30 +213,26 @@ describe('the head of the list of agents', () => {
     renderApp({ path: '/talk', node, client, enrolled: true })
     await screen.findByRole('list', { name: 'Agents' })
     const before = asked.filter((path) => path === '/api/conversations').length
-    await user.click(screen.getByRole('button', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox'), 'lead')
     expect(shownNames()).toEqual(['Lead'])
     expect(asked.filter((path) => path === '/api/conversations').length).toBe(before)
   })
 
-  it('says it in Japanese: 名前とチーム, the counts in the owner’s words', async () => {
+  it('shows the Japanese search field and empty result without a heading total', async () => {
     const user = await openList('ja')
-    expect(screen.getByText('3 体')).toBeInTheDocument()
-    expect(screen.getByText('返信を待っているチャット 1 件')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '検索' }))
-    expect(screen.getByRole('searchbox', { name: '検索' })).toHaveAttribute('placeholder', '名前とチーム')
+    expect(screen.queryByText('3 体')).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveAttribute('placeholder', '名前とチーム')
     await user.type(screen.getByRole('searchbox'), 'zzz')
-    expect(screen.getByText('あてはまるエージェントはいません。')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '検索' }))
-    expect(screen.getByText('「zzz」')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '検索「zzz」を外す' })).toBeInTheDocument()
+    expect(screen.getByText('見つかりませんでした')).toBeInTheDocument()
   })
 
-  it('has no head, and no count of 0, while the list is not read or is empty', async () => {
+  it('has no count of 0, and no filter or search, when the list is empty', async () => {
     const none = answering(() => json({ agents: [], unavailable: [] }))
     renderApp({ path: '/talk', node: none.node, client: none.client, enrolled: true })
     expect(await screen.findByText(/No agent of your teams takes messages yet/)).toBeInTheDocument()
-    expect(document.querySelector('.talk-bar')).toBeNull()
+    expect(document.querySelector('.talk-counts')).toBeNull()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument()
   })
 })
 
@@ -306,7 +271,6 @@ describe('the list beside the open conversation', () => {
     const user = userEvent.setup()
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
     await screen.findByRole('list', { name: 'Agents' })
-    await user.click(screen.getByRole('button', { name: 'Search' }))
     await user.type(screen.getByRole('searchbox'), 'lead')
     await user.click(await rowOf('Lead'))
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
@@ -318,11 +282,11 @@ describe('the list beside the open conversation', () => {
     const user = userEvent.setup()
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: 'Search' }))
+    await screen.findByRole('list', { name: 'Agents' })
     await user.type(screen.getByRole('searchbox'), 'designer')
     expect(screen.getByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     expect(document.querySelector('.talk-list [aria-current]')).toBeNull()
-    expect(screen.queryByText('No agent matches.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing found')).not.toBeInTheDocument()
   })
 
   it('keeps the open conversation and the list as it was read when a later read of the list fails', async () => {
@@ -351,6 +315,13 @@ describe('the list beside the open conversation', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('says the home node cannot be reached of a list it gave no answer for, and keeps the button of the filter', async () => {
+    const { node, client } = answering(() => Promise.reject(new TypeError('Failed to fetch')))
+    renderApp({ path: '/talk', node, client, enrolled: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot connect to the home node.')
+    expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
+  })
+
   it('says that what the node can do could not be read as a failure in the list pane, with the button to read it again', async () => {
     const user = userEvent.setup()
     let isDown = true
@@ -362,13 +333,15 @@ describe('the list beside the open conversation', () => {
     expect(screen.queryByRole('list', { name: 'Conversation with Lead' })).not.toBeInTheDocument()
     isDown = false
     await user.click(within(alert).getByRole('button', { name: 'Read again' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
+    // The head stands before the conversation is read and is drawn anew with it: it is looked for once the thread is there.
+    await screen.findByRole('list', { name: 'Conversation with Lead' })
+    expect(screen.getByRole('heading', { level: 1, name: 'Lead' })).toBeInTheDocument()
     expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
   })
 
   it('lists the rows that were read when some teams could not be, and says which', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true })
-    expect(await screen.findByText('These teams could not be read, so their agents are not listed:')).toBeInTheDocument()
+    expect(await screen.findByText('Could not read agents from some teams')).toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Agents' })).getAllByRole('listitem').length).toBeGreaterThan(0)
   })
 
@@ -378,7 +351,7 @@ describe('the list beside the open conversation', () => {
     expect(document.querySelector('.talk-list [aria-current]')).toBeNull()
   })
 
-  it('names the back link just Talk, with its mark hidden, and draws it before the list is read', async () => {
+  it('names the back link just Talk, by its title too, and draws it before the list is read', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -392,7 +365,8 @@ describe('the list beside the open conversation', () => {
     await waitFor(() => expect(document.querySelector('.talk-detail .talk-back')).not.toBeNull())
     const back = within(document.querySelector('.talk-detail') as HTMLElement).getByRole('link', { name: 'Talk' })
     expect(back).toHaveAttribute('href', '/talk')
-    expect(back.querySelector('[aria-hidden="true"]')).toHaveTextContent('‹')
+    expect(back).toHaveAttribute('title', 'Talk')
+    expect(back.querySelector('use')).toHaveAttribute('href', '#i-back')
     expect(screen.queryByRole('list', { name: 'Agents' })).not.toBeInTheDocument()
     release()
     expect(await screen.findByRole('list', { name: 'Agents' })).toBeInTheDocument()
@@ -404,19 +378,30 @@ describe('the list beside the open conversation', () => {
     expect(await screen.findByText(/no conversation|not found|could not be found/i)).toBeInTheDocument()
   })
 
-  it('names the way back to the list ‹ Talk, in both languages', async () => {
+  it('names the way back to the list Talk, in both languages', async () => {
     const { unmount } = renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
-    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ Talk')
+    expect(document.querySelector('.talk-back')).toHaveAccessibleName('Talk')
     unmount()
     renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
     await screen.findByRole('heading', { level: 1, name: 'Lead' })
-    expect(document.querySelector('.talk-back')).toHaveTextContent('‹ チャット')
+    expect(document.querySelector('.talk-back')).toHaveAccessibleName('チャット')
+  })
+
+  it('gives the open chat the whole window from a button in its row, and gives it back at Escape', async () => {
+    const user = userEvent.setup()
+    renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Lead' })
+    await user.click(screen.getByRole('button', { name: 'Fill the window' }))
+    expect(document.documentElement.dataset.whole).toBe('page')
+    expect(screen.getByRole('button', { name: 'Back to size' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(document.documentElement.dataset.whole).toBeUndefined()
   })
 
   it('says it in Japanese: the teams that could not be read, in the family’s one word', async () => {
     renderApp({ path: '/talk', node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByText('次のチームを読めませんでした。そのエージェントは一覧にありません:')).toBeInTheDocument()
+    expect(await screen.findByText('一部のチームのエージェントを読み込めませんでした')).toBeInTheDocument()
   })
 })
 

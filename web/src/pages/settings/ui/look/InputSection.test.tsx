@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'
@@ -7,6 +7,7 @@ import { createTestNode } from '@/test/testDevice'
 const KEY = 'agency.voice'
 const stored = (): Record<string, unknown> => JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as Record<string, unknown>
 const open = (locale?: 'ja') => renderApp({ path: '/settings?item=look', node: createTestNode({}), enrolled: true, ...(locale === undefined ? {} : { locale }) })
+const question = () => screen.findByRole('alertdialog', { name: 'Send your speech to Apple?' })
 const section = async (name = 'Input') => within(await screen.findByRole('region', { name }))
 
 describe('voice input, in the settings', () => {
@@ -30,15 +31,15 @@ describe('voice input, in the settings', () => {
     open()
     const inside = await section()
     const voice = await inside.findByRole('switch', { name: 'Voice input' })
-    expect(voice).toBeChecked()
+    await waitFor(() => expect(voice).toBeChecked())
     expect(voice).not.toHaveAttribute('aria-describedby')
     expect(inside.getByRole('group', { name: 'Language you speak in' })).toBeInTheDocument()
     await user.click(voice)
     expect(stored()).toMatchObject({ isOff: true })
     expect(inside.queryByRole('group', { name: 'Language you speak in' })).not.toBeInTheDocument()
     await user.click(voice)
-    expect(stored()).toMatchObject({ isOff: false })
-    expect(inside.getByRole('group', { name: 'Language you speak in' })).toBeInTheDocument()
+    await waitFor(() => expect(stored()).toMatchObject({ isOff: false }))
+    expect(await inside.findByRole('group', { name: 'Language you speak in' })).toBeInTheDocument()
   })
 
   it('keeps the language the owner picks', async () => {
@@ -48,50 +49,123 @@ describe('voice input, in the settings', () => {
     const language = within(await (await section()).findByRole('group', { name: 'Language you speak in' }))
     expect(language.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(language.getByRole('button', { name: '日本語' }))
-    expect(stored()).toMatchObject({ language: 'ja-JP' })
+    await waitFor(() => expect(stored()).toMatchObject({ language: 'ja-JP' }))
     expect(language.getByRole('button', { name: '日本語' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('asks for nothing when the browser turns the speech into text itself', async () => {
+  it('asks for nothing when the browser turns the speech into text itself, whatever is turned on or picked', async () => {
     uninstall = installRecognition({ onDevice: 'available' })
+    const user = userEvent.setup()
     open()
     const inside = await section()
-    await inside.findByRole('switch', { name: 'Voice input' })
-    // The browser's answer is a promise that is already kept: once it is read, whatever it leads to is drawn.
-    await act(async () => {})
-    expect(inside.queryByRole('button', { name: 'Agree' })).not.toBeInTheDocument()
+    const voice = await inside.findByRole('switch', { name: 'Voice input' })
+    await waitFor(() => expect(voice).toBeChecked())
+    await user.click(voice)
+    await user.click(voice)
+    await waitFor(() => expect(voice).toBeChecked())
+    await user.click(inside.getByRole('button', { name: '日本語' }))
+    await waitFor(() => expect(stored()).toMatchObject({ language: 'ja-JP' }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(stored()).toMatchObject({ maySend: false })
   })
 
-  it('asks to agree while voice is on and the browser sends the speech away, once for each language', async () => {
+  it('shows voice off while the browser sends the speech away and nothing was agreed to, and asks as the switch is pressed', async () => {
     uninstall = installRecognition({})
     const user = userEvent.setup()
     open()
     const inside = await section()
-    await user.click(await inside.findByRole('button', { name: 'Agree' }))
-    expect(stored()).toMatchObject({ agreedToSend: ['en-US'] })
-    expect(inside.queryByText('Send your speech to the browser’s maker')).not.toBeInTheDocument()
-    // Another language is another recognition, and may go elsewhere: it asks again.
+    const voice = await inside.findByRole('switch', { name: 'Voice input' })
+    await act(async () => {})
+    expect(voice).not.toBeChecked()
+    expect(inside.queryByRole('group', { name: 'Language you speak in' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await user.click(voice)
+    const asked = await question()
+    expect(asked).toHaveAccessibleDescription('Safari’s speech recognition is used. What you say goes to Apple, and comes into the field as text.')
+    expect(within(asked).getByRole('img', { name: /goes to Apple, and comes back/ })).toBeInTheDocument()
+    expect(voice).not.toBeChecked()
+    await user.click(within(asked).getByRole('button', { name: 'Agree and turn on' }))
+    await waitFor(() => expect(voice).toBeChecked())
+    expect(stored()).toEqual({ isOff: false, maySend: true })
+    // One agreement for every language.
     await user.click(inside.getByRole('button', { name: '日本語' }))
-    expect(await inside.findByRole('button', { name: 'Agree' })).toBeInTheDocument()
-    expect(stored()).toMatchObject({ agreedToSend: ['en-US'] })
+    expect(stored()).toEqual({ isOff: false, language: 'ja-JP', maySend: true })
+    await act(async () => {})
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
-  it('asks for nothing while voice is off', async () => {
+  it.each(['the button', 'Escape'])('leaves voice off, and nothing agreed to, when the question is left by %s', async (way) => {
     uninstall = installRecognition({})
-    window.localStorage.setItem(KEY, JSON.stringify({ isOff: true, agreedToSend: [] }))
+    const user = userEvent.setup()
+    open()
+    const voice = await (await section()).findByRole('switch', { name: 'Voice input' })
+    await user.click(voice)
+    const asked = await question()
+    if (way === 'Escape') await user.keyboard('{Escape}')
+    else await user.click(within(asked).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(voice).not.toBeChecked()
+    expect(window.localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('takes the agreement back as voice is turned off, and asks again as it is turned on', async () => {
+    uninstall = installRecognition({})
+    window.localStorage.setItem(KEY, JSON.stringify({ isOff: false, maySend: true }))
+    const user = userEvent.setup()
+    open()
+    const voice = await (await section()).findByRole('switch', { name: 'Voice input' })
+    expect(voice).toBeChecked()
+    await user.click(voice)
+    expect(stored()).toEqual({ isOff: true, maySend: false })
+    await user.click(voice)
+    expect(await question()).toBeInTheDocument()
+    expect(voice).not.toBeChecked()
+  })
+
+  it('asks once more where an agreement was kept by language', async () => {
+    uninstall = installRecognition({})
+    window.localStorage.setItem(KEY, JSON.stringify({ isOff: false, language: 'en-US', agreedToSend: ['ja-JP', 'en-US'] }))
+    const user = userEvent.setup()
+    open()
+    const voice = await (await section()).findByRole('switch', { name: 'Voice input' })
+    await act(async () => {})
+    expect(voice).not.toBeChecked()
+    expect(stored()).not.toHaveProperty('agreedToSend')
+    await user.click(voice)
+    expect(await question()).toBeInTheDocument()
+  })
+
+  it('asks as a language is picked that the browser sends away, and keeps the language when that is left', async () => {
+    uninstall = installRecognition({ onDevice: ['en-US'] })
+    const user = userEvent.setup()
     open()
     const inside = await section()
-    expect(await inside.findByRole('switch', { name: 'Voice input' })).not.toBeChecked()
-    expect(inside.queryByRole('button', { name: 'Agree' })).not.toBeInTheDocument()
+    const voice = await inside.findByRole('switch', { name: 'Voice input' })
+    await waitFor(() => expect(voice).toBeChecked())
+    const japanese = () => inside.getByRole('button', { name: '日本語' })
+    await user.click(japanese())
+    await user.click(within(await question()).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(japanese()).toHaveAttribute('aria-pressed', 'false')
+    expect(voice).toBeChecked()
+    expect(window.localStorage.getItem(KEY)).toBeNull()
+    await user.click(japanese())
+    await user.click(within(await question()).getByRole('button', { name: 'Agree and turn on' }))
+    expect(stored()).toEqual({ isOff: false, language: 'ja-JP', maySend: true })
+    expect(japanese()).toHaveAttribute('aria-pressed', 'true')
+    expect(voice).toBeChecked()
   })
 
   it('says it in Japanese', async () => {
     uninstall = installRecognition({})
+    const user = userEvent.setup()
     open('ja')
     const inside = await section('入力')
-    expect(await inside.findByRole('switch', { name: '声で入力' })).toBeChecked()
-    expect(inside.getByRole('group', { name: '話す言語' })).toBeInTheDocument()
-    expect(await inside.findByRole('button', { name: '同意する' })).toBeInTheDocument()
-    expect(inside.getByText('音声をブラウザの提供元に送る')).toBeInTheDocument()
+    await user.click(await inside.findByRole('switch', { name: '音声入力' }))
+    const asked = await screen.findByRole('alertdialog', { name: '音声をAppleに送りますか？' })
+    expect(asked).toHaveAccessibleDescription('Safariの音声認識を使います。話した音声はAppleに送られ、文字になって入力欄に入ります。')
+    await waitFor(() => expect(within(asked).getByRole('button', { name: 'キャンセル' })).toHaveFocus())
+    await user.click(within(asked).getByRole('button', { name: '同意してオンにする' }))
+    expect(await inside.findByRole('group', { name: '音声入力で識別する言語' })).toBeInTheDocument()
   })
 })

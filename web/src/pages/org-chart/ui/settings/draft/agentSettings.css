@@ -1,0 +1,13 @@
+.part.agent-settings { gap: var(--space-4); }
+.agent-settings dl { margin: 0; }
+.agent-settings dl > div { display: grid; grid-template-columns: min(152px, 41%) minmax(0, 1fr); align-items: center; min-height: 44px; font-size: var(--text-body); }
+.agent-settings dl > div:not(:last-child) { border-bottom: 1px solid var(--border); }
+.agent-settings dt { display: flex; align-items: center; gap: var(--space-4); color: var(--ink-2); }
+.agent-settings dl > div:first-child dd { padding-block: 0; }
+.agent-settings dd { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8); min-width: 0; margin: 0; padding-block: var(--space-4); white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-settings .agent-job { display: inline-flex; align-items: center; gap: var(--space-8); max-width: 100%; min-height: 36px; margin-left: -8px; padding: 0 var(--space-8); border-radius: var(--radius-control); color: var(--ink); font: inherit; text-align: left; white-space: normal; }
+.agent-settings .agent-job:hover { background: var(--hover); }
+.agent-settings .agent-job > .icon { width: 12px; height: 12px; color: var(--ink-3); }
+.agent-settings [role='alert'] { color: var(--destructive-text); font-size: var(--text-support); }
+.agent-settings small { color: var(--hold); font-size: var(--text-note); font-weight: var(--weight-strong); }
+.agent-job-editor { position: fixed; width: 280px; right: auto; }

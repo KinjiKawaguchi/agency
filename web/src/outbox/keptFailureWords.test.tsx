@@ -104,7 +104,7 @@ describe('what a task that did not go says of why, among the recent decisions', 
   it('says a kept refusal’s code in our words after a reload, since the entry keeps the code', async () => {
     const entry = {
       id: 'e'.repeat(32), org: 'acme', team: 'app', itemKey: 'priority:acme:app:app#20', itemTitle: TASK, text: '', draft: { text: '', choice: 'low' },
-      envelope: { body: { id: 'e'.repeat(32), kind: 'prioritize' }, signer: 'd-000000000000', signature: 'x' }, createdAt: '2026-11-24T12:00:00Z', attempts: 1, phase: 'failed', status: 409,
+      envelope: { body: { id: 'e'.repeat(32), account: 'alice', kind: 'prioritize' }, signer: 'd-000000000000', signature: 'x' }, createdAt: '2026-11-24T12:00:00Z', attempts: 1, phase: 'failed', status: 409,
       reason: PROBE, code: 'kpiExists',
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
@@ -130,7 +130,7 @@ describe('what a task that did not go says of why, among the recent decisions', 
   it('says only that the node did not accept it when a refusal kept no reason', async () => {
     const entry = {
       id: 'f'.repeat(32), org: 'acme', team: 'app', itemKey: 'priority:acme:app:app#20', itemTitle: TASK, text: '', draft: { text: '', choice: 'low' },
-      envelope: { body: { id: 'f'.repeat(32), kind: 'prioritize' }, signer: 'd-000000000000', signature: 'x' }, createdAt: '2026-11-24T12:00:00Z', attempts: 1, phase: 'failed', status: 409,
+      envelope: { body: { id: 'f'.repeat(32), account: 'alice', kind: 'prioritize' }, signer: 'd-000000000000', signature: 'x' }, createdAt: '2026-11-24T12:00:00Z', attempts: 1, phase: 'failed', status: 409,
     }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([entry]))
     renderApp({ path: '/desk', node: createTestNode({ tickets: true, prioritize: true }), enrolled: true })

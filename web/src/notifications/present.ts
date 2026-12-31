@@ -3,7 +3,6 @@ import type { DecisionLog, DeviceList } from '../api/clientApi'
 import type { Team } from '../api/teams'
 import type { Messages } from '../i18n/en'
 import type { NoticeEvent } from './engine'
-import '../i18n/areas/people'
 
 export interface Lookups {
   teams: readonly Team[]
@@ -87,7 +86,7 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
     const { org, team, item } = placeOf(blocked[0] ?? '' /* stand-in-ok(index): the first of a list that is not empty */)
     const owner = teamOf(lookups, org, team)
     const work = owner?.view.work.find((one) => one.ref === item)
-    found.push({ tone: 'info', target: { to: '/org', org, unit: team }, message: text.blocked(blocked.length, work?.title ?? item, owner?.view.label ?? team, work?.blocked === undefined ? undefined : t.people.blockedReasons[work.blocked.reason]), plain: blocked.length === 1 ? text.hidden.blocked : text.blocked(blocked.length, '', '', undefined) })
+    found.push({ tone: 'info', target: { to: '/org', org, unit: team }, message: text.blocked(blocked.length, work?.title ?? item, owner?.view.label ?? team, work?.blocked === undefined ? undefined : text.blockedReasons[work.blocked.reason]), plain: blocked.length === 1 ? text.hidden.blocked : text.blocked(blocked.length, '', '', undefined) })
   }
 
   const devices = onDevices ? [] : keysOf(events, 'device', 'device:')

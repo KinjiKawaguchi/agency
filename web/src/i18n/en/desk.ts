@@ -1,10 +1,7 @@
 // The decision desk.
 import type { Around } from './around'
-import { inbox } from './inbox'
-import { rootChanges } from './rootChanges'
 
 export const desk = {
-  rootChanges,
   /** Under a field whose draft could not be stored in the tab (a request's comment, a message to an agent). */
   draftNotKept: 'This draft is not kept in this browser. If you close this tab, what you wrote is lost.',
   /** Under an empty field when the draft kept in the tab could not be read: it is left as it is until the person writes. */
@@ -12,16 +9,77 @@ export const desk = {
   recovery: {
     label: 'Recovery of an org',
     started: (org: string) => `A recovery of ${org} was started.`,
-    startedTakingEffect: (org: string, time: string) => `A recovery of ${org} was started. It takes effect at ${time}.`,
+    canFinishFrom: (time: string) => `The recovery can be finished from ${time}.`,
     ifNotYou: 'If this wasn’t you, cancel it on the root key’s node:',
     cancelByName: ['If this wasn’t you, cancel it on the root key’s node by running ', ' for this org.'] satisfies Around,
     underway: (org: string) => `${org}’s root key is being recovered.`,
-    underwayTakingEffect: (org: string, time: string) => `${org}’s root key is being recovered; it takes effect at ${time}.`,
     ownerCanCancel: 'Its owner can cancel it.',
     newRootKey: (fingerprint: string) => `New root key: ${fingerprint}`,
     replacesRecoveryKey: 'It also replaces the recovery key.',
   },
-  inbox,
+  // Shared by the skeleton, the talk counter and the confirmation preview.
+  inbox: {
+    title: 'Inbox',
+    search: 'Search requests',
+    /** What the search field itself says it looks in. */
+    searchHint: 'Requests, names, teams',
+    filter: 'Filter',
+    kindsLabel: 'Kind',
+    /** What the list is sorted into. Every request (a proposal, a question, a pending decision, a kind this client does not know) is "Needs a reply". */
+    kinds: { all: 'All', request: 'Needs a reply', sign: 'Needs a signature' },
+    /** The same two kinds as the buttons over the list name them, short. */
+    chips: { request: 'Reply', sign: 'Sign' },
+    card: {
+      from: (name: string) => `From ${name}`,
+      waiting: (count: number) => (count === 1 ? '1 participant is waiting' : `${count} participants are waiting`),
+      posts: (count: number) => (count === 1 ? '1 post' : `${count} posts`),
+      newReplies: (count: number) => (count === 1 ? '1 new reply' : `${count} new replies`),
+      hit: (who: string) => `${who}: `,
+      hitFirst: 'First explanation: ',
+      hitDocument: 'Document: ',
+      hitOption: 'Option: ',
+      signOnRoot: 'Signed on the root key’s node',
+      waits: (count: number) => (count === 1 ? '1 participant waits' : `${count} participants wait`),
+      waitsStop: (count: number) => (count === 1 ? 'The work of 1 participant is stopped until you decide' : `The work of ${count} participants is stopped until you decide`),
+      waitsFor: (who: string) => `Waiting for ${who}`,
+      standIn: (label: string) => `Answer for ${label}`,
+      othersLine: (who: string) => `Waiting for ${who}’s reply. You can read it, but not answer it.`,
+      othersLineUnnamed: 'Waiting for another member’s reply. You can read it, but not answer it.',
+    },
+    /** What a screen reader is told while the teams are read. */
+    loading: 'Reading the requests.',
+    box: {
+      options: 'Options',
+      recommended: 'The author’s recommendation',
+      decide: 'Decide',
+      reply: 'Reply',
+      comment: 'Send a comment',
+    },
+    bar: {
+      label: 'Decide or comment',
+      decideOrComment: 'Decide or comment',
+      comment: 'Comment',
+      sheet: 'Decide',
+      close: 'Close',
+    },
+    confirm: {
+      label: 'Confirm sending',
+      title: 'Send this?',
+      chose: (choice: string) => `You chose “${choice}”.`,
+      skip: 'Do not ask again (you can turn it back on in the settings)',
+      send: 'Sign and send',
+      cancel: 'Cancel',
+    },
+    thread: {
+      /** The place of a request's page a post is about, above its words. */
+      aboutPlace: (heading: string) => `About “${heading}”`,
+      you: 'You',
+      showOlder: (count: number) => `Show ${count} older`,
+      foldOlder: 'Fold the older posts',
+      chose: (choice: string) => `chose “${choice}”`,
+      readDocument: (characters: string) => `Read the document (about ${characters} characters)`,
+    },
+  },
   pile: {
     answerFor: (label: string) => `Answer for ${label}`,
     showMore: (count: number) => `Show ${count} more`,
@@ -70,6 +128,10 @@ export const desk = {
     noteLabelOpen: 'Your answer',
     needAnswer: 'Pick an option or write an answer first.',
     needDecision: 'Write your decision first.',
+    answerCheck: {
+      changed: 'The request has changed. Read it again before sending.',
+      gone: 'The request no longer waits for you.',
+    },
     sendFailed: 'Could not send.',
     refused: (reason: string) => `The team’s node refused the decision: ${reason}`,
     cannotSign: {

@@ -14,12 +14,13 @@ export const FROM_RELAY = {
   pickEnded: 'agency-page-pick-ended',
 } as const
 
-/** The words the relay says about one thing, each followed by it: the places as JSON, the id of the place the owner picked in the page, the option the page recommends, and the places' boxes as JSON. */
+/** The words the relay says about the page, each followed by its data. Places, boxes and selected text are JSON. */
 export const FROM_RELAY_ABOUT = {
   places: 'agency-page-places ',
   boxes: 'agency-page-boxes ',
   picked: 'agency-page-picked ',
   recommends: 'agency-page-recommends ',
+  selection: 'agency-page-selection ',
 } as const
 
 /** What the relay says to the guard in the page's frame, besides its ping: start picking (with the places' ids as JSON), stop, show a place, and watch where the places are (with their ids as JSON). */

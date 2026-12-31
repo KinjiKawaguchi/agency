@@ -3,9 +3,11 @@
 mod common;
 
 use agency_core::orgs;
+use agency_core::reorganize::{self, Reorganization};
+use agency_core::units::set_budgets;
 use agency_proto::clock::Duration;
 use agency_proto::history::OrgHistory;
-use agency_proto::org::TeamPlace;
+use agency_proto::org::{Role, TeamPlace};
 use common::guests::{call, with_guest, CAROL};
 use common::{id, Running};
 use reqwest::Method;
@@ -204,6 +206,65 @@ async fn a_guest_and_another_sign_in_are_refused_and_told_nothing_of_the_history
             !answer.to_string().contains("root key"),
             "no key in a refusal: {answer}"
         );
+    }
+}
+
+fn record_owner_changes(alice: &Running) {
+    orgs::amend(&alice.node, &id("acme"), |body| {
+        let carol = body.people.iter_mut().find(|one| one.id == id("carol"));
+        carol.unwrap().role = Role::Answerer;
+        Ok(())
+    })
+    .unwrap();
+    common::talk::place_web_at(alice, "https://hidden-node.example");
+    let place = TeamPlace::new(id("docs"), "Hidden Web", alice.url());
+    orgs::add_team(&alice.node, &id("acme"), place).unwrap();
+    orgs::move_team(
+        &alice.node,
+        &id("acme"),
+        &id("docs"),
+        "https://hidden-node.example".into(),
+    )
+    .unwrap();
+
+    reorganize::move_to_units(&alice.node, &id("acme"), &Reorganization::default()).unwrap();
+    set_budgets(&alice.node, &id("acme"), vec![(id("app"), Some(417))]).unwrap();
+}
+
+/// The fields say what the owner's own copy of the versions says: where something was put, a budget, a role, a node. The
+/// owner reads each of them here, and no one else a word of it.
+#[tokio::test]
+async fn what_a_change_became_is_the_owners_alone() {
+    let (alice, _) = with_guest().await;
+    record_owner_changes(&alice);
+
+    let (status, answer) = read(&alice, OWNER, "").await;
+    assert_eq!(status, 200, "{answer}");
+    let told = answer.to_string();
+    let fields = [
+        r#""place":"Carol""#,
+        r#""became":{"weeklyBudgetUsd":417}"#,
+        r#""became":{"role":"answerer"}"#,
+        r#""became":{"node":"https://hidden-node.example"}"#,
+    ];
+    for field in fields {
+        assert!(told.contains(field), "{field}: {told}");
+    }
+
+    for email in [CAROL, "dave@example.com"] {
+        let (status, answer) = read(&alice, email, "").await;
+        assert_eq!(status, 403, "{email}: {answer}");
+        let told = answer.to_string();
+        for word in [
+            "place",
+            "became",
+            "answerer",
+            "hidden-node",
+            "Hidden Web",
+            "417",
+        ] {
+            assert!(!told.contains(word), "{email}, {word}: {told}");
+        }
     }
 }
 

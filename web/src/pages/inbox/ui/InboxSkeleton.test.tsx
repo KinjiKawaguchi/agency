@@ -26,21 +26,38 @@ afterEach(() => {
 describe('the inbox’s page before it is here', () => {
   it('holds the list, as wide as it was left, beside the open request, and says once that the requests are read', () => {
     keep(false, 300)
-    draw()
+    draw('acme:app:r-1')
     expect(list()?.style.width).toBe('300px')
     expect(item()).not.toBeNull()
-    for (const name of ['Filter', 'Sort']) expect(screen.getByRole('button', { name })).toBeDisabled()
+    // The heading, the controls in the room they will take, none of which can be used yet, and the rows' shapes with no heading of a group.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Inbox')
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Sort' })).toBeDisabled()
+    expect(document.querySelector('.inbox-search-shape')).toHaveTextContent('Requests, names, teams')
+    expect(document.querySelectorAll('.inbox-card-shape')).toHaveLength(4)
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
   })
 
-  it('holds the folded list as its column, with the way to show it', () => {
+  it('uses the kept width when the browser had a folded list', () => {
+    keep(true, 300)
+    draw('acme:app:r-1')
+    expect(list()?.style.width).toBe('300px')
+    expect(document.querySelectorAll('.inbox-card-shape')).toHaveLength(4)
+    expect(screen.queryByRole('button', { name: 'Show the list' })).not.toBeInTheDocument()
+  })
+
+  it('holds the list alone, unfolded and over the whole width, where the address names no request', () => {
     keep(true, 300)
     draw()
-    expect(document.querySelector('.desk')?.getAttribute('data-list')).toBe('hidden')
+    expect(document.querySelector('.desk')?.getAttribute('data-screen')).toBe('alone')
+    expect(document.querySelector('.desk')?.hasAttribute('data-list')).toBe(false)
     expect(list()?.style.width).toBe('')
-    expect(document.querySelector('.inbox-card-shape')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Show the list' })).toBeDisabled()
+    expect(document.querySelector('.inbox-card-shape')).not.toBeNull()
+    expect(item()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hide the list' })).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
   })
 
   it('holds on a phone the list alone, which does not fold, where the address names no request', () => {

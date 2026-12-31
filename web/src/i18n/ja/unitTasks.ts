@@ -1,4 +1,4 @@
-// 単位のページのタスクタブ（組織画面、モック v24）: 単位のタスクとプロジェクトの一覧。言葉は、オーナーのモックと docs/glossary.md に従う。
+// チームのページのタスクタブ（組織画面、モック v24）: チームのタスクとプロジェクトの一覧。言葉は、オーナーのモックと docs/glossary.md に従う。
 import type { Messages } from '../en'
 
 export const unitTasks: Messages['unitTasks'] = {
@@ -22,6 +22,14 @@ export const unitTasks: Messages['unitTasks'] = {
     applied: 'かけている条件',
     clearAll: 'すべて外す',
   },
+  period: {
+    names: { milestones: 'マイルストーン', iterations: 'イテレーション', versions: 'バージョン', sprints: 'スプリント', cycles: 'サイクル' },
+    none: { milestones: 'マイルストーンなし', iterations: 'イテレーションなし', versions: 'バージョンなし', sprints: 'スプリントなし', cycles: 'サイクルなし' },
+    overdue: (days: string) => `期限を${days}日過ぎています`,
+    left: (days: string) => `あと${days}日`,
+    by: (day: string) => `${day}まで`,
+    range: (start: string, end: string) => `${start}〜${end}`,
+  },
   states: { backlog: 'バックログ', next: '次にやる', inProgress: '作業中', release: 'リリース待ち', done: '完了', unknown: 'このページが知らない状態' },
   priorities: { highest: '最優先', high: '高', medium: '中', low: '低', deferred: '後回し', none: 'なし' },
   priorityOf: (name) => `優先度 ${name}`,
@@ -36,19 +44,24 @@ export const unitTasks: Messages['unitTasks'] = {
     pullRequest: (number) => `PR ${number}`,
     unassigned: '担当なし',
     heldBy: (name) => `担当: ${name}`,
+    blocked: 'ブロック中',
+    under: (done, total) => `子タスク ${total}件のうち${done}件が完了`,
   },
   list: (state) => `${state}のタスク`,
   projectHeads: { project: 'プロジェクト', owner: '優先度・責任者', done: '完了したタスク' },
   progress: (done, total) => `${done} / ${total}`,
   progressOf: (title) => `${title}の完了したタスク`,
-  empty: { title: 'この単位には、タスクがありません', text: 'チームのボードにタスクができると、ここに並びます。' },
+  empty: { title: 'このチームには、タスクがありません', text: 'ボードにタスクができると、ここに並びます。' },
   noTasks: 'タスクはありません',
-  noTeam: { title: 'この単位には、チームがありません', text: 'チームができると、そのボードのタスクが、ここに並びます。' },
-  view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード' },
+  groupingUnavailable: (teams) => `${teams}のタスクは、マイルストーンとイテレーションの情報がないため、ここには出ていません。`,
+  noTeam: { title: 'このチームには、エージェントのチームがありません', text: 'エージェントのチームができると、そのボードのタスクが、ここに並びます。' },
+  view: { label: '表示', tree: 'ツリー', list: '一覧', board: 'ボード', projects: 'プロジェクト' },
   showDone: '完了の列も出す',
   board: { label: 'タスクのボード', more: (rest) => `ほか ${rest} 件` },
   detail: {
     back: 'タスク',
+    closeTask: 'タスクを閉じる',
+    closeProject: 'プロジェクトを閉じる',
     backTo: (where) => `‹ ${where}`,
     textOnBoard: '本文は、ボード（GitHub の issue）にあります。',
     activity: '動き',

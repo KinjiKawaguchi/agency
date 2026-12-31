@@ -5,7 +5,7 @@
 
 /** The longest label a home node is given. */
 export const MAX_NODE_LABEL = 40
-const MAX_NODES = 20
+export const MAX_NODES = 20
 const STORAGE_KEY = 'agency.homeNodes'
 
 export interface HomeNode {

@@ -1,4 +1,5 @@
 import listSample from '../../../../../testdata/conversation-list.sample.json' with { type: 'json' }
+import chartSample from '../../../../../testdata/orgchart.sample.json' with { type: 'json' }
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
@@ -23,7 +24,7 @@ function open(options: Parameters<typeof createTestNode>[0], answer: (path: stri
 }
 const placeOf = async (name: string): Promise<Element | null> => {
   const row = (await screen.findByRole('link', { name: `Open the conversation with ${name}` })).closest('li') as HTMLElement
-  return row.querySelector('.talk-team')
+  return row.querySelector('.talk-under')
 }
 
 describe('the groups of the list', () => {
@@ -39,6 +40,20 @@ describe('the groups of the list', () => {
 })
 
 describe('where an agent is in the organization', () => {
+  it.each([
+    ['en', 'Product', 'Open the conversation with Lead'],
+    ['ja', 'プロダクト', 'Leadとのチャットを開く'],
+  ] as const)('uses the same chart path below the name in the list and open chat in %s', async (locale, label, openLabel) => {
+    const units = chartSample.units.map((unit) => unit.id === 'app' ? { ...unit, parent: 'product' } : unit.id === 'product' ? { ...unit, label } : unit)
+    const asked = open({ chart: 'sample' }, (path) => isChart(path) ? json({ ...chartSample, units }) : undefined, locale, '/talk/acme/app/lead')
+    const row = await screen.findByRole('link', { name: openLabel })
+    const path = `${label} › App`
+    await waitFor(() => expect(row.querySelector('.talk-under .participant-way')).toHaveAttribute('title', path))
+    expect(row.querySelector('.talk-under')).toHaveTextContent(`${label}›App`)
+    await waitFor(() => expect(document.querySelector('.talk-head .participant-way')).toHaveAttribute('title', path))
+    expect(asked.filter(isChart)).toEqual(['/api/orgs/acme/chart'])
+  })
+
   it('is said from the chart: the units above the team, then the team', async () => {
     open({ chart: 'sample' })
     await waitFor(async () => expect((await placeOf('Lead'))?.firstElementChild).toHaveAttribute('title', 'Product › Development › App'))
@@ -48,14 +63,14 @@ describe('where an agent is in the organization', () => {
   it('starts with the org for an account that belongs to more than one, and a chart that is refused leaves the team’s name', async () => {
     open({ chart: 'sample', moreOrgs: true }, (path) => (path === '/api/conversations' ? json({ agents: [listSample.agents[0], labAgent], unavailable: [] }) : path === '/api/orgs/lab/chart' ? json({ error: 'refused' }, 403) : undefined))
     await waitFor(async () => expect((await placeOf('Lead'))?.firstElementChild?.getAttribute('title')).toMatch(/^Acme.* › Product › Development › App$/))
-    expect(await placeOf('Scout')).toHaveTextContent(/^Team Lab \/ Research$/)
+    expect(await placeOf('Scout')).toHaveTextContent(/^Lab\u203aResearch$/)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('is the team’s name while the chart is read, and the list does not wait for it', async () => {
     const asked = open({ chart: 'sample' }, (path) => (isChart(path) ? new Promise<Response>(() => undefined) : undefined))
     await waitFor(() => expect(asked.some(isChart)).toBe(true))
-    expect(await placeOf('Lead')).toHaveTextContent(/^Team App$/)
+    expect(await placeOf('Lead')).toHaveTextContent(/^App$/)
   })
 
   it('is read once for each org, however many of its agents are listed, and not again when a conversation is opened', async () => {
@@ -73,19 +88,19 @@ describe('where an agent is in the organization', () => {
   it.each([403, 404, 500])('is the team’s name, with no word of a failure, where the chart is answered with %s', async (status) => {
     const asked = open({ chart: 'sample' }, (path) => (isChart(path) ? json({ error: 'no' }, status) : undefined))
     await waitFor(() => expect(asked.some(isChart)).toBe(true))
-    expect(await placeOf('Lead')).toHaveTextContent(/^Team App$/)
+    expect(await placeOf('Lead')).toHaveTextContent(/^App$/)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('is the team’s name for a team the chart does not have', async () => {
     open({ chart: 'sample' }, (path) => (path === '/api/conversations' ? json({ agents: [listSample.agents[0], { ...listSample.agents[1], team: 'gone', teamLabel: 'Gone' }], unavailable: [] }) : undefined))
     await waitFor(async () => expect((await placeOf('Lead'))?.firstElementChild).toHaveAttribute('title', 'Product › Development › App'))
-    expect(await placeOf('SWE 1')).toHaveTextContent(/^Team Gone$/)
+    expect(await placeOf('SWE 1')).toHaveTextContent(/^Gone$/)
   })
 
   it('is not asked of a node that has no charts', async () => {
     const without = open({})
-    expect(await placeOf('Lead')).toHaveTextContent(/^Team App$/)
+    expect(await placeOf('Lead')).toHaveTextContent(/^App$/)
     expect(without.some(isChart)).toBe(false)
   })
 

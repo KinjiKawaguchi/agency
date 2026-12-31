@@ -5,6 +5,9 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmUnitPages } from '@/test/warmPages'
 
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
+
 // The files of what the owner opens on a KPI come, or do not, when the test says so.
 const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Array<{ arrive: () => void; fail: () => void }> }))
 vi.mock('./parts', () => {
@@ -40,7 +43,7 @@ describe('what the owner opens on a KPI', () => {
   it('is not asked for with the tab, but once its button is pointed at, and once for both buttons', async () => {
     const { kpi, user } = await open()
     expect(held.loads).toHaveLength(0)
-    await user.hover(kpi.getByRole('button', { name: 'Show history' }))
+    await user.hover(kpi.getByRole('button', { name: 'Show history for Activation' }))
     await user.hover(kpi.getByRole('button', { name: 'Enter a number' }))
     expect(held.loads).toHaveLength(1)
   })
@@ -63,15 +66,15 @@ describe('what the owner opens on a KPI', () => {
 
   it('has its place held until the numbers entered are here', async () => {
     const { article, kpi, user } = await open()
-    await user.click(kpi.getByRole('button', { name: 'Show history' }))
+    await user.click(kpi.getByRole('button', { name: 'Show history for Activation' }))
     expect(article.querySelector('[aria-busy="true"] .skeleton')).not.toBeNull()
     await act(async () => last().arrive())
-    expect(await kpi.findByRole('list', { name: 'History: Activation' })).toBeInTheDocument()
+    expect(await kpi.findByRole('table', { name: 'History: Activation' })).toBeInTheDocument()
   })
 
   it.each([
     ['Enter a number', 'form'],
-    ['Show history', 'list'],
+    ['Show history for Activation', 'table'],
   ] as const)('says after a press of "%s" that it did not come, and is asked for again at a press', async (name, role) => {
     const { kpi, user } = await open()
     await user.hover(kpi.getByRole('button', { name }))

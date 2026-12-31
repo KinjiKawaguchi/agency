@@ -1,0 +1,21 @@
+/* The course of a KPI's numbers: the ticks at the left, the plot, and the months under it. */
+.kpi-trend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; height: 168px; padding: 10px 6px 26px 0; box-sizing: border-box; }
+.kpi-trend-ticks { position: relative; min-width: 6em; color: var(--ink-3); font-size: var(--text-note); font-variant-numeric: tabular-nums; }
+.kpi-trend-ticks span { position: absolute; right: 0; white-space: nowrap; translate: 0 -50%; }
+.kpi-trend-plot { position: relative; min-width: 0; touch-action: pan-y; }
+.kpi-trend-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.kpi-trend-plot path { fill: none; vector-effect: non-scaling-stroke; }
+.kpi-trend-plot .kpi-trend-area { fill: var(--series-1); opacity: 0.1; }
+.kpi-trend-line { stroke: var(--series-1); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+.kpi-trend-target { stroke: var(--ink-2); stroke-width: 1.5px; stroke-dasharray: 6 4; }
+.kpi-trend-rule { position: absolute; right: 0; left: 0; height: 1px; background: var(--border); }
+.kpi-trend-name { position: absolute; left: 0; color: var(--ink-2); font-size: var(--text-note); line-height: 18px; pointer-events: none; translate: 0 calc(-100% - 2px); }
+.kpi-trend-name.under { translate: 0 2px; }
+.kpi-trend-at { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-strong); pointer-events: none; }
+.kpi-trend-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--series-1); box-shadow: 0 0 0 2px var(--panel); pointer-events: none; translate: -50% -50%; }
+/* A day is there for the keyboard and a screen reader; the pointer is the plot's. */
+.kpi-trend-day { position: absolute; top: 0; bottom: 0; width: var(--space-12); pointer-events: none; translate: -50%; }
+.kpi-trend-tip { position: absolute; z-index: 1; display: grid; justify-items: center; padding: var(--space-4) 10px; border-radius: var(--radius-panel); background: var(--panel); box-shadow: var(--shadow-float), 0 0 0 1px var(--border); font-size: var(--text-support); line-height: var(--leading-row); white-space: nowrap; pointer-events: none; translate: -50% calc(-100% - 10px); }
+.kpi-trend-tip small, .kpi-trend-dates small { color: var(--ink-3); font-size: var(--text-note); }
+.kpi-trend-dates { position: absolute; top: 100%; right: 0; left: 0; }
+.kpi-trend-dates small { position: absolute; top: 6px; white-space: nowrap; }

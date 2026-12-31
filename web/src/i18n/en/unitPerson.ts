@@ -2,14 +2,13 @@ import { namesOf } from './list'
 
 // The page of a person or an agent. Its Japanese follows the owner's mock v30 and docs/glossary.md.
 export const unitPerson = {
-  back: (unit: string) => `‹ ${unit}`,
   notFound: { title: 'No such participant', text: 'This participant is not in the org.' },
-  kinds: { agent: 'Agent', person: 'Person' },
   now: {
     title: 'What they are doing now',
     titleYou: 'What you are doing now',
     live: 'Live',
     unreadable: 'The team does not report its state.',
+    // The native apps show this sentence for members without a reported state.
     human: 'A member’s state is shown only when the team’s runtime gives it.',
     teamFailed: 'The team could not be read, so the state is not known.',
     waiting: {
@@ -28,6 +27,7 @@ export const unitPerson = {
   },
   held: {
     title: 'Tasks they hold',
+    assignedTitle: 'Assigned tasks',
     empty: 'No tasks in progress, waiting for release or next.',
     noProject: 'No project',
     backlog: (count: number, team: string) => `See ${count} ${count === 1 ? 'task' : 'tasks'} in the backlog of ${team}`,
@@ -48,7 +48,8 @@ export const unitPerson = {
     rootKeyHere: 'The root key (this node)',
     line: (label: string, value: string) => `${label}: ${value}`,
   },
-  where: { title: 'Where they are', main: 'Main', also: 'Also', head: 'Head' },
+  where: { title: 'Where they are' },
+  head: { alsoOne: (unit: string) => `Also heads ${unit}`, alsoMany: (count: number) => `Also heads ${count} more` },
 } as const
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

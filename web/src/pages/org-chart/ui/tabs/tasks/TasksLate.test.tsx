@@ -8,6 +8,9 @@ import { createTestNode } from '@/test/testDevice'
 import { TabProviders } from './TabProviders'
 import { TasksView } from './TasksView'
 
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
+
 // The files of the parts that the list does not wait for come, or do not, when the test says so.
 const held = vi.hoisted(() => ({ sources: new Map<string, unknown>(), loads: [] as Array<{ name: string; arrive: () => void; fail: () => void }>, served: (): Promise<string> => Promise.resolve('same') }))
 vi.mock('./parts', () => {
@@ -101,11 +104,11 @@ describe('the parts of the tasks tab that its list does not wait for', () => {
     const { container } = show()
     fireEvent.click(screen.getByRole('button', { name: TASK }))
     const load = await asked('taskDetail')
-    expect(container.querySelector('.ut-back')).not.toBeNull()
+    expect(container.querySelector('.ut-close')).not.toBeNull()
     await act(async () => load.fail())
     expect(await screen.findByRole('alert')).toHaveTextContent('This part could not be loaded.')
     expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
-    fireEvent.click(container.querySelector('.ut-back') as HTMLElement)
+    fireEvent.click(container.querySelector('.ut-close') as HTMLElement)
     expect(screen.queryByRole('button', { name: 'Load again' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: TASK })).toBeVisible()
   })

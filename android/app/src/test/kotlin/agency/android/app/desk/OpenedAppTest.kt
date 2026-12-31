@@ -3,7 +3,6 @@ package agency.android.app.desk
 import agency.android.app.AgencyApplication
 import agency.android.app.FakeNode
 import agency.android.app.MainActivity
-import agency.android.app.R
 import agency.android.app.admission.Admission
 import agency.android.app.admission.AdmissionUnavailable
 import agency.android.app.notices.FakeHostNotices
@@ -31,7 +30,7 @@ class OpenedAppTest {
     @Test fun theLauncherConnectsToTheKeptHome() {
         val model = (compose.activity.application as AgencyApplication).hostModel
         compose.waitUntil(5_000) { shadowOf(Looper.getMainLooper()).idle(); model.state.value.address == HOME }
-        compose.onNodeWithText(compose.activity.getString(R.string.change_node)).assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
     }
 }
 

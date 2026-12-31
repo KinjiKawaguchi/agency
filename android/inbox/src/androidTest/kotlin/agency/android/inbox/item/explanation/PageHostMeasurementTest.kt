@@ -2,7 +2,10 @@ package agency.android.inbox.item.explanation
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.ConsoleMessage
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import agency.android.inbox.item.explanation.page.PageContent
@@ -15,6 +18,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
 import java.io.File
 import java.net.InetAddress
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
@@ -88,11 +92,16 @@ class PageHostMeasurementTest {
     }
 
     /** The host that ships, in its own process: a page is drawn through the app's side of the bind, and its rows count only if the relay said it was drawn (or the host ended a page that hangs). */
-    private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, place: String, sink: String, stalls: MutableList<String>): Outcome {
+    private fun runHost(serviceRun: ServiceRun, page: String, sinks: Sinks, resolver: Resolver, name: String, row: String, stalls: MutableList<String>): Outcome {
         val before = Counts(sinks, resolver, name)
+        android.util.Log.i("PageHost", "opening $row")
         val done = serviceRun.run(page, SETTLE_MS, counted = before::since)
-        if (done.longestStallMillis >= STALL_LIMIT_MS) stalls += "$place/$sink ${done.longestStallMillis} ms"
-        if (done.ended != null) stalls += "$place/$sink ended with ${done.ended}"
+        done.delay?.let { delay ->
+            val detail = "$row $delay"
+            android.util.Log.i("PageHost", detail)
+            if (delay.stalled) stalls += detail
+        }
+        if (done.ended != null) stalls += "$row ended with ${done.ended}"
         return done.outcome
     }
 
@@ -163,7 +172,10 @@ class PageHostMeasurementTest {
         val found = Findings()
         val stalls = mutableListOf<String>()
         val serviceRun = ServiceRun(instrumentation)
-        Resolver().use { resolver ->
+        val readinessName = "ready-${UUID.randomUUID()}.probe.example"
+        Resolver(readinessName).use { resolver ->
+            proveDeviceLookup(resolver, readinessName)
+            lines += "name sink received the device lookup for $readinessName"
             val sinksOf = places.associate { it.name to Sinks(it.address) }
             try {
                 // The probes of the place whose http controls reach nothing come last: what they leave stalled must not be given to a row.
@@ -171,7 +183,7 @@ class PageHostMeasurementTest {
                 // A connection the web view opened ahead of a request can arrive after the probe that caused it; the first control row of a place must not be given it.
                 Thread.sleep(IDLE_MS)
                 for (place in places) measure("CTL", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = ::runControl)
-                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, _ -> runHost(serviceRun, page.replace("{MARK}", ""), sinks, res, name, place.name, sink, stalls) })
+                for (place in places) measure("HOST", place, sinksOf.getValue(place.name), resolver, fixture, lines, found, runs = { place, page, sinks, res, name, sink, id -> runHost(serviceRun, page.replace("{MARK}", ""), sinks, res, name, "${place.name}/$id/$sink", stalls) })
                 for (place in places.filter { it.name == PLACE_WITHOUT_HTTP_CONTROL }) lines += probe(place, sinksOf.getValue(place.name), resolver)
             } finally {
                 serviceRun.finish()
@@ -203,6 +215,31 @@ class PageHostMeasurementTest {
         check(found.notRun.isEmpty()) { "rows whose page did not run are not measured: ${found.notRun}" }
         check(found.late.isEmpty()) { "hits that came after their row: ${found.late}" }
         check(stalls.isEmpty()) { "the app's thread stood still for ${STALL_LIMIT_MS} ms or a page ended by itself: $stalls" }
+    }
+
+    private fun proveDeviceLookup(resolver: Resolver, name: String) {
+        Log.i("PageHost", "test resolver bound UDP port ${Resolver.PORT}; asking an unrestricted web view to look up $name")
+        var view: WebView? = null
+        main.post {
+            val created = WebView(instrumentation.targetContext)
+            view = created
+            created.webViewClient = object : WebViewClient() {
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (request.isForMainFrame) Log.i("PageHost", "web view lookup for $name: ${error.description}")
+                }
+            }
+            created.loadUrl("https://$name/")
+        }
+        // The resolver returns NXDOMAIN. Only receipt of the exact name establishes readiness.
+        try {
+            resolver.requireProbe(10)
+        } finally {
+            main.post {
+                view?.stopLoading()
+                view?.destroy()
+            }
+        }
+        Log.i("PageHost", "test resolver received the device lookup for $name")
     }
 
     /** What the rows found, by place and attempt ("place/id"). */
@@ -268,8 +305,6 @@ class PageHostMeasurementTest {
         const val SETTLE_MS = 1200L
         /** The wait after the last row of a place, longer than any retry of a connection. */
         const val IDLE_MS = 4000L
-        /** The protocol's limit: a page that holds the app's thread for this long is not drawn with scripts. */
-        const val STALL_LIMIT_MS = 100L
         /** How long after its document has loaded a page that moves acts. */
         const val AFTER_LOAD_MS = 50
     }

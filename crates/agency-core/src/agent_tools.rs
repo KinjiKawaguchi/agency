@@ -8,7 +8,7 @@
 //! these checks keep agents apart from each other's work, and do not stand between a process and the owner's routes.
 mod held_answers;
 mod messages;
-mod move_ticket;
+pub(crate) mod move_ticket;
 mod org_version;
 pub use held_answers::HeldAnswers;
 pub use messages::{
@@ -116,6 +116,17 @@ pub(crate) async fn agent_of(
             };
             Error::new(ErrorKind::Unavailable, said)
         })?;
+    check_participant(org, team, name, by, &view)?;
+    Ok((hosted, view))
+}
+
+pub(crate) fn check_participant(
+    org: &Id,
+    team: &Id,
+    name: &str,
+    by: &By,
+    view: &TeamView,
+) -> Result<()> {
     if !view.people.iter().any(|person| person.id == name) {
         return Err(Error::not_found(format!(
             "team {org}/{team} has no participant {name}"
@@ -128,7 +139,7 @@ pub(crate) async fn agent_of(
     if by.agent_key().is_some() && !is_agent {
         return Err(no_agent(org, team, name));
     }
-    Ok((hosted, view))
+    Ok(())
 }
 
 /// Who in the org to ask about what (`agency directory --json`), for an agent of a team this node runs.
@@ -172,19 +183,7 @@ pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: &By, ask: Ask
     let ask = ask.settled().map_err(Error::bad_request)?;
     let read_at = node.now();
     let (hosted, view) = agent_of(node, org, team, name, by).await?;
-    let waiting = view
-        .requests
-        .iter()
-        .filter(|request| request.from == name && request.waits_for_addressee())
-        .count();
-    if waiting >= limits::WAITING_REQUESTS {
-        return Err(Error::new(
-            ErrorKind::TooMany,
-            format!(
-                "{name} has {waiting} requests that wait for an answer; ask again once one is answered"
-            ),
-        ));
-    }
+    check_waiting(&view, name)?;
     let asked = node
         .runtime()
         .ask(&hosted, name, ask)
@@ -198,6 +197,23 @@ pub async fn ask(node: &Node, org: &Id, team: &Id, name: &str, by: &By, ask: Ask
         note_keyed_ask(node, org, team, name, fingerprint, &asked, open);
     }
     Ok(asked)
+}
+
+pub(crate) fn check_waiting(view: &TeamView, name: &str) -> Result<()> {
+    let waiting = view
+        .requests
+        .iter()
+        .filter(|request| request.from == name && request.waits_for_addressee())
+        .count();
+    if waiting >= limits::WAITING_REQUESTS {
+        return Err(Error::new(
+            ErrorKind::TooMany,
+            format!(
+                "{name} has {waiting} requests that wait for an answer; ask again once one is answered"
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// The view an ask was checked against, and when the node began to read it.
@@ -239,7 +255,7 @@ fn note_keyed_ask(
 
 /// The target the messages to `name` name (its `talkWith`, which a runtime may make differ from its name), or `None`
 /// for a participant no message can be written to.
-fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
+pub(crate) fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
     view.people
         .iter()
         .find(|person| person.id == name)
@@ -249,9 +265,9 @@ fn talk_target_of(view: &TeamView, name: &str) -> Option<String> {
 
 /// `name`'s own requests, with their threads, and the messages members wrote to it that reached its session.
 pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Result<AgentInbox> {
-    let (_, view) = agent_of(node, org, team, name, by).await?;
+    let (hosted, view) = agent_of(node, org, team, name, by).await?;
     let target = talk_target_of(&view, name);
-    let requests = view
+    let requests: Vec<_> = view
         .requests
         .into_iter()
         .filter(|request| request.from == name)
@@ -261,7 +277,12 @@ pub async fn inbox(node: &Node, org: &Id, team: &Id, name: &str, by: &By) -> Res
         Some(target) => messages_to(&records, target),
         None => Vec::new(),
     };
-    Ok(AgentInbox { requests, messages })
+    let held_until = crate::holds::changed::for_author(node, &hosted, &requests);
+    Ok(AgentInbox {
+        requests,
+        messages,
+        held_until,
+    })
 }
 
 /// The messages written to the target `name` that its session has, oldest first, each with whether it is answered (a

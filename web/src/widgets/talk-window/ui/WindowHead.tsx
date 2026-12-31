@@ -2,10 +2,13 @@ import { useI18n } from '@/i18n'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
-import { Face } from '@/people/Face'
+import { useEffect, useId } from 'react'
+import { WhoFace } from '@/entities/participant'
+import { useOnDemand } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { Dragging } from '../model/useDragging'
 import { UnreadCount } from './UnreadCount'
+import { agentWay } from './parts'
 import '@/i18n/areas/talkWindow'
 import '@/i18n/areas/talk'
 
@@ -28,22 +31,30 @@ interface HeadProps {
   onClose: () => void
 }
 
+function Team({ agent }: { agent: ShownAgent }) {
+  const { ask, part: AgentWay } = useOnDemand(agentWay)
+  useEffect(ask, [ask])
+  return <small aria-hidden="true">{AgentWay === undefined ? agent.teamLabel : <AgentWay agent={agent} />}</small>
+}
+
 /** The other party's name, which opens the choice of a conversation in the open window and opens the window again in the minimized one. */
 function Who({ agent, isMinimized, onChoose, onRestore }: Pick<HeadProps, 'agent' | 'isMinimized' | 'onChoose' | 'onRestore'>) {
   const { t } = useI18n()
   const words = t.talkWindow
+  const markId = useId()
+  const state = agent?.state === 'unknown' ? undefined : agent?.state
   return (
-    <>
-      {agent === undefined ? null : <Face label={agent.label} kind="agent" size="sm" />}
-      <PlainButton look="bare" className="tw-who" title={isMinimized ? t.icons.words.open : words.choose} aria-expanded={isMinimized ? false : undefined} onClick={isMinimized ? onRestore : onChoose}>
-        <b>
-          {agent === undefined ? words.name : agent.label}
-          {isMinimized ? null : <Icon name="open" />}
-          {isMinimized ? <UnreadCount agent={agent} /> : null}
-        </b>{' '}
-        {agent === undefined ? null : <span>{t.talk.team(agent.teamLabel)}</span>}
-      </PlainButton>
-    </>
+    <PlainButton look="bare" className="tw-who" title={isMinimized ? t.icons.words.open : words.choose}
+      aria-expanded={isMinimized ? false : undefined} aria-describedby={state === undefined ? undefined : markId}
+      onClick={isMinimized ? onRestore : onChoose}>
+      {agent === undefined ? <Icon name="chat" /> : <span aria-hidden="true"><WhoFace who={{ name: agent.label, kind: 'agent' }} size="sm" state={state} markId={markId} /></span>}
+      <span className="tw-name">
+        <b><span>{agent === undefined ? words.name : agent.label}</span>{isMinimized ? null : <Icon name="open" />}</b>
+        {agent === undefined ? null : <Team agent={agent} />}
+      </span>{' '}
+      {isMinimized ? <UnreadCount agent={agent} /> : null}{' '}
+      {agent === undefined ? null : <span className="sr-only">{t.talk.team(agent.teamLabel)}</span>}
+    </PlainButton>
   )
 }
 
@@ -60,18 +71,18 @@ export function WindowHead({ agent, isChoosing, canGoBack, isMinimized, layout, 
     <header className={`tw-head${grip === null ? '' : ' is-grip'}`} {...gripProps}>
       {isListHead ? (
         <>
-          {canGoBack ? <IconButton icon="back" className="tw-button" onClick={onBack} /> : null}
-          <h2 className="tw-who">
-            <b>{words.choose}</b>
+          {canGoBack ? <IconButton icon="back" label={words.back} className="tw-button" onClick={onBack} /> : null}
+          <h2 className="tw-title">
+            <Icon name="chat" />{words.choose}
           </h2>
         </>
       ) : (
         <Who agent={agent} isMinimized={isMinimized} onChoose={onChoose} onRestore={onRestore} />
       )}
-      {layout === null || isChoosing || isMinimized ? null : (
-        <IconButton icon={layout === 'floating' ? 'dock' : 'float'} className="tw-button" onClick={onLayout} />
+      {layout === null || isMinimized ? null : (
+        <IconButton label={layout === 'floating' ? words.dock : words.float} icon={layout === 'floating' ? 'dock' : 'float'} className="tw-button" onClick={onLayout} />
       )}
-      {isMinimized ? <IconButton icon="open" className="tw-button tw-restore" aria-expanded={false} onClick={onRestore} /> : <IconButton icon="minimize" className="tw-button" onClick={onMinimize} />}
+      {isMinimized ? <IconButton icon="up" label={t.icons.words.open} className="tw-button tw-restore" aria-expanded={false} onClick={onRestore} /> : <IconButton icon="minimize" label={words.minimize} className="tw-button" onClick={onMinimize} />}
       <IconButton icon="close" label={words.close} className="tw-button" onClick={onClose} />
     </header>
   )

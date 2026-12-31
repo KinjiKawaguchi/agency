@@ -3,7 +3,7 @@ import { printable } from '../shared/printable'
 import type { HeldChange, HeldKpi } from './changes'
 import { NO_NAMES, type HeldNames } from './names'
 
-type Words = Messages['desk']['rootChanges']
+type Words = Messages['rootChanges']
 
 /**
  * What a change does, in the page's words from its kind and fields; the node's English `what` for a kind that is not known, for a language that does not word it, or for a change that has
@@ -14,6 +14,11 @@ type Words = Messages['desk']['rootChanges']
  */
 export function describeChange(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string {
   return pageWordsOf(change, text, names) ?? change.what ?? text.unknownChange
+}
+
+/** What a change is called where its card says the rest: a new member by their name, any other change by what it does. */
+export function titleOfChange(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string {
+  return change.kind === 'addMember' && change.label !== undefined ? text.addMemberTitle(printable(change.label)) : describeChange(change, text, names)
 }
 
 /** What a change does in the page's own words, from its kind and fields alone; nothing where the page would say the node's words. */

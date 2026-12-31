@@ -5,6 +5,7 @@ const plural = (count: number, one: string, many: string): string => `${count} $
 export const projectProgress = {
   what: 'the progress',
   label: 'Progress of each project in the last 24 hours',
+  historyOf: (project: string) => `${project}: progress over time`,
   projects: (count: number) => plural(count, 'project', 'projects'),
   windows: {
     lastHour: 'In the last hour',

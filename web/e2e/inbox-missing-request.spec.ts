@@ -5,10 +5,10 @@ import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpe
 // A link to a request the inbox does not hold says so; it does not open another request in its place.
 const DIRECTORY = 'e2e-screenshots'
 const CASES = [
-  { locale: 'en', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.' },
-  { locale: 'ja', theme: 'dark', viewport: { name: 'phone', width: 375, height: 812 }, says: 'このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。' },
-  { locale: 'en', theme: 'dark', viewport: { name: 'phone', width: 375, height: 812 }, says: 'This request is not in the inbox. It was decided, or it no longer waits for your answer.' },
-  { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'このリクエストは、インボックスにありません。決定されたか、あなたの返事を待たなくなりました。' },
+  { locale: 'en', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'This request is not in the inbox' },
+  { locale: 'ja', theme: 'dark', viewport: { name: 'phone', width: 390, height: 844 }, says: 'このリクエストはありません' },
+  { locale: 'en', theme: 'dark', viewport: { name: 'phone', width: 390, height: 844 }, says: 'This request is not in the inbox' },
+  { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, says: 'このリクエストはありません' },
 ] as const
 
 for (const one of CASES) {
@@ -18,10 +18,15 @@ for (const one of CASES) {
     await resetNode(request, { chart: 'sample' })
     await page.setViewportSize(one.viewport)
     await page.goto(`/desk?item=acme%3Aapp%3Ar-gone&lang=${one.locale}&theme=${one.theme}`)
-    await expect(page.getByText(one.says)).toBeVisible()
+    const notice = page.locator('article.inbox-item .framed-notice')
+    await expect(notice.getByText(one.says)).toBeVisible()
+    await expect(notice.getByText(one.locale === 'ja' ? 'ほかの場所で決めたか、送った人が取り下げたか、あなたの返信を待たなくなった可能性があります。' : 'It may have been decided elsewhere, withdrawn, or no longer be waiting for you.')).toBeVisible()
     await expect(page.locator('article.inbox-item').getByRole('heading')).toHaveCount(0)
     expect(await pageScrollsSideways(page)).toBe(false)
     await screenshot(page, { path: `${DIRECTORY}/inbox-missing-request-${one.locale}-${one.viewport.name}-${one.theme}.png`, animations: 'disabled' })
+    await page.getByRole('button', { name: one.locale === 'ja' ? '一覧に戻る' : 'Back to the Inbox' }).click()
+    await expect(page.locator('article.inbox-item')).toHaveCount(0)
+    await expect(page.getByRole('listbox').first()).toBeVisible()
     expect(errors()).toEqual([])
   })
 }

@@ -20,14 +20,19 @@ struct WebWords {
         }
     }
 
-    /// The words of the web's Japanese inbox file.
+    /// The web's Japanese inbox words, including the labels shared with the frame.
     static func inbox(from file: String = #filePath) throws -> WebWords { try named("inbox", from: file) }
 
     /// The words of one of the web's Japanese files (`web/src/i18n/ja/<name>.ts`).
     static func named(_ name: String, from file: String = #filePath) throws -> WebWords {
         var url = URL(fileURLWithPath: file)
         for _ in 0..<6 { url.deleteLastPathComponent() }
-        return try WebWords(source: String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/\(name).ts"), encoding: .utf8))
+        let source = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/\(name).ts"), encoding: .utf8)
+        let words = try WebWords(source: source)
+        guard name == "inbox" else { return words }
+        return try WebWords(inbox: words, desk: named("desk", from: file), parts: [
+            named("requestText", from: file), named("nativeInbox", from: file),
+        ])
     }
 
     init(source: String) throws {
@@ -38,6 +43,20 @@ struct WebWords {
         var found: [String: Entry] = [:]
         try reader.object(path: [], into: &found)
         entries = found
+    }
+
+    /// Match the native inbox export, including the frame, the list and the open request.
+    init(inbox: WebWords, desk: WebWords, parts: [WebWords]) throws {
+        let prefix = "inbox."
+        let shared = desk.entries.filter { $0.key.hasPrefix(prefix) }
+        guard !shared.isEmpty, !inbox.entries.isEmpty, !parts.isEmpty, parts.allSatisfy({ !$0.entries.isEmpty }) else {
+            throw ReadError.unexpected("missing inbox words", at: 0)
+        }
+        let frame = shared.map { (String($0.key.dropFirst(prefix.count)), $0.value) }
+        let requestWords = parts.flatMap { $0.entries.map { ($0.key, $0.value) } }
+        entries = try inbox.entries.merging(frame + requestWords) { _, _ in
+            throw ReadError.unexpected("duplicate inbox word", at: 0)
+        }
     }
 
     /// The word at `path` ("kinds.all"), with each hole of an arrow function filled in order.

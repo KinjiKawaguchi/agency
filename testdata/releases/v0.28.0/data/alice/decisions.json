@@ -1,0 +1,37 @@
+[
+  {
+    "id": "5a5f52f86f88009606e2c7116cd30356",
+    "org": "acme",
+    "team": "app",
+    "kind": "answer",
+    "target": "r-1",
+    "payload": {
+      "text": "",
+      "choice": "yes"
+    },
+    "at": "2026-12-31T04:14:07Z",
+    "isLocal": true,
+    "by": "alice",
+    "signer": "d-af0ddd0b5978",
+    "request": {
+      "id": "r-1",
+      "kind": "question",
+      "title": "Ship it?",
+      "context": "",
+      "from": "agent",
+      "createdAt": "2026-11-24T12:00:00Z",
+      "blocks": [],
+      "options": [
+        {
+          "key": "yes",
+          "text": "Yes",
+          "isRecommended": true
+        }
+      ],
+      "answerWith": {
+        "kind": "answer",
+        "target": "r-1"
+      }
+    }
+  }
+]

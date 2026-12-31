@@ -8,14 +8,11 @@ import { I18nProvider } from '@/i18n'
 import TargetSheet, { type SheetMode } from './TargetSheet'
 import type { TargetChangeAnswer, TargetRequest } from './targetChanges'
 
-// The sheet on its own: what it draws for a KPI, what its form lets through, and what it asks the node. The tab's tests (GoalTabTargets.test.tsx) have it in the page.
+// The sheet on its own: what it draws for the unit's own target, what its form lets through, and what it asks the node. The tab's tests (GoalTabTargets.test.tsx) have it in the page.
 
 const KPIS = {
-  revenue: { id: 'revenue', label: 'Monthly revenue', kind: 'business', unit: 'money', currency: 'JPY', goodWhen: 'higher' },
   activation: { id: 'activation', label: 'Activation', kind: 'product', unit: 'percent', goodWhen: 'higher' },
-  satisfaction: { id: 'satisfaction', label: 'Satisfaction', kind: 'product', unit: 'ratio', goodWhen: 'higher' },
   leadTime: { id: 'lead-time', label: 'Lead time', kind: 'product', unit: 'seconds', goodWhen: 'lower' },
-  signups: { id: 'signups', label: 'Sign-ups', kind: 'product', unit: 'count', goodWhen: 'higher' },
 } as const satisfies Record<string, Kpi>
 
 interface Shown {
@@ -50,7 +47,6 @@ const flush = () => act(async () => { await new Promise((resolve) => setTimeout(
 
 const OWN = { kpi: 'activation', value: '41.5', by: '2027-03-31' }
 const editing = (kpi: Kpi = KPIS.activation, own = OWN): SheetMode => ({ kpi, own })
-const choosing = (...choices: Kpi[]): SheetMode => ({ choices })
 
 // A modal dialog takes the focus into itself, as the browser's does.
 const showModal = vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', ''); this.querySelector<HTMLElement>('input, select')?.focus() })
@@ -89,54 +85,6 @@ describe('the sheet and the page', () => {
   })
 })
 
-describe('a sheet for a KPI the unit has no target for', () => {
-  it('lists the choices by their labels, starts on the first, and has no value and no day yet', () => {
-    const { dialog } = show(choosing(KPIS.revenue, KPIS.activation))
-    const select = dialog.getByLabelText('KPI')
-    expect(within(select).getAllByRole('option').map((one) => one.textContent)).toEqual(['Monthly revenue', 'Activation'])
-    expect(select).toHaveValue('revenue')
-    expect(dialog.getByLabelText('Value')).toHaveValue('')
-    expect(dialog.getByLabelText('Deadline')).toHaveValue('')
-    expect(dialog.getByLabelText('Deadline')).toHaveAttribute('aria-invalid', 'false')
-    expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
-    expect(dialog.queryByRole('button', { name: 'Remove the target' })).toBeNull()
-    expect(dialog.queryByText(/^Write /)).toBeNull()
-    expect(dialog.queryByText('Choose a date')).toBeNull()
-  })
-
-  it('asks for the KPI that is chosen, with the value and the day as they were written', async () => {
-    const { dialog, user, writes, completed } = show(choosing(KPIS.revenue, KPIS.activation))
-    await user.selectOptions(dialog.getByLabelText('KPI'), 'activation')
-    await user.type(dialog.getByLabelText('Value'), '41.5')
-    await user.type(dialog.getByLabelText('Deadline'), '2027-03-31')
-    await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    await waitFor(() => expect(completed).toHaveLength(1))
-    expect(writes).toEqual([{ path: '/api/orgs/acme/units/app/targets', body: { kpi: 'activation', value: '41.5', by: '2027-03-31' } }])
-    expect(completed[0]?.answer).toEqual({ kind: 'held', data: { pending: 'p1', message: 'Held.' } })
-    expect(completed[0]?.request).toEqual({ kind: 'set', input: { kpi: 'activation', value: '41.5', by: '2027-03-31' } })
-  })
-
-  it('writes the unit of the KPI beside the value, and changes it with the choice', async () => {
-    const { dialog, user } = show(choosing(KPIS.revenue, KPIS.activation, KPIS.satisfaction, KPIS.leadTime, KPIS.signups))
-    expect(dialog.getByText('JPY')).toBeInTheDocument()
-    await user.selectOptions(dialog.getByLabelText('KPI'), 'activation')
-    expect(dialog.getByText('%')).toBeInTheDocument()
-    expect(dialog.queryByText('JPY')).toBeNull()
-    await user.selectOptions(dialog.getByLabelText('KPI'), 'satisfaction')
-    expect(dialog.getByText('×')).toBeInTheDocument()
-    await user.selectOptions(dialog.getByLabelText('KPI'), 'lead-time')
-    expect(dialog.getByText('such as 2d, 1.5h, 45m')).toBeInTheDocument()
-    await user.selectOptions(dialog.getByLabelText('KPI'), 'signups')
-    expect(dialog.queryByText(/^(%|×|JPY|such as 2d, 1.5h, 45m)$/)).toBeNull()
-    expect(dialog.getByLabelText('Value').parentElement?.querySelector('span')).toBeNull()
-  })
-
-  it('says in Japanese how a duration is written, with the Japanese units', () => {
-    const { dialog } = show(choosing(KPIS.leadTime), { locale: 'ja' })
-    expect(dialog.getByText('例: 2日、1.5時間、45分')).toBeInTheDocument()
-  })
-})
-
 describe('a sheet for a KPI in seconds', () => {
   const LEAD = { kpi: 'lead-time', value: '172800', by: '2027-03-31' }
 
@@ -150,15 +98,6 @@ describe('a sheet for a KPI in seconds', () => {
   it('opens in Japanese with the card’s Japanese units', () => {
     const { dialog } = show(editing(KPIS.leadTime, { ...LEAD, value: '5400' }), { locale: 'ja' })
     expect(dialog.getByLabelText('値')).toHaveValue('1.5時間')
-  })
-
-  it.each([['2d', '172800'], ['1.5h', '5400'], ['45m', '2700'], ['1h30m', '5400'], ['1d 12h', '129600'], ['0m', '0'], ['−2h', '-7200']])('asks for %j as %s seconds', async (typed, seconds) => {
-    const { dialog, user, writes, completed } = show(choosing(KPIS.leadTime))
-    await user.type(dialog.getByLabelText('Value'), typed)
-    await user.type(dialog.getByLabelText('Deadline'), '2027-03-31')
-    await user.click(dialog.getByRole('button', { name: 'Ask for the change' }))
-    await waitFor(() => expect(completed).toHaveLength(1))
-    expect(writes).toEqual([{ path: '/api/orgs/acme/units/app/targets', body: { kpi: 'lead-time', value: seconds, by: '2027-03-31' } }])
   })
 
   it('asks in seconds for a target changed from the one the card shows', async () => {
@@ -178,29 +117,6 @@ describe('a sheet for a KPI in seconds', () => {
     await waitFor(() => expect(completed).toHaveLength(1))
     expect(writes).toEqual([{ path: '/api/orgs/acme/units/app/targets', body: { kpi: 'lead-time', value: '5401', by: '2027-04-30' } }])
   })
-
-  it.each(['172800', '2 days', '1h2h', '30m1h', '', 'd', '1.h', '--2d', '2d!'])('refuses %j with the way a duration is written, and sends nothing', async (typed) => {
-    const { dialog, user, writes } = show(choosing(KPIS.leadTime))
-    if (typed !== '') await user.type(dialog.getByLabelText('Value'), typed)
-    await user.type(dialog.getByLabelText('Deadline'), '2027-03-31')
-    expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
-    if (typed !== '') {
-      expect(dialog.getByText('Write days, hours and minutes, such as 2d, 1.5h, 1h 30m or 45m.')).toBeInTheDocument()
-      expect(dialog.getByLabelText('Value')).toHaveAttribute('aria-invalid', 'true')
-    }
-    fireEvent.submit(screen.getByRole('dialog').querySelector('form') as HTMLFormElement)
-    await flush()
-    expect(writes).toEqual([])
-  })
-
-  it('still reads a number of another KPI as a number', async () => {
-    const { dialog, user } = show(choosing(KPIS.leadTime, KPIS.activation))
-    expect(dialog.getByLabelText('Value')).toHaveAttribute('inputmode', 'text')
-    await user.selectOptions(dialog.getByLabelText('KPI'), 'activation')
-    expect(dialog.getByLabelText('Value')).toHaveAttribute('inputmode', 'decimal')
-    await user.type(dialog.getByLabelText('Value'), '2d')
-    expect(dialog.getByText('Write a number, with a dot and up to 6 digits after it.')).toBeInTheDocument()
-  })
 })
 
 describe('a sheet for the unit’s own target', () => {
@@ -208,6 +124,7 @@ describe('a sheet for the unit’s own target', () => {
     const { dialog } = show(editing())
     expect(dialog.queryByLabelText('KPI')).toBeNull()
     expect(dialog.getByText('Activation')).toBeInTheDocument()
+    expect(dialog.getByText('%')).toBeInTheDocument()
     expect(dialog.getByLabelText('Value')).toHaveValue('41.5')
     expect(dialog.getByLabelText('Deadline')).toHaveValue('2027-03-31')
     expect(dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
@@ -293,21 +210,6 @@ describe('sending by the keyboard, and sending twice', () => {
     const shown = show(editing())
     fireEvent.submit(shown.form())
     await flush()
-    expect(shown.writes).toEqual([])
-  })
-
-  it('sends nothing, and fails in no way, when there is no KPI to name', async () => {
-    const failures: unknown[] = []
-    const onError = (event: ErrorEvent) => { event.preventDefault(); failures.push(event.error) }
-    window.addEventListener('error', onError)
-    const shown = show(choosing())
-    await shown.user.type(shown.dialog.getByLabelText('Value'), '3')
-    await shown.user.type(shown.dialog.getByLabelText('Deadline'), '2027-05-01')
-    expect(shown.dialog.getByRole('button', { name: 'Ask for the change' })).toBeDisabled()
-    fireEvent.submit(shown.form())
-    await flush()
-    window.removeEventListener('error', onError)
-    expect(failures).toEqual([])
     expect(shown.writes).toEqual([])
   })
 

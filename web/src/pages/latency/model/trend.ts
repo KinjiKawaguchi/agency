@@ -5,11 +5,6 @@
 import type { LatencySeries } from '@/api/metricsApi'
 import { percentileOf } from './latency'
 
-const HOUR_MS = 3_600_000
-
-/** The longest range whose hours the node gives (7 days). */
-export const MAX_HOURS = 24 * 7
-
 /** What an hour says: nothing (no call), the p95 as the upper bound of its bucket, or slower than the last bucket. */
 export type HourValue = { kind: 'none' } | { kind: 'atMost'; ms: number } | { kind: 'beyond' }
 
@@ -21,15 +16,6 @@ export interface HourPoint {
   value: HourValue
   /** Whether the value is the group's own p95, read from the hour's buckets added together; otherwise it is the slowest route's, which the group's is at most. */
   isExact: boolean
-}
-
-/** The start of each hour of `from` to `until`, oldest first; none when the range is not hours of at most 7 days. */
-export function hoursBetween(from: string, until: string): number[] {
-  const start = Date.parse(from)
-  const end = Date.parse(until)
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return []
-  const count = Math.round((end - start) / HOUR_MS)
-  return count > MAX_HOURS ? [] : Array.from({ length: count }, (_, index) => start + index * HOUR_MS)
 }
 
 interface HourSums {

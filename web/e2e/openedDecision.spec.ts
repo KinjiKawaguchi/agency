@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { resetNode, screenshot } from './helpers'
+import { openComments, resetNode, screenshot } from './helpers'
 
-// A recent decision opens the request it answered, read only, with the option chosen marked (agency#4664). CI keeps a screenshot of each width in both themes, so
+// A recent decision opens the request it answered, read only, under what was decided (agency#4664). CI keeps a screenshot of each width in both themes, so
 // that a reviewer sees the opened decision on a phone and beside the list.
 const DIRECTORY = 'e2e-screenshots'
 const WIDTHS = [
@@ -20,9 +20,12 @@ for (const width of WIDTHS) {
       await page.goto(`/desk?theme=${theme}&item=decided:e-20261125-0910-0001`)
       const opened = page.getByRole('article', { name: 'Which hosting plan should the landing page use?' })
       await expect(opened).toBeVisible()
-      await expect(opened.locator('.inbox-option[aria-current="true"]')).toContainText('Free plan')
-      await expect(opened.getByText('Traffic so far fits the free plan.')).toBeVisible()
+      await expect(opened.getByRole('status')).toContainText('Waiting for the team')
+      await expect(opened.getByRole('status')).toContainText('Choice: “Free plan”')
+      await expect(opened.getByText('The landing page goes live next week.')).toBeVisible()
       await screenshot(page, { path: `${DIRECTORY}/opened-decision-${theme}-${width.name}.png`, fullPage: true, animations: 'disabled' })
+      const comments = await openComments(page)
+      await expect(comments.getByText('Traffic so far fits the free plan.')).toBeVisible()
     })
   }
 }

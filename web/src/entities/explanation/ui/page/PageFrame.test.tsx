@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ApiProvider } from '@/api/context'
 import { createApiClient } from '@/api/client'
@@ -12,14 +13,14 @@ import { FROM_RELAY, RELAY_PATH } from './relayWords'
 const HTML = '<p id="author-text">Hello from the page</p>'
 const props = { author: 'Lead', html: HTML, fallback: 'A list with two rows.' }
 const client = createApiClient(() => Promise.reject(new Error('no node in this test')))
-const within = (shown: { author: string; html: string | undefined; fallback: string }) => (
+const within = (shown: ComponentProps<typeof PageFrame>) => (
   <ApiProvider client={client}>
     <I18nProvider initial="en">
       <PageFrame {...shown} />
     </I18nProvider>
   </ApiProvider>
 )
-const draw = (shown: { author: string; html: string | undefined; fallback: string } = props) => render(within(shown))
+const draw = (shown: ComponentProps<typeof PageFrame> = props) => render(within(shown))
 const frameOf = (): HTMLIFrameElement => screen.getByTitle('Lead’s page') as HTMLIFrameElement
 const say = (data: unknown, source: unknown) => act(() => void window.dispatchEvent(new MessageEvent('message', { data, source: source as MessageEventSource })))
 const spyOnFrame = () => vi.spyOn(frameOf().contentWindow as Window, 'postMessage').mockImplementation(() => undefined)
@@ -56,6 +57,16 @@ describe('the frame that draws a request’s page', () => {
     expect(screen.getByText('The page could not be drawn here. What it says:')).toBeTruthy()
     expect(screen.getByText('A list with two rows.')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('ends the page phase when a replacement has only fallback words', () => {
+    const onPhase = vi.fn()
+    const binding = { onPhase, onNews: vi.fn(), control: { current: null } }
+    const view = draw({ ...props, binding })
+    onPhase.mockClear()
+    view.rerender(within({ ...props, html: undefined, binding }))
+    expect(onPhase).toHaveBeenCalledExactlyOnceWith({ name: 'refused' })
+    expect(screen.getByText(props.fallback)).toBeVisible()
   })
 
   it('shows the words in place of the frame when the relay does not answer', async () => {

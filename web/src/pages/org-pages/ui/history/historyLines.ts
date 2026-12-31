@@ -1,10 +1,14 @@
-import type { ChangeKind, HistoryChange, HistoryEntry, SignerKey } from '@/api/clientApi'
+import type { ChangeKind, HistoryChange, HistoryEntry } from '@/api/clientApi'
 import { contains } from '../find/pageSearch'
+import type { Saying } from './sayings'
+import { signerOf } from './signer'
 
 /** Changes this node does not keep, one after the other: `first` and `last` are the same for one alone. */
 export interface Gap {
   first: number
   last: number
+  /** The comparison the node gives on the entry immediately above the gap. */
+  comparison?: { priorVersion: number; version: number }
 }
 export type HistoryLine = { entry: HistoryEntry } | { gap: Gap }
 
@@ -13,16 +17,6 @@ export interface HistoryDay {
   /** A moment of the day, as the node gave it. */
   at: string | undefined
   lines: readonly HistoryLine[]
-}
-
-/** Who signed an entry, as the node says it. */
-export interface Signer {
-  /** Whose key it was. */
-  key: SignerKey
-  /** The person or the agent who holds the key, where the node names one: a recovery key has no holder that it knows of. */
-  name: string | undefined
-  /** The node's line on the key, with its fingerprint. */
-  said: string
 }
 
 /** A change of an entry: the node's sentence, and the same in fields where the node gives them. */
@@ -41,28 +35,47 @@ export interface Looked {
 
 /** What the page itself says of an entry, in the viewer's language, which can be looked for too. */
 export interface OwnWords {
-  /** What a change is about; nothing for a subject this app does not know. */
-  subjectOf: (about: string) => string | undefined
+  /** A change by its fields; nothing for one that only the node's sentence says. */
+  sayingOf: (fields: HistoryChange) => Saying | undefined
+  /** The localized category, whether or not the row uses it as its aside. */
+  subjectOf: (about: HistoryChange['about']) => string | undefined
   /** That the recovery key signed it. */
   recovery: string
 }
 
-const firstSaid = (...texts: readonly (string | undefined)[]): string | undefined => texts.find((text) => text !== undefined && text !== '')
+/**
+ * Whether the node keeps nothing from before the entry, which is not the first: what it changed is then not known, and the node words it as if the org were made there. An entry that was compared
+ * with the one just before it was checked against it too.
+ */
+export const isFirstKept = ({ version, isKept, signature, comparedWith }: HistoryEntry): boolean => isKept && version > 1 && signature === 'notChecked' && comparedWith === undefined
 
-/** Who signed, only where the node found the signature valid: of any other it is not known who made the change. */
-export function signerOf(entry: HistoryEntry): Signer | undefined {
-  if (entry.signature !== 'valid' || entry.signedBy === undefined) return undefined
-  const { signer, signedBy: said } = entry
-  // Without the fields, an entry that names an agent or a unit was signed with their key, and any other with the root's or the recovery key.
-  if (signer === undefined) return { key: entry.agent !== undefined ? 'agent' : entry.unit !== undefined ? 'unit' : 'root', name: undefined, said }
-  return { key: signer.key, name: firstSaid(signer.name, signer.member, signer.key === 'agent' ? entry.agent : undefined), said }
+const moveOf = (change: HistoryChange | undefined) => {
+  if (change?.kind !== 'changed' || change.about !== 'team' || !change.id || !change.became || !('node' in change.became) || !change.became.node) return undefined
+  return { id: change.id, node: change.became.node }
 }
 
-/** The changes of an entry, each sentence with its fields: the node gives as many of the one as of the other, in one order. */
-export const changesOf = (entry: HistoryEntry): readonly ChangeLine[] => entry.changes.map((said, index) => ({ said, fields: entry.changeDetails?.[index] }))
+/** One team move has two sentences. Both can be found and both remain in the record. */
+const isSameMove = (one: HistoryChange | undefined, other: HistoryChange | undefined): boolean => {
+  const first = moveOf(one)
+  const second = moveOf(other)
+  return first !== undefined && first.id === second?.id && first.node === second.node
+}
 
-/** What a change is about, by its name, or by its id where it has no name. */
-export const thingOf = (fields: HistoryChange): string | undefined => firstSaid(fields.name, fields.id)
+/** Only a verified version may name the person a device belongs to. Otherwise the page uses a verified name or their id. */
+function fieldsOf(entry: HistoryEntry, index: number): HistoryChange | undefined {
+  const fields = entry.changeDetails?.[index]
+  if (fields?.about !== 'device' || signerOf(entry) !== undefined) return fields
+  const { place: _unverified, ...rest } = fields
+  return rest
+}
+
+/** Search the node's sentences before combining the lines of a move. */
+export function changesOf(entry: HistoryEntry, matches?: (line: ChangeLine) => boolean): readonly ChangeLine[] {
+  if (isFirstKept(entry)) return []
+  const all = entry.changes.map((said, index) => ({ said, fields: fieldsOf(entry, index) }))
+  const lines = matches === undefined ? all : all.filter(matches)
+  return lines.filter(({ fields }, index) => moveOf(fields) === undefined || lines.findIndex((line) => isSameMove(line.fields, fields)) === index)
+}
 
 export const isLooking = ({ words, kind }: Looked): boolean => kind !== 'all' || words.trim() !== ''
 
@@ -75,9 +88,11 @@ function isNamed(entry: HistoryEntry, words: string, own: OwnWords): boolean {
 /** The changes of an entry that fit what is looked for. A change with no fields is of no kind that is known. */
 export function fittingOf(entry: HistoryEntry, { words, kind }: Looked, own: OwnWords): readonly ChangeLine[] {
   const isWhole = isNamed(entry, words, own)
-  return changesOf(entry).filter(({ said, fields }) => {
+  return changesOf(entry, ({ said, fields }) => {
     if (kind !== 'all' && fields?.kind !== kind) return false
-    return isWhole || [said, fields?.name, fields?.id, fields?.member, fields === undefined ? undefined : own.subjectOf(fields.about)].some((text) => text !== undefined && contains(text, words))
+    const saying = fields === undefined ? undefined : own.sayingOf(fields)
+    const subject = fields === undefined ? undefined : own.subjectOf(fields.about)
+    return isWhole || [said, fields?.name, fields?.id, fields?.member, saying && `${saying.name}${saying.rest}`, saying?.aside, subject].some((text) => text !== undefined && contains(text, words))
   })
 }
 
@@ -90,8 +105,11 @@ export const linesOf = (newestFirst: readonly HistoryEntry[]): readonly HistoryL
   newestFirst.reduce<readonly HistoryLine[]>((lines, entry) => {
     if (entry.isKept) return [...lines, { entry }]
     const above = lines.at(-1)
-    if (above !== undefined && 'gap' in above && above.gap.first === entry.version + 1) return [...lines.slice(0, -1), { gap: { first: entry.version, last: above.gap.last } }]
-    return [...lines, { gap: { first: entry.version, last: entry.version } }]
+    if (above !== undefined && 'gap' in above && above.gap.first === entry.version + 1) return [...lines.slice(0, -1), { gap: { ...above.gap, first: entry.version } }]
+    const newer = above && 'entry' in above ? above.entry : undefined
+    const comparison = newer?.version === entry.version + 1 && newer.comparedWith !== undefined
+      ? { priorVersion: newer.comparedWith, version: newer.version } : undefined
+    return [...lines, { gap: { first: entry.version, last: entry.version, ...(comparison === undefined ? {} : { comparison }) } }]
   }, [])
 
 /** The lines under the day each was signed on; `dayOf` says the day of a moment as the viewer reads it. */

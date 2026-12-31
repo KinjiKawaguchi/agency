@@ -212,9 +212,19 @@ async fn remote_tickets(
     // What another node says is read as untrusted: it is the team's own answer within the limits, and what
     // people wrote in it is printable, however the other node served it.
     match answer.check(org, &place.id) {
-        Ok(()) => Ok(answer.printable()),
+        Ok(()) => Ok(answer.settled().printable()),
         Err(_) => Err(Unreached::coded(NODE_WRONG, ReasonCode::BadAnswer)),
     }
+}
+
+pub(crate) fn check_reader(role: Role) -> Result<()> {
+    if role == Role::Answerer {
+        return Err(Error::new(
+            ErrorKind::Forbidden,
+            "an answerer does not read the team's tickets",
+        ));
+    }
+    Ok(())
 }
 
 /// The tickets of a team on this node, for a signed read by a member of its org. The signature covers the
@@ -232,12 +242,7 @@ pub async fn hosted_tickets(node: &Node, org: &Id, team: &Id, auth: &ReadAuth) -
     )?;
     let hosted =
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
-    if reader.role == Role::Answerer {
-        return Err(Error::new(
-            ErrorKind::Forbidden,
-            "an answerer does not read the team's tickets",
-        ));
-    }
+    check_reader(reader.role)?;
     node.runtime()
         .tickets(&hosted)
         .await

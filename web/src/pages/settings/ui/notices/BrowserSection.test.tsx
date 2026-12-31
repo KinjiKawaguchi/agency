@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { MOCK_VAPID_KEY } from '@/mock/webPush'
@@ -216,7 +216,48 @@ describe('the switch for the notifications of this browser', () => {
     await waitFor(() => expect(screen.queryByText('Could not turn them on.')).not.toBeInTheDocument())
   })
 
-  it('stays on, and says that they still come, when the node did not take the subscription off', async () => {
+  it.each([
+    ['en', 'Get notifications in this browser', 'Get them while Agency is closed too', 'Could not turn them on.', 'The browser didn’t finish setting up notifications in time.'],
+    ['ja', 'このブラウザで通知を受け取る', 'Agencyを閉じている間も受け取る', 'オンにできませんでした。', 'ブラウザで通知の準備が時間内に終わりませんでした。'],
+  ] as const)('stops waiting for the browser worker and lets its notification controls be used again (%s)', async (locale, receive, closed, notOn, reason) => {
+    const push = allowed()
+    const node = createTestNode({ webPush: true })
+    const user = userEvent.setup()
+    open(push, { node, locale })
+    const toggle = await screen.findByRole('switch', { name: receive })
+    const ready = push.browser.registration
+    let release!: (registration: Awaited<ReturnType<typeof ready>>) => void
+    const pending = new Promise<Awaited<ReturnType<typeof ready>>>((resolve) => { release = resolve })
+    const registration = vi.spyOn(push.browser, 'registration').mockReturnValue(pending)
+    vi.spyOn(push.browser, 'currentRegistration').mockImplementation(ready)
+
+    vi.useFakeTimers()
+    try {
+      await act(async () => { fireEvent.click(toggle) })
+      expect(registration).toHaveBeenCalled()
+      await act(() => vi.advanceTimersByTimeAsync(9_999))
+      expect(screen.queryByText(notOn)).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByText(notOn)).toBeInTheDocument()
+      expect(screen.getByText(reason)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+
+    const waits = registration.mock.calls.length
+    await user.click(toggle)
+    await waitFor(() => expect(screen.queryByText(notOn)).toBeNull())
+    expect(registration).toHaveBeenCalledTimes(waits)
+    await act(async () => { release(await ready()) })
+    expect(push.subscribed()).toHaveLength(0)
+
+    registration.mockImplementation(ready)
+    await user.click(toggle)
+    await registered(node)
+    expect(await screen.findByRole('switch', { name: closed })).toBeChecked()
+  })
+
+  it('turns the browser off and shows when the node still has its registration', async () => {
     const push = allowed()
     const node = createTestNode({ webPush: true })
     const client = createApiClient((request) => (request.method === 'DELETE' ? Promise.resolve(new Response(JSON.stringify({ error: 'The node is busy.' }), { status: 503 })) : node.handle(request)))
@@ -226,11 +267,30 @@ describe('the switch for the notifications of this browser', () => {
     await registered(node)
     await waitFor(() => expect(push.subscription()).not.toBeNull())
     await user.click(await theSwitch())
-    expect(await screen.findByText('Could not turn them off.')).toBeInTheDocument()
-    expect(screen.getByText('The node could not answer just now. Try again in a moment. They still come. Turn them off once more.')).toBeInTheDocument()
+    expect(await screen.findByText('Notifications while Agency is closed are off in this browser. The node could not remove its registration.')).toBeInTheDocument()
     expect(screen.queryByText(/The node is busy/)).not.toBeInTheDocument()
-    expect(await theSwitch()).toBeChecked()
-    expect(push.subscription()).not.toBeNull()
+    expect(await theSwitch()).not.toBeChecked()
+    expect(push.subscription()).toBeNull()
+  })
+
+  it.each(['registration', 'offline'] as const)('offers to stop browser delivery when %s leaves the node unread', async (during) => {
+    const push = allowed()
+    push.holds()
+    const node = createTestNode({ webPush: true })
+    const client = createApiClient((request) => {
+      const path = new URL(request.url).pathname
+      if (during === 'offline' && path === '/api/push/vapid') return Promise.reject(new TypeError('Failed to fetch'))
+      if (during === 'registration' && path === '/api/push/subscriptions' && request.method === 'POST') {
+        return Promise.resolve(Response.json({ error: 'this browser is registered for someone else on this node' }, { status: 409 }))
+      }
+      return node.handle(request)
+    })
+    open(push, { node, client })
+    const stop = await screen.findByRole('button', { name: 'Stop notifications while Agency is closed' })
+    await userEvent.click(stop)
+    await waitFor(() => expect(push.subscription()).toBeNull())
+    expect(push.unsubscribed()).toBe(1)
+    expect(await theSwitch()).not.toBeChecked()
   })
 
   it('shows no switch until the node has given its key', async () => {
@@ -251,7 +311,7 @@ describe('the switch for the notifications of this browser', () => {
     expect(await screen.findByText('The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     isBusy = false
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Read again' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Load again' }))
     expect(await theSwitch()).not.toBeChecked()
   })
 
@@ -303,10 +363,10 @@ describe('the switch for the notifications of this browser', () => {
       for (const one of await screen.findAllByRole('switch')) expect(one).toBeChecked()
     }
 
-    it('says that the last one did not arrive, and behind the ⓘ when and whose server did not take it', async () => {
+    it('says that the last one did not arrive, and behind the ⓘ when and which service did not accept it', async () => {
       await openedAgainAfter({ lastFailure: { at: '2026-11-24T11:00:00Z', reason: 'push.example answered 503' } })
       expect(await screen.findByText('The last notification did not arrive.')).toBeInTheDocument()
-      expect(screen.getByText(/^Google did not take the one of Nov 24/)).toBeInTheDocument()
+      expect(screen.getByText(/^The notification service run by Google did not accept the notification from Nov 24/)).toBeInTheDocument()
     })
 
     it('says nothing of it when the last failure is older than one it took', async () => {
@@ -318,7 +378,7 @@ describe('the switch for the notifications of this browser', () => {
       await openedAgainAfter({ lastFailure: { at: '2026-11-24T11:00:00Z', reason: 'push.example answered 503' } }, 'ja')
       expect(screen.getByRole('switch', { name: 'このブラウザで通知を受け取る' })).toBeChecked()
       expect(await screen.findByText('最後の通知が届きませんでした。')).toBeInTheDocument()
-      expect(screen.getByText(/の通知を、Googleが受け付けませんでした。/)).toBeInTheDocument()
+      expect(screen.getByText(/の通知を、Googleの通知サービスが受け付けませんでした。/)).toBeInTheDocument()
     })
   })
 })

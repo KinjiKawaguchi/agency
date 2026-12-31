@@ -8,6 +8,8 @@ export interface HeldNames {
   unit: (org: string, id: string) => string | undefined
   team: (org: string, id: string) => string | undefined
   kpi: (org: string, id: string) => string | undefined
+  /** The id in the org of the person whose account it is: a held change of a device carries the account, and another person may have an id that reads the same. */
+  memberOf: (org: string, account: string) => string | undefined
   /** The unit's present target for a KPI. */
   target: (org: string, unit: string, kpi: string) => { value: string; by: string } | undefined
   /** The unit's present weekly budget in whole US dollars. */
@@ -21,6 +23,7 @@ export const NO_NAMES: HeldNames = {
   unit: () => undefined,
   team: () => undefined,
   kpi: () => undefined,
+  memberOf: () => undefined,
   target: () => undefined,
   budget: () => undefined,
   isReading: () => false,
@@ -33,6 +36,7 @@ export function namesOf(definitions: ReadonlyMap<string, OrgDefinition>, reading
     unit: (org, id) => unitOf(org, id)?.label,
     team: (org, id) => definitions.get(org)?.teams.find((one) => one.id === id)?.label ?? unitOf(org, id)?.label,
     kpi: (org, id) => definitions.get(org)?.kpis?.find((one) => one.id === id)?.label,
+    memberOf: (org, account) => definitions.get(org)?.people.find((one) => one.account === account)?.id,
     target: (org, unit, kpi) => {
       const target = unitOf(org, unit)?.targets?.find((one) => one.kpi === kpi)
       return target === undefined ? undefined : { value: String(target.value), by: String(target.by) }

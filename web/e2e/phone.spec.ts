@@ -68,10 +68,10 @@ for (const theme of ['light', 'dark'] as const) {
     await shoot('first-screen')
 
     await page.locator('.device-notice').getByRole('link', { name: 'Add this device' }).click()
-    await expect(page.getByRole('button', { name: 'Add this device' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Request registration' })).toBeVisible()
     await shoot('add-device')
 
-    await page.getByRole('button', { name: 'Add this device' }).click()
+    await page.getByRole('button', { name: 'Request registration' }).click()
     await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
     await shoot('waiting')
 

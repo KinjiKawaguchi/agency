@@ -15,6 +15,7 @@ export const outcomes = {
   higher: 'Higher is better.',
   lower: 'Lower is better.',
   trend: (label: string) => `${label}, over the period`,
+  // The next two are the Android app's.
   chartNoData: 'No number',
   listed: 'Numbers',
   movement: {
@@ -66,6 +67,8 @@ export const outcomes = {
   history: {
     show: 'Show history',
     hide: 'Hide history',
+    showFor: (name: string) => `Show history for ${name}`,
+    hideFor: (name: string) => `Hide history for ${name}`,
     title: 'History',
     empty: 'No number has been entered yet.',
     manual: 'Entered by hand',

@@ -1,11 +1,14 @@
 import type { Signed } from '../../../bindings/Signed'
-import { toBase64 } from './bytes'
+import { toBase64, toHex } from './bytes'
 import { canonicalJson, type Json } from './canonical'
 
 /** What a signature is for. The kind is part of the signed text, so a signature for one cannot serve another. */
-export type SignedKind = 'envelope' | 'org' | 'join' | 'read' | 'device' | 'message' | 'held-approval'
+export type SignedKind = 'envelope' | 'org' | 'join' | 'read' | 'device' | 'message' | 'held-approval' | 'root-approval'
 
 const encoder = new TextEncoder()
+
+/** 16 random bytes as 32 lowercase hex characters, for a document's id. */
+export const newDocumentId = (): string => toHex(crypto.getRandomValues(new Uint8Array(16)))
 
 /** The bytes that are signed: a kind line, then the body's canonical JSON. */
 export const signedText = (kind: SignedKind, body: Json): Uint8Array<ArrayBuffer> => encoder.encode(`agency/v1/${kind}\n${canonicalJson(body)}`)

@@ -1,0 +1,62 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback } from 'react'
+import type { Me, TeamSnapshot } from '@/api/clientApi'
+import { useApi } from '@/api/context'
+import { meQuery, TEAM_FAILING_KEY, TEAM_KEY, type TeamResult } from '@/api/queries'
+import { toTeam } from '@/api/teams'
+import { canDecide, openItems, type DeskItem } from '@/entities/request'
+import { requestWords } from '../../model/requestWords'
+
+export class AnswerCheckError extends Error {
+  constructor(readonly reason: 'changed' | 'gone') {
+    super(reason)
+  }
+}
+
+const ANSWER_CHECK_MS = 3_000
+
+/** Use the current request when the node can answer. Otherwise the answer can be kept for delivery later. */
+async function readBeforeAnswer(read: (signal: AbortSignal) => Promise<TeamSnapshot>): Promise<TeamSnapshot | undefined> {
+  const controller = new AbortController()
+  let timer: number | undefined
+  const deadline = new Promise<undefined>((resolve) => {
+    timer = window.setTimeout(() => {
+      resolve(undefined)
+      controller.abort()
+    }, ANSWER_CHECK_MS)
+  })
+  try {
+    return await Promise.race([read(controller.signal), deadline])
+  } catch {
+    return undefined
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+/** Verify the shown request when the node answers, after signing prerequisites have settled. */
+export function useCheckAnswer() {
+  const api = useApi()
+  const client = useQueryClient()
+  return useCallback((item: DeskItem, canAnswer = canDecide) => {
+    const account = client.getQueryData(meQuery(api).queryKey)?.account.id
+    const { org, team } = item.view
+    const key = [...TEAM_KEY, org, team]
+    return async (me: Me): Promise<void> => {
+      if (account !== me.account.id) throw new AnswerCheckError('gone')
+      const previous = client.getQueryData<TeamResult>(key)
+      const hasGroups = previous?.status === 'ready' && previous.team.hasGroups === true
+      const snapshot = await readBeforeAnswer((signal) => api.teamSnapshot(org, team, hasGroups, signal))
+      if (snapshot === undefined) return
+      const fresh = toTeam(snapshot, hasGroups)
+      const current = openItems([fresh]).find((one) => one.key === item.key)
+      const result = current === undefined || !canAnswer(current) ? 'gone' : requestWords(current.request) === requestWords(item.request) ? 'same' : 'changed'
+      if (result === 'same') return
+      // Show exactly what the check saw before letting the viewer answer again.
+      await client.cancelQueries({ queryKey: key, exact: true })
+      client.setQueryData<TeamResult>(key, { status: 'ready', team: fresh })
+      client.setQueryData([...TEAM_FAILING_KEY, org, team], { error: null })
+      throw new AnswerCheckError(result)
+    }
+  }, [api, client])
+}

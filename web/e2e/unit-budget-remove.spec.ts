@@ -4,7 +4,7 @@ import type { Me } from '../src/api/clientApi'
 import { budgetChart, teamBudget } from '../src/test/unitBudget'
 import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
-// The owner takes a unit's budget off from beside the amount on the Budget tab, not from the edit sheet.
+// Removal in the editor sends a clear even when there is a new amount ready to save.
 const DIRECTORY = 'e2e-screenshots'
 const CASES = [
   { locale: 'ja', theme: 'light', viewport: { name: 'wide', width: 1440, height: 1000 }, word: '予算を外す' },
@@ -14,7 +14,7 @@ const CASES = [
 ] as const
 
 for (const one of CASES) {
-  test(`draws the removal of the budget beside the amount, ${one.locale} at ${one.viewport.name} width in ${one.theme}`, async ({ page, request }) => {
+  test(`removes only through Edit without sending an unsaved amount, ${one.locale} at ${one.viewport.name} width in ${one.theme}`, async ({ page, request }) => {
     mkdirSync(DIRECTORY, { recursive: true })
     const errors = trackErrors(page)
     await resetNode(request, { chart: 'sample' })
@@ -32,14 +32,29 @@ for (const one of CASES) {
       org: 'acme', weekStart: '2026-11-30', generatedAt: '2026-12-03T00:00:00Z', total: { spentUsd: 10 },
       units: budgetChart.units.map(unit => ({ unit: unit.id, spentUsd: 10, capUsd: unit.id === 'research' ? 50 : 100, state: 'ok' })),
     } }))
+    const writes: { path: string; body: unknown }[] = []
+    await page.route('**/api/orgs/acme/units/research/budget**', async route => {
+      writes.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() })
+      await route.fulfill({ status: 202, json: { pending: 'budget-1', message: 'Sign it', exceeded: [] } })
+    })
     await page.setViewportSize(one.viewport)
     await page.goto(`/org/acme/research?tab=budget&lang=${one.locale}&theme=${one.theme}`)
-    const remove = page.getByRole('button', { name: one.word, exact: true })
+    const edit = page.getByRole('button', { name: one.locale === 'ja' ? '編集' : 'Edit', exact: true })
+    await expect(edit).toBeVisible()
+    await expect(page.getByRole('button', { name: one.word })).toHaveCount(0)
+    await expect(page.locator('.budget-sum')).toContainText('/ $50')
+    await edit.click()
+    const sheet = page.getByRole('dialog', { name: /調査/ })
+    const remove = sheet.getByRole('button', { name: one.word, exact: true })
     await expect(remove).toBeVisible()
-    await expect(page.locator('.budget-amount').filter({ has: remove })).toContainText('$50')
+    await sheet.getByRole('textbox').fill('55')
+    await expect(sheet.locator('button[type="submit"]')).toBeEnabled()
     expect(await pageScrollsSideways(page)).toBe(false)
     await remove.scrollIntoViewIfNeeded()
     await screenshot(page, { path: `${DIRECTORY}/unit-budget-remove-${one.locale}-${one.viewport.name}-${one.theme}.png`, animations: 'disabled' })
+    await remove.click()
+    await expect(sheet).toBeHidden()
+    expect(writes).toEqual([{ path: '/api/orgs/acme/units/research/budget/clear', body: {} }])
     expect(errors()).toEqual([])
   })
 }

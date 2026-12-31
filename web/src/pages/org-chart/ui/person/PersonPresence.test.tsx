@@ -31,40 +31,45 @@ function open(member: string, locale: 'en' | 'ja' = 'en', { extraRequest = false
   })
   return renderApp({ path: `/org/acme/app?person=${member}`, locale, node, client, enrolled: true, retryDelays: [0] })
 }
-const head = (): HTMLElement => document.querySelector('.person-head') as HTMLElement
-const kindLine = (): string => head().querySelector('p.muted')?.textContent ?? ''
+const head = (): HTMLElement => document.querySelector('.unit-head') as HTMLElement
+const kindLine = (): string => head().querySelector('.person-state')?.textContent ?? ''
+/** The card over the page, of the request that waits for the viewer's answer. */
+const card = (): HTMLElement | null => document.querySelector('.who-card-asks')
 
 describe('what a member needs of the viewer, on their page', () => {
   it('says "Needs your answer" for a member the team says waits for the viewer, whatever the session is doing, with the request that holds them', async () => {
     open('app-backend')
     await screen.findByRole('heading', { level: 2, name: /Backend/ })
     await waitFor(() => expect(kindLine()).toBe('Agent · Needs your answer'))
-    expect(within(head()).getByRole('link', { name: 'Waiting for your answer: “Which database should the app use in production?”' })).toHaveAttribute('href', expect.stringContaining('/desk?item='))
-    expect(head().textContent).not.toMatch(/Working/)
-    expect(head().textContent).not.toMatch(/more/)
+    // The mark on the face says what they are doing, as in the tree and on a card; the words and the card say that an answer is waited for.
+    await waitFor(() => expect(within(head()).getByRole('img', { name: 'Working' })).toBeInTheDocument())
+    await waitFor(() => expect(card()?.textContent).toContain('Which database should the app use in production?'))
+    expect(within(card() as HTMLElement).getByRole('link', { name: 'Reply' })).toHaveAttribute('href', expect.stringContaining('/org/acme/app?person=app-backend&request='))
+    expect(card()?.textContent).not.toMatch(/more/)
   })
 
-  it('says "Waiting" for a member who waits on someone else, and no request line, since nothing waits on the viewer', async () => {
+  it('says "Waiting" for a member who waits on someone else, and no request, since nothing waits on the viewer', async () => {
     open('app-frontend')
     await waitFor(() => expect(kindLine()).toBe('Agent · Waiting'))
-    expect(within(head()).queryByText(/Waiting for your answer/)).toBeNull()
+    expect(card()).toBeNull()
   })
 
   it('says the state as before for a member who waits on nobody', async () => {
     open('app-lead')
     await waitFor(() => expect(head().textContent).toMatch(/Agent · Working since \d{1,2}:\d{2}/))
-    expect(within(head()).queryByText(/Waiting/)).toBeNull()
+    expect(card()).toBeNull()
   })
 
   it('names the first request and how many more when several hold the member up', async () => {
     open('app-backend', 'en', { extraRequest: true })
-    await waitFor(() => expect(head().textContent).toMatch(/\+1 more/))
-    expect(within(head()).getByRole('link', { name: /Which database should the app use in production/ })).toBeInTheDocument()
+    await waitFor(() => expect(card()?.textContent).toMatch(/\+1 more/))
+    expect(card()?.textContent).toContain('Which database should the app use in production')
   })
 
   it('says it in Japanese', async () => {
     open('app-backend', 'ja')
     await waitFor(() => expect(head().textContent).toMatch(/あなたの返信待ち/))
-    expect(within(head()).getByRole('link', { name: /あなたの返事を待っています: 「.+」/ })).toBeInTheDocument()
+    await waitFor(() => expect(card()).not.toBeNull())
+    expect(within(card() as HTMLElement).getByRole('link', { name: '返信する' })).toBeInTheDocument()
   })
 })

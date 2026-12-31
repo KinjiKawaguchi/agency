@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled } from '@/test/inboxMenus'
+import { handled, openComments, openDecide } from '@/test/inboxMenus'
+import { phoneWidth } from '@/test/phoneWidth'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -46,10 +48,10 @@ describe('recently decided', () => {
 
   it('adds a decision to the top as soon as it is sent, under the request’s own title, with no word of how far it has got', async () => {
     const user = userEvent.setup()
-    renderApp({ earlierDecisions: false })
+    renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false })
     await screen.findByRole('article')
     expect(screen.queryByRole('region', { name: 'Handled' })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     const [added] = (await recent()).getAllByRole('listitem')
@@ -60,8 +62,8 @@ describe('recently decided', () => {
 
   it('shows a decision the node queued as any other: nothing of the wait', async () => {
     const user = userEvent.setup()
-    renderApp({ earlierDecisions: false, outcome: 'queued' })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false, outcome: 'queued' })
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(async () => expect((await recent()).getAllByRole('listitem')).toHaveLength(1))
     await new Promise((resolve) => setTimeout(resolve, 150))
@@ -107,24 +109,20 @@ describe('recently decided', () => {
     expect(screen.queryByText(/What was handled could not be loaded/)).not.toBeInTheDocument()
   })
 
-  it('opens a decision to read the request it answered, as it was, with the option chosen marked and the note sent with it', async () => {
+  it('opens a queued decision with the choice, the words and the request it answered', async () => {
     const user = userEvent.setup()
     const { history } = renderApp()
     await user.click((await recent()).getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
     const opened = await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
     expect(history.location.search).toContain('decided%3Ae-20261125-0910-0001')
-    const options = within(opened).getByRole('list', { name: 'Options' })
-    const chosen = within(options).getAllByRole('listitem').filter((option) => option.getAttribute('aria-current') === 'true')
-    expect(chosen).toHaveLength(1)
-    expect(chosen[0]).toHaveTextContent('Free plan')
-    expect(chosen[0]).toHaveTextContent('Your choice')
-    expect(within(options).getAllByRole('listitem')[1]).toHaveTextContent('Paid plan')
-    expect(within(options).getAllByRole('listitem')[1]).not.toHaveTextContent('Your choice')
-    expect(opened).toHaveTextContent('Your note')
-    expect(opened).toHaveTextContent('The free plan is enough until launch.')
-    // The request's explanation and its thread, as the open request showed them; nothing to decide with.
+    const said = within(opened).getByRole('status')
+    expect(said).toHaveTextContent('Waiting for the team')
+    expect(said).toHaveTextContent('Choice: “Free plan”')
+    expect(said).not.toHaveTextContent('Decided on')
+    expect(said).toHaveTextContent('The free plan is enough until launch.')
+    // The request's explanation and its thread, as the open request showed them; nothing to decide or write with.
     expect(opened).toHaveTextContent('The landing page goes live next week.')
-    expect(opened).toHaveTextContent('Traffic so far fits the free plan.')
+    expect((await openComments()).getByText('Traffic so far fits the free plan.')).toBeInTheDocument()
     expect(within(opened).queryByRole('textbox')).not.toBeInTheDocument()
     expect(within(opened).queryByRole('checkbox')).not.toBeInTheDocument()
     expect(within(opened).queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
@@ -135,21 +133,48 @@ describe('recently decided', () => {
     renderApp()
     await user.click((await recent()).getByRole('button', { name: 'Adopt the new lint rules' }))
     const opened = await screen.findByRole('article', { name: 'Adopt the new lint rules' })
-    expect(opened).toHaveTextContent('Chose “approve”.')
+    expect(within(opened).getByRole('status')).toHaveTextContent('Decided on “approve”')
     expect(opened).toHaveTextContent('Approved.')
     expect(opened).toHaveTextContent('The node did not keep this request, so only what you decided is shown.')
   })
 
+  it('opens a decision the node refused as one that was not sent, with why, and nothing that says it was decided', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click((await recent()).getByRole('button', { name: 'Rename the export endpoint' }))
+    const opened = await screen.findByRole('article', { name: 'Rename the export endpoint' })
+    expect(opened).toHaveTextContent('The decision was not accepted')
+    expect(opened).toHaveTextContent('The node did not accept it: “That request was already decided.”')
+    expect(within(opened).getByRole('button', { name: 'Decide again' })).toBeVisible()
+    expect(opened).not.toHaveTextContent('Decided on')
+    expect(opened.querySelector('.sent-mark')).toBeNull()
+  })
+
+  it('goes back to the list from an opened decision and from an opened change to sign, on a phone', async () => {
+    const giveBack = phoneWidth()
+    try {
+      const user = userEvent.setup()
+      const node = createTestNode({ rootChanges: [{ id: 'c1', org: 'acme', kind: 'addMember', member: 'carol', label: 'Carol', what: 'add member carol (Carol)', receivedAt: '2026-11-24T10:00:00Z' }] })
+      const { history } = renderApp({ path: '/desk?item=decided%3Ae-20261125-0910-0001', node, enrolled: true })
+      await user.click(within(await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })).getByRole('button', { name: 'Inbox' }))
+      await waitFor(() => expect(history.location.search).not.toContain('decided'))
+      await user.click(await screen.findByRole('option', { name: /Add Carol to the organization/ }))
+      await user.click(within(await screen.findByRole('article', { name: 'Add Carol to the organization' })).getByRole('button', { name: 'Inbox' }))
+      await waitFor(() => expect(history.location.search).not.toContain('sign'))
+    } finally {
+      giveBack()
+    }
+  })
+
   it('opens a decision made here with the request it answered and the option chosen', async () => {
     const user = userEvent.setup()
-    renderApp({ earlierDecisions: false })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    renderApp({ path: PROPOSAL_OPEN, earlierDecisions: false })
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     const open = await waitFor(async () => (await recent()).getByRole('button', { name: /^Add a second frontend agent/ }))
     await user.click(open)
     const opened = await screen.findByRole('article', { name: /Add a second frontend agent/ })
-    const chosen = within(within(opened).getByRole('list', { name: 'Options' })).getAllByRole('listitem').filter((option) => option.getAttribute('aria-current') === 'true')
-    expect(chosen.map((option) => option.textContent)).toEqual([expect.stringContaining('Approve')])
+    expect(within(opened).getByRole('status')).toHaveTextContent('Decided on “Approve”')
   })
 
   it('marks the open decision, and only it, as open, and a refused one as failed', async () => {

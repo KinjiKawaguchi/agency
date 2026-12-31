@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import { realBrowser, type WebPushBrowser } from './useWebPush'
+import { realBrowser, type WebPushBrowser } from './pushRegistration'
 
 const WebPushBrowserContext = createContext<WebPushBrowser>(realBrowser)
 

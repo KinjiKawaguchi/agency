@@ -1,7 +1,7 @@
 import type { Kpi } from '../../../../../../../bindings/Kpi'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import type { HeldTarget } from './heldTargets'
 import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitTargetEditor'
@@ -24,7 +24,7 @@ export function TargetNotices({ held, chart, unit, findKpi }: Props) {
   const { t, locale, fmt } = useI18n()
   const text = t.unitTargetEditor
   const separator = locale === 'ja' ? '' : ' '
-  const show = (kpi: Kpi | undefined, value: string): string => (kpi === undefined ? value : formatKpiValue(Number(value), kpi, locale, t.durationUnits))
+  const show = (kpi: Kpi | undefined, value: string): string => (kpi === undefined ? value : formatGoalValue(Number(value), kpi, locale, t.durationUnits))
   const targets = chart.units.find((one) => one.id === unit)?.targets
   return (
     <>

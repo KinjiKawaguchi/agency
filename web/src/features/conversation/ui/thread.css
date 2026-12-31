@@ -1,13 +1,18 @@
 /* The entries of a conversation. The owner's own messages alone are in a bubble, at the right; a reply is plain text over the width. */
 .talk-fold { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4) var(--space-12); }
 .talk-thread { list-style: none; margin: auto auto 0; padding: 0; }
-.talk-item { position: relative; padding-top: var(--space-4); }
-.talk-item.is-mine + .talk-item.is-agent, .talk-item.is-agent + .talk-item.is-mine { padding-top: var(--space-16); }
+.talk-item { position: relative; padding-top: 6px; }
+.talk-item.is-mine + .talk-item.is-agent, .talk-item.is-agent + .talk-item.is-mine { padding-top: 20px; }
+.talk-item.is-mine + .talk-item.is-agent:has(.talk-pause), .talk-item.is-agent + .talk-item.is-mine:has(.talk-pause) { padding-top: 12px; }
 .talk-thread > .talk-end { height: 0; padding: 0; margin: 0; border: 0; list-style: none; }
-.talk-pause { padding: var(--space-12) 0; font-variant-numeric: tabular-nums; }
+.talk-pause { padding: 14px 0 var(--space-12); font-variant-numeric: tabular-nums; }
+.talk-item:first-child .talk-pause { padding-top: 0; }
+.talk-new-mark { padding: 14px 0 var(--space-12); font-size: var(--text-note); font-weight: 600; color: var(--seal); }
+.talk-pause + .talk-new-mark { padding-top: 0; }
+.talk-new-mark::before, .talk-new-mark::after { content: ''; height: 1px; flex: 1; background: var(--seal); opacity: 0.35; }
 .talk-note { font-size: var(--text-note); }
 
-.talk-own { display: flex; flex-direction: row-reverse; align-items: center; gap: var(--space-4); width: 100%; }
+.talk-own { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; width: 100%; }
 .talk-own .talk-text { line-height: var(--leading-body); white-space: pre-wrap; transition: color var(--time-change), background-color var(--time-change); }
 /* Paler: it is not taken yet. */
 .talk-own[data-waiting] .talk-text { color: var(--ink-3); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
@@ -23,16 +28,23 @@
 
 .talk-status { margin: 0; color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); }
 p.talk-status { display: flex; align-items: center; gap: var(--space-4); }
-/* Red is said once, by the few words that say what stopped and the mark at their end. */
-p.talk-status:is(.is-refused, .is-expired, .is-failed) { color: var(--destructive-text); }
-.talk-status strong { font-weight: var(--weight-strong); }
-.talk-refusal { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-4) var(--space-12); max-width: 100%; }
-.talk-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
+.talk-refusal { display: flex; align-self: flex-end; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; max-width: 90%; padding: 0 4px; }
+.talk-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.talk-notice:not(.is-trouble) [data-slot='info'], .talk-status.is-waiting [data-slot='info'] { color: var(--ink); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .talk-refusal [role='alert'] [data-slot='info'] svg, .talk-notice.is-trouble svg { animation: talk-nudge var(--time-tell) var(--time-touch) ease-in-out; }
+}
+@keyframes talk-nudge { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
 
-/* A reply held back: a frame and a lock that no reply's text can make. */
-.talk-held { display: flex; align-items: center; gap: var(--space-8); width: fit-content; margin: 0; padding: var(--space-8) var(--space-12); border: 1px dashed var(--border-strong); border-radius: var(--radius-panel); color: var(--ink-2); font-size: var(--text-support); }
-.talk-held .icon { width: 18px; height: 18px; }
+/* A new entry opens its place in the thread as it comes. */
+.talk-item.is-coming { display: grid; grid-template-rows: 1fr; animation: talk-room var(--time-appear) var(--ease-move); }
+.talk-item.is-coming > .talk-entry-content { min-height: 0; animation: talk-reveal var(--time-appear); }
+.talk-item.is-agent.is-coming > .talk-entry-content { animation: talk-reveal var(--time-appear), talk-fade var(--time-change) var(--ease-move); }
+@keyframes talk-room { from { grid-template-rows: 0fr; padding-top: 0; } }
+@keyframes talk-reveal { from, to { overflow: clip; } }
+@keyframes talk-fade { from { opacity: 0; transform: translateY(4px); } }
 
 @media (prefers-reduced-motion: reduce) {
+  .talk-item.is-coming, .talk-item.is-coming > .talk-entry-content { animation: none; }
   .talk-item.is-sending .talk-own, .talk-item.is-sending .talk-own-mark { animation: none; }
 }

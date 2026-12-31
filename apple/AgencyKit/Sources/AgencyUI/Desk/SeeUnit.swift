@@ -7,7 +7,7 @@ private struct SeeUnitKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Shows a unit on the organization's page of units (the link 単位のページで見る of a request the node filed for a broken rule); `nil` where the app offers no such page.
+    /// Shows a unit on the organization's page of units (the link チームのページで見る of a request the node filed for a broken rule); `nil` where the app offers no such page.
     var seeUnit: (@MainActor (UnitRoute) -> Void)? {
         get { self[SeeUnitKey.self] }
         set { self[SeeUnitKey.self] = newValue }

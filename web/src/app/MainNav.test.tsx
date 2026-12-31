@@ -122,6 +122,15 @@ const entry = (menu: HTMLElement, name: RegExp | string): HTMLElement => within(
 const badgeOf = (link: HTMLElement): Element | null => link.parentElement!.querySelector('.nav-count')
 
 describe('the counts on the entries', () => {
+  it.each([false, true])('counts a pending signature in the inbox badge (phone: %s)', async (isPhone) => {
+    if (isPhone) stubMatchMedia(['(max-width: 719px)'])
+    const node = createTestNode({ rootChanges: [{ id: 'join', org: 'acme', receivedAt: '2026-11-24T09:00:00Z' }] })
+    renderApp({ path: '/org', node, enrolled: true })
+    const main = await screen.findByRole('navigation', { name: 'Main menu' })
+    const inbox = await within(main).findByRole('link', { name: 'Inbox, 4 waiting for you' })
+    expect(badgeOf(inbox)).toHaveTextContent('4')
+  })
+
   it('has the icon and the word of each entry', async () => {
     renderApp({ path: '/desk' })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
@@ -133,17 +142,22 @@ describe('the counts on the entries', () => {
     const { client, release } = heldNode(node, [/\/teams\/app\/view$/])
     renderApp({ path: '/org', node, client, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    await waitFor(() => expect(main.querySelector('.nav-count.skeleton-count')).not.toBeNull())
-    expect(entry(main, 'Inbox')).not.toHaveAttribute('aria-label')
-    expect(badgeOf(entry(main, 'Organization'))).toBeNull()
-    expect(main.querySelector('.skeleton-count')?.getAttribute('aria-hidden')).toBe('true')
+    // The join count loads independently of the held team view.
+    await waitFor(() => expect(badgeOf(entry(main, 'Organization'))).toBeNull())
+    const inbox = entry(main, 'Inbox')
+    expect(inbox).not.toHaveAttribute('aria-label')
+    const placeholder = badgeOf(inbox)
+    expect(placeholder).toHaveClass('skeleton-count')
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    expect(placeholder).toBeEmptyDOMElement()
     await act(() => release())
     const link = await waitFor(() => {
-      const found = within(main).getByRole('link', { name: /^Inbox, \d+ waiting for your answer$/ })
+      const found = within(main).getByRole('link', { name: /^Inbox, \d+ waiting for you$/ })
+      expect(badgeOf(found)).not.toHaveClass('skeleton-count')
       expect(badgeOf(found)?.textContent).toMatch(/^\d+\+?$/)
       return found
     })
-    expect(link.getAttribute('aria-label')).toMatch(/^Inbox, \d+ waiting for your answer$/)
+    expect(link.getAttribute('aria-label')).toMatch(/^Inbox, \d+ waiting for you$/)
     expect(badgeOf(entry(main, 'Organization'))).toBeNull()
   })
 
@@ -151,7 +165,7 @@ describe('the counts on the entries', () => {
     const { client } = flakyNode([{ match: '/teams/site/view' }])
     renderApp({ path: '/org', client, enrolled: true })
     const main = await screen.findByRole('navigation', { name: 'Main menu' })
-    const link = await within(main).findByRole('link', { name: 'Inbox, The requests waiting for your answer cannot be read yet.' }, { timeout: 8000 })
+    const link = await within(main).findByRole('link', { name: 'Inbox, The inbox count cannot be read yet.' }, { timeout: 8000 })
     expect(badgeOf(link)?.classList.contains('nav-unreadable')).toBe(true)
     expect(badgeOf(link)?.textContent).toBe('')
     expect(document.title).toBe('Agency')
@@ -207,7 +221,7 @@ describe('the counts on the entries', () => {
     const { client } = flakyNode([{ match: '/teams/site/view' }])
     renderApp({ path: '/org', client, enrolled: true, locale: 'ja' })
     const main = await screen.findByRole('navigation', { name: 'メインメニュー' })
-    await within(main).findByRole('link', { name: 'インボックス, あなたの返事を待っているリクエストは、まだ読めません。' }, { timeout: 8000 })
+    await within(main).findByRole('link', { name: 'インボックス, インボックスの件数は、まだ読めません。' }, { timeout: 8000 })
   })
 })
 

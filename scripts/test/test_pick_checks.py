@@ -116,7 +116,7 @@ EXAMPLES = {
     'the icon names, which the Android words tools read through the words of the icons': ('web/src/icons/names.ts', {'web', 'mutation', 'android'}),
     'Japanese words that the iPhone tests and the word check read': ('web/src/i18n/ja/budget.ts', {'web', 'mutation', 'repo', 'apple'}),
     'words that the word check reads': ('web/src/i18n/en/budget.ts', {'web', 'mutation', 'repo'}),
-    'the load test, which a test of the script that judges its readings reads': ('web/e2e/load.spec.ts', {'e2e', 'repo'}),
+    'the load test and the files that run with it in a reading, whose names a test of the script that judges the readings reads': ('web/e2e/load.spec.ts', {'e2e', 'repo'}),
     'the limits of the load, which the script that judges its readings reads': ('web/budget/firstDeskWarmMs.json', {'web', 'repo'}),
     'the end-to-end runs': ('web/e2e/screenshots.spec.ts', {'e2e'}),
     'a test of the end-to-end workflow reads the names of the artifacts it gives': ('web/README.md', {'web', 'repo'}),
@@ -424,6 +424,24 @@ class RulesTest(unittest.TestCase):
             with self.subTest(path):
                 self.assertNotIn('desktop-mutants', selected(path))
 
+    def test_the_device_removal_words_check_the_android_settings_in_both_languages(self):
+        for locale in ('en', 'ja'):
+            with self.subTest(locale=locale):
+                self.assertIn('android', selected(f'web/src/i18n/{locale}/deviceRemoval.ts'))
+
+    def test_the_member_page_reads_role_words_from_the_participant_card(self):
+        for locale in ('en', 'ja'):
+            with self.subTest(locale=locale):
+                self.assertEqual(selected(f'web/src/i18n/{locale}/whoCard.ts'),
+                                 selected(f'web/src/i18n/{locale}/unitPerson.ts'))
+
+    def test_the_inbox_exports_its_word_files_to_the_same_clients(self):
+        for locale in ('en', 'ja'):
+            for name in ('requestText', 'nativeInbox'):
+                with self.subTest(locale=locale, name=name):
+                    self.assertEqual(selected(f'web/src/i18n/{locale}/{name}.ts'),
+                                     selected(f'web/src/i18n/{locale}/inbox.ts'))
+
     def test_the_web_words_the_desktop_generates_from_run_only_its_word_check(self):
         for path in PICK.DESKTOP_WORDS + ('web/src/i18n/format.ts',):
             with self.subTest(path):
@@ -437,7 +455,7 @@ class RulesTest(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         source = (root / 'desktop' / 'tools' / 'inbox-words.mjs').read_text()
         read = {f'web/src/i18n/{locale}/{name}.ts' for name in re.findall(r'src/i18n/\$\{locale\}/(\w+)\.ts', source) for locale in ('en', 'ja')}
-        self.assertEqual(len(read), 14, 'the generator reads seven files of each language')
+        self.assertEqual(len(read), 16, 'the generator reads eight files of each language')
         self.assertEqual(read, set(PICK.DESKTOP_WORDS))
 
     def test_the_end_to_end_runs_follow_the_web_client_and_the_node_they_drive(self):

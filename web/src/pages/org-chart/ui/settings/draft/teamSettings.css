@@ -1,0 +1,135 @@
+.team-settings {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  font-size: var(--text-body);
+  line-height: var(--leading-row);
+  overflow-wrap: anywhere;
+}
+.team-settings > header, .team-tabs { flex: none; padding-inline: var(--space-24); }
+.team-settings > header, .team-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-24);
+  border-bottom: 1px solid var(--border);
+}
+.team-settings > header { min-height: 60px; gap: var(--space-8); }
+.team-settings > header > div { flex: 1; min-width: 0; }
+.team-settings > header h2 { margin: 0; font-size: 18px; line-height: var(--leading-heading); }
+.team-settings small { display: block; color: var(--ink-2); font-size: var(--text-note); }
+.team-settings .icon-button { flex: none; }
+.team-settings .icon-button .icon { width: 16px; height: 16px; }
+.team-settings .icon-button.team-back { display: none; justify-content: center; }
+.team-tabs > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--ink-2);
+  min-height: 46px;
+  padding-top: var(--space-8);
+  border-bottom: 1px solid transparent;
+  font-size: var(--text-support);
+}
+.team-tabs [aria-selected=true] { border-color: currentColor; color: var(--ink); font-weight: var(--weight-heading); }
+.team-tabs .icon, .team-value > .icon { width: 18px; height: 18px; color: var(--ink-2); }
+.team-content {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 832px;
+  margin-inline: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-24) var(--space-32) var(--space-48);
+}
+.team-content > .part { gap: var(--space-4); }
+.team-content > .part + .part { margin-top: var(--space-32); }
+.team-content .part-head { gap: 10px; }
+.team-delegates .part-head { position: relative; }
+.team-delegates .part-head > .icon:last-child {
+  position: absolute;
+  left: 5px;
+  width: 10px;
+  height: 10px;
+  background: var(--bg);
+  border-radius: 50%;
+}
+.team-add .icon { width: 16px; height: 16px; }
+.team-fields, .team-fields dd, .team-list, .team-picker ul, .team-edits ol { margin: 0; padding: 0; list-style: none; }
+.team-fields > div { display: grid; grid-template-columns: 152px minmax(0, 1fr); min-height: 44px; }
+.team-fields > div + div { border-top: 1px solid var(--border); }
+.team-fields dt, .team-fields dd, .team-select, .team-value, .team-remove, .team-holder, .team-list li, .team-edits li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.team-fields dt { color: var(--ink-2); }
+.team-fields dd { flex-wrap: wrap; }
+.team-fields input { max-width: 280px; }
+.team-fields .team-name { display: grid; align-content: center; }
+.team-name-field { display: flex; align-items: center; gap: var(--space-8); }
+.team-name-field input { min-width: 0; flex: 1; }
+.team-fields dd:has(> .team-changed) { flex-wrap: nowrap; }
+.team-fields .team-select {
+  max-width: 100%;
+  gap: var(--space-4);
+  min-height: var(--height-normal);
+  text-align: left;
+  border-radius: var(--radius-row);
+}
+.team-fields .team-select:hover { background: var(--hover); }
+.team-select > .icon { width: 14px; height: 14px; color: var(--ink-3); opacity: .8; }
+.team-value { flex-wrap: wrap; column-gap: var(--space-8); row-gap: var(--space-2); overflow-wrap: anywhere; }
+.team-value > span { min-width: 0; }
+.team-value:has(small) { font-size: var(--text-support); }
+.team-value:has(small) > span, .team-list .team-value > span { font-weight: var(--weight-heading); }
+.team-holder, .team-list li, .team-edits li { justify-content: space-between; }
+.team-holder { flex: 1; }
+.team-holder[data-slot=button] { height: auto; padding-block: var(--space-8); white-space: normal; text-align: start; }
+.team-list li { min-height: var(--height-large); border-bottom: 1px solid var(--border); font-size: var(--text-support); }
+.team-list [data-removed] > :first-child { text-decoration: line-through; color: var(--ink-3); }
+.team-settings .team-changed { color: var(--hold); font-weight: var(--weight-strong); white-space: nowrap; }
+.team-list .team-changed { margin-left: auto; }
+.team-remove { margin-top: var(--space-48); }
+.team-remove [data-slot=button] { background-color: var(--destructive); color: var(--destructive-foreground) !important; }
+.team-settings button:disabled { opacity: .5; }
+.team-settings [role=alert] { color: var(--destructive-text); }
+.team-picker { position: fixed; width: 280px; right: auto; overflow: auto; overscroll-behavior: contain; }
+@media (max-width: 719px) {
+  .team-picker { width: calc(100dvw - 16px); }
+}
+.team-picker input { margin-bottom: var(--space-8); }
+.team-picker [aria-current] { justify-content: space-between; }
+.team-picker li { overflow-wrap: anywhere; }
+.team-settings > .chart-draft {
+  position: absolute;
+  right: calc(var(--space-16) + var(--team-draft-chat-room, 0px));
+  bottom: calc(var(--space-12) + var(--team-draft-above, 0px));
+  margin: 0;
+}
+/* The launcher keeps its own place. The review bar shares that row to its left. */
+body:has(.tw-frame.is-closed) .team-settings { --team-draft-chat-room: calc(124px + var(--space-8)); }
+body:has(.tw-sheet.is-minimized) .team-settings { --team-draft-above: var(--org-draft-clearance); }
+.team-settings:has(> .chart-draft) .team-content { padding-bottom: calc(var(--space-48) + var(--space-24) + var(--team-draft-above, 0px)); }
+.team-settings > .chart-draft > div { padding-inline-start: var(--space-12); gap: var(--space-4); }
+.team-edit-count { min-height: var(--space-32); padding-inline: var(--space-8); font-weight: var(--weight-strong); white-space: nowrap; }
+.team-edit-count:hover, .team-edit-count[aria-expanded=true] { background: var(--hover); }
+.team-edits { font-weight: normal; }
+.team-edits li { min-height: 44px; }
+@media (max-width: 719px) {
+  .team-settings > header { padding-inline: var(--space-4); gap: var(--space-4); }
+  .team-settings .icon-button.team-back { display: inline-flex; }
+  .team-tabs { padding-inline: var(--space-16); }
+  .team-tabs > button { min-height: 50px; }
+}
+@container (max-width: 564px) {
+  .team-content { padding: var(--space-16); }
+  .team-fields > div { grid-template-columns: min(146px, 41%) minmax(0, 1fr); }
+  .team-holder { flex-direction: column; align-items: flex-start; gap: 0; padding-block: var(--space-8); }
+  .team-content .part-head { flex-wrap: wrap; }
+}

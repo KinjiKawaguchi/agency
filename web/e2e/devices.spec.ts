@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { decisionsTaken, resetNode, trackErrors, screenshot, openHandled } from './helpers'
+import { decisionsTaken, resetNode, trackErrors, screenshot, openHandled, openDecide } from './helpers'
 import { withStandInRecognition } from './standInRecognition'
 
 const CODE = /^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/
@@ -57,7 +57,7 @@ async function confirmInTerminal(request: APIRequestContext, code: string): Prom
 async function askToBeAdded(page: Page, label: string): Promise<string> {
   await page.goto('/devices')
   await page.getByRole('textbox', { name: 'Name for this device' }).fill(label)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   return (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
 }
@@ -74,10 +74,11 @@ test('asks to be added, is confirmed in the terminal, then signs a decision the 
   await expect(page.locator('.signers-facts')).toContainText(`d-${code.replaceAll('-', '')}`)
 
   await page.getByRole('link', { name: 'Inbox' }).click()
-  await page.getByRole('article').locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
+  await page.getByRole('option', { name: /Add a second frontend agent/ }).click()
+  await (await openDecide(page)).locator('label.inbox-option').filter({ hasText: 'Approve' }).click()
   await page.getByRole('button', { name: 'Decide with “Approve”' }).click()
   // A browser that has not turned the confirmation off is asked first, as a first decision is.
-  await page.getByRole('dialog', { name: 'Send this?' }).getByRole('button', { name: 'Sign and send' }).click()
+  await page.getByRole('alertdialog', { name: 'Decide on “Approve”?' }).getByRole('button', { name: 'Decide' }).click()
   await decisionsTaken(page, request)
 
   // The mock node checked the signature of the browser's WebCrypto key over the canonical text.
@@ -142,11 +143,11 @@ for (const view of VIEWS) {
       screenshot(target, { path: `e2e-screenshots/devices-${state}-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
     await page.setViewportSize({ width: view.width, height: view.height })
     await page.goto(`/settings?item=browsers&theme=${view.theme}`)
-    await expect(page.getByRole('button', { name: 'Add this device' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Request registration' })).toBeVisible()
     await shoot('not-added', page)
 
     await page.getByRole('textbox', { name: 'Name for this device' }).fill('Work laptop')
-    await page.getByRole('button', { name: 'Add this device' }).click()
+    await page.getByRole('button', { name: 'Request registration' }).click()
     await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
     await shoot('waiting', page)
 

@@ -7,12 +7,13 @@ import { FRAME_ICONS, ICON_NAMES } from '../icons/names'
 // script by an import of the frame, or of another screen, weighs on every page: one feature's hook that imports another's pulled 1.9 kB
 // into it once. The folders of the screens that load on demand may put into the first load only the files below, which are small, need nothing
 // of their screen, and are read by the frame (the menu's entries, a face, a period, the inbox's skeleton, which stands while the inbox is
-// fetched, its styles, and the index that fetches the pages of the organization); a new one is a decision, said here.
-const SCREEN_FOLDERS = ['people', 'costs', 'outcomes', 'metrics', 'pages/inbox', 'pages/org-pages']
+// fetched, its styles, and the two indexes that fetch the chart and the pages of the organization); a new one is a decision, said here.
+const SCREEN_FOLDERS = ['people', 'costs', 'pages/org-chart', 'metrics', 'pages/inbox', 'pages/org-pages']
 const ALLOWED = [
   'pages/inbox/index.ts',
   'pages/inbox/ui/InboxSkeleton.tsx',
   'pages/inbox/ui/styles.ts',
+  'pages/org-chart/index.ts',
   'pages/org-pages/index.ts',
   'people/Face.tsx',
   'people/identity.ts',
@@ -79,8 +80,17 @@ describe('what the inbox waits for before it is drawn', () => {
     expect([...packages]).toContain('react')
   })
 
+  it('loads the request controls with the inbox and keeps the skeleton in the first stylesheet', () => {
+    const frame = firstLoad(join(SRC, 'main.tsx'))
+    expect(frame).toContain(join(SRC, 'pages/inbox/ui/frame.css'))
+    for (const item of ['pages/inbox/ui/request/item.css', 'pages/inbox/ui/desk.css']) {
+      expect(frame).not.toContain(join(SRC, item))
+      expect(files).toContain(item)
+    }
+  })
+
   it('does not hold the controls, nor what their two menus show', () => {
-    const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/PickTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
+    const after = ['pages/inbox/ui/list/controls/InboxControls.ts', 'pages/inbox/ui/list/controls/SearchAndKinds.tsx', 'pages/inbox/ui/list/narrow/Narrow.tsx', 'pages/inbox/ui/list/narrow/FilterTree.tsx', 'pages/inbox/ui/list/narrow/SortChoice.tsx', 'pages/inbox/ui/list/narrow/pick.css', 'shared/ui/pick-tree.tsx', 'shared/ui/pick-tree.css', 'shared/ui/checkbox.tsx', 'shared/ui/radio-group.tsx']
     expect(files.filter((file) => after.includes(file))).toEqual([])
   })
 })
@@ -116,11 +126,22 @@ describe('what the script every page loads holds', () => {
     expect([...packages]).toContain('react')
   })
 
+  it('keeps push registration in the frame and loads the subscription controls with settings', () => {
+    expect(loaded).toContain('pwa/WebPushRegistration.tsx')
+    expect(loaded).not.toContain('pwa/useWebPush.ts')
+    expect(firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))).toContain(join(SRC, 'pwa/useWebPush.ts'))
+  })
+
+  it('can announce blocked work without loading the participants and work catalog', () => {
+    expect(loaded).toContain('notifications/present.ts')
+    expect(loaded.filter(file => /^i18n\/(areas|en|ja)\/people\.ts$/.test(file))).toEqual([])
+  })
+
   it('leaves the unit budget calls and rendering in the lazy tab', () => {
     expect(loaded.filter(file => file.startsWith('pages/org-chart/ui/tabs/budget/'))).toEqual([])
   })
 
-  it('does not hold the readers of the answers of a screen that loads on demand, nor the claim page: each is fetched with what asks for it', () => {
+  it('does not hold the readers of the answers of a screen that loads on demand, the claim page, nor the words of the changes that wait for the root key: each is fetched with what asks for it', () => {
     const lazy = [
       'api/activityAnswers.ts',
       'api/budgetAnswers.ts',
@@ -134,13 +155,24 @@ describe('what the script every page loads holds', () => {
       'claim/ClaimPage.tsx',
       'claim/useClaim.ts',
       'i18n/areas/claim.ts',
+      'i18n/areas/inboxPage.ts',
+      'i18n/areas/requestText.ts',
+      'i18n/en/nativeInbox.ts',
+      'i18n/ja/nativeInbox.ts',
+      'i18n/en/requestText.ts',
+      'i18n/ja/requestText.ts',
+      'i18n/areas/rootChanges.ts',
+      'i18n/en/rootChanges.ts',
+      'i18n/en/inbox.ts',
+      'i18n/ja/inbox.ts',
+      'i18n/ja/rootChanges.ts',
     ]
     expect(loaded.filter((file) => lazy.includes(file))).toEqual([])
   })
 
   it('names no icon but those of the frame: the drawings of the others come with the pages', () => {
     // The names of icons that these files write for something else.
-    const OTHER_THINGS = ['notifications/present.ts: info', 'pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
+    const OTHER_THINGS = ['notifications/osNotice.ts: org-chart', 'notifications/present.ts: info', 'pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
     const files = loaded.filter((file) => /\.tsx?$/.test(file) && !/^(api|i18n)\/|^icons\/names\.ts$/.test(file))
     const named = files.flatMap((file) => {
       const words = new Set([...readFileSync(join(SRC, file), 'utf8').matchAll(/['"]([a-z-]+)['"]/g)].map((found) => found[1] ?? ''))
@@ -166,10 +198,40 @@ describe('what the talk waits for before it is drawn', () => {
 })
 
 describe('what the talk window holds', () => {
+  it('is not the choice of a conversation, which is fetched once the window stands', () => {
+    const files = [...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))].map((file) => relative(SRC, file))
+    expect(files.filter((file) => file.startsWith('features/conversation-list/'))).toEqual([])
+    // The walk reaches the conversation.
+    expect(files).toContain('features/conversation/ui/ConversationPage.tsx')
+  })
+
   it('is no reading of the org’s chart, which the talk page alone does', () => {
     const chart = join(SRC, 'api/lazyQueries/chart.ts')
     expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(chart)
     expect([...firstLoad(join(SRC, 'pages/talk/ui/TalkPage.tsx'))]).toContain(chart)
+  })
+
+  it('is not the list to choose a conversation from, which comes when it is asked for', () => {
+    const list = join(SRC, 'features/conversation-list/ui/AgentList.tsx')
+    expect([...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))]).not.toContain(list)
+    expect([...firstLoad(join(SRC, 'pages/talk/ui/TalkPage.tsx'))]).toContain(list)
+  })
+
+  it('is not the card beside a name, nor what the teams say of whom it is about: they come with the first name that is pointed at', () => {
+    const loaded = [...firstLoad(join(SRC, 'widgets/talk-window/ui/TalkWindow.tsx'))].map((file) => relative(SRC, file))
+    expect(loaded).toContain('shared/ui/hover-card.tsx')
+    expect(loaded.filter((file) => /^(entities\/(presence|participant\/ui\/card)\/|shared\/ui\/hover-card-content)/.test(file))).toEqual([])
+  })
+})
+
+describe('what the settings wait for before they are drawn', () => {
+  it('is not the question before a device is removed, nor the words that only it says', () => {
+    const loaded = [...firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))].map((file) => relative(SRC, file))
+    const asked = ['pages/settings/ui/signers/RemoveConfirmation.tsx', 'pages/settings/ui/signers/QueuedDecisions.tsx', 'i18n/areas/deviceRemoval.ts', 'i18n/en/deviceRemoval.ts', 'i18n/ja/deviceRemoval.ts']
+    expect(loaded.filter((file) => asked.includes(file))).toEqual([])
+    // The walk reaches the row that the question is asked from, and the question brings its words.
+    expect(loaded).toEqual(expect.arrayContaining(['pages/settings/ui/signers/RemoveDevice.tsx', 'i18n/areas/devicesPage.ts']))
+    expect([...firstLoad(join(SRC, asked[0] ?? ''))].map((file) => relative(SRC, file))).toEqual(expect.arrayContaining(asked))
   })
 })
 
@@ -200,6 +262,11 @@ describe('what the organization page waits for before it is drawn', () => {
 
   it('is not what only a press shows: the levels of a place, and the page of a seat', () => {
     expect(loaded.filter((file) => ['pages/org-chart/ui/place/PlaceLevels.tsx', 'pages/org-chart/ui/SeatPage.tsx'].includes(file))).toEqual([])
+  })
+
+  it('is not what only the owner of the node sees under the tree, which version each node holds, but its room', () => {
+    expect(loaded.filter((file) => file.startsWith('pages/org-chart/ui/convergence/') && file.endsWith('.tsx'))).toEqual(['pages/org-chart/ui/convergence/ConvergenceShape.tsx'])
+    expect(loaded).not.toContain('i18n/areas/convergence.ts')
   })
 
   it('is the tree and the page of a unit', () => {

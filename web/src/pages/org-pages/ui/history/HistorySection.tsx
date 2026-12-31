@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { HistoryEntry } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
 import { historyQuery } from '@/api/lazyQueries/history'
@@ -12,6 +13,7 @@ import { OrgFilter } from '@/shared/OrgFilter'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { useOrgScope } from '@/shared/useOrgScope'
 import { Find, NotFound } from '../find/Find'
+import { dayName } from './dayName'
 import { daysOf, fits, linesOf, type Looked } from './historyLines'
 import { GapRow, HistoryRow } from './HistoryRow'
 import { KindFilters, useOwnWords } from './kinds'
@@ -40,7 +42,7 @@ export function HistorySection({ access, org }: SectionProps) {
   if (access.status === 'unknown') return <p className="empty" role="alert">{failureText(t, access.error)}</p>
   if (access.status === 'none') return <p className="empty">{t.history.unavailable}</p>
   return (
-    <>
+    <div className="org-list">
       <OrgFilter orgs={scope.options} chosen={scope.pressed} label={t.history.org} onChoose={scope.choose} />
       <Find through={t.history.through} words={looked.words} onWords={(words) => setAsked({ ...looked, words })}>
         {hasKinds ? <KindFilters kind={looked.kind} onKind={(kind) => setAsked({ ...looked, kind })} /> : null}
@@ -53,30 +55,34 @@ export function HistorySection({ access, org }: SectionProps) {
               {scope.labelOf(id)}
             </h3>
           ) : null}
-          <OrgHistory org={id} looked={looked} />
+          <OrgHistory org={id} looked={looked} isAlone={scope.shown.length <= 1} />
         </section>
       ))}
-    </>
+    </div>
   )
 }
 
-function OrgHistory({ org, looked }: { org: string; looked: Looked }) {
+const NONE: readonly HistoryEntry[] = []
+
+function OrgHistory({ org, looked, isAlone }: { org: string; looked: Looked; isAlone: boolean }) {
   const { t, fmt } = useI18n()
   const api = useApi()
-  const own = useOwnWords()
   const history = useRead(historyQuery(api, org))
+  const own = useOwnWords(completeOf(history) ?? NONE)
   if (history.status === 'unreadable') return <p className="empty" role="alert">{failureText(t, errorOf(history.failures))}</p>
   if (history.status !== 'complete') return <Loading quiet><Skeleton kind="short" /></Loading>
-  if (history.value.length === 0) return <p className="muted">{t.history.empty}</p>
+  if (history.value.length === 0) return <p className="empty">{t.history.empty}</p>
+  // Under the name of the org where there are several.
+  const Day = isAlone ? 'h3' : 'h4'
   const found = [...history.value].reverse().filter((entry) => fits(entry, looked, own))
   return (
     <>
       {found.length === 0 ? <NotFound /> : null}
       {daysOf(linesOf(found), fmt.dayWithYear).map((day) => (
         <div key={dayKey(day.lines[0])} className="hs-day">
-          {day.at === undefined ? null : <p className="hs-date">{fmt.dayWithYear(day.at)}</p>}
+          {day.at === undefined ? null : <Day className="hs-date">{dayName(day.at, { fmt, today: t.history.today, yesterday: t.history.yesterday })}</Day>}
           <ol className="hs-list">
-            {day.lines.map((line) => ('gap' in line ? <GapRow key={`gap-${line.gap.last}`} {...line.gap} /> : <HistoryRow key={line.entry.version} entry={line.entry} looked={looked} />))}
+            {day.lines.map((line) => ('gap' in line ? <GapRow key={`gap-${line.gap.last}`} {...line.gap} /> : <HistoryRow key={line.entry.version} org={org} entry={line.entry} looked={looked} own={own} />))}
           </ol>
         </div>
       ))}

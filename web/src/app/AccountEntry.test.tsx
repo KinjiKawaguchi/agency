@@ -33,12 +33,26 @@ describe('the menu that opens from the person’s name', () => {
     expect(menu.getByRole('heading', { name: 'Plan limits' })).toBeInTheDocument()
     const personal = menu.getByRole('heading', { name: 'Personal plan' }).parentElement as HTMLElement
     expect(within(personal).getAllByRole('img').map((meter) => meter.getAttribute('aria-label'))).toEqual(['1 week: 52% used', '5 hours: 74% used'])
-    expect(within(personal).getAllByText(/^Resets /)).toHaveLength(2)
-    expect(within(personal).getAllByText(/^Runs out around /)).toHaveLength(1)
+    const [weekly, short] = within(personal).getAllByText(/^Resets /)
+    expect(weekly).toHaveTextContent(/^Resets [A-Za-z]+ \d+,? (at )?\d+(?::\d{2})? [AP]M$/)
+    expect(short).toHaveTextContent(/^Resets \d+(?::\d{2})? [AP]M$/)
+    expect(within(personal).getByText(/^Runs out around /)).toHaveTextContent(/^Runs out around \d+ [AP]M$/)
     expect(within(personal).getByText(/^Runs out around /).closest('.account-window')).toHaveTextContent('5 hours')
     const lab = menu.getByRole('heading', { name: 'Lab plan' }).parentElement as HTMLElement
     expect(within(lab).getAllByRole('img')).toHaveLength(1)
     expect(within(lab).queryByText(/^Runs out/)).not.toBeInTheDocument()
+  })
+
+  it('shows the actual minute of a plan reset that falls between hours', async () => {
+    const reset = new Date(Date.now() + 3_600_000)
+    reset.setMinutes(45, 0, 0)
+    const plans = withFunding(([first]) => [
+      { ...first, windows: [{ name: 'fiveHour', lengthHours: 5, utilization: 74, resetsAt: reset.toISOString() }] },
+    ])
+    renderApp({ path: '/desk', enrolled: true, ...plans })
+    const time = await within(await open()).findByText(/^Resets /)
+    expect(time).toHaveAttribute('datetime', reset.toISOString())
+    expect(time).toHaveTextContent(/^Resets \d+:45 [AP]M$/)
   })
 
   it('has the way out where the node says it is, and none where the node says there is none', async () => {
@@ -152,6 +166,49 @@ describe('the person’s face on a phone', () => {
     renderApp({ path: '/desk', enrolled: true })
     await screen.findByRole('link', { name: /^Settings/ })
     expect(screen.queryByRole('button', { name: 'Alice' })).not.toBeInTheDocument()
+  })
+
+  it('says that the limits could not be read, and reads them again at a press', async () => {
+    const node = createTestNode()
+    let isDown = true
+    const client = createApiClient(async (request) => (isDown && new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response(JSON.stringify({ error: 'The node is unavailable.' }), { status: 400, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Account' }))
+    const failed = await within(await screen.findByRole('dialog', { name: 'Account' })).findByRole('alert')
+    isDown = false
+    await userEvent.click(within(failed).getByRole('button', { name: 'Load again' }))
+    const menu = within(await screen.findByRole('dialog', { name: 'Alice' }))
+    expect(await menu.findByRole('heading', { name: 'Personal plan' })).toBeInTheDocument()
+    expect(menu.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the open menu and sign-out link while limits are read again', async () => {
+    const node = createTestNode({ signOut: '/sign-out' })
+    let release: () => void = () => undefined
+    const reply = new Promise<void>((resolve) => (release = resolve))
+    let isDown = true
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname === '/api/me') {
+        if (isDown) return new Response(null, { status: 422 })
+        await reply
+      }
+      return node.handle(request)
+    })
+    renderApp({ path: '/settings', node, client, enrolled: true })
+    const trigger = await screen.findByRole('button', { name: 'Account' })
+    await userEvent.click(trigger)
+    const menu = await screen.findByRole('dialog', { name: 'Account' })
+    isDown = false
+    try {
+      await userEvent.click(within(menu).getByRole('button', { name: 'Load again' }))
+      expect(screen.getByRole('dialog', { name: 'Account' })).toBe(menu)
+      expect(screen.getByRole('button', { name: 'Account' })).toBe(trigger)
+      expect(menu.querySelectorAll('.account-waiting .skeleton')).toHaveLength(3)
+      expect(within(menu).getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/sign-out')
+    } finally {
+      release()
+    }
+    expect(await screen.findByRole('dialog', { name: 'Alice' })).toBe(menu)
   })
 
   it('keeps the way out where the viewer could not be read, under a name that is not theirs and with no face', async () => {

@@ -52,11 +52,11 @@ struct WordingTests {
 
     @Test("the pairing card says how the device gets approved, by labels or by the node's command")
     func pairing() {
-        #expect(Ja.Pairing.instruction(.fromDevices(labels: ["MacBook"])) == "MacBookで Agency を開き、「設定」の「署名に使うブラウザとアプリ」で、このコードのリクエストを承認してください。")
-        #expect(Ja.Pairing.instruction(.fromDevices(labels: ["MacBook", "iPad"])) == "MacBook、iPad のどれかで Agency を開き、「設定」の「署名に使うブラウザとアプリ」で、このコードのリクエストを承認してください。")
+        #expect(Ja.Pairing.instruction(.fromDevices(labels: ["MacBook"])) == "「MacBook」で設定の「署名に使うブラウザとアプリ」を開き、次のコードと同じなら承認します。")
+        #expect(Ja.Pairing.instruction(.fromDevices(labels: ["MacBook", "iPad"])) == "「MacBook」か「iPad」で設定の「署名に使うブラウザとアプリ」を開き、次のコードと同じなら承認します。")
         #expect(Ja.Pairing.instruction(.atTheNode(command: "agency device-add --dir /srv/agency"))
             == "ノードを動かしているマシンで、「agency device-add --dir /srv/agency」を実行し、表示されたコードを確かめて承認してください。")
-        #expect(Ja.Pairing.compare.contains("1 文字でも違えば承認しないでください"))
+        #expect(Ja.Pairing.compare.contains("1文字でも違うときは、承認しないでください"))
         #expect(Ja.Pairing.autoUpdate.contains("自動"))
     }
 

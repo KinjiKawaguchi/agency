@@ -21,7 +21,7 @@ async function confirmInTerminal(request: APIRequestContext, code: string): Prom
 /** Adds this browser through the node's terminal, as the owner's first device is added. */
 async function addThisBrowser(page: Page, request: APIRequestContext, theme: string): Promise<void> {
   await page.goto(`/settings?item=browsers&theme=${theme}`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   await confirmInTerminal(request, (await page.getByLabel('Pairing code of this device').textContent()) ?? '')
   await page.reload()
@@ -64,7 +64,7 @@ for (const view of VIEWS) {
     await page.reload()
     const phone = page.getByLabel('Pairing code of Phone').locator('xpath=ancestor::li')
     await expect(phone.getByText('It also needs the signature of the root key’s node.')).toBeVisible()
-    await behindInfo(page, 'Why the root key’s node has to sign too', phone.getByText(/Approving it here waits for the root key’s node to sign it/))
+    await behindInfo(page, 'Why the root key’s node has to sign too', phone.getByText('This browser’s key counts as “browser”, which ranks below the requesting device’s “hardware”. Registration waits for the node holding the organization’s key to sign.'))
     await behindInfo(page, 'About the request of Phone', phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.'))
     // How a request reached the node is weighed before it is approved, so it is not behind the ⓘ.
     await expect(phone.getByText('How this request reached the node was not recorded.')).toBeVisible()
@@ -72,5 +72,41 @@ for (const view of VIEWS) {
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(view.theme)
     await screenshot(page, { path: `e2e-screenshots/devices-custody-approve-${view.theme}-${view.name}.png`, fullPage: true, animations: 'disabled' })
+  })
+}
+
+test('keeps a 48 px pitch between phone settings rows', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/settings')
+  const rows = page.locator('.settings-list .page-row')
+  await expect(rows.nth(1)).toBeVisible()
+  const first = (await rows.nth(0).boundingBox())!
+  const second = (await rows.nth(1).boundingBox())!
+  expect(first.height).toBe(48)
+  expect(second.y - first.y).toBe(48)
+})
+
+for (const { width, height, theme } of [{ width: 390, height: 844, theme: 'dark' }, { width: 1280, height: 900, theme: 'light' }]) {
+  test(`gives the forwarded removal note 16 px before Edit at ${width}px`, async ({ page, request }) => {
+    await resetNode(request, { deviceRename: true })
+    await page.setViewportSize({ width, height })
+    await addThisBrowser(page, request, theme)
+    await otherDeviceAsks(page, 'Tablet', 'browser')
+    await page.reload()
+    const code = page.getByLabel('Pairing code of Tablet')
+    await expect(code).toBeVisible()
+    await confirmInTerminal(request, (await code.textContent()) ?? '')
+    await page.reload()
+    await page.route('**/api/devices/changes', (route) => route.fulfill({ json: { outcome: 'delivered' } }))
+    const row = page.locator('.signers-row').filter({ has: page.getByText('Tablet', { exact: true }) })
+    await row.getByRole('button', { name: 'Remove Tablet', exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click()
+    const note = row.locator('.signers-note')
+    await expect(note).toContainText('The removal is with the root key’s node.')
+    const edit = row.locator('.signers-rename')
+    const name = row.locator('.signers-name')
+    const [noteBox, editBox, nameBox] = await Promise.all([note.boundingBox(), edit.boundingBox(), name.boundingBox()])
+    expect(noteBox!.x).toBe(nameBox!.x)
+    expect(editBox!.x - (noteBox!.x + noteBox!.width)).toBe(16)
   })
 }

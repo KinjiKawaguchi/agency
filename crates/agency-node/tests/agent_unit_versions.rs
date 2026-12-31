@@ -644,6 +644,29 @@ async fn a_version_for_the_owner_is_not_held_while_the_marks_that_count_the_hour
 }
 
 #[tokio::test]
+async fn the_owner_signs_no_held_version_of_a_key_suspended_since() {
+    let alice = delegated(5).await;
+    let before = current(&alice).body.version;
+    let (status, _) = send(&alice, &signed_by(&alice, &agent_key(), add_carol)).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    let held = pending_root::waiting(&alice.node).unwrap();
+    let ids: Vec<String> = held.into_iter().map(|one| one.id).collect();
+    unit_delegations::suspend(&alice.node, &acme(), &id("dev"), true).unwrap();
+
+    let run = pending_root::sign_held(&alice.node, &acme(), &ids)
+        .await
+        .unwrap();
+
+    assert!(run.signed.is_empty());
+    let dropped = format!("{:?}", run.dropped);
+    assert!(
+        dropped.contains("the key of unit dev is suspended"),
+        "{dropped}"
+    );
+    assert_eq!(current(&alice).body.version, before);
+}
+
+#[tokio::test]
 async fn the_owner_signs_no_held_version_while_the_suspended_keys_cannot_be_read() {
     let alice = delegated(5).await;
     let before = current(&alice).body.version;
