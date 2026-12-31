@@ -54,19 +54,15 @@ fn kept(bob: &Running) -> Vec<String> {
     of_team.map_or_else(Vec::new, |all| all.keys().cloned().collect())
 }
 
-/// What `bob`'s journal says of the reads of the talk.
+/// What `bob`'s journal says of the reads of the talk. The file is read by its name: on a network disk the list of its
+/// folder can still be the one from before the file was made.
 fn said(bob: &Running) -> Vec<String> {
-    let mut lines = Vec::new();
-    for file in std::fs::read_dir(bob.data_dir().join("logs")).unwrap() {
-        let raw = std::fs::read_to_string(file.unwrap().path()).unwrap();
-        for line in raw.lines() {
-            let line: Value = serde_json::from_str(line).unwrap();
-            if line["event"] == "request-talk" {
-                lines.push(line["message"].as_str().unwrap().to_owned());
-            }
-        }
-    }
-    lines
+    let raw = std::fs::read_to_string(bob.data_dir().join("logs/node.jsonl")).unwrap();
+    raw.lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|line| line["event"] == "request-talk")
+        .map(|line| line["message"].as_str().unwrap().to_owned())
+        .collect()
 }
 
 struct Two {

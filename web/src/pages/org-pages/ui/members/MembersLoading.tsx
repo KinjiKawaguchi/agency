@@ -10,18 +10,29 @@ import '@/i18n/areas/members'
 const ROWS = 7
 const OFFER_RETRY_MS = 4_000
 
+const Rows = () => Array.from({ length: ROWS }, (_, row) => (
+  <div className="mb-loading-row" key={row}>
+    <Skeleton kind="box" />
+    <Skeleton />
+  </div>
+))
+
+/** The rows of a list whose heading is there already, while they come. */
+export const RowsLoading = () => (
+  <Loading>
+    <div className="mb-loading">
+      <Rows />
+    </div>
+  </Loading>
+)
+
 /** A heading and the people below it, while the page or its answer comes. */
 export function MembersLoading({ quiet = false }: { quiet?: boolean }) {
   return (
     <Loading quiet={quiet}>
       <div className="mb-loading">
         <Skeleton kind="title" />
-        {Array.from({ length: ROWS }, (_, row) => (
-          <div className="mb-loading-row" key={row}>
-            <Skeleton kind="box" />
-            <Skeleton />
-          </div>
-        ))}
+        <Rows />
       </div>
     </Loading>
   )

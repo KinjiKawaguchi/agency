@@ -99,6 +99,8 @@ describe('who waits for the owner, on a page of their own', () => {
     await userEvent.click((await card()).getByRole('button', { name: 'Approve' }))
     const waiting = await card()
     expect(await waiting.findByText('Waiting for the root key')).toBeInTheDocument()
+    // The mark that explains it is the line's one mark.
+    expect(waiting.getByText('Waiting for the root key').closest('.claim-waits')?.querySelectorAll('svg')).toHaveLength(1)
     await userEvent.click(waiting.getByRole('button', { name: 'Waiting for the root key' }))
     expect(await screen.findByText('They join once it is approved on the machine that has the organization’s key.')).toBeVisible()
     expect(waiting.getByText('3f2a-9c01-77be')).toBeVisible()
