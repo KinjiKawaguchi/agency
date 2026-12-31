@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { en } from '../i18n/en'
-import { ja } from '../i18n/ja'
+import { en } from '@/i18n/en'
+import { ja } from '@/i18n/ja'
 
 // The windows of a reading are the protocol's (crates/agency-proto/src/reading.rs), so the sentences that name them are checked
 // against that file: a change of a window there fails here until the words say the same.
