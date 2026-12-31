@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { printable, printableText } from '../shared/printable'
+import { printable, printableText } from '@/shared/printable'
 import './markdown.css'
 
 /** The document title is an h2, so the body's own headings start at h3 and never repeat it. */
