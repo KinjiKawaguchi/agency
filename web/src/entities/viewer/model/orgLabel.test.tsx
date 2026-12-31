@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react'
-import { fails, held, meAnswer, readsInTurn } from '../test/readsInTurn'
+import { fails, held, meAnswer, readsInTurn } from '@/test/readsInTurn'
 import { useOrgLabel } from './orgLabel'
 
 const named = (me: Record<string, unknown>) => ({ ...me, orgs: [{ id: 'acme', label: 'Acme Labs', isRoot: false, teams: [] }] })
