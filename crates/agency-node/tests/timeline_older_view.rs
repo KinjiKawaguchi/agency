@@ -112,6 +112,13 @@ async fn while_the_runtime_has_stopped_the_view_read_last_says_who_is_given() {
     }
 }
 
+/// What `reads` give, for a runtime that never answers: a node that waits for it fails the test instead of hanging it.
+async fn in_time<T>(reads: impl std::future::Future<Output = T>) -> T {
+    let limit = agency_adapters::peers::TIMEOUT * 2;
+    let given = tokio::time::timeout(limit, reads).await;
+    given.expect("no reader waits for the runtime to the end")
+}
+
 /// The runtime never answers here, so an answer at all says that it is not waited for to the end; bob's node would give
 /// alice's up after 8 seconds.
 #[tokio::test]
@@ -120,8 +127,7 @@ async fn while_the_runtime_is_slow_the_view_read_last_says_who_is_given_in_time_
     hangs(&memory);
     let names = ["backend", "frontend"];
     let given = assert_by_older_view((&alice, &bob), 120, &names, &[]);
-    let is_in_time = tokio::time::timeout(agency_adapters::peers::TIMEOUT * 2, given);
-    assert!(is_in_time.await.is_ok(), "a reader waits for the runtime");
+    in_time(given).await;
 }
 
 /// Longer than the node waits before it goes by an older view.
@@ -223,7 +229,8 @@ async fn a_name_mapped_to_a_member_while_the_runtime_is_waited_for_is_not_given(
         gate.entered.notified().await;
         maps(&alice, "backend", Some("bob"));
     };
-    let (answer, ()) = tokio::join!(read_team(&alice, "app"), map_meanwhile);
+    let both = async { tokio::join!(read_team(&alice, "app"), map_meanwhile) };
+    let (answer, ()) = in_time(both).await;
     assert_only(&answer, &["frontend"], &["backend", WORDS]);
     assert!(timelines(&answer).view_at.is_some());
 }
