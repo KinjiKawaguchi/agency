@@ -48,6 +48,24 @@ describe('the timelines answer', () => {
     expect(readTimelines(withAgent(change)).agents[0]?.isUnreadable).toBe(true)
   })
 
+  it.each([
+    ['succeeded', { outcome: 'succeeded' }],
+    ['failed', { outcome: 'failed' }],
+    ['stopped', { outcome: 'stopped' }],
+    ['a word this client does not know', {}],
+    [7, {}],
+    [null, {}],
+    [undefined, {}],
+  ])('keeps a run that ended with the outcome %j', (outcome, read) => {
+    const run = { id: 's1.r1', from: '2026-11-24T11:10:00Z', to: '2026-11-24T11:13:00Z' }
+    expect(readTimelines(withAgent({ runs: [{ ...run, outcome }] })).agents[0]?.runs).toEqual([{ ...run, ...read }])
+  })
+
+  it('takes no outcome of a run that goes on', () => {
+    const run = { id: 's1.r1', from: '2026-11-24T11:10:00Z' }
+    expect(readTimelines(withAgent({ runs: [{ ...run, outcome: 'failed' }] })).agents[0]?.runs).toEqual([run])
+  })
+
   it('keeps the other agents when one cannot be read', () => {
     const answer = readTimelines({ ...sample, agents: [{ ...builder, name: 'broken', runs: 'none' }, builder] })
     expect(answer.agents.map((agent) => [agent.name, agent.isUnreadable])).toEqual([['broken', true], ['builder', false]])

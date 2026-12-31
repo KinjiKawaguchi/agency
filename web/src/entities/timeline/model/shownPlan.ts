@@ -4,11 +4,14 @@ import type { AgentTimeline, BackgroundRun, Step } from '@/api/calls/timelines'
 
 export type ShownKind = 'todo' | 'doing' | 'waiting' | 'blocked' | 'unchanged' | 'paused' | 'done' | 'dropped'
 
+/** Where a background run stands. One that went well is `ended`, as one is of which the node was not told how it ended: a command can end without a failure though what it was run for did not go well. */
+export type RunKind = 'doing' | 'ended' | 'failed' | 'stopped'
+
 export interface ShownRun {
   id: string
   /** Left out when it was withheld. */
   text?: string
-  isRunning: boolean
+  kind: RunKind
   /** How long it ran, or has run. */
   ms: number
 }
@@ -20,9 +23,10 @@ export interface RunTimes {
   endedAt: string | undefined
 }
 
-/** Runs of no step that say the same of what they are for, one after another; most often one. The node says when a run ended and not how it went, so one that failed is not told apart. */
+/** Runs of no step that say the same of what they are for and stand the same, one after another; most often one. */
 export interface RunRow {
   id: string
+  kind: RunKind
   /** Undefined when the answer gives none. */
   title: string | undefined
   /** How long the newest of them ran, or has run. */
@@ -140,10 +144,15 @@ export function progressOf(rows: readonly Row[]): Progress {
   return { done: steps.filter((step) => step.kind === 'done').length, total: steps.length }
 }
 
+function runKind({ to, outcome }: BackgroundRun): RunKind {
+  if (to === undefined) return 'doing'
+  return outcome === 'failed' || outcome === 'stopped' ? outcome : 'ended'
+}
+
 function shownRun(run: BackgroundRun, now: number): ShownRun {
   const endedAt = run.to // shown-ok(period): absent while it runs
   const ms = elapsed(run.from, endedAt === undefined ? now : Date.parse(endedAt)) // shown-ok(period): from when the run began
-  return { id: run.id, ...(run.text === undefined ? {} : { text: run.text }), isRunning: endedAt === undefined, ms }
+  return { id: run.id, ...(run.text === undefined ? {} : { text: run.text }), kind: runKind(run), ms }
 }
 
 /** The newest first, by when a run ended (now, while it goes on) and then by when it began. The node gives them the oldest first, which settles what is left. */
@@ -154,18 +163,18 @@ function newestFirst(runs: readonly BackgroundRun[], now: number): readonly Back
 
 function runRow(newest: BackgroundRun, now: number): RunRow {
   const { id, text, from, to } = newest // shown-ok(period): when it began, and when it ended
-  return { id, title: text, ms: shownRun(newest, now).ms, runs: [{ id, begunAt: from, endedAt: to }] }
+  return { id, kind: runKind(newest), title: text, ms: shownRun(newest, now).ms, runs: [{ id, begunAt: from, endedAt: to }] }
 }
 
 /**
- * Runs of the same title, one after another, as one row. Two that give no title are never one, since nobody can say that they are the same. A row goes by its oldest run, so that
+ * Runs of the same title that stand the same, one after another, as one row: one that failed is not lost among those that did not. Two that give no title are never one, since nobody can say that they are the same. A row goes by its oldest run, so that
  * it stays the same row when a newer one joins it.
  */
 function joined(runs: readonly BackgroundRun[], now: number): readonly RunRow[] {
   return runs.reduce<readonly RunRow[]>((rows, run) => {
     const last = rows.at(-1)
     const row = runRow(run, now)
-    if (last === undefined || last.title === undefined || last.title !== row.title) return [...rows, row]
+    if (last === undefined || last.title === undefined || last.title !== row.title || last.kind !== row.kind) return [...rows, row]
     return [...rows.slice(0, -1), { ...last, id: row.id, runs: [...last.runs, ...row.runs] }]
   }, [])
 }

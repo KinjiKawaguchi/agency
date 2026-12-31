@@ -1,7 +1,7 @@
 //! What a node keeps of one agent's timeline: for each session of the agent, a folded state and the changes not
 //! yet folded into it.
 use agency_proto::clock::{self, OffsetDateTime};
-use agency_proto::timeline::{StepState, TimelineOp};
+use agency_proto::timeline::{RunOutcome, StepState, TimelineOp};
 use agency_proto::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -164,6 +164,9 @@ pub(super) struct Run {
     pub step: Option<String>,
     pub from: Millis,
     pub to: Option<Millis>,
+    /// How it ended, once a `ran` said it. A record of an earlier release has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<RunOutcome>,
 }
 
 impl Run {

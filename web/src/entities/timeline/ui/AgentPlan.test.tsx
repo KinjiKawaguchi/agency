@@ -100,12 +100,53 @@ describe('the background runs of no step', () => {
     expect(screen.getAllByText(/〜/)).toHaveLength(3)
   })
 
-  it('count every run of many and not the rows, and are never called done, as the node does not say how a run went', async () => {
-    show(running(Array.from({ length: 40 }, (_, index) => run(`r${index}`, 500 - index * 10, 495 - index * 10, { text: index < 30 ? `r${index}` : 'again' }))))
+  it('count every run of many and not the rows, and are never called done, whatever is told of how a run ended', async () => {
+    show(running(Array.from({ length: 40 }, (_, index) => run(`r${index}`, 500 - index * 10, 495 - index * 10, { text: index < 30 ? `r${index}` : 'again', ...(index % 2 === 0 ? { outcome: 'succeeded' as const } : {}) }))))
     const row = await screen.findByRole('button', { name: saying('Ended 40 ended background runs') })
     expect(rowsIn(row)).toHaveLength(31)
     expect(screen.queryByRole('img', { name: 'Done' })).not.toBeInTheDocument()
     expect(document.querySelector('[data-kind="done"]')).toBeNull()
+  })
+
+  it.each([
+    ['en', 'Ended 5 ended background runs (2 failed)', ['Stopped review 3 min', 'Failed tests 2 times 2 min', 'Ended build 5 min', 'Ended old 10 min'], 'Failed'],
+    ['ja', '終了 終了したバックグラウンド処理5件（失敗2件）', ['停止 review 3分', '失敗 tests 2回 2分', '終了 build 5分', '終了 old 10分'], '失敗'],
+  ] as const)('say which failed and which were stopped, and how many failed while they are folded, in %s', async (locale, folded, rows, word) => {
+    const runs = [
+      run('old', 90, 80),
+      run('build', 60, 55, { outcome: 'succeeded' }),
+      run('r1', 50, 45, { text: 'tests', outcome: 'failed' }),
+      run('r2', 40, 38, { text: 'tests', outcome: 'failed' }),
+      run('review', 30, 27, { outcome: 'stopped' }),
+    ]
+    show(running(runs), locale)
+    const row = await screen.findByRole('button', { name: saying(folded) })
+    expect(rowsIn(row)).toEqual(rows)
+    // The word stands in the row as well as in the mark's name, so that no one has to know the mark; it is read once.
+    const failed = screen.getByText('tests').closest('li') as HTMLElement
+    expect(failed).toHaveAttribute('data-kind', 'failed')
+    expect(within(failed).getByText(word)).toHaveAttribute('aria-hidden', 'true')
+    expect(document.querySelectorAll('.tl-outcome')).toHaveLength(2)
+  })
+
+  it('have a mark of their own for each way they stand', async () => {
+    show(running([run('on', 95), run('old', 90, 80), run('bad', 60, 55, { outcome: 'failed' }), run('cut', 30, 27, { outcome: 'stopped' })]))
+    const row = await screen.findByRole('button', { name: saying('Ended 3 ended background runs (1 failed)') })
+    const marks = within(row.closest('.tl') as HTMLElement).getAllByRole('img')
+    expect(marks.map((mark) => mark.getAttribute('aria-label'))).toEqual(['In progress', 'Ended', 'Stopped', 'Failed', 'Ended'])
+    expect(new Set(marks.map((mark) => mark.innerHTML)).size).toBe(4)
+  })
+
+  it('say on their step that they failed or were stopped', async () => {
+    const steps = [{ id: 'a', title: 'Step a', state: 'doing' as const, isWithheld: false, changedAt: time(60), isUnchanged: false, spans: [{ state: 'doing' as const, from: time(60) }], steps: [] }]
+    const of = (id: string, outcome: BackgroundRun['outcome'], over: Partial<BackgroundRun> = {}) => run(id, 60, 50, { step: 'a', outcome, ...over })
+    show(running([of('bad', 'failed'), of('cut', 'stopped'), of('well', 'succeeded'), of('none', 'failed', { text: undefined })], { steps }))
+    const step = (await screen.findByText('Step a')).closest('li') as HTMLElement
+    const failed = within(step).getByText('Failed in the background: bad, 10 min')
+    expect(failed).toHaveClass('tl-outcome-failed')
+    expect(within(step).getByText('Stopped in the background: cut, 10 min')).not.toHaveClass('tl-outcome-failed')
+    expect(within(step).getByText('Ran in the background: well, 10 min')).not.toHaveClass('tl-outcome-failed')
+    expect(within(step).getByText('Failed in the background, 10 min')).toBeInTheDocument()
   })
 
   it('stay under their step when they belong to one, and then there is no row', async () => {

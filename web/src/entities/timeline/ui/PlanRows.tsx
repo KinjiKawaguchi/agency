@@ -27,8 +27,7 @@ export function useLasted(): (ms: number) => string {
 function RunLine({ run }: { run: ShownRun }) {
   const { t } = useI18n()
   const lasted = useLasted()
-  const say = run.isRunning ? t.timeline.running : t.timeline.ran
-  return <span className="tl-note">{say(run.text, lasted(run.ms))}</span>
+  return <span className={run.kind === 'failed' ? 'tl-note tl-outcome-failed' : 'tl-note'}>{t.timeline.runs[run.kind](run.text, lasted(run.ms))}</span>
 }
 
 const isUnderWay = (kind: ShownKind): boolean => kind !== 'todo' && kind !== 'done' && kind !== 'dropped'
