@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
@@ -318,6 +318,24 @@ describe('speaking a message into the composer', () => {
       await user.type(await field(), ' more')
       expect(await field()).toHaveValue('typed more')
       expect(screen.getByRole('button', { name: /^Send \(/ })).toBeEnabled()
+    })
+
+    it('sends nothing for the key that sends when it is pressed on the notice, which stands outside the box', async () => {
+      const user = userEvent.setup()
+      const node = createTestNode({ conversations: true })
+      renderApp({ path: PATH, node, enrolled: true })
+      await user.type(await field(), 'typed')
+      await listen(user)
+      act(() => last().fail('network'))
+      const again = await screen.findByRole('button', { name: 'Speak again' })
+      const send = screen.getByRole('button', { name: /^Send \(/ })
+      await waitFor(() => expect(send).toBeEnabled())
+      fireEvent.keyDown(again, { key: 'Enter', ctrlKey: true })
+      // A send that was started shows at once: the button is off while the message is signed.
+      expect(send).toBeEnabled()
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(node.messages()).toHaveLength(0)
+      expect(await field()).toHaveValue('typed')
     })
 
     it('says nothing when nothing was heard', async () => {

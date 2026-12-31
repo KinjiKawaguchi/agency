@@ -157,6 +157,27 @@ describe('writing to an agent', () => {
     await waitFor(() => expect(node.messages()).toHaveLength(2))
   })
 
+  it('sends with the same key from every control of the box, once for a key held down, and from nothing outside it', async () => {
+    const node = createTestNode({ conversations: true })
+    const user = userEvent.setup()
+    renderApp({ path: PATH, node, enrolled: true })
+    await user.type(await field(), 'one')
+    await sendIsOn()
+    const press = { key: 'Enter', ctrlKey: true }
+    fireEvent.keyDown(document.body, press)
+    fireEvent.keyDown(document.querySelector('form.talk-composer') as HTMLElement, press)
+    // The button's name changes while a message is signed.
+    const button = send()
+    fireEvent.keyDown(button, { ...press, repeat: true })
+    expect(button).toBeEnabled()
+    fireEvent.keyDown(button, press)
+    fireEvent.keyDown(button, press)
+    fireEvent.keyDown(button, { ...press, repeat: true })
+    await waitFor(() => expect(node.messages()).toHaveLength(1))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(node.messages().map((one) => one.body.text)).toEqual(['one'])
+  })
+
   it('refuses what the node and the harness would refuse, before anything is signed, and says why', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true })

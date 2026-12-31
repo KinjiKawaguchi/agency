@@ -1,6 +1,6 @@
 import '@/i18n/areas/openRequest'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Me } from '@/api/clientApi'
 import { DraftStorageProvider, type Draft } from '@/entities/draft'
 import { WhoFace } from '@/entities/participant'
@@ -41,21 +41,36 @@ interface Answer {
   account: string
 }
 
-/** Only the current request's own confirmation can send a decision. The page keeps its keyboard. */
+/** Whether the button stands where the open request shows it, and not above or below what is scrolled into view. */
+function isInView(button: HTMLElement): boolean {
+  const place = button.closest('.beside-body')?.getBoundingClientRect()
+  const own = button.getBoundingClientRect()
+  return place === undefined || (own.top >= place.top && own.bottom <= place.bottom)
+}
+
+/**
+ * The key that sends, from anywhere in the open request; the page beside it keeps its keyboard. It presses the button that sends, so it does what that does and nothing while that cannot be
+ * pressed. From outside the box, a button that is out of view is first brought there: the next press sends what the viewer then sees. What the request opens
+ * elsewhere on the page, such as a question, keeps its keys: React would hand them on to here.
+ */
+function pressSend(event: KeyboardEvent<HTMLElement>): void {
+  if (event.defaultPrevented || !isSendKey(event.nativeEvent) || !event.currentTarget.contains(event.target as Node)) return
+  const button = sendButtonOf(event.currentTarget)
+  if (button === null) return
+  event.preventDefault()
+  // A key held down repeats itself: that is no second press.
+  if (event.repeat) return
+  if (isInView(button) || button.closest('.inbox-box')?.contains(event.target as Node) === true) button.click()
+  else button.scrollIntoView({ block: 'center' })
+}
+
+/** Only the current request's own confirmation can send a decision. */
 function AnswerHere({ item, decision }: { item: DeskItem; decision: ReturnType<typeof useDecision> }) {
   const { t } = useI18n()
   const { draft, change, watching, signing, requestSend } = decision
   return (
     <OnDemandPart source={decideBox} shape={<p role="status">{t.app.loading}</p>}>
-      {(DecideBox) => (
-        <div onKeyDown={(event) => {
-          if (event.defaultPrevented || !isSendKey(event.nativeEvent)) return
-          event.preventDefault()
-          if (!event.repeat) sendButtonOf(event.currentTarget)?.click()
-        }}>
-          <DecideBox showNote item={item} draft={draft} signing={signing} isHeld={watching.isHeld} onChange={change} onSend={requestSend} />
-        </div>
-      )}
+      {(DecideBox) => <DecideBox showNote item={item} draft={draft} signing={signing} isHeld={watching.isHeld} onChange={change} onSend={requestSend} />}
     </OnDemandPart>
   )
 }
@@ -137,7 +152,7 @@ export default function RequestSide({ selected }: { selected: string }) {
   ) : undefined
   return (
     <DraftStorageProvider value={decision.draftStorage}>
-      <aside className="request-side" ref={panel} tabIndex={-1} aria-label={title ?? words.request}>
+      <aside className="request-side" ref={panel} tabIndex={-1} aria-label={title ?? words.request} onKeyDown={pressSend}>
         <header>
           <span>{words.request}</span>
           {current === undefined && answer === undefined ? null : <Link to="/desk" search={{ item: selected }}><Icon name="outside" />{words.openInInbox}</Link>}
