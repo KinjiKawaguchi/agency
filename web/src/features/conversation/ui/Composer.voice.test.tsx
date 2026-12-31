@@ -112,7 +112,7 @@ describe('speaking a message into the composer', () => {
       await listen(user)
       hear(guess('check the bui'))
       expect(await field()).toHaveValue('check the bui')
-      expect(document.querySelectorAll('.talk-bars i')).toHaveLength(5)
+      expect(document.querySelectorAll('.voice-bars i')).toHaveLength(5)
       expect(window.sessionStorage.getItem('agency.drafts') ?? '').not.toContain('bui')
       hear(final('check the build'))
       expect(document.querySelector('.talk-interim')).toBeNull()

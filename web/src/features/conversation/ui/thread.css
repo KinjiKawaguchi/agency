@@ -12,16 +12,12 @@
 .talk-new-mark::before, .talk-new-mark::after { content: ''; height: 1px; flex: 1; background: var(--seal); opacity: 0.35; }
 .talk-note { font-size: var(--text-note); }
 
-.talk-own { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; width: 100%; }
-.talk-own .talk-text { line-height: var(--leading-body); white-space: pre-wrap; transition: color var(--time-change), background-color var(--time-change); }
-/* Paler: it is not taken yet. */
-.talk-own[data-waiting] .talk-text { color: var(--ink-3); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .talk-own-mark { display: inline-flex; flex: none; }
 .talk-reply .md { font-size: var(--text-body); line-height: var(--leading-body); }
 .talk-reply .md > :last-child { margin-bottom: 0; }
 
 /* A message rises out of the box it was written in. Its mark comes only once the sending takes longer than a moment. */
-.talk-item.is-sending .talk-own { animation: talk-rise var(--time-appear) var(--ease-move); }
+.talk-item.is-sending [data-slot='own-words'] { animation: talk-rise var(--time-appear) var(--ease-move); }
 .talk-item.is-sending .talk-own-mark { animation: talk-appear var(--time-change) var(--time-tell) both; }
 @keyframes talk-rise { from { opacity: 0; transform: translateY(48px) scale(0.96); } }
 @keyframes talk-appear { from { opacity: 0; } }
@@ -47,5 +43,5 @@ p.talk-status { display: flex; align-items: center; gap: var(--space-4); }
 
 @media (prefers-reduced-motion: reduce) {
   .talk-item.is-coming, .talk-item.is-coming > .talk-entry-content { animation: none; }
-  .talk-item.is-sending .talk-own, .talk-item.is-sending .talk-own-mark { animation: none; }
+  .talk-item.is-sending [data-slot='own-words'], .talk-item.is-sending .talk-own-mark { animation: none; }
 }

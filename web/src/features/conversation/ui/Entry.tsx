@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import type { ConversationAnswer, ShownItem } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
-import { Bubble, BubbleContent } from '@/shared/ui/bubble'
+import { OthersWords } from '@/shared/ui/message-row'
 import { askAgain } from '@/shared/lib/loading'
 import { refusalOf } from '../model/refusalOf'
 import { writeAgain } from '../model/writeAgain'
@@ -86,13 +86,11 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing, unread }: Ent
   return (
     <li className={`talk-item is-agent${isComing ? ' is-coming' : ''}`}>
       <Said {...said} note={entry.isWrittenAgain === true ? t.talk.writtenAgain : undefined}>
-        <Bubble variant="ghost">
-          <BubbleContent className="talk-reply">
-            <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
-              <Markdown source={entry.text} />
-            </Suspense>
-          </BubbleContent>
-        </Bubble>
+        <OthersWords className="talk-reply">
+          <Suspense fallback={<p className="muted">{t.app.loading}</p>}>
+            <Markdown source={entry.text} />
+          </Suspense>
+        </OthersWords>
         <RequestMentions text={entry.text} />
       </Said>
     </li>

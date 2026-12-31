@@ -1,0 +1,16 @@
+/* What was said of a request, the oldest first, each as a message of the chat is drawn (shared/ui/message-row). */
+.inbox-thread { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+/* The room between two is outside both, so that the ground of a marked one stays off its neighbour. */
+.inbox-post, .inbox-fold { margin-top: 20px; }
+.inbox-post { border-radius: 12px; transition: background-color var(--time-change), box-shadow var(--time-change); }
+/* The comments of the pin that was pressed or is pointed at. The ground goes past the words, which stay where they are. */
+.inbox-post.is-marked { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); }
+
+.inbox-fold { display: flex; justify-content: center; }
+.inbox-fold > [data-slot='button'] { height: var(--height-normal); padding-inline: var(--space-16); }
+@media (max-width: 719px) {
+  .inbox-fold > [data-slot='button'] { height: var(--height-large); }
+}
+
+/* The separate page can be the entire first post. Leave its byline with the page. */
+.inbox-post.is-first:not(:has([data-slot='message-content'] > :not([data-slot='message-head'], .inbox-explanation:empty))) { display: none; }
