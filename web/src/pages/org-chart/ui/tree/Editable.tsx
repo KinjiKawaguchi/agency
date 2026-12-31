@@ -36,7 +36,7 @@ type Held = { org?: string | undefined; first?: string | undefined }
  * stand in one tree, each that may be changed is ready to begin it while editing is on (`isOn`), and the first change `hold`s it for its organization.
  */
 export function useEditing(canWait: boolean, roots: readonly string[]) {
-  const [{ org, first }, keep] = useState<Held>({})
+  const [{ org, first }, keep] = useState<Held>({}) // stand-in-ok(device): no session until the viewer begins one here
   // Whether the rows have their controls. Begun from a team's settings, the chart beside them only marks what changes.
   const [isOn, turn] = useState(false)
   const [team, open] = useState<string>()
