@@ -150,6 +150,67 @@ it('keeps local changes when the chart is refreshed, and stops editing when it a
   expect(reads).toHaveLength(1)
 })
 
+describe('an organization that changed elsewhere while nothing is edited', () => {
+  /** The settings of App, open, and a way to give the node a newer version of the organization: of its chart, and of its draft unless that is behind. */
+  async function open() {
+    const user = userEvent.setup()
+    const node = createTestNode({ chart: 'sample' })
+    const newer = { chart: 0, draft: 0 }
+    const reads: string[] = []
+    const client = createApiClient(async (request) => {
+      const path = new URL(request.url, 'http://mock.local').pathname
+      const response = await node.handle(request)
+      if (path === '/api/orgs/acme/chart') {
+        const chart = await response.json() as OrgChart
+        return Response.json({ ...chart, version: chart.version + newer.chart })
+      }
+      if (path !== '/api/orgs/acme/draft') return response
+      reads.push(path)
+      const base = await response.json()
+      return Response.json({ ...base, definition: { ...base.definition, version: base.definition.version + newer.draft } })
+    })
+    renderApp({ path: '/org/acme/app', node, client, enrolled: true })
+    await user.click(await button('Settings of App'))
+    await screen.findByRole('textbox', { name: 'Name' })
+    const change = async (next: typeof newer) => {
+      Object.assign(newer, next)
+      await act(() => refreshQueries(['org-chart', 'acme']))
+    }
+    return { user, reads, change }
+  }
+
+  it('is read again by its settings, which can then be changed', async () => {
+    const { user, reads, change } = await open()
+    await change({ chart: 1, draft: 1 })
+    await waitFor(() => expect(reads).toHaveLength(2))
+    await user.type(await screen.findByRole('textbox', { name: 'Name' }), 's')
+    expect(await screen.findByText('1 change')).toBeVisible()
+    expect(screen.queryByText(/organization has changed/)).toBeNull()
+    expect(reads).toHaveLength(2)
+  })
+
+  it('is asked for once for each version where the draft of the node is behind, and the settings say so', async () => {
+    const { reads, change } = await open()
+    await change({ chart: 1, draft: 0 })
+    expect((await screen.findAllByText(/organization has changed/)).length).toBeGreaterThan(0)
+    await change({ chart: 1, draft: 0 })
+    expect(reads).toHaveLength(2)
+    await change({ chart: 2, draft: 2 })
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toBeVisible()
+    expect(reads).toHaveLength(3)
+  })
+
+  it('is not read again over an edit', async () => {
+    const { user, reads, change } = await open()
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 's')
+    await screen.findByText('1 change')
+    await change({ chart: 1, draft: 1 })
+    expect((await screen.findAllByText(/organization has changed/)).length).toBeGreaterThan(0)
+    expect(screen.getByText('1 change')).toBeVisible()
+    expect(reads).toHaveLength(1)
+  })
+})
+
 it('does not offer a cyclic destination from an invalid base', async () => {
   const units = [
     { id: 'app', label: 'App' },

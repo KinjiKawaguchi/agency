@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { completeOf, useReadDetail } from '@/shared/reading'
 import { useBlocker } from '@tanstack/react-router'
@@ -25,7 +25,7 @@ const review = onDemand(() => import('./Review'))
 
 type Props = { canWait: boolean; org: string; chart: OrgChart; leave: () => void; children: DrawTree }
 
-function Session({ base: initial, canWait, org, chart, leave, children }: Props & { base: DraftBase }) {
+function Session({ base: initial, canWait, org, chart, leave, readAgain, children }: Props & { base: DraftBase; readAgain: (version: number) => void }) {
   const { t } = useI18n()
   const words = t.chartEdit
   const [base, replace] = useState(initial)
@@ -38,6 +38,11 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   const dirty = draft.changes.length > 0
   useHold(org, dirty)
   const stale = chart.org !== org || chart.version !== base.definition.version || (initial.definition.version >= base.definition.version && initial.digest !== base.digest) || chart.shape !== 2
+  // With no change in it there is nothing to keep of an old base.
+  const isBehind = !dirty && chart.org === org && chart.shape === 2 && chart.version > base.definition.version
+  useEffect(() => {
+    if (isBehind) readAgain(chart.version)
+  }, [isBehind, chart.version, readAgain])
   const blocker = useBlocker({
     disabled: !dirty,
     enableBeforeUnload: dirty,
@@ -79,13 +84,20 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   )
 }
 
-/** Pin one base until the editor closes. A refresh of the chart must never silently rebase work in progress. */
+/** Pin one base until the editor closes. A refresh of the chart must never silently rebase work in progress; where nothing is changed yet, the base is read again. */
 export function ChartEdit(props: Props) {
   const { t } = useI18n()
   const { org, children, leave, canWait } = props
   const api = useApi()
   // stand-in-ok(index): pressing Try again asks for a fresh base
   const [attempt, retry] = useState(0)
+  // Once for each version of the chart: a node whose draft is still behind its chart is not asked without end.
+  const asked = useRef(0)
+  const readAgain = useCallback((version: number) => {
+    if (version <= asked.current) return
+    asked.current = version
+    retry((now) => now + 1)
+  }, [])
   const { reading, failure } = useReadDetail({
     queryKey: ['chart-draft-base', org, attempt, canWait],
     queryFn: ({ signal }) => api.calls(draftCalls).draftBase(org, signal, canWait),
@@ -94,7 +106,7 @@ export function ChartEdit(props: Props) {
   const data = completeOf(reading)
   const valid = data && data.definition.org === org && data.definition.shape === 2 &&
     Number.isSafeInteger(data.definition.version) && Number.isFinite(Date.parse(data.definition.at)) && /^[0-9a-f]{64}$/.test(data.digest)
-  if (valid) return <Session base={data} {...props} />
+  if (valid) return <Session key={attempt} base={data} readAgain={readAgain} {...props} />
   return (
     <>
       <SessionButton org={org} finish={leave} />

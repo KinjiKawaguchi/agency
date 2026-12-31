@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/teamSettings'
@@ -37,6 +37,8 @@ function Basics({ org, chart }: Pick<Props, 'org' | 'chart'>) {
 /** The teams at the top. The first one that the owner adds begins a draft of the chart, which then has the list (`OrgTeams`). */
 function Teams({ org, chart }: Pick<Props, 'org' | 'chart'>) {
   const editing = useSettings(org, chart.shape)
+  const forget = useContext(Editing)?.forget
+  useEffect(() => () => forget?.(), [org, forget])
   if (editing?.org === org) return <SettingsSlot kind="org" id={org} />
   const add = editing && ((label: string) => {
     editing.choose(org, undefined, label)
