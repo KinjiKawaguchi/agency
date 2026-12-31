@@ -45,6 +45,10 @@ jobs:
         working-directory: web
         run: npm run folders
       - if: steps.web.outputs.present == 'true' && matrix.part == 1
+        name: Find the files that the client does not reach
+        working-directory: web
+        run: npm run unused
+      - if: steps.web.outputs.present == 'true' && matrix.part == 1
         name: Build the client
         working-directory: web
         run: npm run build

@@ -1,0 +1,23 @@
+{
+  // The files of the client that nothing reaches from its first script. Tests, stories, the mock, the test tools and the budgets do not count as readers: a file that only its own test imports is unused.
+  "entry": ["src/main.tsx!"],
+  "project": ["src/**/*.{ts,tsx}!", "!src/**/*.{test,stories}.{ts,tsx}!", "!src/{mock,test,perf}/**!"],
+  // Files that stay although the client does not reach them. Knip does not say when a name here is no longer needed: take it out with the file.
+  "ignoreFiles": [
+    // The mock's answers are made from these shapes and samples, and the tests of the readers use them.
+    "src/api/evaluationApi.ts",
+    "src/api/outcomesSamples.ts",
+    "src/api/stillReading.ts",
+    // What several tests of one folder share.
+    "src/pages/org-chart/ui/tabs/tasks/TabProviders.tsx",
+    "src/pages/org-chart/ui/tabs/tasks/tasksViewFixture.tsx",
+    "src/rootchange/review/example.testdata.ts",
+    // Words that the tools and tests of the Android, Apple and desktop apps read.
+    "src/i18n/en/talkNative.ts",
+    "src/i18n/ja/talkNative.ts",
+    // The whole Japanese catalog, for tests and tools: the client loads a language in parts.
+    "src/i18n/ja/index.ts",
+    // The rule on what a view may show before the node answers: the source tests of the web, Android and Apple clients hold to it.
+    "src/reading/readingRule.ts"
+  ]
+}
