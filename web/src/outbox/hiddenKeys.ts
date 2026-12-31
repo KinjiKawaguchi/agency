@@ -1,5 +1,4 @@
 import type { DecisionEntry } from '../api/clientApi'
-import type { Move } from '../api/moves'
 import { answerKey, wordsKey } from '../api/teams'
 import { priorityKey, ticketKey, type OutboxEntry } from './entry'
 
@@ -22,9 +21,3 @@ export const keptKey = (entry: OutboxEntry): string => {
   const payload = entry.kind === 'answer' && entry.envelope.body.kind === 'answer' ? entry.envelope.body.payload : undefined
   return payload !== undefined && payload.choice === undefined ? wordsKey(entry.itemKey) : entry.itemKey
 }
-
-/**
- * Where a comment puts its request: in talk, with no reply to it yet, whatever group it was in, and no longer put off. It is what the node answers once it has the comment (`talk_of` in
- * `request_talk.rs`, which looks for a reply only after the member's newest message, and `answered` in `holds.rs`, which ends the hold), docs/protocol.md, "Requests in talk".
- */
-export const moveOfComment = (key: string, takenAt?: number): Move => ({ key, into: { inTalk: { isUnread: false } }, takenAt })
