@@ -28,12 +28,13 @@
   cursor: pointer;
 }
 
-.icon-button:hover:not(:disabled) {
+.icon-button:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--hover);
   color: var(--ink);
 }
 
-.icon-button:disabled {
+.icon-button:disabled,
+.icon-button[aria-disabled='true'] {
   cursor: default;
   opacity: 0.5;
 }

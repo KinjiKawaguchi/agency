@@ -1,4 +1,4 @@
-import { instantOf } from '../i18n/instant'
+import { instantOf } from '@/i18n/instant'
 
 /**
  * How old a signed decision may be, in seconds: the protocol's `MAX_AGE_SECONDS` (docs/protocol.md, "the receiving node applies an envelope only after checking … expiry (7 days after

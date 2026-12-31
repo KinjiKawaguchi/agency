@@ -12,7 +12,7 @@ npm run e2e      # build, then drive the built client in headless Chromium again
 npm run e2e:nodes # the same browser against real nodes the tests start (needs the built node: AGENCY_BIN)
 ```
 
-## Deciding without waiting (`src/outbox/`)
+## Deciding without waiting (`src/entities/outbox/`)
 
 Deciding on the desk signs the envelope (`useSignDecision`), keeps it in the browser (`localStorage`, written at the moment it is made, before the desk moves on), takes the request off the pile and opens the next one at once. `OutboxProvider` sends what is kept (one try for each, three at once; a lost connection, 408, 425, 429 and 5xx are tried again after 5 s, 15 s, 1 min, 5 min and every 5 min, a 503's `Retry-After` honoured; the other 4xx stop as failed with the node's words; an ended sign-in pauses all sending): always the same envelope with the same id, which the node keeps once. Any 2xx is "the node took it". `SendingTray` (a small list in a corner that never blocks the desk, nothing drawn while nothing is kept) shows what is on its way, with "Send again" and, for a failure, "Discard", which gives the request back with what was written. A request stays off the pile and out of every count (`useTeams`) while its decision is kept here, failed, or queued at the node (the node's log). The shared contract is on #446; the words are in the glossary.
 
@@ -51,6 +51,7 @@ The inputs come from a seeded generator, the same on every run, so that a failur
 - `AGENCY_FUZZ_SEED=<hex>`: the seed; `AGENCY_FUZZ_CASES=<n>`: random cases for each call (default 300); `AGENCY_FUZZ_EDGES=<n>`: at most this many of the values at the edges for each call, picked by the seed (default all of them: some 85,000 in all); `AGENCY_FUZZ_RENDER_CASES=<n>`: random renders for each call (default 12); `AGENCY_FUZZ_RENDER_EDGES=<n>`: renders with a value at an edge for each call (default 12).
 - `AGENCY_FUZZ_SURFACE=<name>` runs one call alone, and with `AGENCY_FUZZ_CASE=<n>` one random case of it; the report names the case as `case <n>` or `edge <n>` with the seed and the input.
 - The render test is six files (`src/app/wireFuzzScreens.1.test.tsx` to `.6.`, one `describeScreenFuzz(N, SCREEN_FUZZ_PARTS)` each) that share the calls: a render is mostly waiting, so the files run in workers side by side and `--shard` spreads them over the parts of the job. The inputs of a call are the same whichever file holds it.
+- A page is looked at once every call it made has its answer and nothing new came for a while (`src/test/wireFuzz/settle.ts`): not every place that waits for an answer says that it is busy. An answer that never comes fails the test with its path.
 - A call added to the client is added to `SURFACES` (`src/test/wireFuzz/surfaces.ts`) with its fixtures, and to `SCREENS` (`screens.ts`) with the addresses that show it, or the test says so.
 - A `GET` route that a source asks for and no call of `SURFACES` makes fails `wireFuzz.test.ts` until it has one, or `NOT_FUZZED` in that file says why not. For each call the screens render a reply the reader cannot read and expect the words they say for a node that could not answer (the reason may differ).
 

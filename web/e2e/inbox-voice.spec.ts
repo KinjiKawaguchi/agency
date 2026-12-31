@@ -81,7 +81,8 @@ test('sends the words shown at the start of a pointer press in the inbox', async
 
 for (const send of ['button', 'shortcut'] as const) {
   test(`sends the displayed dictation beside a page with the ${send}`, async ({ page, request }) => {
-    await withStandInRecognition(page)
+    // Late, as a browser's answer is: the page is drawn anew before the voice has started.
+    await withStandInRecognition(page, true, 50)
     await enrolBrowser(page, request)
     await page.goto(`/talk?request=acme:app:${PROPOSAL_ID}`)
     const side = page.getByRole('complementary', { name: 'Add a second frontend agent' })

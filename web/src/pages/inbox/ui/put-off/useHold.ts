@@ -9,7 +9,7 @@ import { writeFailureText } from '@/api/writeFailure'
 import { timestampOf } from '@/device/time'
 import type { DeskItem } from '@/entities/request'
 import { useI18n } from '@/i18n'
-import { useOutbox } from '@/outbox/OutboxProvider'
+import { useOutbox } from '@/entities/outbox'
 import { useToast } from '@/shared/Toasts'
 import '@/i18n/areas/putOff'
 

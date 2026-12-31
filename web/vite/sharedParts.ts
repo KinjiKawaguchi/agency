@@ -23,7 +23,7 @@ export const sharedParts: readonly SharedPart[] = [
       'features/confirm-before/model/confirmBefore.ts',
     ],
   },
-  // The inbox and the organization: the changes that are held, and the sentences that say them.
+  // The inbox and the organization: the changes that are held with the sentences that say them, and the recoveries under way.
   {
     name: 'heldNames',
     files: [
@@ -31,11 +31,18 @@ export const sharedParts: readonly SharedPart[] = [
       'entities/root-change-wording/model/describe.ts',
       'entities/root-change-wording/model/names.ts',
       'entities/root-change-wording/model/useHeldNames.ts',
+      'recovery/index.ts',
       'recovery/recoveries.ts',
+      'recovery/recoveryKeys.ts',
+      'recovery/useRecoveryKeys.ts',
+      'recovery/RecoveryNotice.tsx',
     ],
   },
   // Every page that writes: what is refused, and what a text and an id may be.
   { name: 'writeFailure', files: ['api/writeFailure.ts', 'shared/refusalCode.ts', 'shared/messageLimit.ts', 'shared/idForm.ts', 'shared/lib/placeId.ts'] },
-  // The pages with a list for each organization, and a part that opens to the whole page.
-  { name: 'whole', files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx'] },
+  // The pages with a list for each organization, and a part that opens to the whole page. Its stylesheet takes the few rules of the notice of a recovery along.
+  {
+    name: 'whole',
+    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'recovery/recovery.css'],
+  },
 ]

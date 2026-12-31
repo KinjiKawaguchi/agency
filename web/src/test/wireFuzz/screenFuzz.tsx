@@ -10,6 +10,7 @@ import { edgeInputs } from './edges'
 import { keysOfAll, makeInput, type Body } from './mutations'
 import { FuzzRandom, fuzzConfig } from './random'
 import { NOT_SHOWN, SCREENS } from './screens'
+import { followCalls, settle, type Calls } from './settle'
 import { SURFACES, type Surface } from './surfaces'
 import { write } from './tree'
 
@@ -55,21 +56,6 @@ afterEach(() => {
   cleanup()
 })
 
-/** Waits until nothing shows it is busy and no new path was asked for during a short while, at most three seconds; with `wanted`, not before that path was asked for. */
-// Measured with `performance.now()`, not `Date.now()`: a test may stop the date (see below), and the waits must still end.
-async function settle(paths: ReadonlySet<string>, wanted?: string): Promise<void> {
-  const until = performance.now() + 3000
-  let quietSince = performance.now()
-  let seen = paths.size
-  while (performance.now() < until && (performance.now() - quietSince < 200 || (wanted !== undefined && !paths.has(wanted)))) {
-    await new Promise((resolve) => setTimeout(resolve, 25))
-    if (paths.size !== seen || document.querySelector('[aria-busy="true"]') !== null) {
-      seen = paths.size
-      quietSince = performance.now()
-    }
-  }
-}
-
 /** How long a page's code may take on a busy machine; with the two waits around it, less than a test has. */
 const CODE_MS = 12_000
 
@@ -83,12 +69,10 @@ async function codeOf(address: string): Promise<void> {
 }
 
 /** The app at the address, against a node that answers the surface's path with the bytes. */
-async function render(surface: Surface, address: string, body: Body, status: number, isAsked = false): Promise<{ container: HTMLElement; paths: Set<string> }> {
+async function render(surface: Surface, address: string, body: Body, status: number, isAsked = false): Promise<{ container: HTMLElement; calls: Calls }> {
   const node = createTestNode(FULL_NODE)
-  const paths = new Set<string>()
-  const client = createApiClient(async (request) => {
+  const calls = followCalls(async (request) => {
     const path = new URL(request.url, 'http://mock.local').pathname
-    paths.add(path)
     if (path === '/api/about' && surface.name === 'orgPermissions') {
       const about = await (await node.handle(request)).json()
       return Response.json({ ...about, capabilities: [...about.capabilities, 'orgPermissions'] })
@@ -96,21 +80,21 @@ async function render(surface: Surface, address: string, body: Body, status: num
     if (path !== surface.path) return node.handle(request)
     return new Response(status === 204 || status === 205 || status === 304 ? null : (body as BodyInit), { status, headers: { 'content-type': 'application/json' } })
   })
-  const { container } = renderApp({ path: address, node, client, ...(isFirstPage(address) ? { enrolled: false, keyStore: memoryKeyStore() } : { enrolled: true }) })
-  await settle(paths, isAsked ? surface.path : undefined)
+  const { container } = renderApp({ path: address, node, client: createApiClient(calls.handle), ...(isFirstPage(address) ? { enrolled: false, keyStore: memoryKeyStore() } : { enrolled: true }) })
+  await settle(calls, isAsked ? surface.path : undefined)
   // On a busy machine the page's code alone can take the three seconds, and what comes late with it is no page that does not ask: the wait starts again once the code is there.
-  if (isAsked && !paths.has(surface.path)) {
+  if (isAsked && !calls.paths.has(surface.path)) {
     await codeOf(address)
-    await settle(paths, surface.path)
+    await settle(calls, surface.path)
   }
-  return { container, paths }
+  return { container, calls }
 }
 
 /** A render once the code it loads on demand is there: a unit's tab draws nothing while its code loads, which `settle` cannot tell from a page that is done. */
 async function renderWithItsCode(surface: Surface, address: string, body: Body, status: number): Promise<void> {
-  const { paths } = await render(surface, address, body, status)
+  const { calls } = await render(surface, address, body, status)
   await vi.dynamicImportSettled()
-  await settle(paths)
+  await settle(calls)
 }
 
 const violationsOf = (): string[] => thrown.filter((error) => !isNamedError(error)).map((error) => (error instanceof Error ? `${error.name}: ${error.message.slice(0, 160)}\n${error.stack?.split('\n').find((line) => line.includes('/src/') && !line.includes('/test/')) ?? ''}` : String(error).slice(0, 160)))
@@ -176,8 +160,8 @@ export function describeScreenFuzz(part: number, parts: number): void {
   describe('every screen that shows a call is asked for its path', () => {
     it.each(chosen.map((surface) => [surface.name, surface] as const))('%s', async (_name, surface) => {
       for (const address of SCREENS[surface.name] ?? []) {
-        const { paths } = await render(surface, address, write(surface.fixtures[0] ?? null), 200, true)
-        expect(paths, `${address} does not ask for ${surface.path}`).toContain(surface.path)
+        const { calls } = await render(surface, address, write(surface.fixtures[0] ?? null), 200, true)
+        expect(calls.paths, `${address} does not ask for ${surface.path}`).toContain(surface.path)
         cleanup()
       }
     })

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
+import { OUTBOX_STORAGE_KEY } from '@/entities/outbox'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 

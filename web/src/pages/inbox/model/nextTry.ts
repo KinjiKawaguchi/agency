@@ -1,5 +1,5 @@
-import type { Messages } from '../i18n/en'
-import type { OutboxEntry } from './entry'
+import type { Messages } from '@/i18n/en'
+import type { OutboxEntry } from '@/entities/outbox'
 
 const MINUTE = 60_000
 

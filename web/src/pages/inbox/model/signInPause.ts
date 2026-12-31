@@ -1,4 +1,4 @@
-import type { OutboxEntry } from './entry'
+import type { OutboxEntry } from '@/entities/outbox'
 
 /**
  * Where the sentence that sending waits for a sign-in is said, for the kept decisions of one surface (the recent decisions): once at the head of the group when

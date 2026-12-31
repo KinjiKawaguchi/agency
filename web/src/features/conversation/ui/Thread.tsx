@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
 import { useI18n } from '@/i18n'
-import type { KeptMessage } from '@/outbox/entry'
+import type { KeptMessage } from '@/entities/outbox'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { isAfterPause } from '../model/pauses'
 import { Entry } from './Entry'
