@@ -29,6 +29,7 @@ docs/protocol.md       The protocol specification
 docs/glossary.md       The terms, in English and Japanese
 docs/private-units.md  The design of units shown to part of the org only (not built yet)
 docs/browser-approval.md  Which changes to teams and agents a browser approves, and why
+docs/team-tracker.md   The design of where a team's tasks are kept and who may change it (not built yet)
 testdata/vectors.json  Language-independent test vectors (a key from a fixed seed, canonical JSON, a signature)
 ```
 
