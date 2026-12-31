@@ -505,14 +505,24 @@ describe('whether this browser keeps its key', () => {
     const persist = vi.fn(() => Promise.resolve(true))
     storage({ persisted: () => Promise.resolve(false), persist })
     const user = userEvent.setup()
-    renderApp({ path: '/devices', node: createMockNode(), enrolled: false, keyStore: memoryKeyStore() })
+    const node = createMockNode()
+    let take = (): void => undefined
+    const isTaken = new Promise<void>((resolve) => { take = resolve })
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname === '/api/devices/requests') await isTaken
+      return node.handle(request)
+    })
+    renderApp({ path: '/devices', node, client, enrolled: false, keyStore: memoryKeyStore() })
     const ask = await screen.findByRole('button', { name: 'Request registration' })
     expect(persist).not.toHaveBeenCalled()
     await user.click(ask)
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
-    // Once the node has the request, the page draws these words anew beside the wait for it.
+    const kept = /keeps this device’s key until you clear its site data/
+    expect(await screen.findByText(kept)).toBeInTheDocument()
+    // The part is drawn anew once the node has taken the request, and says the same of the key.
+    take()
     expect(await screen.findByText('Waiting for you to approve this device')).toBeInTheDocument()
-    expect(await screen.findByText(/keeps this device’s key until you clear its site data/)).toBeInTheDocument()
+    expect(screen.getByText(kept)).toBeInTheDocument()
   })
 
   it('does not say a key is lost on a first visit, nor when the key is found again on the next one', async () => {
