@@ -12,8 +12,8 @@ export interface SidebarSpec {
   initial: number
   min: number
   max: number
-  /** Whether a browser that has kept nothing shows it hidden. */
-  isInitiallyHidden: boolean
+  /** Whether it can be hidden and shown again. One that can starts hidden, in a browser that has kept nothing; one that cannot is shown, whatever a browser has kept. */
+  canHide: boolean
 }
 
 /** How a sidebar was left: hidden or shown, and how wide it is when it is shown. */
@@ -28,7 +28,7 @@ export const WINDOW_SHARE = 0.4
 /** How far one press of an arrow key moves the edge. */
 export const KEY_STEP = 16
 
-export const firstState = (spec: SidebarSpec): SidebarState => ({ isHidden: spec.isInitiallyHidden, width: spec.initial })
+export const firstState = (spec: SidebarSpec): SidebarState => ({ isHidden: spec.canHide, width: spec.initial })
 
 /** The widest the sidebar may be in a window this wide: its own most, or the window's share, whichever is less, and never less than its least. */
 export const widestIn = (spec: SidebarSpec, windowWidth: number): number => Math.max(spec.min, Math.min(spec.max, Math.floor(windowWidth * WINDOW_SHARE)))
@@ -50,7 +50,7 @@ export function parseSidebar(spec: SidebarSpec, raw: string | null): SidebarStat
   }
   if (typeof value !== 'object' || value === null) return firstState(spec)
   const given = value as Record<string, unknown>
-  const isHidden = typeof given.hidden === 'boolean' ? given.hidden : spec.isInitiallyHidden
+  const isHidden = spec.canHide && given.hidden !== false
   const width = typeof given.width === 'number' && Number.isFinite(given.width) && given.width > 0 ? given.width : spec.initial
   return { isHidden, width }
 }

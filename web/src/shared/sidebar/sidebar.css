@@ -1,6 +1,5 @@
 /*
- * A sidebar: as wide as it was left (--sidebar-w), with its edge on the side away from the window's edge. The edge is a thin band over the border that is dragged or moved with the keys;
- * the button that hides it sits on the edge, half over the border. Hidden, it is a strip at the window's edge with the button that shows it again.
+ * A sidebar: as wide as it was left (--sidebar-w), with its edge on the side away from the window's edge. The edge is a thin band over the border that is dragged or moved with the keys.
  */
 .sidebar {
   position: relative;
@@ -52,41 +51,4 @@
 .sidebar-edge:focus-visible {
   background: linear-gradient(to right, transparent 3px, var(--ink-3) 3px, var(--ink-3) 5px, transparent 5px);
   outline: none;
-}
-
-.sidebar-hide.icon-button {
-  position: absolute;
-  top: 50%;
-  z-index: 5;
-  width: 24px;
-  min-width: 24px;
-  height: 40px;
-  min-height: 40px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--bg);
-  transform: translateY(-50%);
-}
-
-.sidebar[data-side='left'] > .sidebar-hide {
-  right: -12px;
-}
-
-.sidebar[data-side='right'] > .sidebar-hide {
-  left: -12px;
-}
-
-.sidebar.is-hidden {
-  align-items: center;
-  width: 36px;
-  padding-top: 10px;
-}
-
-.sidebar.is-hidden[data-side='left'] {
-  border-right: 1px solid var(--border);
-}
-
-.sidebar.is-hidden[data-side='right'] {
-  border-left: 1px solid var(--border);
 }
