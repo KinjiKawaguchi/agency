@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useI18n } from '@/i18n'
-import { MAX_NODE_LABEL } from '@/nodes/homeNodes'
+import { MAX_NODE_LABEL } from '@/entities/home-node'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'

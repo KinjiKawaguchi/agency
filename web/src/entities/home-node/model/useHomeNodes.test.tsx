@@ -1,5 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react'
-import { fails, held, meAnswer, readsInTurn } from '../test/readsInTurn'
+import { fails, held, meAnswer, readsInTurn } from '@/test/readsInTurn'
 import { useHomeNodes } from './useHomeNodes'
 
 const withNodes = (me: Record<string, unknown>) => ({ ...me, homeNodes: [{ label: 'Office node', url: 'https://office.example.com' }] })
