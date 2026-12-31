@@ -121,8 +121,8 @@ export function trackErrors(page: Page): () => string[] {
   page.on('requestfailed', (request) => {
     const file = builtFile(request)
     const reason = request.failure()?.errorText
-    // The browser itself ends what a page that is left was still loading.
-    if (file !== undefined && reason !== 'net::ERR_ABORTED') missing.set(file, `${file} did not arrive: ${reason}`)
+    // The browser itself ends what a page that is left was still loading: Chromium by the first name, Firefox by the second.
+    if (file !== undefined && reason !== 'net::ERR_ABORTED' && reason !== 'NS_BINDING_ABORTED') missing.set(file, `${file} did not arrive: ${reason}`)
   })
   page.on('response', (response) => {
     const file = builtFile(response.request())
