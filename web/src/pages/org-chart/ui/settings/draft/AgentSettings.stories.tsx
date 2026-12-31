@@ -1,7 +1,7 @@
 import { Suspense, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { I18nProvider } from '@/i18n'
-import type { OrgChange } from '@/rootchange/draft'
+import type { OrgChange } from '../../../model/draft'
 import { ToastProvider } from '@/shared/Toasts'
 import { at, example } from './TeamSettings.stories'
 import { AgentSettings } from './lazy'

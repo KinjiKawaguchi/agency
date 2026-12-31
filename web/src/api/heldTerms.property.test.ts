@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { canonicalJson, type Json } from '../device/canonical'
 import { VECTOR_TERMS } from '../test/heldTerms'
-import { heldChangeText } from '../rootchange/approval/heldApproval'
+import { heldChangeText } from '../features/approve-root-change/model/heldApproval'
 import { readHeldTerms } from './heldTerms'
 
 // The property: the change the sheet draws is the change the browser digests, field for field. The reader takes a change only when it reads every field the node sent,

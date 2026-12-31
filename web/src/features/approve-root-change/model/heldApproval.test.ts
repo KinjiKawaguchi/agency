@@ -1,11 +1,11 @@
-import vectors from '../../../../testdata/vectors.json' with { type: 'json' }
-import { fromBase64 } from '../../device/bytes'
-import { deviceKeyOf } from '../../device/deviceKey'
-import { signedText } from '../../device/signing'
-import { canonicalJson, type Json } from '../../device/canonical'
+import vectors from '../../../../../testdata/vectors.json' with { type: 'json' }
+import { fromBase64 } from '@/device/bytes'
+import { deviceKeyOf } from '@/device/deviceKey'
+import { signedText } from '@/device/signing'
+import { canonicalJson, type Json } from '@/device/canonical'
 import { heldApprovalOf, heldChangeDigest, heldChangeText, newOnce, signHeldApproval } from './heldApproval'
-import { VECTOR_TERMS } from '../../test/heldTerms'
-import { readHeldTerms } from '../../api/heldTerms'
+import { VECTOR_TERMS } from '@/test/heldTerms'
+import { readHeldTerms } from '@/api/heldTerms'
 
 // PKCS#8 for an Ed25519 key is this prefix followed by the 32-byte seed (RFC 8410).
 const PKCS8_PREFIX = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20])

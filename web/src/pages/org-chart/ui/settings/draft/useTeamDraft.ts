@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/teamSettings'
-import { draftOrg, newOrgId, undoChange, type DraftFacts, type OrgChange } from '@/rootchange/draft'
+import { draftOrg, newOrgId, undoChange, type DraftFacts, type OrgChange } from '../../../model/draft'
 import { useGuard, validName } from './inputs'
 
 export interface TeamSettingsProps {

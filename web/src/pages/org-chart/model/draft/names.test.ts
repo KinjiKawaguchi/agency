@@ -1,4 +1,4 @@
-import vectors from '../../../../testdata/vectors.json' with { type: 'json' }
+import vectors from '../../../../../../testdata/vectors.json' with { type: 'json' }
 import { foldName } from './names'
 
 it('uses the node’s table when warning about an agent or a seat with a lookalike name', () => {

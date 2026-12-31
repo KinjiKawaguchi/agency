@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef, useState } from 'react'
 import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import { useI18n } from '@/i18n'
-import { draftOrg, newOrgId, undoChange, type OrgChange } from '@/rootchange/draft'
+import { draftOrg, newOrgId, undoChange, type OrgChange } from '../../model/draft'
 import '@/i18n/areas/chartEdit'
 
 export type Moving = { kind: 'agent' | 'team'; id: string; label: string }
