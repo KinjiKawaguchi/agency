@@ -9,6 +9,9 @@ process from outside (the one new web content process of the platform that is bu
 - `watch` and `watch-loading` leave the ending to the hang watch of the session, for a page that hangs after it is drawn and one that hangs while it loads: the process must be alive at 3 s, and gone within
   two seconds of the moment the probe says the watch has told it.
 
+Each mark says when the probe said it, by the machine's own clock, which the host reads too. A busy runner can read a mark long after that: a reading that finds the process gone when the probe had already let
+the page go says nothing, and the trial is run once more (`late_marks`, `counted_run`). A process that is gone before the page was let go is wrong at once, whatever the delay.
+
     page_process.py <mac|ios> <trials> <probe executable | simulator udid> <relay directory> [report]
 
 With `report` the run measures and prints what is wrong as `REPORT:` lines and ends with status 0: a job that reads and does not gate.
@@ -32,6 +35,9 @@ POLL_SECONDS = 0.05
 BUNDLE = 'test.pageprobe'
 FINDING_MARKS = ('alive-5s', 'alive-3s')
 ENDING_MARKS = ('released', 'told')
+HELD_MARKS = (*FINDING_MARKS, 'releasing', 'alive-15s')  # said while the view is held: the process must be there
+RUNS_AFTER_LAST_LOOK = 2.0  # seconds the probe holds the view after `alive-15s`, before it ends by itself
+RUNS_AFTER_RELEASE = 6.0  # seconds the probe runs after an ending mark, before it ends by itself
 ENDING_MODES = ('release', 'watch', 'watch-loading')
 MOST_SAID = 20
 EVIDENCE_LINES = 40
@@ -52,6 +58,9 @@ class Trial:
     late: bool = False
     said: list[str] = field(default_factory=list)
     marks: list[str] = field(default_factory=list)
+    said_at: dict[str, float] = field(default_factory=dict)
+    read_at: dict[str, float] = field(default_factory=dict)
+    release_read_by: float = 0.0
 
 
 def cpu_amount(text: str) -> float:
@@ -116,6 +125,19 @@ def find_busy_pid(before: set[int], find: Callable[[], dict[int, float]], sleep:
     return None
 
 
+def mark_of(line: str) -> tuple[str, float | None] | None:
+    """The mark a line of the probe says and the second it was said at (none when it names no time), or none for a line that is no mark."""
+    words = line.split()
+    if words[:1] != ['MARK'] or len(words) not in (2, 3):
+        return None
+    if len(words) == 2:
+        return words[1], None
+    try:
+        return words[1], float(words[2])
+    except ValueError:
+        return None
+
+
 def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[[], dict[int, float]],
               is_alive: Callable[[int], bool], clock: Callable[[], float], sleep: Callable[[float], None],
               state_of: Callable[[int], str] = lambda pid: '', log: Callable[[str], None] = lambda text: None,
@@ -124,16 +146,18 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
     after the probe has ended (a late find of the process) or whose window runs past the probe's end says nothing: it is marked late and fails."""
     trial = Trial(mode)
     for line in lines:
-        words = line.split()
-        if words[:1] == ['NOTE']:
+        if line.split()[:1] == ['NOTE']:
             trial.notes.append(line.strip())
             continue
-        if len(words) != 2 or words[0] != 'MARK':
-            if words:
+        said = mark_of(line)
+        if said is None:
+            if line.strip():
                 trial.said = [*trial.said, line.strip()][-MOST_SAID:]
             continue
-        mark = words[1]
+        mark, said_at = said
         trial.marks.append(mark)
+        if said_at is not None:
+            trial.said_at[mark] = said_at
         if mark in FINDING_MARKS:
             def look() -> dict[int, float]:
                 trial.seen = find()
@@ -146,8 +170,11 @@ def run_trial(mode: str, lines: Iterable[str], before: set[int], find: Callable[
                 trial.running_after_search = is_running()
         if trial.pid is not None:
             trial.alive[mark] = is_alive(trial.pid)
+        if trial.tries:
+            trial.read_at[mark] = clock()
         if mark in ENDING_MARKS and trial.pid is not None:
             read_release(trial, is_alive, clock, sleep, state_of, is_running)
+            trial.release_read_by = clock()
     return trial
 
 
@@ -182,6 +209,40 @@ NEVER_SEARCHED = 'the find mark never came: the probe ended or crashed before 5 
 SEARCHED_AFTER_THE_END = 'the search began after the probe had run its whole course (it said all its marks): the host read it late, and the page\'s process was gone before it was looked for'
 
 
+READ_LATE = 'the runner was late: the host read the page\'s process only after the probe had let the page go or had ended, so the reading says neither that the process stays nor that it goes'
+
+
+def let_go_at(trial: Trial) -> float | None:
+    """The second from which the page's process may be gone and nothing is wrong: when the probe said it let the page go, or the end of the control. None when the probe never came so far: it crashed or was ended."""
+    for mark in ENDING_MARKS:
+        if mark in trial.said_at:
+            return trial.said_at[mark]
+    return trial.said_at['alive-15s'] + RUNS_AFTER_LAST_LOOK if 'alive-15s' in trial.said_at else None
+
+
+def late_marks(trial: Trial) -> list[str]:
+    """The marks whose reading says nothing, because it came too late for what it found. While the view is held only a process that is gone can be a late reading's doing (one that is there was there before), and a
+    reading in time that found it gone counts for the ones after it. A release is read late when more than the window had passed before the process was looked at and it was gone, or when the probe had come to its own end: one that no longer ran before that crashed, and is no late reading."""
+    end = let_go_at(trial)
+    if end is None:
+        return []
+    gone = [mark for mark in HELD_MARKS if mark in trial.read_at and not trial.alive.get(mark, False)]
+    late = [mark for mark in gone if trial.read_at[mark] > end]
+    if late != gone:
+        return []
+    for mark in ENDING_MARKS:
+        if mark in trial.read_at:
+            is_gone_late = trial.gone_after is not None and trial.read_at[mark] - end > GONE_WITHIN_SECONDS
+            if is_gone_late or (trial.late and trial.release_read_by - end > RUNS_AFTER_RELEASE):
+                late.append(mark)
+    return late
+
+
+def delays(trial: Trial) -> str:
+    """How long after the probe said each mark its reading was done, for the log; the first one has the search in it."""
+    return ', '.join(f'{mark} {trial.read_at[mark] - said_at:.1f} s' for mark, said_at in trial.said_at.items() if mark in trial.read_at)
+
+
 def last_mark(mode: str) -> str:
     """The last mark the probe says in a mode before it ends by itself."""
     return 'alive-15s' if mode == 'keep' else 'after-6s'
@@ -189,24 +250,27 @@ def last_mark(mode: str) -> str:
 
 def problems(trial: Trial) -> list[str]:
     """What is wrong with a trial, by name; nothing when it holds."""
+    late = late_marks(trial)
     if trial.pid is None:
         if not trial.tries:
             return [NEVER_SEARCHED]
+        if late:
+            return [READ_LATE]
         if trial.running_after_search:
             return [FOUND_NOTHING]
         return [SEARCHED_AFTER_THE_END if last_mark(trial.mode) in trial.marks else ENDED_DURING_SEARCH]
     found: list[str] = []
-    if trial.late:
+    if trial.late and not set(ENDING_MARKS) & set(late):
         return ['the release was read when the probe had ended or ended during the reading, and the process can end with the probe: the reading says nothing']
     if trial.mode == 'keep':
-        found += [f'the view is kept and the process is not alive at {mark}' for mark in ('alive-5s', 'alive-15s') if not trial.alive.get(mark, False)]
-    if trial.mode == 'release' and not trial.alive.get('releasing', False):
+        found += [f'the view is kept and the process is not alive at {mark}' for mark in ('alive-5s', 'alive-15s') if mark not in late and not trial.alive.get(mark, False)]
+    if trial.mode == 'release' and 'releasing' not in late and not trial.alive.get('releasing', False):
         found.append('the process was not alive just before the release')
-    if trial.mode.startswith('watch') and not trial.alive.get('alive-3s', False):
+    if trial.mode.startswith('watch') and 'alive-3s' not in late and not trial.alive.get('alive-3s', False):
         found.append('the process was not alive before the watch told')
-    if trial.mode in ENDING_MODES and trial.gone_after is None:
+    if trial.mode in ENDING_MODES and trial.gone_after is None and not trial.late:
         found.append(f'the process is still alive {GONE_WITHIN_SECONDS:g} s after the page was let go')
-    return found
+    return found or ([READ_LATE] if late else [])
 
 
 def log_of_probe(target: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run) -> list[str]:
@@ -353,6 +417,8 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     readings = ' '.join(f'{mark}={"alive" if alive else "gone"}' for mark, alive in trial.alive.items())
     gone = 'not gone' if trial.gone_after is None else f'gone {trial.gone_after:.2f} s after the page was let go'
     say(f'{label} {mode}: pid {trial.pid} {readings} {gone if mode != "keep" else ""}'.rstrip())
+    if delays(trial):
+        say(f'  read after the probe said it: {delays(trial)}')
     for note in trial.notes:
         say(f'  {note}')
     found = problems(trial)
@@ -366,17 +432,24 @@ def run_one(platform: str, target: str, mode: str, relay: str, placement: str, l
     return found + ([f'the probe ended with status {status}'] if status else [])
 
 
+RUN_AGAIN = {
+    FOUND_NOTHING: 'the first run found no process',
+    SEARCHED_AFTER_THE_END: 'the first run was read after the probe had ended',
+    READ_LATE: 'the first run was read late',
+}
+
+
 def counted_run(platform: str, target: str, mode: str, relay: str, label: str) -> list[str]:
-    """A counted trial. A run that read nothing of the page's process says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts. Two kinds of run
-    are read so: one whose search ran and found no process at all while the probe still ran (a runner can stall for longer than the search lasts), and one whose search began after the probe had said all its marks and
-    ended with status 0 (the host read the probe's lines late: the stall was before the search, and the page's process was already let go). A run that never searched (no find mark came: the probe ended or crashed first),
+    """A counted trial. A run that read nothing of the page's process says nothing (neither that the process stays nor that it goes), so it is run once more, and the second run is the one that counts. Three kinds of run
+    are read so: one whose search ran and found no process at all while the probe still ran (a runner can stall for longer than the search lasts), one whose search began after the probe had said all its marks and
+    ended with status 0 (the host read the probe's lines late: the stall was before the search, and the page's process was already let go), and one whose marks were read
+    so late that the page had been let go before its process was looked at (`late_marks`). A run that never searched (no find mark came: the probe ended or crashed first),
     one that ended while the search ran without having said all its marks (a probe that crashed), and one that read the process wrong are never run again. The second run is a whole run of the probe, which reads the
     processes that are there before it starts again, and a second run that reads nothing fails (a process that was there before the probe, as a warmed one is, is never the page's, so it is nothing twice)."""
     found = run_one(platform, target, mode, relay, 'shown', label)
-    if found not in ([FOUND_NOTHING], [SEARCHED_AFTER_THE_END]):
+    if len(found) != 1 or found[0] not in RUN_AGAIN:
         return found
-    why = 'the first run found no process' if found == [FOUND_NOTHING] else 'the first run was read after the probe had ended'
-    say(f'  {label} {mode}: again: {why}, and says nothing; this run counts')
+    say(f'  {label} {mode}: again: {RUN_AGAIN[found[0]]}, and says nothing; this run counts')
     return run_one(platform, target, mode, relay, 'shown', f'{label}, again')
 
 
