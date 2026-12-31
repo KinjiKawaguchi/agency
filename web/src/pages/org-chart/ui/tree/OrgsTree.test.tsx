@@ -80,6 +80,17 @@ describe('the one search over several organizations', () => {
     expect(shown()).not.toContain('Club')
   })
 
+  it('finds an organization that has no team yet by its name, which says so under its row', async () => {
+    const user = userEvent.setup()
+    showSeveral({ empty: ['club'] })
+    expect(await (await inOrg('Club')).findByText('Nothing yet')).toBeInTheDocument()
+    await (await inOrg('Acme')).findByRole('button', { name: 'Development' })
+    await (await inOrg('Lab')).findByRole('button', { name: /^Research/ })
+    await user.type(screen.getByRole('searchbox'), 'club')
+    expect(shown()).toEqual(['Club'])
+    expect(within(partOf('Club')).getByRole('button', { name: 'Club' })).toBeInTheDocument()
+  })
+
   it('says that nothing was found only once no organization has a match', async () => {
     const user = userEvent.setup()
     showSeveral()
@@ -94,7 +105,7 @@ describe('the one search over several organizations', () => {
     showSeveral({ refused: ['/api/orgs/lab/chart'] })
     expect(await (await inOrg('Lab')).findByText(/^Could not load Lab/)).toBeInTheDocument()
     await (await inOrg('Club')).findByRole('button', { name: /^Garden/ })
-    expect((await inOrg('Acme')).getByRole('button', { name: 'Development' })).toBeInTheDocument()
+    expect(await (await inOrg('Acme')).findByRole('button', { name: 'Development' })).toBeInTheDocument()
     await user.type(screen.getByRole('searchbox'), 'zzz')
     expect(shown()).toEqual(['Lab'])
     expect(screen.queryByText('Nothing found')).toBeNull()

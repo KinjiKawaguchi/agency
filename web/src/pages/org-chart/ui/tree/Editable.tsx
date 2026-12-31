@@ -81,7 +81,8 @@ export function useHold(org: string, isDirty: boolean) {
   const isAmongOthers = useContext(InPane) !== undefined
   const isUsed = isDirty || editing?.team !== undefined || editing?.panel !== undefined || editing?.first !== undefined
   const wasUsed = useRef(false)
-  const { hold, release } = editing ?? {}
+  const hold = editing?.hold
+  const release = editing?.release
   useEffect(() => {
     if (!isAmongOthers) return
     if (isDirty) hold?.(org)

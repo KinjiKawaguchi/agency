@@ -1,8 +1,9 @@
-import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { playPopovers } from '@/test/popovers'
 import { refreshQueries } from '@/test/render'
 import { showSeveral } from '@/test/severalOrgs'
+import { useEditing } from '../tree/Editable'
 
 const partOf = (org: string) => within(screen.getByRole('region', { name: org }))
 const button = (name: string) => screen.findByRole('button', { name })
@@ -54,7 +55,7 @@ describe('the one edit button over several organizations', () => {
 
   it('says in its own place why one of them gives no draft, and leaves the others to be changed', async () => {
     await begin({ refused: ['/api/orgs/lab/draft'] }, ['Acme', 'Club'])
-    expect(partOf('Lab').getByRole('alert')).toBeInTheDocument()
+    expect(await partOf('Lab').findByRole('alert')).toBeInTheDocument()
     expect(partOf('Lab').getByRole('button', { name: /^Research/ })).toBeInTheDocument()
     expect(adds('Lab')).toEqual([])
   })
@@ -81,19 +82,28 @@ describe('one draft at a time among several organizations', () => {
     await change(user)
     await user.type(screen.getByRole('searchbox'), 'garden')
     expect(screen.queryByRole('region', { name: 'Acme' })).toBeNull()
-    expect(screen.getByText('1 change')).toBeInTheDocument()
+    expect(screen.getByText('1 change')).toBeVisible()
     await user.clear(screen.getByRole('searchbox'))
     await user.click(await button('Finish editing'))
     expect(screen.queryByText(LATER)).toBeNull()
     await user.click(partOf('Lab').getByRole('button', { name: 'Show only Lab' }))
     expect(screen.queryByRole('region', { name: 'Acme' })).toBeNull()
-    expect(screen.getByText('1 change')).toBeInTheDocument()
+    expect(screen.getByText('1 change')).toBeVisible()
     await user.click(await button('Show every org'))
     act(() => history.push('/org/lab'))
     await waitFor(() => expect(history.location.pathname).toBe('/org/lab'))
     await user.click(await button('Change the organization'))
     expect(partOf('Acme').getByRole('button', { name: 'Bring App lead back' })).toBeInTheDocument()
     expect(adds('Lab')).toEqual([])
+  })
+
+  it('keeps the session with the first that took it, and gives it back for no other', () => {
+    const { result } = renderHook(() => useEditing(false, ['acme', 'lab']))
+    act(() => result.current.hold('acme'))
+    act(() => result.current.hold('lab'))
+    expect(result.current.org).toBe('acme')
+    act(() => result.current.release('lab'))
+    expect(result.current.org).toBe('acme')
   })
 
   it('sends the draft to its own organization and to no other', async () => {

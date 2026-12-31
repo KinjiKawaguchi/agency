@@ -1,4 +1,4 @@
-// The region of the org screen that says which version of the org's definition each node of the org holds (docs/glossary.md, "Convergence").
+// Which version of the org's definition each node of the org holds (docs/glossary.md, "Convergence"), as the iPhone and Android apps say it. Their tools and tests read this file; no screen of the web loads it.
 import type { ReasonCode } from '../../api/clientApi'
 
 export const convergence = {
@@ -28,11 +28,4 @@ export const convergence = {
     notStarted: 'Not running: it does not start or does not answer',
     notConfigured: 'Placed on this node, which is not set up to run it',
   },
-} as const
-
-// This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.
-declare module '../words' {
-  interface EnglishWords {
-    convergence: typeof convergence
-  }
 }

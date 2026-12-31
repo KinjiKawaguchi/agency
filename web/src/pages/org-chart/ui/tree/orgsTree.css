@@ -11,6 +11,5 @@
 .orgs-place { display: contents; }
 .orgs-place > * { flex: none; }
 /* Why this organization has no controls. A narrow list cuts it short; it is whole on resting the pointer, and read aloud with the row. */
-.org-fixed { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ink-3); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.org-row:has(.org-fixed) .unit-name { flex: 1 0 auto; max-width: 70%; }
+.org-fixed { flex: 0 0 auto; max-width: 60%; overflow: hidden; color: var(--ink-3); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .org-row:hover > .unit-only { opacity: 1; } }

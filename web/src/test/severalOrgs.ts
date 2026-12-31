@@ -8,6 +8,8 @@ interface Several {
   notMine?: readonly string[]
   /** Whether Lab has the very units and members of Acme, under the same ids. */
   hasSameIds?: boolean
+  /** The organizations that have no unit and no member yet. */
+  empty?: readonly string[]
   /** Paths the node refuses. */
   refused?: readonly string[]
   /** The organizations the account belongs to now; all of them if left out. */
@@ -18,7 +20,7 @@ interface Several {
 const from = (request: Request, path: string): Request => new Request(new URL(path, 'http://mock.local'), request)
 
 /** The organization page of an account in Acme, Lab and Club, and what it asked the node of drafts, with the bodies it sent. */
-export function showSeveral({ notMine = [], hasSameIds = false, refused = [], only, path: at = '/org' }: Several = {}) {
+export function showSeveral({ notMine = [], hasSameIds = false, empty = [], refused = [], only, path: at = '/org' }: Several = {}) {
   const node = createTestNode({ chart: 'sample', moreOrgs: true })
   const drafts: string[] = []
   const sent: { path: string; org: string }[] = []
@@ -34,6 +36,10 @@ export function showSeveral({ notMine = [], hasSameIds = false, refused = [], on
       const me = await (await node.handle(request)).json() as Me
       const own = me.orgs.filter((one) => only === undefined || only().includes(one.id))
       return Response.json({ ...me, orgs: own.map((one) => ({ ...one, isRoot: !notMine.includes(one.id) })) })
+    }
+    if (empty.some((org) => path === `/api/orgs/${org}/chart`)) {
+      const chart = await (await node.handle(request)).json() as OrgChart
+      return Response.json({ ...chart, units: [], members: [], head: undefined, viewer: undefined })
     }
     if (hasSameIds && path === '/api/orgs/lab/chart') {
       const chart = await (await node.handle(from(request, '/api/orgs/acme/chart'))).json() as OrgChart

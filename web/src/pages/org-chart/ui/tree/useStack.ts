@@ -60,12 +60,12 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
     const slider = canvas.current
     if (view === null || slider === null) return
     const top = view.getBoundingClientRect().top
-    const box = slider.getBoundingClientRect()
-    if (isAmongOthers && (box.top > top || box.bottom <= top)) {
+    // Among others a tree may stand further down, or have no more than the end of its last row left: then no units are over it.
+    const rest = (): void => {
       slider.style.setProperty('--shift', '0px')
       setReading(undefined)
-      return
     }
+    if (isAmongOthers && slider.getBoundingClientRect().top > top) return rest()
     const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
     // stand-in-ok(routing): a row that names no unit (none does) stacks nothing; this reads the DOM of the tree, not a value of the node.
     const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, root, node.dataset.unit ?? '', isOnItsUnitsWay(node))
@@ -75,7 +75,7 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
       (at) => stackHeightOf(nodes[at] as HTMLElement) + 2,
     )
     const first = index === undefined ? undefined : nodes[index]
-    if (first === undefined) return
+    if (first === undefined) return isAmongOthers ? rest() : undefined
     slider.style.setProperty('--shift', `${shiftOf(Number(first.dataset.depth), INDENT)}px`)
     // stand-in-ok(scale): the geometry of the stack that is drawn, a pixel height; the stack is empty before it is shown.
     view.style.setProperty('--stack', `${stackBox.current?.offsetHeight ?? 0}px`)

@@ -29,7 +29,7 @@ for (const { name, hasTouch, ...viewport } of VIEWPORTS) {
 
     test('every organization is a row of one tree, under one search and one edit button', async ({ page }) => {
       await page.goto('/org?lang=en')
-      for (const org of ['Acme', 'Lab', 'Club']) await expect(partOf(page, org).getByRole('button', { name: org, exact: true })).toHaveCSS('font-size', '16px')
+      for (const org of ['Acme', 'Lab', 'Club']) await expect(partOf(page, org).locator('.org-row .unit-name')).toHaveCSS('font-size', '16px')
       await expect(page.locator('.unit-tree')).toHaveCount(1)
       await expect(page.getByRole('searchbox')).toHaveCount(1)
       const edit = page.getByRole('button', { name: 'Change the organization' })
@@ -97,15 +97,24 @@ test.describe('on a wide window', () => {
 
   test('the units above the row being read are those of its own organization, and leave with its last row', async ({ page }) => {
     await page.goto('/org?lang=en')
-    await expect(partOf(page, 'Club').getByRole('button', { name: /^Garden/ })).toBeAttached()
+    for (const [org, team] of [['Acme', 'Product'], ['Lab', 'Research'], ['Club', 'Garden']] as const) await expect(partOf(page, org).getByRole('button', { name: new RegExp(`^${team}`) })).toBeAttached()
     const tree = page.locator('.unit-tree')
     const stack = partOf(page, 'Acme').locator('.unit-stack')
     const row = partOf(page, 'Acme').locator('[data-row]').nth(8)
     await tree.evaluate((view, top) => { view.scrollTop = top }, await row.evaluate((one) => (one as HTMLElement).getBoundingClientRect().top - one.closest('.unit-tree')!.getBoundingClientRect().top))
     await expect(stack).toBeVisible()
-    await partOf(page, 'Lab').evaluate((part) => { const view = part.closest('.unit-tree')!; view.scrollTop += part.getBoundingClientRect().top - view.getBoundingClientRect().top - 10 })
-    const over = async () => (await stack.isVisible()) ? await stack.evaluate((one) => one.getBoundingClientRect().bottom - document.querySelector('.org-part[aria-label="Lab"]')!.getBoundingClientRect().top) : -1
-    expect(await over()).toBeLessThanOrEqual(0)
+    // What is opened lands under the units shown here: the organizations further down, which show none, leave their height alone.
+    await expect.poll(async () => tree.evaluate((view) => { view.scrollTop += 1; return (view as HTMLElement).style.getPropertyValue('--stack') })).toBe(`${await stack.evaluate((one) => (one as HTMLElement).offsetHeight)}px`)
+    /** Scrolls until this much of the end of Acme is left over Lab. */
+    const leave = (room: number) => partOf(page, 'Lab').evaluate((part, left) => {
+      const view = part.closest('.unit-tree')!
+      view.scrollTop += part.getBoundingClientRect().top - view.getBoundingClientRect().top - left
+    }, room)
+    await leave(60)
+    await expect.poll(async () => (await stack.isHidden()) || (await stack.boundingBox())!.y + (await stack.boundingBox())!.height <= (await partOf(page, 'Lab').boundingBox())!.y).toBe(true)
+    await leave(20)
+    await expect(stack).toBeHidden()
+    await expect(partOf(page, 'Lab').locator('.unit-stack')).toBeHidden()
   })
 
   test('nothing is dragged from one organization to another', async ({ page }) => {
@@ -113,7 +122,7 @@ test.describe('on a wide window', () => {
     await page.getByRole('button', { name: 'Change the organization' }).click()
     for (const org of ['Acme', 'Lab']) await partOf(page, org).getByRole('button', { name: `Fold ${org === 'Acme' ? 'Product' : 'Research'}` }).click()
     await expect(partOf(page, 'Lab').getByRole('button', { name: 'Move Notebook' })).toBeVisible()
-    await partOf(page, 'Lab').getByRole('button', { name: 'Move Notebook' }).dragTo(partOf(page, 'Acme').getByRole('button', { name: 'Product', exact: true }))
+    await partOf(page, 'Lab').getByRole('button', { name: 'Move Notebook' }).dragTo(partOf(page, 'Acme').getByRole('button', { name: /^Product/ }))
     await expect(page.locator('.chart-draft')).toHaveCount(0)
     await partOf(page, 'Lab').getByRole('button', { name: 'Move Notebook' }).dragTo(partOf(page, 'Lab').getByRole('button', { name: /^Research/ }))
     await expect(page.locator('.chart-draft')).toContainText('1 change')
