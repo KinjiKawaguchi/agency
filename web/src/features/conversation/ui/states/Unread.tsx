@@ -4,7 +4,7 @@ import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
 import { WriteBox, WriteSend } from '@/shared/ui/write-box'
 import { ReadingShape } from './ReadingShape'
-import { NotThere, ReadFailed } from './states'
+import { ChatNotThere, ReadFailed } from './states'
 
 interface Props {
   label: string | undefined
@@ -21,7 +21,7 @@ interface Props {
 export function Unread({ label, isInWindow, error, onAgain }: Props) {
   const { t } = useI18n()
   if (error instanceof ApiError && error.status === 403) return <ReadFailed error={error} onAgain={onAgain} />
-  if (error instanceof ApiError && error.status === 404) return <NotThere isInWindow={isInWindow} code={error.code} />
+  if (error instanceof ApiError && error.status === 404) return <ChatNotThere isInWindow={isInWindow} code={error.code} />
   return (
     <>
       {error === undefined ? <ReadingShape /> : <ReadFailed error={error} onAgain={onAgain} />}

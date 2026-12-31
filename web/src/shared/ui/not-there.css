@@ -1,0 +1,5 @@
+/* What an address names and is not there: one line and the way on, in the middle of its place. */
+.not-there { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-block: auto; text-align: center; }
+.not-there p { display: flex; align-items: center; gap: var(--space-8); margin: 0; }
+.not-there strong { font-weight: var(--weight-normal); }
+.not-there > a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
