@@ -1,6 +1,6 @@
-import type { PersonKind } from '../api/teamview'
-import type { Presence } from './state'
-import { hueOf, initials } from './identity'
+import type { PersonKind } from '@/api/teamview'
+import type { Presence } from '../model/state'
+import { hueOf, initials } from '../model/identity'
 import './face.css'
 
 export type FaceSize = 'xs' | 'sm' | 'md' | 'lg'
