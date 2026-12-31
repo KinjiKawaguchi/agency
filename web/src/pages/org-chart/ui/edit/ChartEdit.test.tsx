@@ -192,7 +192,10 @@ describe('an organization that changed elsewhere while nothing is edited', () =>
   it('is asked for once for each version where the draft of the node is behind, and the settings say so', async () => {
     const { reads, change } = await open()
     await change({ chart: 1, draft: 0 })
-    expect((await screen.findAllByText(/organization has changed/)).length).toBeGreaterThan(0)
+    await waitFor(() => expect(reads).toHaveLength(2))
+    // Long enough for many more reads, were each answer followed by one.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)))
+    expect(screen.getAllByText(/organization has changed/).length).toBeGreaterThan(0)
     await change({ chart: 1, draft: 0 })
     expect(reads).toHaveLength(2)
     await change({ chart: 2, draft: 2 })

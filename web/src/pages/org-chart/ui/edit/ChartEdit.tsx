@@ -106,7 +106,7 @@ export function ChartEdit(props: Props) {
   const data = completeOf(reading)
   const valid = data && data.definition.org === org && data.definition.shape === 2 &&
     Number.isSafeInteger(data.definition.version) && Number.isFinite(Date.parse(data.definition.at)) && /^[0-9a-f]{64}$/.test(data.digest)
-  if (valid) return <Session key={attempt} base={data} readAgain={readAgain} {...props} />
+  if (valid) return <Session base={data} readAgain={readAgain} {...props} />
   return (
     <>
       <SessionButton org={org} finish={leave} />
