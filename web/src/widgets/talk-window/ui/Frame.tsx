@@ -86,7 +86,7 @@ export function Frame(props: Props) {
             <Content {...props} layout={isPhone ? null : state.layout} grip={isPhone ? null : grip} />
           </div>
         )}
-        {isSide && isOpen ? <SidebarEdge sidebar={dock} controls={WINDOW_ID} onToggle={minimize} /> : null}
+        {isSide && isOpen ? <SidebarEdge sidebar={dock} controls={WINDOW_ID} onHide={minimize} /> : null}
         {isPhone || isSide || !isOpen || held !== null ? null : (
           <ResizeHandles at={at} viewport={viewport} reserved={reserved} onLive={setLive} onResized={(made) => change((now) => resized(now, { right: made.right, bottom: made.bottom }, { width: made.width, height: made.height }))} />
         )}

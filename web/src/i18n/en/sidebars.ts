@@ -1,10 +1,9 @@
-// The words of the sidebars' own controls: the button that hides one or shows it again, and the edge that makes it wider or narrower. Each sidebar's name is said in them.
+// The words of the edge that makes a sidebar wider or narrower. The sidebar's name is said in them.
 export const sidebars = {
-  hide: (name: string) => `Hide ${name}`,
-  show: (name: string) => `Show ${name}`,
   width: (name: string) => `Width of ${name}`,
-  /** What the edge says it takes, as its title. */
-  keys: 'Drag, or use the arrow keys, to change the width. Enter hides it.',
+  /** What the edge says it takes, as its title: of a sidebar that stays, and of one that can be hidden. */
+  keys: 'Drag, or use the arrow keys, to change the width.',
+  keysAndHide: 'Drag, or use the arrow keys, to change the width. Enter hides it.',
   names: {
     inbox: 'the list',
     units: 'the tree of units',

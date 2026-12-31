@@ -195,7 +195,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
     <DraftStorageProvider value={draftStorage}>
       {listVisible ? null : <RecoveryNotice me={me} />}
       <div className="desk" data-screen={isPhone ? (isListAlone ? 'list' : 'detail') : isListAlone ? 'alone' : undefined} data-still={openedWith === undefined ? undefined : ''}>
-        <Sidebar sidebar={{ ...list, isHidden: false }} id="desk-list" isAlone={isListAlone} hasOwnHide onHide={() => whole.toggle('page')}>
+        <Sidebar sidebar={list} id="desk-list" isAlone={isListAlone}>
           {pile}
         </Sidebar>
         {isListAlone ? null : (

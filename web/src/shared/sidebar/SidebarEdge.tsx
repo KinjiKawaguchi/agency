@@ -8,23 +8,23 @@ interface SidebarEdgeProps {
   sidebar: SidebarControl
   /** The id of what the edge sizes. */
   controls: string
-  /** What Enter does on the edge: hides the sidebar, unless the sidebar hides another way. */
-  onToggle: () => void
+  /** Hides the sidebar, at Enter on the edge. Left out, the sidebar cannot be hidden and Enter does nothing. */
+  onHide?: () => void
 }
 
 /**
- * The edge of a sidebar that makes it wider or narrower: dragged, or focused and moved with the arrow keys (Home and End for its least and its most); Enter hides the sidebar. A window
- * splitter as WAI-ARIA has it: a separator whose value is the sidebar's width.
+ * The edge of a sidebar that makes it wider or narrower: dragged, or focused and moved with the arrow keys (Home and End for its least and its most); Enter hides a
+ * sidebar that can be hidden. A window splitter as WAI-ARIA has it: a separator whose value is the sidebar's width.
  */
-export function SidebarEdge({ sidebar, controls, onToggle }: SidebarEdgeProps) {
+export function SidebarEdge({ sidebar, controls, onHide }: SidebarEdgeProps) {
   const { t } = useI18n()
   const words = t.sidebars
   const name = words.names[sidebar.spec.name]
   const taken = useRef<{ x: number; width: number } | null>(null)
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && onHide !== undefined) {
       event.preventDefault()
-      onToggle()
+      onHide()
       return
     }
     const next = widthByKey(sidebar.spec, sidebar.width, event.key, sidebar.windowWidth)
@@ -55,7 +55,7 @@ export function SidebarEdge({ sidebar, controls, onToggle }: SidebarEdgeProps) {
       aria-valuenow={sidebar.width}
       aria-valuemin={sidebar.spec.min}
       aria-valuemax={widestIn(sidebar.spec, sidebar.windowWidth)}
-      title={words.keys}
+      title={onHide === undefined ? words.keys : words.keysAndHide}
       tabIndex={0}
       className="sidebar-edge"
       data-side={sidebar.spec.side}
