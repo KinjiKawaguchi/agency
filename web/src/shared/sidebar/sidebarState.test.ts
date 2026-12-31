@@ -1,11 +1,11 @@
 import fc from 'fast-check'
 import { KEY_STEP, firstState, parseSidebar, serializeSidebar, widestIn, widthByDrag, widthByKey, widthWithin, type SidebarSpec } from './sidebarState'
 
-const LEFT: SidebarSpec = { name: 'inbox', side: 'left', initial: 224, min: 180, max: 420, isInitiallyHidden: false }
-const RIGHT: SidebarSpec = { name: 'drawer', side: 'right', initial: 370, min: 280, max: 640, isInitiallyHidden: true }
+const LEFT: SidebarSpec = { name: 'inbox', side: 'left', initial: 224, min: 180, max: 420, canHide: false }
+const RIGHT: SidebarSpec = { name: 'drawer', side: 'right', initial: 370, min: 280, max: 640, canHide: true }
 
 describe('a sidebar kept by a browser that kept nothing', () => {
-  it('is shown or hidden as its spec says, at its initial width', () => {
+  it('is hidden if it can be, at its initial width', () => {
     expect(firstState(LEFT)).toEqual({ isHidden: false, width: 224 })
     expect(firstState(RIGHT)).toEqual({ isHidden: true, width: 370 })
     expect(parseSidebar(LEFT, null)).toEqual(firstState(LEFT))
@@ -14,8 +14,13 @@ describe('a sidebar kept by a browser that kept nothing', () => {
 
 describe('a kept value', () => {
   it('is read back as it was written', () => {
-    expect(parseSidebar(LEFT, serializeSidebar({ isHidden: true, width: 300 }))).toEqual({ isHidden: true, width: 300 })
+    expect(parseSidebar(RIGHT, serializeSidebar({ isHidden: true, width: 300 }))).toEqual({ isHidden: true, width: 300 })
     expect(parseSidebar(RIGHT, serializeSidebar({ isHidden: false, width: 500 }))).toEqual({ isHidden: false, width: 500 })
+    expect(parseSidebar(LEFT, serializeSidebar({ isHidden: false, width: 300 }))).toEqual({ isHidden: false, width: 300 })
+  })
+
+  it('that says hidden gives a sidebar that cannot be hidden its width alone', () => {
+    expect(parseSidebar(LEFT, '{"hidden":true,"width":300}')).toEqual({ isHidden: false, width: 300 })
   })
 
   it('that cannot be read falls back to the first state, part by part', () => {
@@ -23,7 +28,7 @@ describe('a kept value', () => {
     expect(parseSidebar(LEFT, '42')).toEqual(firstState(LEFT))
     expect(parseSidebar(LEFT, 'null')).toEqual(firstState(LEFT))
     expect(parseSidebar(LEFT, '{"hidden":"yes","width":"wide"}')).toEqual(firstState(LEFT))
-    expect(parseSidebar(LEFT, '{"hidden":true,"width":-5}')).toEqual({ isHidden: true, width: 224 })
+    expect(parseSidebar(RIGHT, '{"hidden":false,"width":-5}')).toEqual({ isHidden: false, width: 370 })
     expect(parseSidebar(RIGHT, '{"width":400}')).toEqual({ isHidden: true, width: 400 })
   })
 

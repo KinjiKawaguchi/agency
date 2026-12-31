@@ -43,8 +43,6 @@
   .units-of-org:only-of-type > .unit-tree { flex: 1 1 0; max-height: none; min-height: 320px; }
   .units-of-org:only-of-type:has(> .cv) > .unit-tree { min-height: max(320px, calc(100cqh - 44px)); }
   .units-split[data-open] > .units-main { border-left: 1px solid var(--border); }
-  /* The strip of a hidden list has that line. */
-  .units-split > .is-hidden + .units-main { border-left: 0; }
   /* What the app says over a page keeps its distance from the edges. */
   main.page:has(.units-split) > :not(.units-page) { margin-inline: var(--gutter); }
 }

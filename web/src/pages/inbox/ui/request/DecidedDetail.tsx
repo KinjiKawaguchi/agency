@@ -125,7 +125,7 @@ function Decided({ me, id, item, title, meta, card, whole, onBack }: AnswerProps
           </div>
         </div>
       </div>
-      <Sidebar sidebar={sidebar} id={`${drawerId}-side`} folded={null} hasOwnHide>
+      <Sidebar sidebar={sidebar} id={`${drawerId}-side`}>
         {isOpen && item !== undefined ? (
           <DrawerFrame id={drawerId} count={count} onClose={() => set(false)}>
             {count === 0 ? null : <Feed item={item} viewerId={me.account.id} hasFirst={false} />}
