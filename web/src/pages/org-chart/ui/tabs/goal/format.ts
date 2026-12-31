@@ -1,8 +1,8 @@
-import { formatDuration, type DurationUnits } from '@/trends/duration'
+import { formatDuration, type DurationUnits } from '../../../model/trends/duration'
 import type { KpiInfo } from '@/api/outcomesApi'
 import type { Locale } from '@/i18n/locale'
 import type { Formatters } from '@/i18n/format'
-import { MINUTE_SECONDS } from '@/trends/time'
+import { MINUTE_SECONDS } from '../../../model/trends/time'
 
 /** A goal's deadline names the year only when it differs from the reader's local calendar year. */
 export function formatGoalDeadline(date: string, fmt: Formatters): string {

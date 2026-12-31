@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from 'react'
 import type { KpiSeries } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
-import { useDays } from '@/trends/useDays'
+import { useDays } from '../../../model/trends/useDays'
 import { formatGoalValue } from './format'
 import { axisOf, monthsBetween, nearestTo, shareOf } from './trendModel'
 import '@/i18n/areas/outcomes'
