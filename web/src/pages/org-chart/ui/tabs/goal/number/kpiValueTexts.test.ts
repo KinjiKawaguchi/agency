@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import sample from '../../../testdata/kpi-value-texts.json' with { type: 'json' }
-import type { KpiInfo } from '../api/outcomesApi'
-import { durationUnits as en } from '../i18n/en/durationUnits'
-import { durationUnits as ja } from '../i18n/ja/durationUnits'
-import { formatKpiValue } from '../pages/org-chart/ui/tabs/goal/format'
+import sample from '../../../../../../../../testdata/kpi-value-texts.json' with { type: 'json' }
+import type { KpiInfo } from '@/api/outcomesApi'
+import { durationUnits as en } from '@/i18n/en/durationUnits'
+import { durationUnits as ja } from '@/i18n/ja/durationUnits'
+import { formatKpiValue } from '../format'
 
 /**
  * The text of a KPI's number for the same number on every client: `testdata/kpi-value-texts.json` is the table the Apple app's tests read too. It was made by running `formatKpiValue` on each

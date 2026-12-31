@@ -7,12 +7,13 @@ import { FRAME_ICONS, ICON_NAMES } from '../icons/names'
 // script by an import of the frame, or of another screen, weighs on every page: one feature's hook that imports another's pulled 1.9 kB
 // into it once. The folders of the screens that load on demand may put into the first load only the files below, which are small, need nothing
 // of their screen, and are read by the frame (the menu's entries, a face, a period, the inbox's skeleton, which stands while the inbox is
-// fetched, its styles, and the index that fetches the pages of the organization); a new one is a decision, said here.
-const SCREEN_FOLDERS = ['people', 'costs', 'outcomes', 'metrics', 'pages/inbox', 'pages/org-pages']
+// fetched, its styles, and the two indexes that fetch the chart and the pages of the organization); a new one is a decision, said here.
+const SCREEN_FOLDERS = ['people', 'costs', 'pages/org-chart', 'metrics', 'pages/inbox', 'pages/org-pages']
 const ALLOWED = [
   'pages/inbox/index.ts',
   'pages/inbox/ui/InboxSkeleton.tsx',
   'pages/inbox/ui/styles.ts',
+  'pages/org-chart/index.ts',
   'pages/org-pages/index.ts',
   'people/Face.tsx',
   'people/identity.ts',

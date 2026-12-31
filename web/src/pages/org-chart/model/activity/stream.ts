@@ -1,5 +1,5 @@
-import type { Activity, ActivityEvent } from '../api/activityApi'
-import { ApiError } from '../api/client'
+import type { Activity, ActivityEvent } from '@/api/activityApi'
+import { ApiError } from '@/api/client'
 
 export interface Team {
   org: string
