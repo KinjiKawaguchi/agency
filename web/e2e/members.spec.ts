@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('article').getByRole('heading', { level: 2, name: 'Members' }).first()).toBeVisible()
       await page.getByRole('button', { name: /^Carol/ }).click()
       await expect(page.getByRole('list', { name: 'Browsers and apps that sign' })).toBeVisible()
-      await expect(page.getByText('Remove device Laptop of Carol')).toBeVisible()
+      await expect(page.getByText('Remove Carol’s Laptop')).toBeVisible()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/members-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })

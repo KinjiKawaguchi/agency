@@ -1,4 +1,5 @@
 // The members screen.
+import type { Around } from './around'
 
 export const members = {
   org: 'Organization',
@@ -43,6 +44,12 @@ export const members = {
   names: (names: readonly string[]) => names.join(', '),
   owner: 'the team’s owner',
   held: 'Waiting for the root key',
+  /** A change of a device that waits, around the name of its person. Every other change is said in the words of `rootChanges`. */
+  heldDevice: {
+    add: (device: string): Around => ['Add ', `’s “${device}”`],
+    remove: (device: string): Around => ['Remove ', `’s ${device}`],
+    rename: (device: string, label: string): Around => ['Rename ', `’s ${device} to “${label}”`],
+  },
   heldWaits: 'Waits for approval on the machine that runs this node',
   aboutHeld: 'About the change that waits',
   heldWhy: (org: string, when: string) => `It takes effect in ${org} once it is approved there. Received: ${when}.`,

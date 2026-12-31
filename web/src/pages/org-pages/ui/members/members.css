@@ -69,6 +69,7 @@ b.mb-asks { font-weight: var(--weight-strong); }
 .mb-held { padding: var(--space-8) var(--space-12); }
 .mb-held > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); min-height: 36px; color: var(--ink-2); font-size: var(--text-support); }
 .mb-change { min-width: 0; overflow-wrap: anywhere; }
+.mb-change > b { color: var(--ink); font-weight: var(--weight-strong); }
 .mb-waits { margin-left: auto; }
 
 @media (prefers-reduced-motion: reduce) {
