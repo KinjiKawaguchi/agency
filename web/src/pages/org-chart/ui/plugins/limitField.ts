@@ -1,7 +1,7 @@
 // The limits of a plugin's rules, as they are typed in its settings. The node decides everything else (whether a rule is kept, and its figures); this is only the typing.
 import type { Panel, PanelRule } from '@/api/calls/unitPlugins'
-import { durationSeconds } from '@/trends/durationText'
-import { formatDuration, type DurationUnits } from '@/trends/duration'
+import { durationSeconds } from '../../model/trends/durationText'
+import { formatDuration, type DurationUnits } from '../../model/trends/duration'
 import type { RuleLimit } from '../../../../../../bindings/RuleLimit'
 import { valueProblem } from '../tabs/goal/targetForm'
 
