@@ -8,7 +8,7 @@ import { DeskPage, RequestSide } from '@/pages/inbox'
 import { ConversationPage, TalkPage } from '@/pages/talk'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '@/entities/viewer'
-import { Notices } from '../notifications/Notices'
+import { LateNotices } from '../notifications/LateNotices'
 import { LatencyPage } from '../pages/latency'
 import { isOrgPage, OrgHead, OrgPages } from '../pages/org-pages'
 import { SettingsPage } from '../pages/settings'
@@ -78,7 +78,7 @@ function ShellPage({ isWaiting, canShowOfflinePage }: { isWaiting: boolean; canS
       <div className="shell-body">
         <NodeNoticeLine notice={notice} />
         <ShellTop />
-        <Notices />
+        <LateNotices />
         <main className="page" data-cold-offline={showsOfflinePage || undefined}>
           <SignInExpiredBanner />
           <AddDeviceNotice />
