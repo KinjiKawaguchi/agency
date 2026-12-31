@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { I18nProvider } from '@/i18n'
-import type { HeldChange } from '@/rootchange'
-import { NO_NAMES, type HeldNames } from '@/rootchange/wording'
+import type { HeldChange } from '@/entities/root-change'
+import { NO_NAMES, type HeldNames } from '@/entities/root-change-wording'
 import { ChangeCard } from './ChangeCard'
 
 const NAMES: HeldNames = {

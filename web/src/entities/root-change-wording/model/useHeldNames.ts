@@ -1,6 +1,6 @@
-import { useApi } from '../../api/context'
-import type { OrgDefinition } from '../../api/clientApi'
-import { orgDefinitionQuery } from '../../api/queries'
+import { useApi } from '@/api/context'
+import type { OrgDefinition } from '@/api/clientApi'
+import { orgDefinitionQuery } from '@/api/queries'
 import { useReadParts } from '@/shared/reading'
 import { namesOf, type HeldNames } from './names'
 

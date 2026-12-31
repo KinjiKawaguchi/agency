@@ -1,4 +1,4 @@
-import type { OrgDefinition } from '../../api/clientApi'
+import type { OrgDefinition } from '@/api/clientApi'
 
 /**
  * What a screen knows of the names and the present values a held change refers to, from the definitions of the orgs it has read: a unit, a team and a KPI by the name its org's definition gives

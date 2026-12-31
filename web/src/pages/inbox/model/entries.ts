@@ -1,7 +1,7 @@
 import type { Me } from '@/api/clientApi'
 import { placeLabel } from '@/shared/orgMark'
 import { printable } from '@/shared/printable'
-import type { HeldChange } from '@/rootchange'
+import type { HeldChange } from '@/entities/root-change'
 import type { Named } from '@/entities/participant'
 import { blockedPeople, lastAtOf, type DeskItem } from '@/entities/request'
 import type { PersonStatus, TeamView } from '@/api/teamview'

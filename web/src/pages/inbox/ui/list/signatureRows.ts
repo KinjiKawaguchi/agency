@@ -1,6 +1,6 @@
 import '@/i18n/areas/rootChanges'
 import type { Messages } from '@/i18n/en'
-import { describeChange, titleOfChange, type HeldNames } from '@/rootchange/wording'
+import { describeChange, titleOfChange, type HeldNames } from '@/entities/root-change-wording'
 import { matchesSign, type Conditions } from '../../model/conditions'
 import type { SignEntry } from '../../model/entries'
 

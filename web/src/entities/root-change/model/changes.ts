@@ -1,4 +1,4 @@
-import type { Me, RootChangeRef } from '../api/clientApi'
+import type { Me, RootChangeRef } from '@/api/clientApi'
 
 const PLAIN_UNITS = ['percent', 'count', 'ratio', 'seconds'] as const
 

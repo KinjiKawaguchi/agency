@@ -5,7 +5,7 @@ import type { KeptSample } from './telemetry'
 import type { ClaimState } from '../api/claimShapes'
 import { createMockClaim, type MockClaimOptions } from './claim'
 import type { About, PushToken, DecisionAnswer, DecisionEntry, Device, Envelope, Signed, DecisionLog, DecisionResult, Me, Message, MessageResult, OrgRef, PushSubscription, Session, StartedRecovery, TeamSnapshot, SnapshotSource, ReasonCode } from '../api/clientApi.ts'
-import type { HeldChange } from '../rootchange/changes'
+import type { HeldChange } from '../entities/root-change'
 import { sampleTeamView, type AnswerWith, type TeamRequest, type TeamView } from '../api/teamview.ts'
 import explained from '../../../testdata/request-explanation.sample.json' with { type: 'json' }
 import { createMockDevices, isRefusal } from './devices.ts'
