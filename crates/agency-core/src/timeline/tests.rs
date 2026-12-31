@@ -51,6 +51,7 @@ fn read(record: &TimelineRecord, n: i64) -> AgentTimeline {
         team: Id::parse("app").unwrap(),
         generated_at: Timestamp::parse(&clock::format(minute(n))).unwrap(),
         since: Timestamp::parse(&clock::format(minute(n - DAY_OF_MINUTES))).unwrap(),
+        view_at: None,
         agents: vec![timeline.clone()],
     };
     assert_eq!(

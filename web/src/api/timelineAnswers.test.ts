@@ -1,3 +1,4 @@
+import olderView from '../../../testdata/timelines-older-view.sample.json' with { type: 'json' }
 import sample from '../../../testdata/timelines.sample.json' with { type: 'json' }
 import { MalformedAnswer } from './malformedAnswer'
 import { readTimelines } from './timelineAnswers'
@@ -11,6 +12,12 @@ const withStep = (change: Record<string, unknown>): unknown => withAgent({ steps
 describe('the timelines answer', () => {
   it('is read whole as the node gives it', () => {
     expect(readTimelines(sample)).toEqual(sample)
+  })
+
+  it('is read when its node went by an older view of the team, whose time no screen shows', () => {
+    const { viewAt, ...read } = olderView
+    expect(viewAt).toBe('2026-11-24T11:42:30Z')
+    expect(readTimelines(olderView)).toEqual(read)
   })
 
   it.each(['org', 'team', 'generatedAt', 'since', 'agents'])('is refused without its %s', (key) => {

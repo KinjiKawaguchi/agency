@@ -1,6 +1,8 @@
 //! Giving a reader the timelines of a team's agents (docs/protocol.md, "Timeline", "Who reads it"): of a team on
 //! this node from what the node keeps, of a team elsewhere from that team's node. A reader is given only the names
-//! that are agents in the team's view at the time of the read, and that the team's `people` do not map to a member.
+//! that are agents in the team's view, and that the team's `people` do not map to a member. The view is the one of the
+//! time of the read, or, while the team's runtime does not answer, the one the node read last (`last_view`).
+use super::last_view::agents_in;
 use super::link::step_requests;
 use super::state::{millis, stamp};
 use super::TimelineRecord;
@@ -16,11 +18,16 @@ use crate::read_auth::{sign_team_read, verify_team_read_once, ReadAuth};
 use crate::{routes, unseen};
 use agency_proto::about::Capability;
 use agency_proto::clock::{Duration, OffsetDateTime};
-use agency_proto::org::TeamPlace;
+use agency_proto::org::{SignedOrg, TeamPlace};
 use agency_proto::timeline::{AgentTimeline, Timelines};
-use agency_proto::view::{PersonKind, Request, TeamView};
-use agency_proto::{Id, OrgDefinition, Role};
+use agency_proto::view::Request;
+use agency_proto::{Id, Role};
+use futures_util::future::{select, Either};
 use std::collections::BTreeSet;
+
+/// How long the team's runtime is waited for before the timelines are given by the view read last, when there is one: a
+/// reader on another node gives this node up after 8 seconds, while one run of the runtime's command may take 20.
+const WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 fn check_reader(role: Role) -> Result<()> {
     if role == Role::Answerer {
@@ -67,26 +74,6 @@ pub async fn hosted_timelines(
         hosted.ok_or_else(|| unseen::refused("a read of a team that does not run here"))?;
     check_reader(reader.role)?;
     kept_timelines(node, &hosted).await
-}
-
-/// The names a reader may be given: every one the view shows as an agent and as nothing else, and that `people` do
-/// not map to anything but an agent of the org (`may_act_as`).
-fn agents_of<'a>(
-    view: &'a TeamView,
-    definition: Option<&OrgDefinition>,
-    hosted: &HostedTeam,
-) -> BTreeSet<&'a str> {
-    let others: BTreeSet<&str> = view
-        .people
-        .iter()
-        .filter(|one| one.kind != PersonKind::Agent)
-        .map(|one| one.id.as_str())
-        .collect();
-    view.people
-        .iter()
-        .map(|one| one.id.as_str())
-        .filter(|name| !others.contains(name) && may_act_as(definition, hosted, name))
-        .collect()
 }
 
 /// How far back an answer reaches, the longest first: a day, and shorter while the answer is longer than a
@@ -139,12 +126,14 @@ fn agent_since(
     has_something.then_some(timeline)
 }
 
-/// The answer that reaches the furthest back and that a reader's node takes.
+/// The answer made at `now` that reaches the furthest back and that a reader's node takes. `view_at` is of which time
+/// the view is when it was not read for this answer.
 fn fitted(
     hosted: &HostedTeam,
     records: &[(&str, Option<TimelineRecord>)],
     requests: &[Request],
     now: OffsetDateTime,
+    view_at: Option<OffsetDateTime>,
 ) -> Result<Timelines> {
     for reach in REACHES {
         let since = now - reach;
@@ -153,6 +142,7 @@ fn fitted(
             team: hosted.team.clone(),
             generated_at: stamp(millis(now)),
             since: stamp(millis(since)),
+            view_at: view_at.map(|at| stamp(millis(at))),
             agents: records
                 .iter()
                 .filter_map(|(name, record)| {
@@ -170,24 +160,82 @@ fn fitted(
     ))
 }
 
-/// The timelines of a team on this node. Who is an agent is asked of its runtime at each read: while its view cannot
-/// be read, nothing is given.
+fn no_view() -> Error {
+    Error::new(
+        ErrorKind::Unavailable,
+        "the team runtime did not give the team's view, which says who its agents are",
+    )
+}
+
+/// The timelines of a team on this node. Who is an agent is asked of its runtime at each read. While the runtime does
+/// not answer, the view read last says it; with none that is recent enough, nothing is given, and nothing is given
+/// either when the runtime answers something else than a view.
 async fn kept_timelines(node: &Node, hosted: &HostedTeam) -> Result<Timelines> {
-    let (org, team) = (&hosted.org, &hosted.team);
-    let view = node.runtime().view(hosted).await.map_err(|_| {
-        Error::new(
-            ErrorKind::Unavailable,
-            "the team runtime did not give the team's view, which says who its agents are",
-        )
-    })?;
+    let began = node.now();
+    let answer = match select(node.runtime().view(hosted), node.sleep(WAIT)).await {
+        Either::Left((answer, _)) => answer,
+        Either::Right((_, read)) => match timelines_by_older_view(node, hosted)? {
+            Some(timelines) => return Ok(timelines),
+            None => read.await,
+        },
+    };
+    node.last_views()
+        .note(hosted, began, &answer, || node.now());
+    let view = match answer {
+        Ok(view) => view,
+        Err(error) if error.is_unanswered() => {
+            return timelines_by_older_view(node, hosted)?.ok_or_else(no_view)
+        }
+        Err(_) => return Err(no_view()),
+    };
     // `people` are read after the view has come: a name mapped to a member meanwhile is not given.
-    let hosted = node
-        .hosted(org, team)
-        .ok_or_else(|| Error::not_found("not found"))?;
-    let definition = node.store().load_org(org)?;
+    let (hosted, definition) = read_anew(node, hosted)?;
     let definition = definition.as_ref().map(|signed| &signed.body);
-    let records = records_of(node, &hosted, agents_of(&view, definition, &hosted));
-    fitted(&hosted, &records, &view.requests, node.now())
+    let names = agents_in(&view)
+        .into_iter()
+        .filter(|name| may_act_as(definition, &hosted, name))
+        .collect();
+    let records = records_of(node, &hosted, names);
+    fitted(&hosted, &records, &view.requests, node.now(), None)
+}
+
+/// The team as it is hosted now, and the definition this node holds of its org.
+fn read_anew(node: &Node, hosted: &HostedTeam) -> Result<(HostedTeam, Option<SignedOrg>)> {
+    let now = node
+        .hosted(&hosted.org, &hosted.team)
+        .ok_or_else(|| Error::not_found("not found"))?;
+    Ok((now, node.store().load_org(&hosted.org)?))
+}
+
+/// The timelines by the team's view read last; none when there is none that is recent enough. The names are held to the
+/// definition and the `people` of now. An agent of which the older view does not say whose steps are kept under its name
+/// is given as one that cannot be read, and no request is named, since one that was open then may be answered by now.
+fn timelines_by_older_view(node: &Node, hosted: &HostedTeam) -> Result<Option<Timelines>> {
+    let (hosted, definition) = read_anew(node, hosted)?;
+    let definition = definition.as_ref().map(|signed| &signed.body);
+    let views = node.last_views();
+    let Some(older) = views.older(&hosted, || node.now()) else {
+        return Ok(None);
+    };
+    let records = records_of(node, &hosted, older.names(definition, &hosted));
+    // Asked after the records are read: a session is noted before its changes are kept.
+    let unsure = views.unsure_of(&older, &hosted, || node.now());
+    let records: Vec<_> = records
+        .into_iter()
+        .map(|(name, record)| (name, record.filter(|_| !unsure.contains(name))))
+        .collect();
+    let timelines = fitted(&hosted, &records, &[], older.now, Some(older.at))?;
+    if views.is_to_say(&hosted, || node.now()) {
+        let at = timelines.view_at.as_ref().map_or("", |at| at.as_str());
+        node.journal().warn(
+            "timeline",
+            &format!(
+                "team {}/{}: its runtime does not answer, so its agents' timelines are given by its view of {at}",
+                hosted.org, hosted.team
+            ),
+        );
+    }
+    Ok(Some(timelines))
 }
 
 /// The timelines from the node a team runs on, read live. A node that cannot be reached, or whose answer is not

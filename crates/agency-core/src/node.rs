@@ -65,6 +65,8 @@ pub struct Node {
     /// When each agent's batches of timeline changes were taken, in the last minute (`timeline::intake`): counted in
     /// memory only, since a restart losing them costs at most another minute's batches.
     timeline_batches: Mutex<HashMap<(Id, Id, String), Vec<OffsetDateTime>>>,
+    /// Who the agents of each hosted team were in the view of it read last (see `timeline::last_view`), in memory only.
+    last_views: crate::timeline::last_view::LastViews,
     /// The root key's presence prompts on this node's screen (see `screen_prompts`); in memory only.
     screen_prompts: Arc<Mutex<crate::screen_prompts::Prompts>>,
     /// The approved drafts the owner was asked about on this node's screen (see `draft_presence`); in memory only.
@@ -158,6 +160,7 @@ impl Node {
             unit_requests: Mutex::default(),
             approvals_asked: Mutex::default(),
             timeline_batches: Mutex::default(),
+            last_views: Default::default(),
             screen_prompts: Default::default(),
             drafts_asked: Default::default(),
             failed_catch_ups: Mutex::default(),
@@ -431,6 +434,10 @@ impl Node {
         &self.harness_settings
     }
 
+    pub(crate) fn last_views(&self) -> &crate::timeline::last_view::LastViews {
+        &self.last_views
+    }
+
     pub(crate) fn held_answers(&self) -> &crate::agent_tools::HeldAnswers {
         &self.held_answers
     }
@@ -681,7 +688,9 @@ impl Node {
     /// Works out the teams this node serves and keeps them, answering what changed since the last pass, for the log
     /// (`served_teams::Applied`).
     pub fn apply_served_teams(&self) -> Vec<String> {
-        self.served_applied.apply(&self.served_teams())
+        let served = self.served_teams();
+        self.last_views.keep_only(&served.teams);
+        self.served_applied.apply(&served)
     }
 
     /// Every team of this node's configuration, with the owner and participants its org's definition names for it

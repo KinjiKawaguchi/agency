@@ -17,6 +17,7 @@ steps: Array<Step>, runs: Array<BackgroundRun>,
  */
 requests: Array<StepRequest>, 
 /**
- * What the node keeps of the agent cannot be read, so that none of it is given: not an agent with no plan.
+ * What the node keeps under the name cannot be read, or cannot be told to be this agent's by the older view the
+ * answer is given by (`Timelines::view_at`), so that none of it is given: not an agent with no plan.
  */
 isUnreadable: boolean, };

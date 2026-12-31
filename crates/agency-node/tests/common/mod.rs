@@ -17,6 +17,7 @@ pub mod port;
 pub mod recovery;
 pub mod talk;
 pub mod team_nodes;
+pub mod timelines;
 
 use agency_adapters::access::CertSource;
 use agency_adapters::client_api::Assets;

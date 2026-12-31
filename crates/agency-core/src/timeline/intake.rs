@@ -38,9 +38,13 @@ pub async fn send(
             format!("the node keeps timelines of {AGENTS} agents of a team at most"),
         ));
     }
-    let record = kept
-        .unwrap_or_default()
-        .receive(&batch, node.now(), crate::secrets::looks_secret);
+    let kept = kept.unwrap_or_default();
+    let is_begun = !kept.has_session(&batch.session);
+    let record = kept.receive(&batch, node.now(), crate::secrets::looks_secret);
+    if is_begun && record.has_session(&batch.session) {
+        node.last_views()
+            .note_session(org, team, name, || node.now());
+    }
     store.save_timeline(org, team, name, &record)
 }
 
