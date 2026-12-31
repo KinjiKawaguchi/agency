@@ -1,4 +1,4 @@
-import type { OrgStates } from '@/teams/useTeams'
+import type { OrgStates } from '@/entities/team'
 import { waitingPerTeam } from '@/entities/request'
 
 /**

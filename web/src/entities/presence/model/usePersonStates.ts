@@ -1,4 +1,4 @@
-import { useTeams } from '@/teams/useTeams'
+import { useTeams } from '@/entities/team/@x/presence'
 import { teamKey, type Team } from '@/api/teams'
 import type { AgentReading } from './useAgentStates'
 

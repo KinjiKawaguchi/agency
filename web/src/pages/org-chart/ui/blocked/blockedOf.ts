@@ -1,6 +1,6 @@
 import type { SnapshotSource } from '@/api/clientApi'
 import type { TeamState } from '@/api/queries'
-import type { OrgStates } from '@/teams/useTeams'
+import type { OrgStates } from '@/entities/team'
 import type { Team } from '@/api/teams'
 import type { WorkItem } from '@/api/teamview'
 import { blockedWork } from '../../model/epics'

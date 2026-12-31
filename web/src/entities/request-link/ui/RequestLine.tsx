@@ -6,7 +6,7 @@ import { Icon } from '@/icons/Icon'
 import { onDemand } from '@/shared/lib/loading'
 import { useRequestLink } from '@/shared/lib/requestLink'
 import { HoverCard } from '@/shared/ui/hover-card'
-import { useTeams } from '@/teams/useTeams'
+import { useTeams } from '@/entities/team/@x/request-link'
 import './requestLine.css'
 
 const preview = onDemand(() => import('./Preview').then((module) => module.Preview))
