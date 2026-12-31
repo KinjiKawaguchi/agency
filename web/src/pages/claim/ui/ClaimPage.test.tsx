@@ -1,13 +1,13 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { SignInExpiredError } from '../api/session'
-import { fromBase64 } from '../device/bytes'
-import { deviceKeyOf } from '../device/deviceKey'
-import { createMockNode } from '../mock/node'
-import { memoryKeyStore, renderApp } from '../test/render'
-import { forgetClaimCode } from './claimCode'
-import { CLAIM_POLL_MS } from './useClaim'
+import { createApiClient } from '@/api/client'
+import { SignInExpiredError } from '@/api/session'
+import { fromBase64 } from '@/device/bytes'
+import { deviceKeyOf } from '@/device/deviceKey'
+import { createMockNode } from '@/mock/node'
+import { memoryKeyStore, renderApp } from '@/test/render'
+import { forgetClaimCode } from '../model/claimCode'
+import { CLAIM_POLL_MS } from '../model/useClaim'
 
 const CODE = 'k3JfA9xQ2mVb7LzP'
 const SEAT = { code: CODE, seat: 'Carol (finance)', org: 'Acme' }
@@ -398,7 +398,7 @@ describe('claiming a seat by link', () => {
   it('works the pairing code out from this browser’s own key, and shows it, whatever the node answers', async () => {
     land()
     const code = await screen.findByLabelText('Pairing code of this browser')
-    const held = await (await import('../device/deviceKey')).deviceKeyOf((await keyStoreOf()).held)
+    const held = await (await import('@/device/deviceKey')).deviceKeyOf((await keyStoreOf()).held)
     expect(shownCode(code)).toBe(held.pairingCode)
   })
 

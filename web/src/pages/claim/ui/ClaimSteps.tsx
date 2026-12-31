@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { Fragment } from 'react'
-import { Icon } from '../icons/Icon'
-import { useI18n } from '../i18n'
-import type { ClaimState } from '../api/claimShapes'
+import { Icon } from '@/icons/Icon'
+import { useI18n } from '@/i18n'
+import type { ClaimState } from '@/api/claimShapes'
 import { Sentence } from './Sentence'
-import '../i18n/areas/claim'
+import '@/i18n/areas/claim'
 
 /** The pairing code in its groups of four, which is how the owner reads it out and compares it. */
 const groupsOf = (pairingCode: string): readonly string[] => pairingCode.split('-')

@@ -1,9 +1,9 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { createMockNode } from '../mock/node'
-import { memoryKeyStore, renderApp } from '../test/render'
-import { forgetClaimCode } from './claimCode'
+import { createApiClient } from '@/api/client'
+import { createMockNode } from '@/mock/node'
+import { memoryKeyStore, renderApp } from '@/test/render'
+import { forgetClaimCode } from '../model/claimCode'
 
 // What the claim page says when the node did not take the seat (#2277): in the app's words by what the node answered, after the page's own sentence; the node's own text
 // shows only as the quoted reason of a refusal (400). The page's sentences for the refusals it knows (403, 404, 409, 410) stay its own.
