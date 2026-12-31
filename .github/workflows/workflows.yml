@@ -67,4 +67,4 @@ jobs:
           inputs: .github/workflows
           min-severity: medium
           advanced-security: false
-          version: 1.33.1
+          version: 1.34.0
