@@ -3,7 +3,7 @@ import type { About } from '../api/clientApi'
 import { createApiClient, type ApiClient } from '../api/client'
 import { aboutQuery, decisionsQuery, meQuery, teamQuery } from '../api/queries'
 import { createQueryClient } from '../api/queryClient'
-import { createTelemetry, type Telemetry } from '../telemetry/telemetry'
+import { createTelemetry, type Telemetry } from './telemetry/telemetry'
 
 /** What the app is drawn with, made before it is drawn. */
 export interface Start {

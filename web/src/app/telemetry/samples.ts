@@ -1,6 +1,6 @@
 // How long the page's own calls to its home node took, kept until the next report; only the newest are kept.
 
-import type { Sample } from '../api/samples'
+import type { Sample } from '../../api/samples'
 
 /** What the node takes in one report. */
 export const MAX_SAMPLES_PER_REPORT = 200
