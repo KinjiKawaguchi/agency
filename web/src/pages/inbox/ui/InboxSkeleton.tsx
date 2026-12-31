@@ -37,105 +37,83 @@ export function SearchShape() {
   return (
     <div className="inbox-search" aria-hidden="true">
       <Icon name="search" />
-      <span className="inbox-search-shape">{text.search}</span>
+      <span className="inbox-search-shape">{text.searchHint}</span>
     </div>
   )
 }
 
-export function KindsShape() {
+export function KindsShape({ reserveRun = true }: { reserveRun?: boolean }) {
   const text = useI18n().t.desk.inbox
   return (
-    <div className="inbox-kinds" aria-hidden="true">
-      <span>{text.kinds.all}</span>
-      <span>
-        <Icon name="reply" />
-        {text.kinds.request}
-      </span>
-      <span>
-        <Icon name="sign" />
-        {text.kinds.sign}
-      </span>
+    <div className="inbox-tools" aria-hidden="true" data-reserve-run={reserveRun ? '' : undefined}>
+      <div className="inbox-kinds">
+        <span>{text.kinds.all}</span>
+        <span>
+          <Icon name="reply" />
+          {text.chips.request}
+        </span>
+        <span>
+          <Icon name="sign" />
+          {text.chips.sign}
+        </span>
+      </div>
     </div>
   )
 }
 
-/** A group of the list: its heading and its rows, which stand one under another with no space between. */
-function GroupShape({ label, cards }: { label: string; cards: ReadonlyArray<{ title: string; by: string }> }) {
-  return (
-    <section>
-      <div className="inbox-group-shape">
-        <Bar width={label} />
-      </div>
-      <div className="inbox-rows">
-        {cards.map((card) => (
-          <CardShape key={card.title} title={card.title} by={card.by} />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-/** The list as this browser left it: folded to its column of numbers, or as wide as it was. A phone has the list as a screen of its own, which does not fold. */
-function useListShape() {
-  const list = useSidebar(SIDEBARS.inbox)
-  const isPhone = useMediaQuery(PHONE)
-  return { isPhone, isFolded: list.isHidden && !isPhone, width: list.width }
-}
+/** The rows of the shape: how wide each title is. */
+const TITLE_WIDTHS = ['62%', '48%', '56%', '40%']
 
 /**
- * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each value the node has not given is a bar. The shape
- * is the real one (the heading with its buttons, the search, the kinds, a group's heading, the rows), so that nothing moves when the list takes its place, and no
+ * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each row the node has not given is a face and two bars.
+ * The controls (the buttons of the heading, the search, the kinds) keep the room of the real ones, so that nothing moves when the list takes its place, and no
  * count is drawn that was not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape
  * beside it says that the requests are read.
  */
 export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
   const { t } = useI18n()
   const text = t.desk.inbox
-  const { isPhone, isFolded } = useListShape()
   return (
     <div role={isSilent ? undefined : 'status'} aria-busy="true">
       {isSilent ? null : <span className="sr-only">{text.loading}</span>}
-      {isFolded ? (
-        <div className="inbox is-folded">
-          <header className="inbox-head">
-            <h1 className="sr-only">{text.title}</h1>
-            <IconButton icon="open" label={text.sidebar.show} disabled />
-          </header>
+      <div className="inbox">
+        <header className="inbox-head">
+          <h1>
+            <Icon name="inbox" />
+            {text.title}
+          </h1>
+          <NarrowShape />
+        </header>
+        <div className="inbox-top">
+          <SearchShape />
+          <KindsShape />
         </div>
-      ) : (
-        <div className="inbox">
-          <header className="inbox-head">
-            <h1>
-              <Icon name="inbox" />
-              {text.title}
-            </h1>
-            <NarrowShape />
-            {isPhone ? null : <IconButton icon="dock" label={text.sidebar.hide} disabled />}
-          </header>
-          <div className="inbox-top">
-            <SearchShape />
-            <KindsShape />
+        <section>
+          <div className="inbox-rows">
+            {TITLE_WIDTHS.map((width) => (
+              <CardShape key={width} title={width} by="30%" />
+            ))}
           </div>
-          <GroupShape label="30%" cards={[{ title: '88%', by: '58%' }, { title: '70%', by: '46%' }]} />
-          <GroupShape label="22%" cards={[{ title: '94%', by: '52%' }]} />
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   )
 }
 
 /**
- * The inbox's whole page before the viewer is known, or while its files come: the list as wide as it was left and the open request beside it, or on a phone the one
- * of them that the address opens.
+ * The inbox's whole page before the viewer is known, or while its files come: the list alone where the address names no request; where it names one, the list as wide as
+ * it was left and the request beside it, or on a phone the request alone.
  */
 export function InboxPageSkeleton({ selected }: { selected: string | undefined }) {
-  const { isPhone, isFolded, width } = useListShape()
-  const hasList = !isPhone || selected === undefined
-  const hasItem = !isPhone || selected !== undefined
+  const isNoneOpen = selected === undefined
+  const { width } = useSidebar(SIDEBARS.inbox)
+  const isPhone = useMediaQuery(PHONE)
+  const hasList = !isPhone || isNoneOpen
+  const hasItem = !isNoneOpen
   return (
-    <div className="desk" data-screen={isPhone ? (hasList ? 'list' : 'detail') : undefined} data-list={isFolded ? 'hidden' : undefined}>
+    <div className="desk" data-screen={isPhone ? (hasList ? 'list' : 'detail') : isNoneOpen ? 'alone' : undefined} data-still={isNoneOpen ? undefined : ''}>
       {hasList ? (
-        <div className="desk-pile" style={isPhone || isFolded ? undefined : { width }}>
+        <div className="desk-pile" style={isNoneOpen ? undefined : { width }}>
           <InboxSkeleton isSilent={hasItem} />
         </div>
       ) : null}

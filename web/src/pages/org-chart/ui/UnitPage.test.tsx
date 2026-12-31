@@ -67,7 +67,7 @@ describe('the page of a unit', () => {
     expect(await within(nav).findByRole('img', { name: 'A rule is not kept' })).toHaveAttribute('title', 'A rule of a plugin is not kept')
     cleanup()
     renderApp({ path: '/org/acme/dev', node: node(), enrolled: true })
-    await waitFor(() => expect(document.querySelector('[data-unit="app"] .unit-mark')).not.toBeNull())
+    await waitFor(() => expect(document.querySelector('[data-unit="app"] .unit-broken')).not.toBeNull())
     expect(within(await tabs()).queryByRole('img', { name: 'A rule is not kept' })).not.toBeInTheDocument()
   })
 
@@ -125,9 +125,10 @@ describe('the page of a unit', () => {
     const user = userEvent.setup()
     const { history } = open('/org/acme/dev')
     await tabs()
-    await user.click(screen.getByRole('link', { name: '‹ Units' }))
+    await user.click(screen.getByRole('link', { name: 'Units' }))
     await waitFor(() => expect(history.location.pathname).toBe('/org/acme'))
-    expect(screen.getByText('Choose a unit.')).toBeInTheDocument()
+    // With no unit open the tree has the page: nothing stands beside it.
+    expect(document.querySelector('.units-detail')).toBeEmptyDOMElement()
   })
 
   it('says so when the unit is not in the org, and shows no tab', async () => {

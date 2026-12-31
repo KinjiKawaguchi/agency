@@ -170,6 +170,13 @@ pub struct AgentMessage {
 pub struct AgentInbox {
     pub requests: Vec<Request>,
     pub messages: Vec<AgentMessage>,
+    /// A hold on an authored request, by request id. Null means no time was chosen.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[ts(
+        as = "Option<std::collections::BTreeMap<String, Option<crate::Timestamp>>>",
+        optional
+    )]
+    pub held_until: std::collections::BTreeMap<String, Option<crate::Timestamp>>,
 }
 
 fn within(what: &str, text: &str, limit: usize) -> Result<(), String> {

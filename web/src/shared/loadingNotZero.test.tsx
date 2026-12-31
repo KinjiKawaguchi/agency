@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { heldNode } from '../test/heldNode'
 import { renderApp } from '../test/render'
+import { PROPOSAL_OPEN } from '../test/views'
 import { createTestNode } from '../test/testDevice'
 import { warmInbox } from '../test/warmPages'
 
@@ -30,7 +31,7 @@ describe('a screen before the node has answered', () => {
     expect(document.title).toBe('Agency')
     await release()
     await waitFor(() => expect(waiting(main)).toMatch(/Inbox\d+/))
-    expect(main.querySelector('.skeleton-count')).toBeNull()
+    await waitFor(() => expect(main.querySelector('.skeleton-count')).toBeNull())
     expect(document.title).toMatch(/^\(\d+\) /)
   })
 
@@ -48,7 +49,7 @@ describe('a screen before the node has answered', () => {
   })
 
   it('has the shape of the open request, with no word of it, before the teams have answered', async () => {
-    const { release } = await held('/desk', [TEAM_VIEW])
+    const { release } = await held(PROPOSAL_OPEN, [TEAM_VIEW])
     const shape = await waitFor(() => {
       const found = document.querySelector('.inbox-item-shape')
       if (found === null) throw new Error('no shape of the open request yet')
@@ -74,16 +75,16 @@ describe('a screen before the node has answered', () => {
     expect(await screen.findByRole('region', { name: 'Handled' })).toBeInTheDocument()
   })
 
-  it('draws no head of counts, so no 0 agents and no 0 waiting, on the talk list until the node has given the list, then the numbers', async () => {
+  it('shows placeholders until the talk list arrives, then agent rows without totals in the heading', async () => {
     const { release } = await held('/talk', [/\/api\/conversations$/], { conversations: true })
     await waitFor(() => expect(document.querySelector('.talk-list-pane [aria-busy="true"] .skeleton')).not.toBeNull())
     expect(document.querySelector('.talk-counts')).toBeNull()
     expect(screen.queryByText(/\d+ agents?|waiting for a reply/)).not.toBeInTheDocument()
-    expect(screen.queryByText('Nothing written yet')).not.toBeInTheDocument()
     await release()
-    await waitFor(() => expect(document.querySelector('.talk-counts')).not.toBeNull())
+    const list = await screen.findByRole('list', { name: 'Agents' })
     expect(document.querySelector('.talk-list-pane .skeleton')).toBeNull()
-    expect(screen.getByText('3 agents')).toBeInTheDocument()
+    expect(list.querySelectorAll('.talk-row')).toHaveLength(3)
+    expect(document.querySelector('.talk-list-head')).not.toHaveTextContent(/\d+ agents?|waiting for a reply/)
   })
 })
 

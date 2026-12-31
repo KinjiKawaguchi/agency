@@ -144,6 +144,7 @@ pub fn me(node: &Node) -> Result<Me> {
         root_approvals: None,
         team_node_notices: None,
         guest: None,
+        supports_request_groups: false,
     })
 }
 
@@ -222,6 +223,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
             person_parties: join.without_clashing(crate::views::unshared_persons(person_parties)),
             rule_requests: rule_request_ids(node, org, &place.id),
             held: BTreeMap::new(),
+            changed: Vec::new(),
             in_talk: BTreeMap::new(),
             view: crate::views::with_absent(view, join.absent),
             viewer,
@@ -287,6 +289,7 @@ pub async fn team_snapshot(node: &Node, org: &Id, team: &Id) -> Result<TeamSnaps
         // Never from the team's node: a replica has no place for it, so a node's rule requests never cross nodes.
         rule_requests: Vec::new(),
         held: BTreeMap::new(),
+        changed: Vec::new(),
         in_talk: BTreeMap::new(),
         mine,
         view: crate::views::with_absent(view, join.absent),
@@ -329,7 +332,7 @@ pub(crate) fn relayed_for(
 
 /// `relayed_for` for a team on another node: the seats and external parties its node says the reader
 /// answers for, with their labels from this node's definition of the org.
-fn remote_relayed_for(
+pub(crate) fn remote_relayed_for(
     definition: &OrgDefinition,
     answers_for: &[AnswersFor],
     reader: &Id,

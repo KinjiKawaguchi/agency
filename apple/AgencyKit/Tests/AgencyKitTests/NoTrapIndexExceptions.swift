@@ -37,7 +37,6 @@ extension NoTrapGuardTests {
         index("AgencyKit/Sources/AgencyModel/TextLinks/LinkTarget.swift", "(1...5).contains(parts[1].count)", "`guard parts.count == 2 else { return true }` on the line before"),
         index("AgencyKit/Sources/AgencyModel/TextLinks/LinkTarget.swift", "switch (octets[0], octets[1])", "`isReserved` is private and called once, with what `decimalOctets` returns, which is four octets or nothing"),
         index("AgencyKit/Sources/AgencyModel/Wording/JaFormat.swift", "\"\\(parts[1])月\\(parts[2])日\"", "`guard parts.count == 3` on the line before"),
-        index("AgencyKit/Sources/AgencyModel/Wording/JaPairing.swift", "labels.count == 1 ? labels[0]", "the same expression tests `labels.count == 1` first"),
         index("AgencyKit/Sources/AgencyProtocol/DecisionEnvelope.swift", "isHead(bytes[0])", "`(1...40).contains(bytes.count)` in the same expression, before it"),
         index("AgencyKit/Sources/AgencyProtocol/Ed25519Points.swift", "y[31] &= 0x7f", "`y` is a copy of the key, and `guard key.count == 32` is above"),
         index("AgencyKit/Sources/AgencyProtocol/Ed25519Points.swift", "y[31] == 0x7f && y[1...30]", "`y` has 32 bytes (`guard key.count == 32` above), so 0, 1 to 30 and 31 are in it"),

@@ -78,3 +78,12 @@ pub fn version(alice: &Running) -> u64 {
         .body
         .version
 }
+
+/// Only the invitation status read conceals an existing seat behind the same answer as an absent one.
+pub fn refused_status(method: &str, pattern: &str) -> u16 {
+    if method == "GET" && pattern == "/api/orgs/{org}/seats/{seat}/claim-link-status" {
+        404
+    } else {
+        403
+    }
+}

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
 import { aboutQuery } from '@/api/queries'
 import { useI18n } from '@/i18n'
@@ -8,7 +8,8 @@ import { readAgain } from '@/reading/readAgain'
 import { useRead } from '@/reading/useRead'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { ProjectList } from '../ProjectList'
-import { projectRows, shortTitle, type Project } from '../taskModel'
+import { projectRows } from '../taskModel'
+import { shortTitle, type Project } from '@/entities/task'
 import { ProgressBars } from './ProgressBars'
 import { progressRows } from './progressModel'
 import { projectsProgressQuery } from './projectsProgressQuery'
@@ -25,22 +26,25 @@ interface Props {
 	detail?: boolean
 	fallback?: import('react').ReactElement
 	onSelect: (key: string) => void
+	childrenOf?: ((key: string) => ReactNode) | undefined
 }
 
 /**
- * The projects of the unit as bars of how far each moved (#2029), where the node counts progress (the capability `projectProgress`, for the owner). A node
- * that does not, or a viewer it is not for, gets the project list as it is without them: no empty strip stands where the bars would be.
+ * The project headings show completion from the tickets. When the node also serves progress history, the ring opens its time-window bars.
+ * The project detail shows its own time windows directly.
  */
 export function ProjectsWithProgress(props: Props) {
 	const api = useApi()
 	const about = useRead(aboutQuery(api))
-	// Until the node has said what it serves, and on a node that does not count progress, the list stays as it is without the bars.
-	if (about.status !== 'complete' || !about.value.capabilities.includes('projectProgress')) return props.detail ? (props.fallback ?? <></>) : <ProjectList projects={props.projects} teamName={props.teamName} selected={props.selected} onSelect={props.onSelect} />
+	// The project list is available as soon as the tickets are read.
+	if (about.status !== 'complete' || !about.value.capabilities.includes('projectProgress')) return props.detail ? (props.fallback ?? <></>) : <ProjectList {...props} />
 	return <ProgressRead {...props} />
 }
 
-function ProgressRead({ org, projects, teams, teamName, selected, onSelect, detail, fallback }: Props) {
+function ProgressRead({ org, projects, teams, teamName, selected, onSelect, detail, fallback, childrenOf }: Props) {
 	const api = useApi()
+  const { t } = useI18n()
+  const [historyFor, setHistoryFor] = useState<string>()
 	const queryClient = useQueryClient()
 	const query = projectsProgressQuery(api, org)
 	const read = useRead(query)
@@ -50,11 +54,20 @@ function ProgressRead({ org, projects, teams, teamName, selected, onSelect, deta
 	)
 	if (read.status === 'loading') return detail ? (fallback ?? <></>) : <ProgressSkeleton projects={projects} />
 	if (read.status === 'unreadable') return <ProgressFailed onRetry={() => void readAgain(queryClient, query.queryKey)} />
-	if (shown === undefined) return detail ? (fallback ?? <></>) : <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} />
+	if (shown === undefined) return detail ? (fallback ?? <></>) : <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} childrenOf={childrenOf} />
 	const { answer, rows } = shown
 	// Stryker disable next-line ArrayDeclaration: a team not of the unit is dropped, so another default list of such teams says the same
 	const cut = (answer.cut ?? []).filter((team) => teams.includes(team)) // stand-in-ok(optional): the node leaves `cut` out when no team was cut
-	return <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} detail={detail} />
+  if (detail) return <ProgressBars rows={rows} answer={answer} cut={cut} selected={selected} onSelect={onSelect} detail />
+  const first = rows.find((row) => row.key === historyFor)
+  const ordered = first === undefined ? rows : [first, ...rows.filter((row) => row !== first)]
+  const history = {
+    open: historyFor,
+    label: t.projectProgress.historyOf,
+    toggle: (key: string) => setHistoryFor((open) => open === key ? undefined : key),
+    content: <ProgressBars rows={ordered} answer={answer} cut={cut} selected={historyFor} onSelect={onSelect} />,
+  }
+  return <ProjectList projects={projects} teamName={teamName} selected={selected} onSelect={onSelect} childrenOf={childrenOf} history={history} />
 }
 
 /** The rows while the node is asked: the names, which the tickets already gave, and bars where the counts will be. */

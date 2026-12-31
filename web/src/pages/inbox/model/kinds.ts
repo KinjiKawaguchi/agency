@@ -7,13 +7,8 @@ import type { RequestKind } from '@/api/teamview'
  */
 export type ListKind = 'request' | 'sign'
 
-/** The kinds in the order the inbox lists them. */
+/** The kinds in the order of the buttons that narrow the list to one. */
 export const LIST_KINDS: readonly ListKind[] = ['request', 'sign']
-
-/**
- * Whether an open request names its kind above its title. The owner has not settled the labels, so this is the one place that turns them on or off.
- */
-export const SHOW_KIND_ON_ITEM = true
 
 /**
  * Whether a request of this kind is replied to rather than decided: a question only. A proposal, a pending decision and a kind this client does not know are

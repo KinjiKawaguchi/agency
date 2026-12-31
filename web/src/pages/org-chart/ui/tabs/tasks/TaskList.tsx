@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { PriorityIcon, StateIcon } from './icons'
-import { groupsOf, pageOf, PAGE, type StateGroup, type Task } from './taskModel'
+import { PriorityIcon, StateIcon, type Task } from '@/entities/task'
+import { groupsOf, pageOf, PAGE, type StateGroup } from './taskModel'
+import { BlockedMark } from './BlockedMark'
 import '@/i18n/areas/unitTasks'
 
 interface ListProps {
@@ -70,6 +71,7 @@ function TaskRow({ task, teamName, isSelected, onSelect }: { task: Task; teamNam
         <span className="ut-ref">{ticket.ref}</span>
         <StateIcon state={ticket.status} />
         <span className="ut-title">{ticket.title}</span>
+        <BlockedMark ticket={ticket} />
         {project === undefined ? null : <span className="ut-tag" title={project.title}>{project.title}</span>}
         {team === undefined ? null : <span className="ut-tag" title={team}>{team}</span>}
         {ticket.pullRequests.map((pull) => (

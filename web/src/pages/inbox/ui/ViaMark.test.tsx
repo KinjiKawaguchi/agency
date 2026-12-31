@@ -5,6 +5,7 @@ import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { viaMarkOf } from './via'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -32,7 +33,7 @@ describe('the mark of a request by how it reached the node', () => {
 describe('a request raised with an agent key, in the inbox (#1853)', () => {
   it('is marked in its row and on its own screen, with what the mark means; a revoked key reads differently; a request with no via has no mark', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/desk', node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key', [QUESTION]: 'revoked-agent-key' }) }) })
+    renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key', [QUESTION]: 'revoked-agent-key' }) }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     const plain = within(card(PROPOSAL)).getByText('Agent key')
     expect(plain).toHaveAttribute('title', 'Raised by an agent with its own key, from another machine than the node.')
@@ -45,12 +46,12 @@ describe('a request raised with an agent key, in the inbox (#1853)', () => {
     expect(within(card(PENDING)).queryByText(/Agent key/)).not.toBeInTheDocument()
 
     expect(within(openRequest()).getByText('Agent key')).toBeInTheDocument()
-    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.')).toBeInTheDocument()
+    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.').closest('[data-slot="info-content"]')).toBeNull()
 
     await user.click(card(QUESTION))
     await screen.findByRole('heading', { level: 2, name: QUESTION })
     expect(within(openRequest()).getByText('Agent key (revoked)')).toBeInTheDocument()
-    expect(within(openRequest()).getByText('Raised with an agent key that has been revoked since. The request is still open.')).toBeInTheDocument()
+    expect(within(openRequest()).getByText('Raised with an agent key that has been revoked since. The request is still open.').closest('[data-slot="info-content"]')).toBeNull()
 
     await user.click(card(PENDING))
     await screen.findByRole('heading', { level: 2, name: PENDING })
@@ -59,16 +60,16 @@ describe('a request raised with an agent key, in the inbox (#1853)', () => {
   })
 
   it('marks a value this screen does not know as an agent key, in the row and on the screen', async () => {
-    renderApp({ path: '/desk', node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key-of-a-later-release' }) }) })
+    renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key-of-a-later-release' }) }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     expect(within(card(PROPOSAL)).getByText('Agent key')).toBeInTheDocument()
-    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.')).toBeInTheDocument()
+    expect(within(openRequest()).getByText('Raised by an agent with its own key, from another machine than the node.').closest('[data-slot="info-content"]')).toBeNull()
     expect(screen.queryByText(/revoked/)).not.toBeInTheDocument()
   })
 
   it('says both marks and what they mean in Japanese', async () => {
     const user = userEvent.setup()
-    renderApp({ path: '/desk', locale: 'ja', node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key', [QUESTION]: 'revoked-agent-key' }) }) })
+    renderApp({ path: PROPOSAL_OPEN, locale: 'ja', node: createTestNode({ view: viewWith({ [PROPOSAL]: 'agent-key', [QUESTION]: 'revoked-agent-key' }) }) })
     await screen.findByRole('heading', { level: 2, name: PROPOSAL })
     expect(within(card(PROPOSAL)).getByText('エージェントの鍵')).toHaveAttribute('title', 'エージェントが自分の鍵で、ノードとは別のマシンから起案したリクエストです。')
     expect(within(card(QUESTION)).getByText('エージェントの鍵（取り消し済み）')).toHaveAttribute('title', 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。')

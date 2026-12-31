@@ -31,8 +31,9 @@ describe('the owner’s history, on a page of the organization', () => {
     expect(screen.getByText('by root key 3f9c-a1b2-77d0-e4c5')).toBeInTheDocument()
     expect(screen.getByText('No record of #2')).toBeInTheDocument()
     // The third is counted from the first, and its signature was not checked, so who made it is not known.
-    expect(screen.getByText('Everything changed since #1')).toBeInTheDocument()
-    expect(screen.getByText('The signature was not checked')).toBeInTheDocument()
+    expect(screen.getAllByText('Record #3 compares versions #1 and #3.')).toHaveLength(2)
+    expect(screen.getByText('The signature cannot be checked')).toBeInTheDocument()
+    expect(screen.getByText('This node does not keep this record.')).toBeInTheDocument()
     expect(screen.getAllByText('Who made the change is unknown')).toHaveLength(1)
     expect(screen.getByText('add member bob (Bob)')).toBeInTheDocument()
   })
@@ -108,7 +109,7 @@ describe('the owner’s history, on a page of the organization', () => {
       ]),
       enrolled: true,
     })
-    const box = await screen.findByRole('searchbox', { name: 'Search: Changes, signer or number' })
+    const box = await screen.findByRole('searchbox', { name: 'Search: Name, team or who changed it' })
     await screen.findByText('#3')
     for (const [words, found] of [['BOB', ['#3']], ['aaaa', ['#1']], ['#3', ['#3']], ['nobody', []]] as const) {
       await userEvent.clear(box)
@@ -116,7 +117,7 @@ describe('the owner’s history, on a page of the organization', () => {
       expect(versionsShown()).toEqual(found)
       expect(screen.queryByText('No record of #2')).not.toBeInTheDocument()
     }
-    expect(screen.getByText('Nothing found.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing found')).toBeInTheDocument()
     await userEvent.clear(box)
     expect(screen.getByText('No record of #2')).toBeInTheDocument()
   })
@@ -141,7 +142,7 @@ describe('the owner’s history, on a page of the organization', () => {
     await screen.findByText(`#${HISTORY_PAGE + 30}`)
     // Every number has its line, in its place: the node does not keep #2, and the line there says so.
     const lineOf = (version: number) => (version === 2 ? 'No record of #2' : `#${version}`)
-    const linesShown = [...document.querySelectorAll('.hs-list > li')].map((line) => (line.className === 'hs-gap' ? /^No record of #\d+/.exec(line.textContent)?.[0] : line.querySelector('.hs-when > span')?.textContent))
+    const linesShown = [...document.querySelectorAll('.hs-list > li')].map((line) => (line.className === 'hs-gap' ? /^No record of #\d+/.exec(line.textContent)?.[0] : line.querySelector('.hs-number')?.textContent))
     expect(linesShown).toEqual(Array.from({ length: HISTORY_PAGE + 30 }, (_none, index) => lineOf(HISTORY_PAGE + 30 - index)))
     expect(asked).toEqual([`?limit=${HISTORY_PAGE}`, `?after=${HISTORY_PAGE}&limit=${HISTORY_PAGE}`])
   })
@@ -310,11 +311,11 @@ describe('the owner’s history, on a page of the organization', () => {
 
   it('says it in Japanese', async () => {
     renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true, locale: 'ja' })
-    expect(await screen.findByRole('link', { name: '組織の変更履歴' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '変更履歴' })).toBeInTheDocument()
     expect(await screen.findByText('#3')).toBeInTheDocument()
-    expect(screen.getByText(/新しい順に見ます/)).toBeInTheDocument()
-    expect(screen.getByText('#2 の記録がありません')).toBeInTheDocument()
-    expect(screen.getByText('署名を確かめていません')).toBeInTheDocument()
+    expect(screen.getByText('#2の記録がありません')).toBeInTheDocument()
+    expect(screen.getByText('署名を確かめられません')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.hs-change')].map((line) => line.textContent)).toEqual(['Bobを追加組織のメンバー', 'Laptopを追加bob', 'Appの週次予算を50ドルに設定', 'Acmeを作成'])
     expect(document.body.textContent).not.toContain('版')
   })
 })

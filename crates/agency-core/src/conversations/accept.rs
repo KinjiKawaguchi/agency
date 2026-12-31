@@ -199,7 +199,7 @@ fn message_refusal(error: agency_proto::runtime::RuntimeError) -> Error {
 /// Only the team's owner writes to its agents: not another member, not a guest, and not the org's root as such. No
 /// place on the org chart gives a say here. Whoever is refused is told the same words, which say nothing of the team
 /// or its agents.
-fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
+pub(crate) fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
     if &hosted.owner == person {
         return Ok(());
     }
@@ -207,7 +207,7 @@ fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
 }
 
 /// At most `MESSAGES_PER_HOUR` messages from one member to one team in the last hour.
-fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<()> {
+pub(crate) fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<()> {
     let since = node.now() - Duration::hours(1);
     let recent = kept
         .iter()
@@ -225,17 +225,19 @@ fn check_rate(node: &Node, kept: &[ConversationRecord], member: &Id) -> Result<(
     ))
 }
 
+pub(crate) fn is_offered(view: &agency_proto::TeamView, to: &str) -> bool {
+    view.people
+        .iter()
+        .any(|person| person.kind == PersonKind::Agent && person.talk_target() == Some(to))
+}
+
 /// The team's runtime offers that agent now: a participant of kind `agent` whose `talkWith` is the message's `to`.
 pub(crate) async fn check_agent(node: &Node, hosted: &HostedTeam, to: &str) -> Result<()> {
     if mapping_here(node, &hosted.org, &hosted.team, to)?.is_removed() {
         return Err(Error::not_found(refusal::NO_AGENT));
     }
     let view = views::runtime_view(node, hosted).await?;
-    let is_offered = view
-        .people
-        .iter()
-        .any(|person| person.kind == PersonKind::Agent && person.talk_target() == Some(to));
-    if is_offered {
+    if is_offered(&view, to) {
         return Ok(());
     }
     Err(Error::not_found(refusal::NO_AGENT))

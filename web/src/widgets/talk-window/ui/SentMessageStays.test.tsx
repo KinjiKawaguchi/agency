@@ -116,7 +116,7 @@ describe.each(places)('a message sent from $name', ({ open }) => {
     expect(scope.getAllByText(WORDS)).toHaveLength(1)
     // The node's copy comes and takes its place: the same words once, the mark of sending gone, and where the node says it stands in its place.
     held.answerReads()
-    await waitFor(() => expect(row(scope)).toHaveTextContent('Waiting for Lead'))
+    await waitFor(() => expect(row(scope)).toHaveTextContent('Delivery has not been confirmed yet.'))
     expect(row(scope)).not.toHaveTextContent('Sending…')
     expect(scope.getAllByText(WORDS)).toHaveLength(1)
     watch.stop()
@@ -130,7 +130,8 @@ describe.each(places)('a message sent from $name', ({ open }) => {
     const { scope, root } = await open(held)
     const watch = watchWords(root, WORDS)
     await write(scope, user, watch)
-    await waitFor(() => expect(row(scope)).toHaveTextContent('Not sent. The node did not accept it: “only the owner writes to its agents”'))
+    await waitFor(() => expect(row(scope)).toHaveTextContent('The node did not accept it: “only the owner writes to its agents”'))
+    expect(within(row(scope)).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
     expect(scope.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
     expect(row(scope)).not.toHaveTextContent('Sending…')
     expect(within(row(scope)).getByRole('button', { name: 'Send again' })).toBeInTheDocument()

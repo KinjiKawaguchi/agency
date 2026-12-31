@@ -4,7 +4,7 @@ import { useApi } from '@/api/context'
 import { aboutQuery, conversationsQuery, meQuery } from '@/api/queries'
 import { guestOf } from '@/guest/provisional'
 import { completeOf, errorOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { useRead, useReadDetail } from '@/reading/useRead'
 
 /**
  * Whether this viewer has conversations with agents to show: the node lists the `agentMessages` capability and answers the list. A node that does not is not
@@ -24,14 +24,16 @@ export function useTalkAccess(options: { pollMs?: number } = {}): TalkAccess {
   const isGuest = viewer !== undefined && guestOf(viewer) !== undefined
   // A member the node hosts is never asked anything of it here, what it says of itself included: nothing below is enabled for them.
   const about = useRead({ ...aboutQuery(api), enabled: viewer !== undefined && !isGuest })
-  const hasConversations = completeOf(about)?.capabilities.includes('agentMessages') === true
-  const list = useRead({ ...conversationsQuery(api), enabled: hasConversations, ...(options.pollMs === undefined ? {} : { refetchInterval: options.pollMs }) })
+  // A disabled query can still return a cached answer read by another part of the page.
+  const hasConversations = viewer !== undefined && !isGuest && completeOf(about)?.capabilities.includes('agentMessages') === true
+  const { reading: list, failure } = useReadDetail({ ...conversationsQuery(api), enabled: hasConversations, ...(options.pollMs === undefined ? {} : { refetchInterval: options.pollMs }) })
   if (me.status === 'unreadable') return { status: 'unknown', error: errorOf(me.failures) }
   if (isGuest) return { status: 'none' }
   // While the viewer is being read what the node lists is not asked, and is not known either, which is the same `loading`.
   if (about.status === 'unreadable') return { status: 'unknown', error: errorOf(about.failures) }
   if (about.status !== 'complete') return { status: 'loading' }
   if (!hasConversations) return { status: 'none' }
+  if (isNotTheOwner(failure)) return { status: 'none' }
   if (list.status === 'complete') return { status: 'available', list: list.value }
   if (list.status !== 'unreadable') return { status: 'loading' }
   const error = errorOf(list.failures)

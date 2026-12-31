@@ -21,8 +21,18 @@ describe('the blocked work of a unit', () => {
     show([blocked('app#1', { assignee: 'backend', blocked: { reason: 'external', since: '2026-12-01' } }), blocked('app#2', {}, 'Web')])
     expect(screen.getByRole('list', { name: 'Blocked work' })).toBeInTheDocument()
     expect(screen.getByText('Title app#1')).toBeInTheDocument()
-    expect(screen.getByText(/backend · App · Waiting on an outside party since Dec 1/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'backend' })).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(screen.getByText(/· App · Waiting on an outside party since Dec 1/)).toBeInTheDocument()
     expect(screen.getByText(/Unassigned · Web · Needs a decision since Dec 1/)).toBeInTheDocument()
+  })
+
+  it('draws a face for the one who holds the work, and an empty place where no one does', () => {
+    const { container } = show([blocked('app#1', { assignee: 'backend' }), blocked('app#2')])
+    const [held, open] = container.querySelectorAll('li')
+    expect(held?.querySelector('.face')).not.toBeNull()
+    expect(held?.querySelector('.seat-circle')).toBeNull()
+    expect(open?.querySelector('.face')).toBeNull()
+    expect(open?.querySelector('.seat-circle')).not.toBeNull()
   })
 
   it('shows eight rows and folds the rest behind a button that says how many', async () => {

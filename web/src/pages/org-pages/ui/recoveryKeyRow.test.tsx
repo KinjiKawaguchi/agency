@@ -1,10 +1,13 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
+import { createFormatters } from '@/i18n/format'
+import { dayMade } from '@/recovery/recoveryKeys'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), import('@/recovery/RecoveryKeyPane')]))
 
 const MADE_AT = '2026-12-03T12:00:00Z'
 const link = () => screen.queryByRole('link', { name: 'Recovery key' })
@@ -44,7 +47,7 @@ describe('the recovery key page of the organization', () => {
     expect(link()).toBeNull()
     await act(async () => release())
     expect(await screen.findByRole('link', { name: 'Recovery key' })).toHaveAttribute('aria-current', 'page')
-    expect(await screen.findByText('Acme has a recovery key.')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Recovery key of Acme' })).toBeInTheDocument()
   })
 
   it('has no row, and the chart stands in its place, while the node cannot say who the viewer is', async () => {
@@ -62,10 +65,10 @@ describe('the recovery key page of the organization', () => {
     let isFailing = false
     const client = createApiClient(async (request) => (isFailing && new URL(request.url, 'http://mock.local').pathname === '/api/me' ? new Response('{}', { status: 503 }) : node.handle(request)))
     renderApp({ path: '/org?page=recoveryKey', node, client, enrolled: true })
-    expect(await screen.findByText('Acme has no recovery key yet.')).toBeInTheDocument()
+    expect(await screen.findByText('Not made')).toBeInTheDocument()
     isFailing = true
     await refreshQueries(['me'])
-    expect(screen.getByText('Acme has no recovery key yet.')).toBeInTheDocument()
+    expect(screen.getByText('Not made')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Recovery key Not made yet' })).toBeInTheDocument()
   })
 })
@@ -101,6 +104,17 @@ describe('the mark on the row of the recovery key', () => {
     expect(row.querySelector('.page-row-mark')).toBeNull()
   })
 
+  it.each([
+    ['en', 'Recovery key Needs to be checked'],
+    ['ja', 'リカバリーキー 確認が必要です'],
+  ] as const)('says that a recovery was started before that a key is missing (%s)', async (locale, name) => {
+    const recoveries = { acme: { takesEffectAt: '2026-12-29T08:12:00Z', newRootKey: 'b7c8d9e0f1a2' } }
+    renderApp({ path: '/org', node: createTestNode({ moreOrgs: true, recoveryKeys: { acme: { isSet: true }, lab: { isSet: false } }, recoveries }), enrolled: true, locale })
+    const row = await screen.findByRole('link', { name })
+    expect(row.querySelector('.page-row-wrong > svg')).toBeInTheDocument()
+    expect(row.querySelector('.page-row-mark')).toBeNull()
+  })
+
   it('stands in the list that opens from the name of the page too', async () => {
     window.localStorage.setItem('agency.menu', 'folded')
     open({ acme: { isSet: false } })
@@ -110,54 +124,135 @@ describe('the mark on the row of the recovery key', () => {
   })
 })
 
-describe('what the recovery key page says', () => {
-  const open = async (recoveryKeys: NonNullable<Parameters<typeof createTestNode>[0]>['recoveryKeys'], locale: 'en' | 'ja' = 'en') => {
-    renderApp({ path: '/org?page=recoveryKey', node: createTestNode({ recoveryKeys }), enrolled: true, locale })
-    await screen.findByRole('heading', { name: locale === 'en' ? 'Recovery key' : 'リカバリーキー' })
-  }
+type Options = NonNullable<Parameters<typeof createTestNode>[0]>
+const openPage = async (options: Options, locale: 'en' | 'ja' = 'en') => {
+  renderApp({ path: '/org?page=recoveryKey', node: createTestNode(options), enrolled: true, locale })
+  await screen.findByRole('region', { name: locale === 'en' ? 'Recovery key of Acme' : 'Acmeのリカバリーキー' })
+}
+const partOf = (name: string) => within(screen.getByRole('region', { name }))
+const commands = () => [...document.querySelectorAll('.command > code')].map((one) => one.textContent)
+const MADE = { acme: { isSet: true, madeAt: MADE_AT } }
 
-  it('names the command that makes the key, when there is none, and has no button to make it', async () => {
-    await open({ acme: { isSet: false } })
-    expect(await screen.findByText('Acme has no recovery key yet.')).toBeInTheDocument()
-    expect(screen.getByText('agency root-recovery --org acme')).toBeInTheDocument()
-    expect(screen.getByText('To make it, run this on the root key’s node:')).toBeInTheDocument()
+describe('what the recovery key page says', () => {
+  it('says in the heading that there is none, and how one is made, with the command and no button that makes it', async () => {
+    await openPage({ recoveryKeys: { acme: { isSet: false } } })
+    expect(partOf('Recovery key of Acme').getByText('Not made')).toBeInTheDocument()
+    expect(partOf('How to make it').getAllByRole('listitem')).toHaveLength(5)
+    expect(partOf('How to make it').getAllByRole('listitem')[2]).toHaveTextContent('If you lose this paper, you cannot make a new recovery key.')
+    expect(commands()).toEqual(['agency root-recovery --org acme'])
+    expect(screen.queryByRole('region', { name: 'Make it again' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /make|create|generate/i })).toBeNull()
   })
 
-  it('names the command with --replace, and the day it was made in the viewer’s time zone, when there is a key', async () => {
-    await open({ acme: { isSet: true, madeAt: MADE_AT } })
-    const day = new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(MADE_AT))
-    expect(await screen.findByText(`Acme has a recovery key. Made on ${day}.`)).toBeInTheDocument()
-    expect(screen.getByText('agency root-recovery --org acme --replace')).toBeInTheDocument()
-    expect(screen.getByText('To replace it, run this on the root key’s node:')).toBeInTheDocument()
+  it('says that a new machine needs a backup besides the words: they hold nothing of the org', async () => {
+    await openPage({ recoveryKeys: MADE })
+    const part = partOf('Recovery key of Acme')
+    expect(part.getByText(/with a backup of its data and the 24 words on paper/)).toBeInTheDocument()
+    expect(document.getElementById(part.getByRole('button', { name: 'How the move goes' }).getAttribute('aria-controls') ?? '')).toHaveTextContent('The words alone are not enough.')
+    expect(part.getByRole('img', { name: /the backup is put back on a new machine/ })).toBeInTheDocument()
   })
 
-  it('leaves the day out when the node did not give one', async () => {
-    await open({ acme: { isSet: true } })
-    expect(await screen.findByText('Acme has a recovery key.')).toBeInTheDocument()
+  it('says in the heading that there is one and since when, in the viewer’s time zone', async () => {
+    await openPage({ recoveryKeys: MADE })
+    const part = partOf('Recovery key of Acme')
+    expect(part.getByText('Made')).toBeInTheDocument()
+    expect(part.getByText(dayMade(MADE_AT, 'en', new Date()))).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'How to make it' })).not.toBeInTheDocument()
   })
 
-  it('leaves the day out when what the node gave is not a time', async () => {
-    await open({ acme: { isSet: true, madeAt: 'not a time' } })
-    expect(await screen.findByText('Acme has a recovery key.')).toBeInTheDocument()
+  it.each([['the node did not give one', { isSet: true }], ['what the node gave is not a time', { isSet: true, madeAt: 'not a time' }]])('leaves the day out when %s', async (_why, acme) => {
+    await openPage({ recoveryKeys: { acme } })
+    expect(partOf('Recovery key of Acme').getByText('Made')).toBeInTheDocument()
+    expect(document.querySelector('.part-end small')).toBeNull()
+    expect(document.body.textContent).not.toContain('not a time')
   })
 
-  it('names no command when the node did not say whether there is a key', async () => {
-    await open({ acme: 'absent' })
-    expect(await screen.findByText('This node did not say whether Acme has a recovery key.')).toBeInTheDocument()
-    expect(screen.queryByText(/agency root-recovery/)).toBeNull()
+  it('folds the way to new words away, and tells it as the command does it: the old words are asked for and hold until it is finished', async () => {
+    const user = userEvent.setup()
+    await openPage({ recoveryKeys: MADE })
+    const again = partOf('Make it again')
+    expect(again.queryByRole('list')).not.toBeInTheDocument()
+    const open = again.getByRole('button', { name: 'Show the steps' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await user.click(open)
+    expect(again.getByRole('button', { name: 'Close' })).toHaveAttribute('aria-expanded', 'true')
+    expect(again.getAllByRole('listitem')).toHaveLength(6)
+    expect(commands()).toEqual(['agency root-recovery --org acme --replace', 'agency root-recover --org acme --finish'])
+    expect(again.getAllByRole('listitem')[0]).toHaveTextContent('You need the words you have now.')
+    expect(again.getAllByRole('listitem')[1]).toHaveTextContent('type the words you have now')
+    expect(document.getElementById(again.getByRole('button', { name: 'About making it again' }).getAttribute('aria-controls') ?? '')).toHaveTextContent('Delegations to people and agents are cleared')
+    expect(again.getAllByRole('listitem')[5]).toHaveTextContent('Until then the old words hold: keep both papers, and do not change the organization. A change that the root key signs ends this')
   })
 
-  it('says where the recovery words appear, once, and never draws a list of words', async () => {
-    await open({ acme: { isSet: true, madeAt: MADE_AT } })
-    expect(await screen.findAllByText('The 24 recovery words appear only on the screen where the command runs. They are never shown here.')).toHaveLength(1)
-    expect(within(screen.getByRole('main')).queryAllByRole('listitem')).toHaveLength(0)
+  it('names no command, and draws no picture, when the node did not say whether there is a key', async () => {
+    await openPage({ recoveryKeys: { acme: 'absent' } })
+    expect(screen.getByText('This node did not say whether Acme has a recovery key.')).toBeInTheDocument()
+    expect(commands()).toEqual([])
+    expect(screen.queryByRole('img', { name: /24 words/ })).not.toBeInTheDocument()
+  })
+
+  it('has one part for each org, and the picture once, with the first org it is true of', async () => {
+    await openPage({ moreOrgs: true, recoveryKeys: { acme: 'absent', lab: { isSet: false } } })
+    const pictures = screen.getAllByRole('img', { name: /24 words/ })
+    expect(pictures).toHaveLength(1)
+    expect(screen.getByRole('region', { name: 'Recovery key of Lab' })).toContainElement(pictures[0] as HTMLElement)
+    expect(commands()).toContain('agency root-recovery --org lab')
   })
 
   it('says it all in Japanese', async () => {
-    await open({ acme: { isSet: false } }, 'ja')
-    expect(await screen.findByText('Acme のリカバリーキーはまだありません。')).toBeInTheDocument()
-    expect(screen.getByText('作るには、組織の鍵のノードで、次を実行します。')).toBeInTheDocument()
-    expect(screen.getByText('24 語のリカバリーフレーズは、コマンドを実行した画面にだけ出ます。ここには出しません。')).toBeInTheDocument()
+    await openPage({ recoveryKeys: { acme: { isSet: false } } }, 'ja')
+    expect(screen.getByText('未作成')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '作り方' })).toBeInTheDocument()
+    expect(screen.getByText(/データのバックアップと、紙に書いた24個の単語があれば、Acmeを新しいマシンに移せます。/)).toBeInTheDocument()
+  })
+})
+
+describe('the picture of what the words are for', () => {
+  const words = () => [...document.querySelectorAll('.rp-paper b')].map((word) => word.textContent)
+  const MADE_UP = ['maple', 'river', 'candle', 'orbit', 'velvet', 'harbor']
+
+  it.each([
+    ['there is no key', { acme: { isSet: false } }],
+    ['there is one', MADE],
+    ['the answer holds words that it should not', { acme: { isSet: true, words: ['secret', 'words'] } as { isSet: boolean } }],
+  ])('has the same made-up words where %s, and none of them is outside it', async (_when, recoveryKeys) => {
+    await openPage({ recoveryKeys })
+    expect(words()).toEqual(MADE_UP)
+    const picture = screen.getByRole('img', { name: /24 words/ })
+    const outside = (document.body.textContent ?? '').replace(picture.textContent ?? '', '')
+    for (const word of [...MADE_UP, 'secret']) expect(outside).not.toContain(word)
+  })
+})
+
+describe('a recovery that was started, on this page', () => {
+  const AT = '2026-12-29T08:12:00Z'
+  const started = () => screen.findByRole('alert', { name: 'Recovery of an org' })
+  const time = createFormatters('en').dateTime(AT)
+
+  it.each([
+    ['moves the org', { takesEffectAt: AT, newRootKey: 'b7c8d9e0f1a2' }, 'A move of Acme to another machine was started', 'Once finished, this machine no longer manages the organization.'],
+    ['changes the words alone', { takesEffectAt: AT, replacesRecoveryKey: true }, 'A change of the recovery key of Acme was started', 'Once finished, the words you have now no longer hold.'],
+    ['is of a kind the node did not say', { takesEffectAt: AT }, 'A recovery of Acme was started', `The recovery can be finished from ${time}.`],
+  ])('says what it does when it %s, with the command that cancels it', async (_what, recovery, title, until) => {
+    await openPage({ recoveryKeys: MADE, recoveries: { acme: recovery } })
+    const one = await started()
+    expect(within(one).getByRole('heading', { level: 3 })).toHaveTextContent(title)
+    expect(one).toHaveTextContent(`The recovery can be finished from ${time}.`)
+    expect(one).toHaveTextContent(until)
+    expect(within(one).getByText('agency root-cancel-recovery --org acme')).toBeInTheDocument()
+    expect(one.compareDocumentPosition(screen.getByRole('region', { name: 'Recovery key of Acme' })) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  })
+
+  it('has the fingerprint of the new root key, and that the words change too, behind a mark', async () => {
+    await openPage({ recoveryKeys: MADE, recoveries: { acme: { takesEffectAt: AT, newRootKey: 'b7c8d9e0f1a2', replacesRecoveryKey: true } } })
+    const mark = within(await started()).getByRole('button', { name: 'What was started' })
+    expect(document.getElementById(mark.getAttribute('aria-controls') ?? '')).toHaveTextContent('New root key: b7c8d9e0f1a2It also replaces the recovery key.')
+  })
+
+  it.each([['none', {}], ['one that is not a time', { takesEffectAt: 'soon' }]])('names no time where the node gave %s', async (_what, recovery) => {
+    await openPage({ recoveryKeys: MADE, recoveries: { acme: recovery } })
+    const one = await started()
+    expect(one).toHaveTextContent('The recovery key was used.')
+    expect(one).not.toHaveTextContent(/soon|can be finished/)
   })
 })

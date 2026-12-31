@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { resetNode, trackErrors } from './helpers'
+import { resetNode, trackErrors, showFirstRequest } from './helpers'
 
 const PUSH = { token: 'ab'.repeat(32), environment: 'sandbox', label: 'iPhone' }
 
@@ -22,7 +22,7 @@ test('inside the app: registers the token the app set before the page ran, and t
     ;(window as unknown as { agencyNative: unknown }).agencyNative = { platform: 'ios', push }
   }, PUSH)
   await page.goto('/desk')
-  await expect(page.getByRole('article')).toBeVisible()
+  await showFirstRequest(page)
   await expect.poll(async () => (await registered(request)).map((one) => one.token)).toEqual([PUSH.token])
 
   // The token changes while the page is open: the app sets it again, then announces it.
@@ -36,7 +36,7 @@ test('inside the app: registers the token the app set before the page ran, and t
 
 test('outside the app: sends nothing, and the page works as before', async ({ page, request }) => {
   await page.goto('/desk')
-  await expect(page.getByRole('article')).toBeVisible()
+  await showFirstRequest(page)
   await page.waitForTimeout(500)
   expect(await registered(request)).toEqual([])
 })

@@ -7,7 +7,7 @@ import { printable } from '../shared/printable'
 import { pluginOf, readWholeList, type ShownPlugin } from './pluginsAnswers'
 
 /** A plugin as the attach sheets draw it: what the settings list draws, and what the owner may set when attaching. */
-export type PluginSpec = ShownPlugin & Pick<PluginEntry, 'settings' | 'rules'>
+export type PluginSpec = ShownPlugin & Pick<PluginEntry, 'settings' | 'rules'> & { outputLabels?: readonly string[] }
 
 type Raw = Record<string, unknown>
 
@@ -45,7 +45,8 @@ function specOf(raw: unknown): PluginSpec | undefined {
   const rules = everyOf(raw.rules, ruleOf)
   const settings = everyOf(raw.settings, settingOf)
   if (rules === undefined || settings === undefined) return undefined
-  return { ...plugin, label: printable(plugin.label), reads: printable(plugin.reads), rules, settings }
+  const outputLabels = everyOf(raw.outputs, (one) => isObject(one) && isText(one.label) ? printable(one.label) : undefined)
+  return { ...plugin, label: printable(plugin.label), reads: printable(plugin.reads), rules, settings, ...(outputLabels === undefined ? {} : { outputLabels }) }
 }
 
 /** The node's list in the node's order, every plugin read in full: a plugin the client cannot read, or an id named twice, fails the read. */

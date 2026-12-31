@@ -58,7 +58,7 @@ class DevicesRemovalPaneTest {
 
     @Test fun theConfirmationComesFromBelowWithTheDevicesNameAndWhatItCostsAndItsButtonsAct() {
         show(RemovalUiState(confirming = RemovalConfirm(pc, removalPlanOf(list, "KEY-pc", own), "7F3A-91C2-5E0D", QueuedCount(2, 1, 0, false))))
-        compose.onNodeWithTag("removal-title").assertTextEquals("会社のパソコンの登録を解除しますか?")
+        compose.onNodeWithTag("removal-title").assertTextEquals("会社のパソコンの登録を解除しますか？")
         compose.onNodeWithTag("removal-body").assertTextEquals("会社のパソコン(照合コード 7F3A-91C2-5E0D)は、二度と署名できなくなります。")
         compose.onNodeWithTag("removal-orgs").assertTextEquals("Acme, Studio での登録が解除されます。")
         compose.onNodeWithTag("removal-counts").assertExists()

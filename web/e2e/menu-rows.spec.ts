@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { resetNode, showFirstRequest, trackErrors } from './helpers'
+import { resetNode, trackErrors } from './helpers'
 
 // The main menu holds the room of the rows under its entries while they are read, so that no entry moves when they come.
 
@@ -34,8 +34,8 @@ for (const isFolded of [false, true]) {
     if (isFolded) await page.addInitScript(() => window.localStorage.setItem('agency.menu', 'folded'))
     for (const visit of ['first', 'next']) {
       await page.goto('/desk')
-      await showFirstRequest(page)
-      if (!isFolded) await expect(page.getByRole('navigation').getByRole('list', { name: /waiting for your answer/ })).toBeVisible()
+      await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
+      if (!isFolded) await expect(page.getByRole('navigation').getByRole('list', { name: /waiting for you/ })).toBeVisible()
       // Longer than the rows would take to unfold.
       await page.waitForTimeout(600)
       expect(await menuShifts(page), visit).toEqual([])

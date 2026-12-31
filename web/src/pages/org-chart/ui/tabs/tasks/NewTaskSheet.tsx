@@ -7,7 +7,7 @@ import { useToast } from '@/shared/Toasts'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
-import { priorityWord } from './priorityWord'
+import { priorityWord } from '@/entities/task'
 import type { Creatable } from './taskModel'
 import '@/i18n/areas/unitTasks'
 

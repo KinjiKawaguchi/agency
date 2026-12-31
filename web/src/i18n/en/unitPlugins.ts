@@ -1,32 +1,66 @@
-// A unit's plugins on the org screen: the rules to keep on the 目標 tab and the mark in the tree. Its Japanese follows the owner's mock v28 and docs/glossary.md; the four states of a rule and
+// A unit's plugins on the org screen, on the 目標 tab. The iPhone and Android apps take their words from here too, and some of these are said by them alone. Its Japanese follows the owner's mock v28 and docs/glossary.md; the four states of a rule and
 // its figures are the proposal that is on the owner's table, and the wording of a rule that is kept follows it.
 export const unitPlugins = {
   /** The part of a unit's page that holds its plugins. */
   title: 'Plugins',
+  /** What the plugins of a unit are for, behind the ⓘ of the part. */
+  about: 'They read the numbers that targets are set for.',
+  catalog: {
+    title: 'A plugin is needed to set targets',
+    detail: 'Set a target and a deadline for the numbers a plugin reads.',
+  },
+  /** Web catalog and add sheet. Native clients use the shared attach words below. */
+  webAttach: {
+    title: 'Add a plugin',
+    submit: 'Add',
+    failed: 'The plugin was not added.',
+  },
   /** Beside a plugin of an upper unit, on the units below it: where it is attached. */
   from: (unit: string) => `Attached to ${unit}`,
   /** Attaching a plugin to a unit, and detaching it: the plugins of the unit's page. */
   attach: {
     add: 'Add a plugin',
     title: 'Add a plugin',
+    choose: (name: string) => `Add ${name}`,
     scope: (unit: string) => `It is attached to ${unit}. It shows on the units below too.`,
     /** A plugin in the add sheet that is attached to the unit already, and so cannot be chosen. */
     taken: (name: string) => `${name} (attached)`,
     /** What the sheet does for a plugin the node does not have yet: nothing. It becomes available only on the node's machine ("A plugin an agent writes" in docs/protocol.md). */
-    notAvailable: 'A plugin this node does not have yet cannot be added here. It is added on the node’s machine: its entry goes into “plugins” in config.json, and the node is restarted. It then shows under “Can be turned on” in the settings. A plugin an agent writes comes as a request, and deciding it does not add it.',
+    notAvailable: 'A plugin this node does not have yet cannot be added here. It is added on the node’s machine: its entry goes into “plugins” in config.json, and the node is restarted. It then appears on the organization’s Plugins page. A plugin an agent writes comes as a request, and deciding it does not add it.',
     submit: 'Add',
     cancel: 'Cancel',
     failed: 'The plugin was not added.',
     detach: 'Detach',
     detachFailed: 'The plugin was not detached.',
+    /** The way to take a plugin from the unit, in its settings. It is asked about first. */
+    remove: 'Remove from the unit',
+    ask: (unit: string, plugin: string) => `Detach ${plugin} from ${unit}?`,
+    /** What goes with it: how it is set here, and the numbers it gives. */
+    settingsGo: 'Its settings here are lost.',
+    /** The same, with the sentence on the numbers after it. */
+    settingsAnd: (numbers: string) => `Its settings here are lost. ${numbers}`,
+    stops: (numbers: readonly string[]) => `No new numbers come in for ${numbers.join(', ')}.`,
+    stopsUnread: 'Which numbers stop could not be read.',
+    detaching: 'Detaching',
   },
-  /** The settings sheet of a plugin attached to the unit: how often it is read, and whether a broken rule marks the unit in the org tree. */
+  /** The settings of a plugin attached to the unit: how often it is read, the limits of its rules, and whether a broken rule marks the unit in the org tree. */
   settings: {
     open: 'Settings',
     title: 'Plugin settings',
+    openFor: (plugin: string) => `Settings of ${plugin}`,
     interval: 'How often it is read',
     mark: 'Mark the unit in the org tree',
     save: 'Save',
+    saving: 'Saving…',
+    saved: 'Saved',
+    saveAgain: 'Save again',
+    /** After the field of a rule's limit: which way it holds, with the unit the number is in. `plain` is for a number without one, and for a span that is written with its own. */
+    bound: {
+      atMost: { plain: 'or less', count: 'or less', percent: '% or less', seconds: 's or less' },
+      atLeast: { plain: 'or more', count: 'or more', percent: '% or more', seconds: 's or more' },
+    },
+    badNumber: 'Write a number, with at most 6 digits after the point: 7 or 41.5.',
+    badSpan: 'Write 7d, 1.5h, 30m, or a number of seconds.',
     failed: 'The settings were not saved.',
   },
   /** What the app says of a write it did not send, or whose answer did not come. */
@@ -38,6 +72,8 @@ export const unitPlugins = {
   },
   panel: {
     kind: 'Plugin',
+    /** Behind the ⓘ of a plugin: what it reads, and how often. */
+    about: (reads: string, every: string) => `${reads}, ${every}.`,
     /** How often the node reads it. */
     every: {
       seconds: (count: number) => `every ${count} s`,
@@ -84,10 +120,6 @@ export const unitPlugins = {
       seconds: (value: string) => `${value} s`,
       ratio: (value: string) => value,
     },
-  },
-  mark: {
-    title: 'A rule of a plugin is not kept',
-    label: 'A rule is not kept',
   },
 } as const
 

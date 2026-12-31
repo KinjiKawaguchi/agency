@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import type { ComponentType } from 'react'
 import type { Me } from '@/api/clientApi'
 import { WhoFace } from '@/entities/participant'
@@ -17,7 +18,7 @@ interface AppliedProps {
   conditions: Conditions
   onChange: (next: Conditions) => void
   /** How many requests meet the conditions, and how many there are in all (not known while some team could not be read). */
-  shownCount: number
+  shownCount: number | undefined
   allCount: number | undefined
 }
 
@@ -36,7 +37,7 @@ function placeName(me: Me, key: string): string {
  */
 function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: AppliedProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox
+  const text = t.inboxPage
   const isLess = isNarrowed(conditions)
   if (!isLess && !conditions.hasOthers) return null
   const chips = [
@@ -48,25 +49,27 @@ function Applied({ me, raisers, conditions, onChange, shownCount, allCount }: Ap
       label: `${placeName(me, `${from.org}/${from.team}`)} / ${from.name}`,
       drop: () => onChange({ ...conditions, froms: conditions.froms.filter((one) => !isSameFrom(one, from)) }),
     })),
-    ...(conditions.hasOthers ? [{ id: 'others', mark: <Icon name="person" />, label: text.others, drop: () => onChange({ ...conditions, hasOthers: false }) }] : []),
+    ...(conditions.hasOthers ? [{ id: 'others', mark: <Icon name="clock" />, label: text.others, drop: () => onChange({ ...conditions, hasOthers: false }) }] : []),
   ]
   const inForce = chips.length + (conditions.kind === 'all' ? 0 : 1) + (conditions.sort === 'recent' ? 0 : 1)
   return (
     <div className="inbox-applied" role="group" aria-label={text.applied.label}>
-      {chips.map((chip) => (
-        <PlainButton key={chip.id} look="bare" className="inbox-achip" aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
-          {chip.mark}
-          <span className="inbox-achip-name">{chip.label}</span>
-          <Icon name="close" />
-        </PlainButton>
-      ))}
-      {inForce > 1 ? (
-        <PlainButton look="ghost" onClick={() => onChange(NO_CONDITIONS)}>
-          {text.applied.clear}
-        </PlainButton>
-      ) : null}
+      <div className="inbox-applied-chips">
+        {chips.map((chip) => (
+          <PlainButton key={chip.id} look="bare" className="inbox-achip" data-query={chip.id === 'query' || undefined} aria-label={text.applied.drop(chip.label)} onClick={chip.drop}>
+            {chip.mark}
+            <span className="inbox-achip-name">{chip.label}</span>
+            <Icon name="close" />
+          </PlainButton>
+        ))}
+        {inForce > 1 ? (
+          <PlainButton look="ghost" onClick={() => onChange(NO_CONDITIONS)}>
+            {text.applied.clear}
+          </PlainButton>
+        ) : null}
+      </div>
       {/* With nothing to show, the list below says so in its heading: the line stays a status for a screen reader and is not drawn twice. */}
-      {isLess ? (
+      {isLess && shownCount !== undefined ? (
         <span className={shownCount === 0 ? 'inbox-results sr-only' : 'inbox-results'} role="status">
           {shownCount === 0 ? text.applied.none : allCount === undefined ? text.applied.matching(shownCount) : text.applied.results(shownCount, allCount)}
         </span>
@@ -81,6 +84,8 @@ interface InboxTopProps extends AppliedProps {
   /** How many times in a row the files did not come. */
   failures: number
   onTryAgain: () => void
+  /** Goes through what the list shows one after another; none where fewer than two wait. */
+  onStart: SearchAndKindsProps['onStart']
   /** A pointer came to the place of the controls, while it is held for them. */
   onPointerEnter?: (() => void) | undefined
 }
@@ -89,16 +94,16 @@ interface InboxTopProps extends AppliedProps {
  * What narrows the inbox and is always in view: the search, the kinds, and what is in force. What is in force stands with the list from its first draw, as an org that was chosen is kept between
  * visits; the search and the kinds are shapes of their size until their files are here.
  */
-export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, ...applied }: InboxTopProps) {
+export function InboxTop({ SearchAndKinds, failures, onTryAgain, onPointerEnter, onStart, ...applied }: InboxTopProps) {
   return (
     <div className="inbox-top" onPointerEnter={onPointerEnter}>
       {SearchAndKinds === undefined ? (
         <>
           {failures > 0 ? <NotLoaded failures={failures} onTryAgain={onTryAgain} /> : <SearchShape />}
-          <KindsShape />
+          <KindsShape reserveRun={onStart !== undefined} />
         </>
       ) : (
-        <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} />
+        <SearchAndKinds conditions={applied.conditions} onChange={applied.onChange} onStart={onStart} />
       )}
       <Applied {...applied} />
     </div>

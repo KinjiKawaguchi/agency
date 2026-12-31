@@ -130,7 +130,7 @@ fn parts(read: &WeeklyLimit, language: Language) -> Vec<Part> {
         WeeklyLimit::NotTheTopUnit => {
             return text(
                 "This number is the whole node's, not a unit's. Attach this plugin to a top unit.",
-                "この数値は単位のものではなく、ノード全体のものです。いちばん上の単位に足してください。",
+                "この数値はチームのものではなく、ノード全体のものです。いちばん上のチームに足してください。",
                 language,
             )
         }

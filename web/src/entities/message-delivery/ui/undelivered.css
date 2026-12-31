@@ -1,0 +1,2 @@
+.talk-undelivered { display: inline-grid; flex: none; margin-inline-start: auto; color: var(--destructive-text); }
+.talk-undelivered .icon { width: 18px; height: 18px; }

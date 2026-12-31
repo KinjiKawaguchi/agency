@@ -92,7 +92,7 @@ fn waiting(node: &agency_core::Node, is_by_sign_in: bool) -> Result<ClaimList, E
 /// Whether this request came in by the owner's sign-in, which is the only one admitted as `Access`: the one kind of
 /// request that may raise the node's presence prompt. A local one never does, since any process on the machine can
 /// send it.
-fn is_owners_sign_in(admitted: &Admitted) -> bool {
+pub(super) fn is_owners_sign_in(admitted: &Admitted) -> bool {
     matches!(admitted, Admitted::Access(_))
 }
 

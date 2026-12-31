@@ -12,12 +12,6 @@ export const people: Messages['people'] = {
   holding: '担当',
   waitingForAnswer: 'あなたの返事を待っています',
   unassigned: '担当なし',
-  blockedReasons: {
-    needsDecision: '返信待ち',
-    external: '外部の対応待ち',
-    waitingOnPrevious: '先行する仕事待ち',
-    timeOrEquipment: '時間か機材待ち',
-  },
   eta: {
     none: '見込みはまだありません',
     around: (when) => `${when} ごろに終わる見込み`,

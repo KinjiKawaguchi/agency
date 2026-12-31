@@ -11,9 +11,20 @@ mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_EMULATOR_HOME" "$ANDROID_USER_HOME"
 export ADB_SERVER_SOCKET=tcp:localhost:4707
 serial=127.0.0.1:4731
 emulator_pid=
+measuring_dns=false
 adb() { "$sdk/platform-tools/adb" -P 4707 "$@"; }
 device() { timeout 60 "$sdk/platform-tools/adb" -P 4707 -s "$serial" "$@"; }
+resolver_network() {
+  echo "DNS state $1 page reach measurement"
+  device shell 'echo Private DNS mode; settings get global private_dns_mode
+    echo Android resolver; dumpsys dnsresolver
+    echo IPv4 redirect counters; iptables -t nat -nvxL OUTPUT
+    echo IPv6 redirect counters; ip6tables -t nat -nvxL OUTPUT' || true
+}
 cleanup() {
+  if [[ "$measuring_dns" == true ]]; then
+    resolver_network after >> "$output/resolver-network.txt" 2>&1
+  fi
   device logcat -d > "$output/logcat.txt" 2>&1 || true
   device pull /sdcard/Android/data/agency.android.inbox.test/files/mock-captures "$output/captures" || true
   if [[ -n "$emulator_pid" ]]; then
@@ -89,22 +100,49 @@ device shell am instrument -w -r \
 if grep -q 'FAILURES' "$output/discarded-runs-run.txt"; then echo 'DiscardedRunsTest failed' >&2; exit 1; fi
 discarded_count="$(sed -n 's/^OK (\([0-9][0-9]*\) test.*/\1/p' "$output/discarded-runs-run.txt" | tr -d '\r')"
 test "${discarded_count:-0}" -ge 12
-# A name sink that no control reached is said as that, apart from a row that lost its control (agency#5365).
+# The name sink must answer the exact readiness probe, and still report a loss of every name control separately.
 device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.NameSinkTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/name-sink-run.txt"
-grep -q 'OK (3 tests)' "$output/name-sink-run.txt"
+grep -q 'OK (4 tests)' "$output/name-sink-run.txt"
+# Check the timing control, including a deliberate block of the app's main thread.
+device shell am instrument -w -r \
+  -e class 'agency.android.inbox.item.explanation.StallTimerTest' \
+  agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/stall-timer-run.txt"
+grep -q 'OK (5 tests)' "$output/stall-timer-run.txt"
+root_reconnect_adb() {
+  local deadline="$1"
+  shift
+  local remaining=$(( deadline - SECONDS ))
+  (( remaining > 0 )) || return 1
+  timeout "$(( remaining < 3 ? remaining : 3 ))" "$sdk/platform-tools/adb" -P 4707 "$@"
+}
 # The measurement of what a page with scripts can reach (Epic #4105): it runs every attempt of the shared fixture against sinks inside the emulator, in a control and in the host
 # that ships, so it takes minutes, not the minute `device` allows. It writes its table to the captures; the test fails when the host reaches a sink, a row did not run, the control
 # reaches none, or a hit comes after its row.
-# The lookups of a name are counted by the test's own resolver (UDP port 5301 of the device): the device's port 53 is redirected to it, which takes root.
-# Where the redirect cannot be made, the control of the DNS rows reads 0 and the test says that the name sink was not reachable. The link-local sink is on an address given to the loopback interface, which takes root too.
-device root >/dev/null 2>&1 || true
-sleep 3
-timeout 20 "$sdk/platform-tools/adb" -P 4707 connect "$serial" >/dev/null 2>&1 || true
-device wait-for-device || true
-device shell iptables -t nat -A OUTPUT -p udp --dport 53 -j REDIRECT --to-ports 5301 || echo 'The redirect of port 53 was not made: the DNS rows are not measured'
-device shell ip addr add 169.254.169.254/32 dev lo || echo 'No link-local address was given to the device: the test fails for it'
+# The test counts lookups at its resolver on UDP port 5301. The redirect needs a reconnected root adbd before we can verify the rule.
+prepare_name_sink_redirect() {
+  local deadline uid
+  deadline=$(( SECONDS + 20 ))
+  while (( SECONDS < deadline )); do
+    root_reconnect_adb "$deadline" connect "$serial" || true
+    root_reconnect_adb "$deadline" -s "$serial" root || true
+    uid="$(root_reconnect_adb "$deadline" -s "$serial" shell id -u)" || uid=
+    if [[ "$uid" == 0 ]]; then break; fi
+    (( SECONDS < deadline )) || break
+    sleep 1
+  done
+  [[ "${uid:-}" == 0 ]] || { echo 'Root adbd did not reconnect to the test emulator' >&2; return 1; }
+  echo 'Root adbd reconnected to the test emulator (uid 0)'
+  local redirect=(-p udp --dport 53 -j REDIRECT --to-ports 5301)
+  device shell iptables -t nat -A OUTPUT "${redirect[@]}" || return 1
+  device shell iptables -t nat -C OUTPUT "${redirect[@]}" || return 1
+  echo 'Verified IPv4 UDP port 53 redirect to port 5301'
+}
+measuring_dns=true
+prepare_name_sink_redirect 2>&1 | tee "$output/resolver-setup.txt" || { echo 'The test emulator DNS redirect could not be verified: page reach was not measured' >&2; exit 1; }
+resolver_network before > "$output/resolver-network.txt" 2>&1
+device shell ip addr add 169.254.169.254/32 dev lo || { echo 'No link-local address was given to the test emulator: page reach was not measured' >&2; exit 1; }
 timeout 1500 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.PageHostMeasurementTest#measureWhatAPageCanReach' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/page-host-run.txt"

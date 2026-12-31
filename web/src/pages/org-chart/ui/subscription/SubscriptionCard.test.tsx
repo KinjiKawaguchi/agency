@@ -117,7 +117,7 @@ describe('a subscription card', () => {
   it('says no pace fact of a window that is already full: the bar and its percent say it', () => {
     show({ windows: [reading('fiveHour', 2.5, 100, { projectedAtReset: 200, hasPace: true, status: 'willRunOut' })] })
     expect(within(facts()).queryByText(/^(About|Expected to reach|No pace)/)).not.toBeInTheDocument()
-    expect(within(facts()).getByText(/^Resets /)).toBeInTheDocument()
+    expect(within(facts()).getByTitle(/^Resets /)).toBeInTheDocument()
   })
 
   it('does not say a window of no length is from before the reset: it has no pace to tell and keeps its reset', () => {
@@ -145,8 +145,8 @@ describe('a subscription card', () => {
 
   it('says when the window resets with the time left, never in amber, and with no time left for another node', () => {
     const { unmount } = show({ windows: [reading('sevenDay', 84, 40)] })
-    const reset = within(facts()).getByText(/^Resets /)
-    expect(reset).toHaveTextContent(/\(3 days 12 hours left\)$/)
+    const reset = within(facts()).getByTitle(/\(3 days 12 hours left\)$/)
+    expect(within(reset).getByText(/^Resets .+ \(3 days 12 hours left\)$/)).toBeInTheDocument()
     expect(reset).not.toHaveClass('is-amber')
     unmount()
     show({ windows: [reading('sevenDay', 84, 40)], isOtherNode: true })
@@ -189,7 +189,7 @@ describe('a subscription card', () => {
     show({ windows: [reading('sevenDay', 84, 40, { projectedAtReset: 80, status: 'unused' })] })
     expect(within(facts()).queryByText(/^About /)).not.toBeInTheDocument()
     expect(within(facts()).queryByText('No pace yet')).not.toBeInTheDocument()
-    expect(within(facts()).getByText(/^Resets /)).toBeInTheDocument()
+    expect(within(facts()).getByTitle(/^Resets /)).toBeInTheDocument()
   })
 
   it('says a reading from before the reset has no pace to tell, and draws no reset time of its own', () => {

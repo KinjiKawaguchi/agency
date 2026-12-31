@@ -1,15 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
+import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
-import { afterFailure, classify, dueEntries, expired, isExpiredDecision, nextDueAt, sendAgain, takenMessage, type KeptMessage, type OutboxEntry } from './entry'
+import { afterFailure, classify, dueEntries, expired, isExpiredDecision, isExpiredMessage, messageWindowEnded, nextDueAt, sendAgain, takenMessage, type KeptMessage, type OutboxEntry } from './entry'
 import { keptKey, loggedKey } from './hiddenKeys'
 import { behaviorOf } from './kinds'
-import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
+import { canGiveBackChoiceOnly, loggedAnswerRecovery } from './answerRefusal'
+import { useOutboxStore } from './useOutboxStore'
 
 /** How many decisions are on their way at once. */
 const MOST_IN_FLIGHT = 3
@@ -19,6 +21,8 @@ const WATCH_MS = 3_000
 export interface Outbox {
   /** Every decision kept until the node has it, oldest first. */
   entries: readonly OutboxEntry[]
+  /** Entries the node reports for the current account. */
+  decisions: readonly DecisionEntry[]
   /** The requests decided and not yet done with, as the desk keys them: kept here, or queued at the node. They stay off the pile. */
   hiddenKeys: ReadonlySet<string>
   /** The messages the node has taken and whose conversation has not been read since: kept only in memory, so that a message stays where it was written until the node's own copy takes its place. */
@@ -31,16 +35,18 @@ export interface Outbox {
   /** Sends a kept decision again, the same envelope, at once. */
   sendAgain: (id: string) => void
   /** Gives up a decision that stopped: the request comes back on the pile, and the desk is told so that it can give the draft back. */
-  discard: (id: string) => void
+  discard: (id: string, choiceOnly?: boolean) => void
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
 
-const NONE: Outbox = { entries: [], hiddenKeys: new Set(), takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
+const NONE: Outbox = { entries: [], decisions: [], hiddenKeys: new Set(), takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
 
 const OutboxContext = createContext<Outbox>(NONE)
 
 /** The decisions in flight, and what is kept off the pile. Outside a provider there are none (a page that never decides). */
 export const useOutbox = (): Outbox => useContext(OutboxContext)
+
+const accountOf = (entry: OutboxEntry): string => entry.kind === 'message' ? entry.signed.body.account : entry.envelope.body.account
 
 const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
   if (error instanceof SignInExpiredError) return { message: error.message, isSignIn: true }
@@ -57,10 +63,12 @@ const failureOf = (error: unknown): Parameters<typeof classify>[0] => {
 export function OutboxProvider({ children, now = Date.now }: { children: ReactNode; now?: () => number }) {
   const api = useApi()
   const queryClient = useQueryClient()
-  const [entries, setEntries] = useState<readonly OutboxEntry[]>(() => loadOutbox())
+  const me = completeOf(useRead(meQuery(api)))
+  const account = me?.account.id
+  const activeAccount = useCallback(() => queryClient.getQueryData(meQuery(api).queryKey)?.account.id, [api, queryClient])
   const [isPaused, setIsPaused] = useState(false)
   /** The requests of decisions the node has taken, while what it says of them is being read. */
-  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set())
+  const [settling, setSettling] = useState<ReadonlyMap<string, { account: string; key: string }>>(() => new Map())
   /** The messages the node has taken, until the conversation that holds them has been read. */
   // stand-in-ok(device): the messages this device sent and the node took, drawn only until its own copy of each is read; no value of the node's
   const [takenMessages, setTakenMessages] = useState<readonly KeptMessage[]>([])
@@ -68,59 +76,62 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const [tick, wake] = useReducer((count: number) => count + 1, 1)
   const inFlight = useRef(new Set<string>())
   const listeners = useRef(new Set<(entry: OutboxEntry) => void>())
-  // What is kept is written at the moment it changes, before the next render and before the desk moves on: a browser killed an instant after the
-  // owner decided has the decision. The ref is the truth the changes are made on; the state is what is drawn.
-  const entriesRef = useRef(entries)
-  const commit = useCallback((next: readonly OutboxEntry[]) => {
-    entriesRef.current = next
-    saveOutbox(next)
-    setEntries(next)
-  }, [])
-  // Another tab of the same browser keeps and ends decisions too: what it wrote is the truth.
-  useEffect(() => {
-    const onStorage = (event: StorageEvent): void => {
-      if (event.key !== OUTBOX_STORAGE_KEY && event.key !== null) return
-      entriesRef.current = loadOutbox()
-      setEntries(entriesRef.current)
-    }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [])
+  const tellDiscard = useCallback((entry: OutboxEntry) => {
+    if (activeAccount() === accountOf(entry)) listeners.current.forEach((listener) => listener(entry))
+  }, [activeAccount])
+  const { entries: kept, commit } = useOutboxStore(tellDiscard)
+  const entries = useMemo(() => account === undefined ? NONE.entries : kept.filter((entry) => accountOf(entry) === account), [account, kept])
   // The circumstance changed: the page was opened, or the sign-in is back after it was gone. What waits for its next try is tried now, not at the
   // time its backoff had set (which a reload or a new sign-in says nothing of): the owner is looking at it.
-  const tryWaitingNow = useCallback(() => {
-    if (entriesRef.current.some((entry) => entry.phase === 'retrying')) commit(entriesRef.current.map((entry) => (entry.phase === 'retrying' ? sendAgain(entry) : entry)))
+  const tryWaitingNow = useCallback((id: string) => {
+    commit((stored) => {
+      const waits = (entry: OutboxEntry): boolean => accountOf(entry) === id && entry.phase === 'retrying'
+      return stored.some(waits) ? stored.map((entry) => waits(entry) ? sendAgain(entry) : entry) : stored
+    })
   }, [commit])
-  useEffect(() => tryWaitingNow(), [tryWaitingNow])
+  useEffect(() => { if (account !== undefined) tryWaitingNow(account) }, [account, tryWaitingNow])
   const wasExpired = useRef(false)
   useEffect(
     () =>
       api.onSession((state) => {
-        setIsPaused(state === 'expired')
-        // `ok` is told after every call that works: only the first one after an expired sign-in is a change.
-        if (state === 'ok' && wasExpired.current) tryWaitingNow()
-        wasExpired.current = state === 'expired'
+        if (state === 'expired') {
+          wasExpired.current = true
+          setIsPaused(true)
+        } else if (wasExpired.current) {
+          wasExpired.current = false
+          // The next sign-in may be a different account. Verify it before any kept write resumes.
+          void queryClient.fetchQuery({ ...meQuery(api), staleTime: 0 }).then((fresh) => {
+            if (wasExpired.current) return
+            tryWaitingNow(fresh.account.id)
+            setIsPaused(false)
+          }, () => { wasExpired.current = true })
+        }
       }),
-    [api, tryWaitingNow],
+    [api, queryClient, tryWaitingNow],
   )
 
   const update = useCallback(
     (id: string, change: (entry: OutboxEntry) => OutboxEntry | undefined) => {
-      commit(
-        entriesRef.current.flatMap((entry) => {
-          if (entry.id !== id) return [entry]
-          const changed = change(entry)
-          return changed === undefined ? [] : [changed]
-        }),
-      )
+      commit((stored) => {
+        const entry = stored.find((one) => one.id === id)
+        if (entry === undefined) return stored
+        const changed = change(entry)
+        if (changed === entry) return stored
+        return changed === undefined ? stored.filter((one) => one.id !== id) : stored.map((one) => one.id === id ? changed : one)
+      })
     },
     [commit],
   )
 
   const attempt = useCallback(
     async (entry: OutboxEntry) => {
+      if (activeAccount() !== accountOf(entry)) return
       inFlight.current.add(entry.id)
       try {
+        if (isExpiredMessage(entry, now())) {
+          update(entry.id, messageWindowEnded)
+          return
+        }
         // A decision signed longer ago than the protocol allows is not sent: the receiver would refuse it. It stops, and the person discards it and decides again.
         if (isExpiredDecision(entry, now())) {
           update(entry.id, expired)
@@ -132,16 +143,16 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         update(entry.id, () => undefined)
         // A message does not leave the screen with the outbox: it stays, as written, until the conversation read after this holds it.
         if (entry.kind === 'message') setTakenMessages((taken) => [...taken.filter((one) => one.id !== entry.id), takenMessage(entry)])
-        setSettling((keys) => new Set([...keys, keptKey(entry)]))
-        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Set([...keys].filter((key) => key !== keptKey(entry)))))
+        setSettling((keys) => new Map([...keys, [entry.id, { account: accountOf(entry), key: keptKey(entry) }]]))
+        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Map([...keys].filter(([id]) => id !== entry.id))))
       } catch (error) {
-        update(entry.id, (current) => afterFailure(current, classify(failureOf(error)), now()))
+        update(entry.id, (current) => current.phase === 'failed' ? current : afterFailure(current, classify(failureOf(error)), now()))
       } finally {
         inFlight.current.delete(entry.id)
         wake()
       }
     },
-    [api, now, queryClient, update],
+    [activeAccount, api, now, queryClient, update],
   )
 
   // Starts what is due, and wakes at the time the next waiting one is.
@@ -157,13 +168,13 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
 
   const hasPending = entries.length > 0
   // The log is read where the viewer is known (a person on the claim page has no seat yet, and the node may refuse it).
-  const me = useRead(meQuery(api))
-  const log = completeOf(useRead({ ...decisionsQuery(api), enabled: me.status === 'complete', refetchInterval: hasPending ? WATCH_MS : decisionsQuery(api).refetchInterval }))
+  const log = completeOf(useRead({ ...decisionsQuery(api), enabled: account !== undefined, refetchInterval: hasPending ? WATCH_MS : decisionsQuery(api).refetchInterval }))
+  const decisions = account === undefined ? NONE.decisions : log?.entries ?? NONE.decisions
   const queuedKeys = useMemo(
-    () => new Set((log?.entries ?? [] /* stand-in-ok(optional): before the log has been read nothing is known to be queued; the entries kept here hide their own requests */).flatMap((entry) => (entry.state.kind === 'queued' ? [loggedKey(entry)] : []))),
-    [log],
+    () => new Set(decisions.flatMap((entry) => entry.state.kind === 'queued' ? [loggedKey(entry)] : [])),
+    [decisions],
   )
-  const hiddenKeys = useMemo(() => new Set([...entries.map(keptKey), ...settling, ...queuedKeys]), [entries, queuedKeys, settling])
+  const hiddenKeys = useMemo(() => new Set([...entries.map(keptKey), ...[...settling.values()].filter((one) => one.account === account).map((one) => one.key), ...queuedKeys]), [account, entries, queuedKeys, settling])
 
   // A decision that was queued at the node and is not any more has ended: the team's view says what became of its request.
   const wasQueued = useRef<ReadonlySet<string>>(new Set())
@@ -180,30 +191,44 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const value = useMemo<Outbox>(
     () => ({
       entries,
+      decisions,
       hiddenKeys,
-      takenMessages,
+      takenMessages: takenMessages.filter((entry) => account !== undefined && accountOf(entry) === account),
       isPaused,
       enqueue: (entry) => {
-        if (!entriesRef.current.some((one) => one.id === entry.id)) commit([...entriesRef.current, entry])
+        commit((stored) => stored.some((one) => one.id === entry.id) ? stored : [...stored, entry])
       },
       settle,
       sendAgain: (id) => {
-        update(id, sendAgain)
+        update(id, (entry) => {
+          if (activeAccount() !== accountOf(entry) || entry.isUnreachable === true) return entry
+          if (isExpiredMessage(entry, now())) return messageWindowEnded(entry)
+          // A stopped answer no longer holds the next one open. A stale Retry must not take its place back.
+          return entry.kind === 'answer' && entry.phase !== 'retrying' ? entry : sendAgain(entry)
+        })
         wake()
       },
-      discard: (id) => {
+      discard: (id, choiceOnly = false) => {
         // Only one that stopped is given up: one under way may still reach the node, and letting it go would send the answer behind it beside it.
-        const found = entriesRef.current.find((one) => one.id === id)
-        if (found?.phase !== 'failed') return
-        update(id, () => undefined)
-        listeners.current.forEach((listener) => listener(found))
+        let removed: OutboxEntry | undefined
+        update(id, (entry) => {
+          const idOfAccount = activeAccount()
+          if (idOfAccount === undefined || accountOf(entry) !== idOfAccount) return entry
+          const logged = decisions.find((one) => one.id === entry.id)
+          const recovery = logged === undefined ? undefined : loggedAnswerRecovery(logged, idOfAccount)
+          if (entry.phase !== 'failed' && recovery === undefined) return entry
+          if (choiceOnly && !canGiveBackChoiceOnly(entry) && recovery !== 'choiceOnly') return entry
+          removed = choiceOnly ? { ...entry, draft: { text: '', choice: entry.draft.choice } } : entry
+          return undefined
+        })
+        if (removed !== undefined) tellDiscard(removed)
       },
       onDiscard: (listener) => {
         listeners.current.add(listener)
         return () => void listeners.current.delete(listener)
       },
     }),
-    [commit, entries, hiddenKeys, isPaused, settle, takenMessages, update],
+    [account, activeAccount, commit, decisions, entries, hiddenKeys, isPaused, now, settle, takenMessages, tellDiscard, update],
   )
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>
 }

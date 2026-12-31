@@ -3,10 +3,11 @@ import type { SettingsContext, SettingsRow } from '../../model/row'
 import { BrowserSection } from './BrowserSection'
 import { DestinationsSection } from './DestinationsSection'
 import '@/i18n/areas/settingsNotices'
+import './notices.css'
 
 function Detail({ context }: { context: SettingsContext }) {
   return (
-    <div>
+    <div className="settings-notices">
       <BrowserSection webPush={context.webPush} />
       {context.isMember ? <DestinationsSection webPush={context.webPush} /> : null}
     </div>

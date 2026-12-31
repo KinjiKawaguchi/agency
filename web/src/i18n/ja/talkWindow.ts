@@ -4,5 +4,9 @@ import type { Messages } from '../en'
 export const talkWindow: Messages['talkWindow'] = {
   name: 'チャット',
   close: '閉じる',
+  back: 'チャットへ戻る',
+  dock: '横に固定する',
+  float: '窓にする',
+  minimize: '最小化',
   choose: 'チャットを選ぶ',
 }

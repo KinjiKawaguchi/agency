@@ -1,5 +1,7 @@
 export const unitGoal = {
   title: 'Targets',
+  recordNumber: (name: string) => `Record a number for ${name}`,
+  number: 'Number',
   scope: 'A target is the value a KPI should reach by a date, set for one unit.',
   empty: {
     title: 'This unit has no targets yet',

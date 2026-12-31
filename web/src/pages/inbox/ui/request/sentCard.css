@@ -1,0 +1,72 @@
+/* What came of what the viewer sent: one card over what it was about. */
+.sent-card {
+  display: flex;
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-12) var(--space-12) var(--space-12) var(--space-16);
+  border-radius: var(--radius-row);
+  outline: 1px solid var(--border);
+  background: var(--panel);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.sent-card > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sent-card small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+  white-space: pre-line;
+}
+
+.sent-card > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.sent-mark {
+  color: var(--ok);
+}
+
+.sent-card.is-failed > svg,
+.sent-card.is-failed b {
+  color: var(--seal);
+}
+
+.sent-card.is-waiting { outline: none; background: none; }
+.sent-card.is-waiting > svg { color: var(--ink-3); }
+.sent-card.is-waiting b { font-weight: var(--weight-normal); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sent-card {
+    animation: sent-come var(--time-appear) var(--ease-move);
+  }
+
+  .sent-mark > * {
+    stroke-dasharray: 1;
+    animation: sent-draw var(--time-tell) var(--ease-move) backwards;
+  }
+
+  .sent-mark path {
+    animation-delay: var(--time-change);
+  }
+}
+
+@keyframes sent-come {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes sent-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

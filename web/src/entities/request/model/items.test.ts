@@ -2,7 +2,7 @@ import type { TeamSnapshot } from '@/api/clientApi'
 import { toTeam } from '@/api/teams'
 import { sampleTeamView } from '@/api/teamview'
 import { teamOf, withRequestFor } from '@/test/views'
-import { blockedPeople, canDecide, openItems, resolveSelection, situationOf, stepKey, stepSelection, waitingPerTeam } from './items'
+import { blockedPeople, canDecide, openItems, situationOf, stepKey, stepSelection, waitingPerTeam } from './items'
 
 const views = [teamOf(sampleTeamView)]
 
@@ -127,14 +127,6 @@ describe('situationOf', () => {
 describe('selection', () => {
   const items = openItems(views)
 
-  it('keeps a selection that is still on the desk, opens the first item when none is named, and opens none for a name that is not there', () => {
-    expect(resolveSelection(items, items[2]?.key)).toBe(items[2]?.key)
-    expect(resolveSelection(items, undefined)).toBe(items[0]?.key)
-    expect(resolveSelection(items, 'gone')).toBeUndefined()
-    expect(resolveSelection([], 'gone')).toBeUndefined()
-    expect(resolveSelection([], undefined)).toBeUndefined()
-  })
-
   it('steps and stops at both ends', () => {
     expect(stepSelection(items, items[0]?.key, -1)).toBe(items[0]?.key)
     expect(stepSelection(items, items[0]?.key, 1)).toBe(items[1]?.key)
@@ -168,4 +160,29 @@ describe('waitingPerTeam', () => {
     expect(waitingPerTeam([none, some, elsewhere], sampleTeamView.org).map(({ team, count }) => [team, count])).toEqual([[some, some.mine.size]])
     expect(waitingPerTeam([none], sampleTeamView.org)).toEqual([])
   })
+})
+
+it('keeps held and discussed requests answerable while only waiting requests contribute to counts', () => {
+  const team = teamOf(sampleTeamView)
+  const [first, second, third] = sampleTeamView.requests.map(({ id }) => id)
+  if (!first || !second || !third) throw new Error('Three requests are needed')
+  const apart = { ...team, mine: new Set([first]), changed: new Set([first]), held: new Map([[second, { at: '2026-12-24T09:00:00Z' }]]), inTalk: new Map([[third, { isUnread: false }]]) }
+  const items = openItems([apart])
+  expect(items.filter(canDecide)).toHaveLength(3)
+  expect(items.filter((item) => item.hasChanged).map(({ request }) => request.id)).toEqual([first])
+  expect(situationOf([apart], items).mine).toBe(1)
+  expect(waitingPerTeam([apart], team.view.org).map(({ count }) => count)).toEqual([1])
+})
+
+it('leaves a request in talk readable on the team’s turn without offering to decide it', () => {
+  const team = teamOf(sampleTeamView)
+  const [proposal] = team.view.requests
+  if (proposal === undefined) throw new Error('the sample has no request')
+  const inTalk = new Map([[proposal.id, { isUnread: false }]])
+  const requests = [{ ...proposal, waiting: 'team' as const }]
+  const [item] = openItems([{ ...team, mine: new Set(), inTalk, view: { ...team.view, requests } }])
+  if (item === undefined) throw new Error('the request is missing')
+  expect(item.inTalk).toEqual({ isUnread: false })
+  expect(item.isMine).toBe(true)
+  expect(canDecide(item)).toBe(false)
 })

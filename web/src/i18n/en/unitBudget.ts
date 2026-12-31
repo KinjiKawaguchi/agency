@@ -24,6 +24,7 @@ export const unitBudget = {
   overSpend: 'The budget has been exceeded',
   overSpendDetail: (cap: string, spent: string) => `${spent} spent against a weekly budget of ${cap}.`,
   since: (date: string) => `Since ${date}`,
+  // `beyond`, `overSpend`, `overSpendDetail`, `overAllocationDetail` and `noBudget` are the phone apps'; the web says the same in one line (unitBudgetLines).
   noBudget: 'This unit’s weekly budget has not been set yet.',
   noSpend: 'The amount spent is not known yet.',
   differentWeeks: (names: string) => `${names} answered for a different week, so their amounts are not added to the total.`,
@@ -35,6 +36,8 @@ export const unitBudget = {
   total: (amount: string) => `Total ${amount} (100%)`,
   share: (amount: string, total: string) => `${amount} of ${total} spent`,
   subscriptions: 'Subscriptions',
+  morePlans: (count: string) => `${count} more`,
+  foldPlans: 'Fold subscriptions',
   allowance: '100% (whole allowance)',
   threshold: (percent: string) => `Threshold ${percent}`,
   usageLabel: (percent: string) => `${percent} of the allowance used`,

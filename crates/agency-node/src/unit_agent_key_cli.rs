@@ -3,6 +3,7 @@
 //! limits say: with no reach named it is the whole unit (the units below it and its agents, as they are in each
 //! version), with no limit named there is none, and nothing else is imposed beyond what only the root signs.
 use crate::dept_cli::{id, report};
+use crate::unit_key_cli::say_if_suspended;
 use agency_core::unit_delegations::set_agent_delegation;
 use agency_core::Node;
 use agency_proto::agent_unit_keys::AgentDelegation;
@@ -144,6 +145,7 @@ pub fn unit_key_set_agent(
         ),
         &doc,
     );
+    say_if_suspended(node, org, unit)?;
     Ok(())
 }
 

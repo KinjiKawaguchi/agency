@@ -1,0 +1,56 @@
+/* Decide's menu, under its button in the head of the open request; as wide as the screen on a phone. */
+.inbox-decide {
+  position: relative;
+}
+
+/* The open menu is placed in the whole head, whose width is the request's: it keeps inside it, and where that is too narrow to read, it goes on over the comments at the right. */
+.inbox-decide:has(> .inbox-decide-menu) {
+  position: static;
+}
+
+.inbox-decide-menu {
+  position: absolute;
+  top: calc(50% + var(--height-normal) / 2 + var(--space-4));
+  right: min(var(--space-16), 100% - 300px - var(--space-16));
+  z-index: 25;
+  box-sizing: border-box;
+  width: max(300px, min(380px, 100% - 2 * var(--space-16)));
+  max-height: min(70dvh, 640px);
+  padding: var(--space-12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  outline: none;
+  background: var(--bg);
+  box-shadow: var(--shadow-float);
+  transform-origin: top right;
+  transition: opacity var(--time-change), scale var(--time-change) var(--ease-move);
+}
+
+@starting-style {
+  .inbox-decide-menu {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@media (max-width: 719px) {
+  /* Over the button of the talk window (25), which would cover what decides, and under the sheets. */
+  .request-head:has(.inbox-decide-menu) {
+    z-index: 26;
+  }
+
+  .inbox-decide-menu {
+    top: calc(50% + var(--height-large) / 2 + var(--space-4));
+    right: var(--space-12);
+    left: var(--space-12);
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inbox-decide-menu {
+    transition: none;
+  }
+}

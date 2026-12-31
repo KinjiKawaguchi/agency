@@ -14,6 +14,7 @@ fn time(raw: &str) -> Timestamp {
 
 fn kept(until: Option<&str>) -> KeptHold {
     KeptHold {
+        proposal: None,
         hold: RequestHold {
             at: time(NOON),
             until: until.map(time),
@@ -162,4 +163,44 @@ proptest! {
             prop_assert_eq!(hold, &holds[id].hold);
         }
     }
+}
+
+fn grouped() -> TeamSnapshot {
+    serde_json::from_str(include_str!("../../../../testdata/request-groups.json")).unwrap()
+}
+
+proptest! {
+    /// For every title and every thread length, only a change of proposal brings a held
+    /// request back. The person who put it off never gets it twice in the same snapshot.
+    #[test]
+    fn the_proposal_alone_decides_whether_a_hold_still_applies(
+        title in "[a-z ]{1,20}",
+        replies in 0usize..12,
+        was_changed in proptest::bool::ANY,
+    ) {
+        let mut sample = grouped();
+        let mut request = sample.view.requests.remove(0);
+        request.title = title;
+        let hold = KeptHold {proposal: Some(changed::proposal(&request)), ..kept(None)};
+        let reply = sample.view.requests[1].thread.as_ref().unwrap()[1].clone();
+        request.thread = Some(vec![reply;replies]);
+        if was_changed {
+            request.options[0].text.push('!');
+        }
+        let mut waiting = snapshot(std::slice::from_ref(&request.id));
+        waiting.view.requests = vec![request];
+        let apart = set_apart(waiting, &BTreeMap::from([("r-1".into(), hold)]),now());
+        prop_assert_eq!(apart.mine.len() + apart.held.len(), 1);
+        prop_assert_eq!(apart.held.contains_key("r-1"), !was_changed);
+        prop_assert_eq!(apart.changed.contains(&"r-1".into()), was_changed);
+    }
+}
+
+#[test]
+fn the_client_sample_has_the_three_disjoint_groups() {
+    let sample = grouped();
+    assert_eq!(sample.changed, sample.mine);
+    assert_eq!(sample.mine, ["r-1"]);
+    assert!(sample.held["r-2"].until.is_some());
+    assert!(sample.in_talk["r-3"].is_unread);
 }

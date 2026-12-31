@@ -1,6 +1,6 @@
 //! Who a request is let in as (docs/protocol.md, "Who is let in"): the direct local request, the owner's
 //! sign-in, a guest, or a claimant, and what each may write. `guard` runs before every route behind it.
-use super::api_version;
+use super::{api_version, claim_link_status};
 use super::{
     claimants, guests, header_text, owners, refuse, Admitted, ClientApi, Shared, TOKEN_HEADER,
 };
@@ -65,6 +65,7 @@ async fn admit(
     api: &ClientApi,
     peer: SocketAddr,
     headers: &HeaderMap,
+    asks_status: bool,
 ) -> Result<Admitted, (StatusCode, &'static str)> {
     let host = header_text(headers, header::HOST).unwrap_or("");
     let is_public = api
@@ -85,11 +86,22 @@ async fn admit(
             (true, true) if !api.node.config().local_clients => {
                 Err((StatusCode::FORBIDDEN, "this node admits no local clients"))
             }
+            (true, true) if asks_status && api.node.config().has_sign_in() => {
+                Err((StatusCode::NOT_FOUND, claim_link_status::MISSING))
+            }
             (true, true) => Ok(Admitted::Local),
             (true, false) => Err((StatusCode::MISDIRECTED_REQUEST, "wrong host")),
             (false, _) => Err((StatusCode::FORBIDDEN, "the Client API is local only")),
         };
     }
+    admit_sign_in(api, headers, asks_status).await
+}
+
+async fn admit_sign_in(
+    api: &ClientApi,
+    headers: &HeaderMap,
+    asks_status: bool,
+) -> Result<Admitted, (StatusCode, &'static str)> {
     let access = api
         .access
         .as_ref()
@@ -98,6 +110,8 @@ async fn admit(
         // Only a known identity is admitted: the owner's email, which always wins, or a current guest's.
         // Any other sign-in, one without an email included, is refused.
         Ok(identity) if is_owner(api, &identity) => Ok(Admitted::Access(identity)),
+        // Do not disclose whether this sign-in is known, even when a guest or claim record is unreadable.
+        Ok(_) if asks_status => Err((StatusCode::NOT_FOUND, claim_link_status::MISSING)),
         Ok(identity) => {
             let admitted = match identity.email.as_deref() {
                 Some(email) => admitted_as_other(api, email).map_err(|error| {
@@ -264,6 +278,25 @@ fn check_write(
     }
 }
 
+/// The answer to a write the guard refused. A 403 for someone who is signed in as another than the owner carries the code
+/// its route declares. The owner's own carries none, nor does one on loopback, where nobody is signed in: a new write
+/// token, or the node's public host name, is the way there.
+fn refuse_write(
+    is_owner: bool,
+    refusal: (StatusCode, &str),
+    method: &Method,
+    path: &str,
+) -> Response {
+    let (status, message) = refusal;
+    let code = (!is_owner)
+        .then(|| owners::write_refusal(method, path))
+        .flatten();
+    super::json_response(
+        status,
+        &agency_proto::refusal::Refusal::of(status.as_u16(), message, code),
+    )
+}
+
 /// Whether the sign-in is the configured owner's.
 pub(crate) fn is_owner(api: &ClientApi, identity: &Identity) -> bool {
     api.access
@@ -310,7 +343,8 @@ pub(super) async fn guard(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let admitted = match admit(&api, peer, request.headers()).await {
+    let asks_status = claim_link_status::asks_status(&request);
+    let admitted = match admit(&api, peer, request.headers(), asks_status).await {
         Ok(admitted) => admitted,
         Err((StatusCode::UNAUTHORIZED, message)) => return sign_in_again(&api, message),
         Err((StatusCode::SERVICE_UNAVAILABLE, NO_KEYS)) => {
@@ -335,25 +369,34 @@ pub(super) async fn guard(
         Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
     };
     request.extensions_mut().insert(asked_api);
+    if let Some(response) = route_refusal(&api, &admitted, &mut request) {
+        return response;
+    }
+    note_client(&api, request.headers());
+    request.extensions_mut().insert(admitted);
+    next.run(request).await
+}
+
+fn route_refusal(api: &ClientApi, admitted: &Admitted, request: &mut Request) -> Option<Response> {
     let is_write = !matches!(*request.method(), Method::GET | Method::HEAD);
     // A guest's reads are checked here against its table; its writes by its own arm of `check_write`.
-    if let Admitted::Guest(guest) = &admitted {
+    if let Admitted::Guest(guest) = admitted {
         if !is_write && !guests::may(guest, request.method(), request.uri().path()) {
-            return refuse(StatusCode::FORBIDDEN, "a guest may not do this");
+            return Some(refuse(StatusCode::FORBIDDEN, "a guest may not do this"));
         }
     }
     if matches!(admitted, Admitted::Claimant(_))
         && !is_write
         && !claimants::may(request.method(), request.uri().path())
     {
-        return refuse(StatusCode::FORBIDDEN, "a claimant may not do this");
+        return Some(refuse(StatusCode::FORBIDDEN, "a claimant may not do this"));
     }
+    let is_owner = is_owner_request(api, admitted);
     if is_write {
-        let path = request.uri().path().to_owned();
-        if let Err((status, message)) =
-            check_write(&api, &admitted, request.method(), &path, request.headers())
+        let path = request.uri().path();
+        if let Err(refusal) = check_write(api, admitted, request.method(), path, request.headers())
         {
-            return refuse(status, message);
+            return Some(refuse_write(is_owner, refusal, request.method(), path));
         }
         // Behind a sign-in, a loopback write got here only as an agent's: the route chosen must declare it.
         if matches!(admitted, Admitted::Local) && api.node.config().has_sign_in() {
@@ -361,13 +404,8 @@ pub(super) async fn guard(
         }
     }
     // A route only the owner reaches refuses anyone else here, with its own words: one rule for every such route.
-    let is_owner = is_owner_request(&api, &admitted);
-    if let Some(words) = owners::refused(is_owner, request.method(), request.uri().path()) {
-        return refuse(StatusCode::FORBIDDEN, words);
-    }
-    note_client(&api, request.headers());
-    request.extensions_mut().insert(admitted);
-    next.run(request).await
+    owners::refused(is_owner, request.method(), request.uri().path())
+        .map(|words| refuse(StatusCode::FORBIDDEN, words))
 }
 
 /// Runs after the router chose a route: a write the guard let in as a local agent's (`LocalAgentWrite`) is refused

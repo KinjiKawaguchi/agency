@@ -75,10 +75,19 @@ function PaceFact({ reading, forecast, now, threshold }: PaceProps) {
 }
 
 /** When the window resets, with the time left; another node's clock is not ours, so its reset has no time left said. */
-function ResetFact({ reading, isOtherNode }: { reading: UsageWindow; isOtherNode: boolean }) {
+function ResetFact({ reading, now, isOtherNode }: Pick<WindowProps, 'reading' | 'now' | 'isOtherNode'>) {
   const { t, fmt } = useI18n()
   const when = fmt.dateTime(reading.resetsAt)
-  return <span className="sub-fact">{isOtherNode ? t.funding.resets(when) : t.funding.resetsIn(when, fmt.remaining(reading.resetsAt))}</span>
+  const full = isOtherNode ? t.funding.resets(when) : t.funding.resetsIn(when, fmt.remaining(reading.resetsAt))
+  const short = Date.parse(reading.resetsAt) - now < 86_400_000 ? fmt.clock(reading.resetsAt) : when
+  const shown = t.funding.resets(short)
+  if (shown === full) return <span className="sub-fact sub-reset">{full}</span>
+  return (
+    <span className="sub-fact sub-reset" title={full}>
+      <span aria-hidden="true">{shown}</span>
+      <span className="sr-only">{full}</span>
+    </span>
+  )
 }
 
 interface WindowProps {
@@ -105,7 +114,7 @@ function WindowFacts({ reading, now, threshold, isOtherNode, hasVerdict }: Windo
     <>
       <p className="sub-facts">
         <PaceFact reading={reading} forecast={forecast} now={now} threshold={threshold} />
-        <ResetFact reading={reading} isOtherNode={isOtherNode} />
+        <ResetFact reading={reading} now={now} isOtherNode={isOtherNode} />
       </p>
       {hasVerdict && forecast !== undefined ? <p className="sub-verdict">{t.costs.verdicts[forecast.status]}</p> : null}
     </>
@@ -150,7 +159,7 @@ export function SubscriptionCard({ source, windows, now, threshold, same, isOthe
         <h3>{source.label}</h3>
         <span className="sub-kind">{t.costs.kinds[source.kind]}</span>
       </header>
-      {windows.length === 0 ? <p className="sub-quiet">{t.costs.unknownUsage}</p> : windows.map((reading) => <WindowBlock key={reading.name} reading={reading} now={now} threshold={threshold} isOtherNode={isOtherNode === true} hasVerdict={hasVerdict === true} />)}
+      {windows.length === 0 ? <p className="sub-quiet">{t.costs.unknownUsage}</p> : windows.map((reading) => <WindowBlock key={reading.name} reading={reading} now={now} threshold={reading.name === 'sevenDay' ? threshold : undefined} isOtherNode={isOtherNode === true} hasVerdict={hasVerdict === true} />)}
       {same === undefined || same.length === 0 ? null : (
         <p className="sub-facts">
           {same.map((one) => (

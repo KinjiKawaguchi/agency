@@ -28,6 +28,8 @@ function show(fetcher: FetchLike = () => Promise.resolve(json(answer())), locale
   const result = render(view('acme'))
   return { queryClient, ...result, changeOrg: (org: string) => result.rerender(view(org)) }
 }
+/** From the bottom up. */
+const ticks = () => [...document.querySelectorAll('.kpi-trend-ticks span')].map((tick) => tick.textContent)
 const kpi = async (name = 'Features shipped') => within(await screen.findByRole('article', { name }))
 
 it('reads only the chosen org outcomes and labels them as org numbers', async () => {
@@ -89,13 +91,12 @@ it('keeps a missing number distinct from a real zero and dates the latest number
   expect(empty.queryByRole('group')).not.toBeInTheDocument()
 })
 
-it('uses the node period and leaves missing days as gaps instead of zero', async () => {
+it('draws a point for each day that has a number, and none, not a zero, for a day without one', async () => {
   show()
   const shown = await kpi()
-  expect(shown.getByLabelText('Nov 23: Features shipped No number')).toBeInTheDocument()
-  expect(shown.getByLabelText('Nov 24: Features shipped 0')).toBeInTheDocument()
-  expect(document.querySelectorAll('.ev-cell')).toHaveLength(3)
-  expect(document.querySelector('.ev-line')?.getAttribute('d')).toBe('M16.67 0.00M83.33 100.00')
+  const course = within(shown.getByRole('group', { name: 'Features shipped, over the period' }))
+  expect(course.getAllByRole('img').map((day) => day.getAttribute('aria-label'))).toEqual(['Nov 22: 2', 'Nov 24: 0'])
+  expect(document.querySelector('.kpi-trend-line')).toHaveAttribute('d', 'M0.00 0.00L100.00 100.00')
 })
 
 it('shows a before-period number only as dated history, never as a current value', async () => {
@@ -108,11 +109,12 @@ it('shows a before-period number only as dated history, never as a current value
   expect(shown.queryByRole('group')).not.toBeInTheDocument()
 })
 
-it('lists negative series without clipping or dropping their signed numbers', async () => {
+it('draws negative numbers like any other, each with its sign', async () => {
   show(() => Promise.resolve(json(answer([{ ...measured, points: [{ date: '2026-11-22', value: -3 }, { date: '2026-11-24', value: 2 }] }]))))
   const shown = await kpi()
-  expect(shown.getByRole('list', { name: 'Numbers' })).toHaveTextContent('Nov 22-3Nov 242')
-  expect(shown.queryByRole('group')).not.toBeInTheDocument()
+  expect(shown.getByRole('img', { name: 'Nov 22: -3' })).toBeInTheDocument()
+  expect(ticks()).toEqual(['-4', '-2', '0', '2'])
+  expect(document.querySelector('.kpi-trend-line')).toHaveAttribute('d', 'M0.00 83.33L100.00 0.00')
   expect(shown.getByText('2', { selector: '.kpi-value' })).toBeInTheDocument()
 })
 
@@ -124,7 +126,7 @@ it('keeps each KPI currency instead of converting it to dollars', async () => {
 
 it.each(['en', 'ja'] as const)('shows only the specified empty state when the org has no KPIs (%s)', async (locale) => {
   show(() => Promise.resolve(json(answer([]))), locale)
-  const title = locale === 'en' ? 'This unit has no results yet' : 'この単位の成果は、まだありません'
+  const title = locale === 'en' ? 'This unit has no results yet' : 'このチームの成果は、まだありません'
   expect(await screen.findByText(title)).toBeInTheDocument()
   expect(screen.getAllByRole('heading')).toHaveLength(1)
   expect(document.querySelector('.unit-goal-scope')).toBeNull()
@@ -192,27 +194,27 @@ it('removes one org numbers while the next org is still loading', async () => {
 it('uses the approved Japanese scope sentence and the mock missing-number words', async () => {
   show(undefined, 'ja')
   await kpi()
-  expect(screen.getByText('組織全体の数字です。単位ごとの数字は、まだありません。')).toHaveClass('muted', 'unit-goal-scope')
+  expect(screen.getByText('組織全体の数字です。チームごとの数字は、まだありません。')).toHaveClass('muted', 'unit-goal-scope')
   expect(screen.getByText('数字は、まだ入っていません。')).toBeInTheDocument()
 })
 
 
-it('scales the trend above its largest number without clipping it to the ceiling', async () => {
+it('scales the course to its own numbers, with whole ticks for what is counted whole', async () => {
   const series = { ...measured, points: [{ date: '2026-11-22', value: 7 }, { date: '2026-11-24', value: 3 }] }
   show(() => Promise.resolve(json(answer([series]))))
   await kpi()
-  expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(['10', '5', '0'])
-  expect(document.querySelector('.ev-line')).toHaveAttribute('d', 'M16.67 30.00M83.33 70.00')
+  expect(ticks()).toEqual(['3', '4', '5', '6', '7'])
+  expect(document.querySelector('.kpi-trend-line')).toHaveAttribute('d', 'M0.00 0.00L100.00 100.00')
 })
 
 it.each([
-  ['en', ['¥2M', '¥1M', '¥0']],
-  ['ja', ['￥200万', '￥100万', '￥0']],
-] as const)('labels the axis in the KPI currency and compact locale format (%s)', async (locale, ticks) => {
+  ['en', ['¥1M', '¥1.5M']],
+  ['ja', ['￥100万', '￥150万']],
+] as const)('labels the axis in the KPI currency and compact locale format (%s)', async (locale, labels) => {
   const money = { ...measured, kpi: { ...measured.kpi, unit: 'money' as const, currency: 'JPY' }, points: [{ date: '2026-11-24', value: 1350000 }] }
   show(() => Promise.resolve(json(answer([money]))), locale)
   await kpi()
-  expect([...document.querySelectorAll('.ev-axis span')].map((tick) => tick.textContent)).toEqual(ticks)
+  expect(ticks()).toEqual(labels)
 })
 
 describe('which way is better and how a KPI moved from its baseline', () => {

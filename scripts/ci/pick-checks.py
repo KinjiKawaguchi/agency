@@ -107,11 +107,11 @@ CLIENTS = ('web', 'apple', 'android')
 DESKTOP_READS = ('testdata/client/**', 'testdata/about.sample.json', 'testdata/label-hidden-chars.json', 'testdata/conversation-text.json')
 
 # The web's words the desktop generates its own from (desktop/tools/inbox-words.mjs): a change to one runs the desktop's word check, not its build.
-DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'desk', 'talk', 'talkRefusal', 'notices'))
+DESKTOP_WORDS = tuple(f'web/src/i18n/{locale}/{name}.ts' for locale in ('en', 'ja') for name in ('inbox', 'shell', 'rootChanges', 'desk', 'talk', 'talkNative', 'talkRefusal', 'notices'))
 
 # The files of words the Android tools (android/tools/*-words.mjs) read from the web client, in every language: the tools import them, and the checks of the
 # Android inbox compare the generated copies with them. scripts/test/test_pick_checks_reach.py reads the tools and fails when one reads a file that is not here.
-ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitTargetEditor', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'unitPlugins', 'devicesPage', 'metrics', 'convergence', 'pagePlaces', 'teamTalk')
+ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'talkNative', 'icons', 'orgUnits', 'settingsScreen', 'settingsPlugins', 'notices', 'members', 'history', 'list', 'unitState', 'unitTasks', 'projectProgress', 'durationUnits', 'talkRefusal', 'unitBudget', 'unitGoal', 'unitTargetEditor', 'unitResults', 'outcomes', 'funding', 'costs', 'unitPerson', 'whoCard', 'unitPlugins', 'devicesPage', 'deviceRemoval', 'metrics', 'convergence', 'pagePlaces', 'teamTalk')
 
 # The code each model of spec/ stands for, by the folder of the model: a change to that code checks the models, so that a model counts in pr-result for a
 # change to what it models and not only for a change to the model (agency#2013). The rules below that select `proofs` for code read their paths from here, and
@@ -119,7 +119,8 @@ ANDROID_WORDS = ('inbox', 'shell', 'desk', 'rootChanges', 'talk', 'icons', 'orgU
 # does not select `proofs`.
 ANDROID_APP = 'android/app/src/main/kotlin/agency/android/app/'
 MODEL_CODE: dict[str, tuple[str, ...]] = {
-    'owner-changes': ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs'),
+    'owner-changes': ('crates/agency-core/src/owner_changes.rs', 'crates/agency-core/src/pending_root.rs',
+                      'crates/agency-core/src/draft_approvals.rs', 'crates/agency-core/src/draft_presence.rs'),
     'claims': ('crates/agency-core/src/claims.rs', 'crates/agency-core/src/pending_root.rs'),
     'plugin-slots': ('crates/agency-adapters/src/plugin_runner/slots.rs', 'crates/agency-adapters/src/plugin_runner/process.rs',
                      'crates/agency-adapters/src/plugin_runner/reaper.rs'),
@@ -240,9 +241,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('crates/**',), ('rust', 'mutation'), 'the Rust workspace'),
 
     # Web.
-    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+    (('web/src/i18n/ja/inbox.ts', 'web/src/i18n/ja/requestText.ts', 'web/src/i18n/ja/nativeInbox.ts', 'web/src/i18n/ja/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android inbox, the desktop's word check, the iPhone tests and the word check read"),
-    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+    (('web/src/i18n/*/inbox.ts', 'web/src/i18n/*/requestText.ts', 'web/src/i18n/*/nativeInbox.ts', 'web/src/i18n/*/shell.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android inbox, the desktop's word check and the word check read"),
     (('web/src/i18n/ja/rootChanges.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read"),
@@ -252,9 +253,9 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the desk words)"),
     (('web/src/i18n/*/desk.ts',), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read (the desk words)"),
-    (('web/src/i18n/ja/talk.ts', 'web/src/i18n/ja/talkRefusal.ts', 'web/src/i18n/ja/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
+    (('web/src/i18n/ja/talk.ts', 'web/src/i18n/ja/talkNative.ts', 'web/src/i18n/ja/talkRefusal.ts', 'web/src/i18n/ja/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo', 'apple'),
      "Japanese words that the Android words tools, the desktop's word check, the iPhone tests and the word check read (the talk words)"),
-    (('web/src/i18n/*/talk.ts', 'web/src/i18n/*/talkRefusal.ts', 'web/src/i18n/*/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
+    (('web/src/i18n/*/talk.ts', 'web/src/i18n/*/talkNative.ts', 'web/src/i18n/*/talkRefusal.ts', 'web/src/i18n/*/notices.ts'), ('web', 'mutation', 'android', 'desktop-words', 'repo'),
      "words that the Android words tools, the desktop's word check and the word check read (the talk words)"),
     (('web/src/i18n/format.ts',), ('web', 'mutation', 'desktop-words', 'repo'), "words and their formats that the desktop's word check and the word check read"),
     (tuple(f'web/src/i18n/ja/{name}.ts' for name in ANDROID_WORDS), ('web', 'mutation', 'android', 'repo', 'apple'),
@@ -264,7 +265,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/src/icons/names.ts',), ('web', 'mutation', 'android'), 'the icon names, which the Android words tools read through the words of the icons'),
     (('web/src/i18n/ja/**',), ('web', 'mutation', 'repo', 'apple'), 'Japanese words that the iPhone tests and the word check read'),
     (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
-    (('web/e2e/load.spec.ts',), ('e2e', 'repo'), 'the load test, which a test of the script that judges its readings reads'),
+    (tuple(f'web/e2e/{name}.spec.ts' for name in ('claim', 'drawings-again', 'keyKept', 'load', 'org-convergence', 'page')), ('e2e', 'repo'),
+     'the load test and the files that run with it in a reading, whose names a test of the script that judges the readings reads'),
     (('web/budget/firstDesk*.json',), ('web', 'repo'), 'the limits of the load, which the script that judges its readings reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-names/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),
     (('web/public/icons/seal.svg',), ('web', 'desktop'), "the icon the desktop app's own icon is compared with"),

@@ -59,7 +59,8 @@ struct UnitBudgetWordsTieTests {
 
     /// Words of the web's budget tab that the app does not draw: `unsupported` replaces the whole tab on the web when the node offers none of its reads, and the app then offers no tab;
     /// `shares`, `notGiven` and `direct` are of the web's one list of the units below, which the app still draws as the split and the spend apart.
-    private static let notBuilt: Set<String> = ["direct", "notGiven", "shares", "unsupported"]
+    /// `foldPlans` and `morePlans` control the web's folded list of subscriptions.
+    private static let notBuilt: Set<String> = ["direct", "notGiven", "shares", "unsupported", "foldPlans", "morePlans"]
 
     @Test("each word of the tab is the web's, read from the web's file")
     func same() throws {

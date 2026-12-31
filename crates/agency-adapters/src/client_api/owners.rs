@@ -2,6 +2,7 @@
 //! numbers, its history, its members, its tickets, the node's own measurements). The guard refuses anyone else on
 //! them with the route's own words, a read too. It is one rule for every such route, read off the declarations, so a
 //! new owner route needs its declaration and nothing else.
+use agency_proto::refusal::RefusalCode;
 use axum::http::Method;
 
 /// Whether `path` fits `pattern`, the path of a declared route: a `{…}` stands for one non-empty segment.
@@ -30,6 +31,14 @@ pub(super) fn refusal_for(method: &Method, path: &str) -> Option<&'static str> {
     super::declared()
         .filter(|route| route.method == method && fits(route.path, path))
         .find_map(|route| route.owner_refusal())
+}
+
+/// The code that a refusal of the write carries for someone signed in as another than the owner, as its route declares it
+/// (`Route::refused_with`).
+pub(super) fn write_refusal(method: &Method, path: &str) -> Option<RefusalCode> {
+    super::declared()
+        .filter(|route| route.method == method.as_str() && fits(route.path, path))
+        .find_map(|route| route.write_refusal())
 }
 
 /// Whether `path` is a write of a local agent (`Route::for_local_agents`), which a loopback client makes even on a
@@ -151,6 +160,14 @@ mod tests {
                     "only the node's owner may read which version each node holds"
                 ),
                 (
+                    "GET /api/orgs/{org}/draft".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
+                    "GET /api/orgs/{org}/draft/asked/{once}".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
                     "GET /api/orgs/{org}/history".to_owned(),
                     "only the node's owner may read the org's history"
                 ),
@@ -165,6 +182,10 @@ mod tests {
                     numbers
                 ),
                 ("GET /api/orgs/{org}/outcomes/readings".to_owned(), numbers),
+                (
+                    "GET /api/orgs/{org}/permissions/{kind}/{id}".to_owned(),
+                    "only the node's owner may read permissions"
+                ),
                 ("GET /api/orgs/{org}/plugins".to_owned(), plugins),
                 (
                     "GET /api/orgs/{org}/progress".to_owned(),
@@ -177,6 +198,10 @@ mod tests {
                 (
                     "GET /api/orgs/{org}/root-changes/{id}/approval".to_owned(),
                     "only the node's owner approves a change held for the root key"
+                ),
+                (
+                    "GET /api/orgs/{org}/seats/{seat}/claim-link-status".to_owned(),
+                    "invitation status not found"
                 ),
                 (
                     "GET /api/orgs/{org}/teams/{team}/agents/{name}/agent-messages".to_owned(),
@@ -206,6 +231,10 @@ mod tests {
                     "GET /api/orgs/{org}/units/{unit}/plugins".to_owned(),
                     plugins
                 ),
+                (
+                    "GET /api/orgs/{org}/units/{unit}/readings".to_owned(),
+                    numbers
+                ),
                 ("GET /api/plugins".to_owned(), plugins),
                 ("POST /api/conversations/search".to_owned(), talks),
                 (
@@ -215,6 +244,14 @@ mod tests {
                 (
                     "POST /api/diagnostics".to_owned(),
                     "only the node's owner may send diagnostics"
+                ),
+                (
+                    "POST /api/orgs/{org}/draft".to_owned(),
+                    "only the node's owner approves a draft of the org"
+                ),
+                (
+                    "POST /api/orgs/{org}/draft/approve".to_owned(),
+                    "only the node's owner approves a draft of the org"
                 ),
                 (
                     "POST /api/orgs/{org}/kpis".to_owned(),

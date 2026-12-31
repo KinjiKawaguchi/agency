@@ -1,0 +1,235 @@
+/* All that can be done with a request, under what is read and always in sight. */
+.dock {
+  display: grid;
+  flex: none;
+  gap: var(--space-8);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-24) calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+}
+
+.dock > .hint {
+  margin: 0;
+}
+
+.dock > .hint.is-over {
+  color: var(--danger);
+}
+
+.dock-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-8);
+  max-height: 45dvh;
+  overflow-y: auto;
+}
+
+.dock-option[data-slot='button'] {
+  display: flex;
+  gap: var(--space-12);
+  align-items: flex-start;
+  justify-content: flex-start;
+  height: auto;
+  padding: 14px var(--space-16);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-read);
+  font-weight: var(--weight-normal);
+  line-height: var(--leading-row);
+  text-align: left;
+  white-space: normal;
+  transition: background-color var(--time-touch), color var(--time-touch), opacity var(--time-change), scale var(--time-touch);
+}
+
+.dock-option[data-slot='button']:hover {
+  background: var(--hover);
+}
+
+.dock-option[data-slot='button']:active {
+  scale: 0.98;
+}
+
+.dock-option-body {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dock-option b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-8);
+  align-items: center;
+}
+
+.dock-option em {
+  padding: 0 var(--space-8);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+  font-size: var(--text-note);
+  font-style: normal;
+  font-weight: var(--weight-strong);
+  line-height: 20px;
+}
+
+.dock-option small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+.dock-option > kbd {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* The one that was pressed, for the moment before the next request comes. */
+.dock-option[data-slot='button'][data-pressed] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.dock-option[data-pressed] :is(small, em, kbd) {
+  background: none;
+  color: inherit;
+}
+
+.dock-option[data-pressed] > kbd {
+  display: inline-grid;
+  padding: 0;
+}
+
+.dock-option[data-pressed] .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.dock-option[data-left] {
+  opacity: 0.4;
+}
+
+.dock-words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  align-items: end;
+}
+
+.dock-words > textarea:only-child {
+  grid-column: 1 / -1;
+}
+
+.dock-words > textarea[data-slot='textarea'] {
+  min-height: 0;
+  padding: 10px var(--space-16);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  background: none;
+  font-size: var(--text-read);
+  line-height: calc(20 / 14);
+  resize: none;
+}
+
+.dock-words > textarea[data-slot='textarea']:focus-visible {
+  border-color: var(--ink);
+}
+
+.dock-words > textarea[data-slot='textarea'][aria-invalid='true'] {
+  border-color: var(--destructive-text);
+}
+
+.dock-words > [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+  border: 1px solid transparent;
+}
+
+.dock-words > [data-slot='button']:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.dock-foot {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: var(--height-normal);
+}
+
+.dock-foot > button:not(.request-icon),
+.dock-rest > button:not([data-variant='default']) {
+  color: var(--ink-2);
+}
+
+.dock-foot .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.dock-foot .request-icon {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-2);
+}
+
+.dock-foot .request-icon[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.dock-foot .request-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.dock-foot kbd {
+  margin-left: 4px;
+}
+
+.dock-rest {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: auto;
+}
+
+@media (max-width: 719px) {
+  .dock {
+    padding-inline: var(--space-12);
+  }
+
+  .dock-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dock-option[data-slot='button'] {
+    padding: var(--space-12) 14px;
+  }
+
+  .dock-foot button[data-slot='button'] {
+    min-height: var(--height-large);
+  }
+
+  .dock-foot > .dock-add[data-slot='button'] {
+    width: var(--height-large);
+    padding: 0;
+  }
+
+  .dock-add > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .dock-foot > .dock-add .icon {
+    width: 20px;
+    height: 20px;
+  }
+}

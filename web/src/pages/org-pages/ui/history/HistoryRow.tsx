@@ -1,4 +1,5 @@
 import type { HistoryEntry, SignerKey } from '@/api/clientApi'
+import { memberNamed, WhoCard, type Named } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import type { IconName } from '@/icons/names'
@@ -6,35 +7,57 @@ import { Face } from '@/people/Face'
 import { Badge } from '@/shared/ui/badge'
 import { Info } from '@/shared/ui/info'
 import { Changes } from './Changes'
-import { changesOf, fittingOf, isLooking, signerOf, type Gap, type Looked, type Signer } from './historyLines'
-import { useOwnWords } from './kinds'
+import { EntryRecord } from './EntryRecord'
+import { changesOf, fittingOf, isFirstKept, isLooking, type Gap, type Looked, type OwnWords } from './historyLines'
+import { signerOf, type Signer } from './signer'
 import '@/i18n/areas/history'
 
 const ICONS = { agent: 'agent', unit: 'person', root: 'key', recovery: 'key' } as const satisfies Record<SignerKey, IconName>
 
-/** One entry of the history as the node says it: who signed it, its number and time, what the signature showed where it is not valid, whether it follows the one before, and its changes. */
-export function HistoryRow({ entry, looked }: { entry: HistoryEntry; looked: Looked }) {
+/** One entry of the history as the node says it: who signed it, its number and time, what is wrong with it, and its changes. */
+export function HistoryRow({ org, entry, looked, own }: { org: string; entry: HistoryEntry; looked: Looked; own: OwnWords }) {
   const { t, fmt } = useI18n()
   const text = t.history
-  const own = useOwnWords()
   const signer = signerOf(entry)
   return (
     <li className="hs-entry">
       <SignerFace signer={signer} />
       <div className="hs-body">
-        <p className="hs-head">
-          {signer === undefined ? <span className="hs-unknown">{text.signerUnknown}</span> : <SignerName signer={signer} />}
+        <div className="hs-head">
+          {signer?.key === 'agent' ? <span className="sr-only">{text.subjects.agent}</span> : null}
+          {signer === undefined ? <b className="hs-unknown">{text.signerUnknown}</b> : <SignerName signer={signer} who={whoSigned(org, entry, signer)} />}
+          {signer?.key !== 'agent' || entry.note === undefined ? null : (
+            <Info label={text.asked}>
+              <span className="hs-card">
+                <b>{text.asked}</b>
+                <span>{entry.note}</span>
+                <span className="hs-whose">{text.askedBy}</span>
+              </span>
+            </Info>
+          )}
+          {signer?.key === 'recovery' ? <Badge variant="outline">{text.usedRecovery}</Badge> : null}
           <span className="hs-when">
-            <span>{text.number(entry.version)}</span>
+            <EntryRecord entry={entry} signer={signer} />
+            <span className="hs-number">{text.number(entry.version)}</span>
             {entry.at === undefined ? null : <time dateTime={entry.at}>{fmt.clock(entry.at)}</time>}
           </span>
-        </p>
+        </div>
         <Troubles entry={entry} />
         {/* What was opened of an entry is folded again when something else is looked for. An entry whose changes have no fields is shown whole. */}
-        <Changes key={`${looked.kind}:${looked.words}`} changes={changesOf(entry)} fitting={fittingOf(entry, looked, own)} isWhole={isLooking(looked) && entry.changeDetails === undefined} />
+        {isFirstKept(entry) ? (
+          <p className="hs-none">{text.nothingBefore}</p>
+        ) : (
+          <Changes key={`${looked.kind}:${looked.words}`} changes={changesOf(entry)} fitting={fittingOf(entry, looked, own)} isWhole={isLooking(looked) && entry.changeDetails === undefined} own={own} />
+        )}
       </div>
     </li>
   )
+}
+
+/** The one who signed as the org knows them, by the id the node gives; none where it gives none. */
+function whoSigned(org: string, { signer: said, agent }: HistoryEntry, { key, name }: Signer): Named | undefined {
+  const id = key === 'agent' ? agent : said?.member
+  return id === undefined || name === undefined ? undefined : memberNamed(org, { id, label: name, kind: key === 'agent' ? 'agent' : 'person' })
 }
 
 function SignerFace({ signer }: { signer: Signer | undefined }) {
@@ -46,55 +69,55 @@ function SignerFace({ signer }: { signer: Signer | undefined }) {
   )
 }
 
-/** The one who signed, by name, with the node's line on the key behind the ⓘ. Where the node names no one, that line stands in the place of the name, or that it was the recovery key. */
-function SignerName({ signer }: { signer: Signer }) {
+/** The one who signed, by name. Where the node names no one, its line on the key stands in the place of the name; of a recovery key the badge beside it says enough. */
+function SignerName({ signer, who }: { signer: Signer; who: Named | undefined }) {
   const text = useI18n().t.history
-  const isRecovery = signer.key === 'recovery'
-  const isLineShown = signer.name === undefined && !isRecovery
+  if (signer.name === undefined && signer.key === 'recovery') return null
   return (
-    <span>
-      <span className="hs-signer" data-signer={signer.key}>
-        {isLineShown ? text.signedBy(signer.said) : null}
-        {signer.name === undefined ? null : <b>{signer.name}</b>}
-        {/* An agent has a name as a person does: that it was an agent is said in words too. */}
-        {signer.key === 'agent' && signer.name !== undefined ? <Badge variant="outline">{text.subjects.agent}</Badge> : null}
-        {isRecovery ? <Badge variant="outline">{text.usedRecovery}</Badge> : null}
-      </span>{' '}
-      <Info label={text.aboutSignature}>
-        <span>{text.valid}</span>
-        {isLineShown ? null : <span className="hs-key">{text.signedBy(signer.said)}</span>}
-      </Info>
+    <span className="hs-signer" data-signer={signer.key}>
+      {signer.name === undefined ? (
+        text.signedBy(signer.said)
+      ) : who === undefined ? (
+        <b>{signer.name}</b>
+      ) : (
+        <WhoCard isPressed side="bottom" who={who}>
+          <b>{who.name}</b>
+        </WhoCard>
+      )}
     </span>
   )
 }
 
-/** What the node found wrong, or could not check, each in one line with why behind the ⓘ. */
+/** What the node found wrong, or could not check: a line for each, which says why when it is pressed. */
 function Troubles({ entry }: { entry: HistoryEntry }) {
   const text = useI18n().t.history
   const said = [
-    ...(entry.signature === 'invalid' ? [{ kind: 'wrong', ...text.invalid }] : []),
-    ...(entry.signature === 'notChecked' ? [{ kind: 'unsure', ...text.notChecked }] : []),
-    ...(entry.follows === false ? [{ kind: 'wrong', ...text.fork }] : []),
-    ...(entry.comparedWith === undefined ? [] : [{ kind: 'note', what: text.countedFrom.what(entry.comparedWith), why: text.countedFrom.why }]),
+    ...(entry.signature === 'invalid' ? [{ isWrong: true, ...text.invalid }] : []),
+    ...(entry.signature === 'notChecked' ? [{ isWrong: false, ...text.notChecked }] : []),
+    ...(entry.follows === false ? [{ isWrong: true, ...text.fork }] : []),
   ]
   return (
     <>
-      {said.map(({ kind, what, why }) => (
-        <p key={what} className="hs-trouble" data-kind={kind}>
-          {what} <Info label={text.more(what)}>{why}</Info>
-        </p>
+      {said.map(({ isWrong, what, why }) => (
+        <div key={what} className="hs-trouble" data-kind={isWrong ? 'wrong' : 'unsure'}>
+          <Info label={text.more(what)} said={what} isTrouble={isWrong}>
+            {why}
+          </Info>
+        </div>
       ))}
     </>
   )
 }
 
-/** Changes the node does not keep, in their place, so that a gap is never silent. */
-export function GapRow({ first, last }: Gap) {
+/** Changes the node does not have, in their place, so that a gap is never silent. */
+export function GapRow({ first, last, comparison }: Gap) {
   const text = useI18n().t.history
   const what = text.notKept.what(first, last)
   return (
     <li className="hs-gap">
-      {what} <Info label={text.more(what)}>{text.notKept.why}</Info>
+      <Info label={text.more(what)} said={what}>
+        <span>{text.notKept.why}</span> {comparison === undefined ? null : <span>{text.compared(comparison.priorVersion, comparison.version)}</span>}
+      </Info>
     </li>
   )
 }

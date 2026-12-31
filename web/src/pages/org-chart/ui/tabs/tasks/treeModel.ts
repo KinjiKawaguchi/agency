@@ -1,10 +1,13 @@
 // The tree of a unit's tasks: each project with its tasks under it, and the tasks in no project beside them. The node gives the order; the tree only puts what is finished
 // after what is not, among the tasks under one project and among the rows at the top.
 import type { ShownStatus } from '@/api/ticketsAnswers'
-import { isFinished, tasksOfProject, type Project, type Task } from './taskModel'
+import { isFinished, tasksOfProject } from './taskModel'
+import { branchesOfProject, type Branches, type Project, type Task } from '@/entities/task'
+
+export type { Branches, BranchTask } from '@/entities/task'
 
 export type Root =
-  | { kind: 'project'; key: string; project: Project; tasks: readonly Task[] }
+  | { kind: 'project'; key: string; project: Project; branches: Branches }
   | { kind: 'task'; key: string; task: Task }
 
 /** The states the tree can be narrowed to, in the order of its choices; a state this page does not know is under "all" only. */
@@ -23,11 +26,11 @@ const doneLast = <T>(items: readonly T[], isDone: (item: T) => boolean): readonl
 
 const isTaskDone = ({ ticket }: Task): boolean => ticket.status === 'done'
 
-/** The top rows of the tree: a project that has one of `tasks` under it, then the tasks in no project. A project is done when every task it has is, whether or not it is among `tasks`. */
-export function rootsOf(projects: readonly Project[], tasks: readonly Task[]): readonly Root[] {
+/** Projects with matches, then matching tasks in no project. Keep the node's order among siblings with finished tasks last. */
+export function rootsOf(projects: readonly Project[], tasks: readonly Task[], all: readonly Task[]): readonly Root[] {
   const parents = projects.flatMap((project): Root[] => {
     const under = tasksOfProject(tasks, project.key)
-    return under.length === 0 ? [] : [{ kind: 'project', key: project.key, project, tasks: doneLast(under, isTaskDone) }]
+    return under.length === 0 ? [] : [{ kind: 'project', key: project.key, project, branches: branchesOfProject(project, tasksOfProject(all, project.key), under) }]
   })
   const alone = tasks.filter((task) => task.project === undefined).map((task): Root => ({ kind: 'task', key: task.key, task }))
   return doneLast([...parents, ...alone], (root) => (root.kind === 'task' ? isTaskDone(root.task) : isFinished(root.project)))

@@ -125,11 +125,16 @@ fn is_epic_reference(raw: &str) -> bool {
     (1..=EPIC).contains(&raw.chars().count()) && !raw.chars().any(char::is_control)
 }
 
+/// The number of KPIs the resulting definition can contain.
+pub fn fits_kpi_limit(count: usize) -> bool {
+    count <= MAX_KPIS
+}
+
 /// The rules for what an org measures: checked by `OrgDefinition::validate`, so every node refuses a bad
 /// version the same way. The KPIs have unique ids, well-formed labels, and are at most `MAX_KPIS`; a team's
 /// aims are at most `MAX_AIMS`, name a KPI the definition lists, and are not repeated.
 pub(crate) fn validate(definition: &OrgDefinition) -> Result<(), String> {
-    if definition.kpis.len() > MAX_KPIS {
+    if !fits_kpi_limit(definition.kpis.len()) {
         return Err(format!("an org states at most {MAX_KPIS} KPIs"));
     }
     if !unique(definition.kpis.iter().map(|kpi| &kpi.id)) {

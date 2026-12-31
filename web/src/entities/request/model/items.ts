@@ -1,8 +1,10 @@
 import { requestKey, type Team } from '@/api/teams'
+import type { RequestHold, RequestInTalk } from '@/api/clientApi'
 import type { PersonStatus, RequestKind, TeamRequest, TeamView } from '@/api/teamview'
 import { compareNewestFirst } from '@/i18n/instant'
 import { presenceOf } from '@/people/state'
 import { personOf } from '@/people/viewer'
+import type { FailedAnswer } from './failedAnswer'
 
 export type GroupId = RequestKind | 'others'
 
@@ -29,16 +31,36 @@ export interface DeskItem {
   isMine: boolean
   /** Whom the request is for, when it is addressed to a seat or an external party that the viewer answers for; the label, as the owner wrote it. */
   relayedFor: string | undefined
+  /** The viewer put it off: until when, if a time was set. */
+  held?: RequestHold
+  /** The viewer is in talk about it: whether a reply came that they have not seen. */
+  inTalk?: RequestInTalk
+  hasChanged?: boolean
+  canPutOff?: boolean
 }
 
-/** Only the person a request is addressed to can decide it. */
-export const canDecide = (item: DeskItem): boolean => item.isMine
+/** The member can read the thread on the team's turn. Answering waits for the member's turn. */
+export const canDecide = (item: DeskItem): boolean => item.isMine && item.request.waiting !== 'team'
+
+/** The node's mine list alone belongs in the count, the menu and the order of requests to answer. */
+export const isWaiting = (item: DeskItem): boolean => item.isMine && item.held === undefined && item.inTalk === undefined
+
+/** What waits in the inbox: the viewer's open requests, changes to sign, and stopped answers. */
+export function waitingForViewer<Request, Signature, Failure extends FailedAnswer>(requests: readonly Request[], signatures: readonly Signature[], failures: readonly Failure[], itemOf: (request: Request) => DeskItem, backed?: ReadonlyMap<string, FailedAnswer>): Array<Request | Signature | Failure> {
+  const waiting = requests.filter((request) => {
+    const item = itemOf(request)
+    return isWaiting(item) || backed?.has(item.key) === true
+  })
+  return [...waiting, ...signatures, ...failures]
+}
 
 export const itemKey = (view: TeamView, request: TeamRequest): string => requestKey(view, request)
 
-function toItem({ view, viewer, mine, relayedFor }: Team, request: TeamRequest): DeskItem {
+function toItem({ view, viewer, mine, held, inTalk, relayedFor, changed, hasGroups }: Team, request: TeamRequest): DeskItem {
+  const hold = held?.get(request.id)
+  const talk = inTalk?.get(request.id)
   // Whose it is is the node's call, because it knows how runtime names map to people; the desk only reads it.
-  const isMine = mine.has(request.id)
+  const isMine = mine.has(request.id) || hold !== undefined || talk !== undefined
   const to = isMine ? viewer : request.to // shown-ok(lookup): the name whose person is looked for, never drawn as it is
   return {
     key: itemKey(view, request),
@@ -48,7 +70,11 @@ function toItem({ view, viewer, mine, relayedFor }: Team, request: TeamRequest):
     drafter: personOf(view, request.from), // shown-ok(lookup): the name whose person is looked for
     decider: to === undefined ? undefined : personOf(view, to),
     isMine,
+    ...(changed?.has(request.id) ? { hasChanged: true } : {}),
+    ...(hasGroups && mine.has(request.id) ? { canPutOff: true } : {}),
     relayedFor: relayedFor.get(request.id),
+    ...(hold === undefined ? {} : { held: hold }),
+    ...(talk === undefined ? {} : { inTalk: talk }),
   }
 }
 
@@ -68,8 +94,8 @@ export function openItems(teams: readonly Team[]): DeskItem[] {
   return teams.flatMap((team) => team.view.requests.map((request) => toItem(team, request))).toSorted(compareItems)
 }
 
-/** The requests the viewer has to decide, across every team: the number on the desk's tab and on the app icon. */
-export const countWaitingOnOwner = (teams: readonly Team[]): number => openItems(teams).filter((item) => item.isMine).length
+/** The requests the viewer has to decide, across every team. */
+export const countWaitingOnOwner = (teams: readonly Team[]): number => openItems(teams).filter(isWaiting).length
 
 /** The same count for each team of one org that has any, in the teams' order: which teams of the org the viewer's answers are wanted in. */
 export const waitingPerTeam = (teams: readonly Team[], org: string): Array<{ team: Team; count: number }> =>
@@ -92,17 +118,8 @@ export function situationOf(teams: readonly Team[], items: readonly DeskItem[]):
     waitingOnYou: others.filter(({ person, waitingOnViewer }) => presenceOf(person, waitingOnViewer) === 'needs-you').length,
     working: others.filter(({ person }) => person.state === 'working').length,
     total: others.length,
-    mine: items.filter((item) => item.isMine).length,
+    mine: items.filter(isWaiting).length,
   }
-}
-
-/**
- * The key that should be open: the one that is named if it is on the desk, the first when none is named, and none when the one that is named is not there. A link or a notification
- * names one request; when it is not on the desk (it was decided, or it never waited for the viewer) another request is not opened in its place, as the viewer would answer that one.
- */
-export function resolveSelection(items: readonly DeskItem[], selected: string | undefined): string | undefined {
-  if (selected === undefined) return items[0]?.key
-  return items.some((item) => item.key === selected) ? selected : undefined
 }
 
 /**

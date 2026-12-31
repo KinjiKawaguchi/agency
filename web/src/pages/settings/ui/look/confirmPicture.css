@@ -37,6 +37,5 @@
 @keyframes cp-sent-late { 0%, 64% { opacity: 0; scale: 0.8; } 69%, 95% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1; } }
 @keyframes cp-point { 0% { opacity: 0; transform: translate(90px, 200px); } 4% { opacity: 1; } 15%, 24% { opacity: 1; transform: translate(42px, 166px); } 30%, 100% { opacity: 0; transform: translate(42px, 166px); } }
 @keyframes cp-point-twice { 0% { opacity: 0; transform: translate(90px, 200px); } 4% { opacity: 1; } 15%, 40% { opacity: 1; transform: translate(42px, 166px); } 54%, 63% { opacity: 1; transform: translate(74px, 134px); } 68%, 100% { opacity: 0; transform: translate(74px, 134px); } }
-.cp-except { display: block; margin-top: 10px; color: var(--ink-2); }
 @container (max-width: 160px) { .cp-dialog { padding-inline: 7px; font-size: 11px; } }
 @media (prefers-reduced-motion: reduce) { .cp * { animation: none; } }

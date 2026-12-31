@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import type { OrgTicketsAnswer } from '@/api/ticketsAnswers'
 import { useI18n } from '@/i18n'
@@ -8,28 +8,33 @@ import { knownReasonCode } from '@/shared/reasonCode'
 import { OnDemandPart } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { OpeningTask } from '..'
+import { Side } from '../../side/Side'
+import type { WaysOut } from './DetailShell'
 import { NEW_TICKET_PRIORITIES } from './createTicket'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
 import { answerOfUnit, tasksOfUnit, type MissingTeam } from '../../../model/unitTasks'
 import { AddTask, AddTaskSheet, useCreatable } from './AddTask'
-import { projectDetail, projectsProgress, taskBoard, taskDetail } from './parts'
+import { projectDetail, projectsProgress, taskBoard, taskDetail, taskPeriods } from './parts'
+import { choicesOf, periodsOf } from './periodModel'
 import { DETAIL_SHAPE, DetailWaiting, RowsShape } from './shapes'
 import { TaskList } from './TaskList'
 import { TasksHead } from './TasksHead'
-import { TaskTree } from './TaskTree'
-import type { TaskLayout, TasksOrProjects } from './TaskViews'
+import { TaskBranches, TaskTree } from './TaskTree'
 import { rootsOf, statesOf, tasksInState, type StateChoice } from './treeModel'
 import { useAskedTasks } from './useAskedTasks'
-import { assigneesOf, hasFilters, itemsOf, NO_FILTERS, openCount, projectRows, projectsMatching, shortTitle, taskKeyOf, tasksMatching, type Filters, type Task } from './taskModel'
+import { assigneesOf, hasFilters, NO_FILTERS, projectRows, projectsMatching, tasksMatching, type Filters, type TaskView } from './taskModel'
+import { itemsOf, shortTitle, taskKeyOf, type Task } from '@/entities/task'
 import '@/shared/ui/theme.css'
 import '@/theme/flat.css'
 import './tasks.css'
+import type { DeskItem } from '@/entities/request'
 import '@/i18n/areas/unitTasks'
 
 /** A detail that is open: a task or a project, by the key the tab knows it by. */
 type Opened = { kind: 'task' | 'project'; key: string }
 
 interface ViewProps {
+  requests?: readonly DeskItem[]
   chart: OrgChart
   unit: string
   /** The owner's tickets of the org, as the node answered (`GET /api/orgs/<org>/tickets`). */
@@ -53,9 +58,9 @@ function missingLine(t: Messages, one: MissingTeam, name: string): string {
   return code === undefined ? t.unitTasks.missing(name) : t.unitTasks.missingFor(name, t.app.reasonCodes[code])
 }
 
-export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
+export function TasksView({ requests, chart, unit, answer, assignee, onAssignee, opening }: ViewProps) {
   const { t, locale } = useI18n()
-  const [view, setView] = useState<TasksOrProjects>('tasks')
+  const [requested, setView] = useState<TaskView>('tree')
   // The priority and the project are the screen's own; the assignee is the address's where it is given, so that a link can open the tab narrowed to one person.
   const [chosen, setChosen] = useState<Filters>(NO_FILTERS)
   const filters = useMemo((): Filters => (onAssignee === undefined ? chosen : { ...chosen, assignee: assignee ?? 'all' }), [chosen, assignee, onAssignee])
@@ -63,20 +68,30 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     setChosen(next)
     if (onAssignee !== undefined && next.assignee !== filters.assignee) onAssignee(next.assignee === 'all' ? undefined : next.assignee)
   }
-  const [layout, setLayout] = useState<TaskLayout>('tree')
   const [showDone, setShowDone] = useState(false)
-  // The tree's own narrowing by state: the list groups by state and the board has a column for each.
+  // Every tree shares this filter. The list and board group by state themselves.
   const [stateChoice, setStateChoice] = useState<StateChoice>('all')
   const scoped = useMemo(() => {
     const unitTasks = tasksOfUnit(answer, teamsOfUnit(treeOf(chart), unit))
     return { unitTasks, ...itemsOf(answerOfUnit(answer, unitTasks).teams, 'merged') }
   }, [answer, chart, unit])
   const { unitTasks, tasks, projects } = scoped
+  const choices = choicesOf(unitTasks.teams)
+  const view = choices.views.includes(requested) ? requested : 'tree'
   // An address names a task by the team it asks for, which may be any team that lists it: the row is the one the tab draws for it.
   const openingKey = opening === undefined ? undefined : taskKeyOf(tasks, opening.task)
   const [selected, setSelected] = useState<string | undefined>(openingKey)
-  // What is open over the list or the board, the way back kept: a task opened from a project goes back to the project.
+  // What is open beside the list or the board, the way back kept: a task opened from a project goes back to the project.
   const [trail, setTrail] = useState<readonly Opened[]>(openingKey === undefined ? [] : [{ kind: 'task', key: openingKey }])
+  // The next unit's page opens with nothing beside it.
+  const [unitShown, setUnitShown] = useState(unit)
+  if (unitShown !== unit) {
+    setUnitShown(unit)
+    setTrail([])
+  }
+  const list = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLElement>(null)
+  const close = useCallback(() => setTrail([]), [])
   const label = (team: string): string => chart.units.find((one) => one.id === team)?.label ?? team
   // The detail names every team that lists an item; a row names the last of them in the unit's order, the one nearest the item (a team under the
   // unit reads a part of the board that the unit's own team may read whole), so that the tag leaves the title its room.
@@ -105,31 +120,51 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
       }),
     [asked, unitTasks.teams, projects, t],
   )
-  const shownTasks = useMemo(() => tasksMatching([...tasks, ...provisional], filters), [tasks, provisional, filters])
-  // The projects the tab lists: a project whose tasks are all done is in no list, nor in the count.
+  const allTasks = useMemo(() => [...tasks, ...provisional], [tasks, provisional])
+  // State choices, counts and rows must agree on which tasks the source can place.
+  const periods = useMemo(() => view === 'milestones' || view === 'iterations' ? periodsOf(unitTasks.teams, view, allTasks) : undefined, [unitTasks.teams, view, allTasks])
+  const eligible = useMemo(() => periods === undefined ? allTasks : periods.flatMap((group) => group.tasks), [periods, allTasks])
+  const missingGrouping = useMemo(() => {
+    if (periods === undefined) return []
+    const groupedKeys = new Set(eligible.map((task) => task.key))
+    return [...new Set(tasks.filter((task) => !groupedKeys.has(task.key)).flatMap((task) => task.teams))]
+  }, [periods, eligible, tasks])
+  const shownTasks = useMemo(() => tasksMatching(eligible, filters), [eligible, filters])
+  // The projects the tab lists: a project whose tasks are all done is in no list.
   const listedProjects = useMemo(() => projectRows(projects), [projects])
   const shownProjects = useMemo(() => projectsMatching(listedProjects, filters), [listedProjects, filters])
   const missing = unitTasks.unavailable
   // The assignee a link names is a choice even when none of the tasks has them (a person who holds nothing here): the list then says nothing matches, and the way out.
   const assigneeChoices = useMemo(() => {
-    const names = assigneesOf(view === 'tasks' ? tasks.map(({ ticket }) => ticket) : listedProjects.map(({ epic }) => epic))
+    const names = assigneesOf(view === 'projects' ? listedProjects.map(({ epic }) => epic) : tasks.map(({ ticket }) => ticket))
     return filters.assignee === 'all' || filters.assignee === 'none' || names.includes(filters.assignee) ? names : [...names, filters.assignee]
   }, [view, tasks, listedProjects, filters.assignee])
   const opened = trail.at(-1)
   const open = (item: Opened, from: 'list' | 'detail'): void => {
+    if (from === 'list') opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     setSelected(item.key)
     setTrail((was) => (from === 'detail' ? [...was, item] : [item]))
   }
+  // Safari gives a pressed button no keyboard, and an address presses none: the row that is marked then stands for it.
+  useLayoutEffect(() => {
+    if (opened !== undefined) opener.current ??= list.current?.querySelector<HTMLElement>("button[aria-current='true'], [aria-current='true'] button") ?? null
+  }, [opened])
   // The first detail of a trail that was asked for by another page goes back to that page, and not to the list.
   const isAsked = opening !== undefined && trail.length === 1 && trail[0]?.key === openingKey
   const back = (): void => (isAsked ? opening.back.go() : setTrail((was) => was.slice(0, -1)))
   // A task that was just asked for is something to show, so that it appears where it was asked from.
   const isEmpty = tasks.length === 0 && provisional.length === 0 && listedProjects.length === 0
-  const isTree = view === 'tasks' && layout === 'tree'
+  const isTree = view === 'tree'
+  const usesTree = isTree || periods !== undefined
   const treeTasks = useMemo(() => tasksInState(shownTasks, stateChoice), [shownTasks, stateChoice])
-  const roots = useMemo(() => rootsOf(projects, treeTasks), [projects, treeTasks])
-  const shown = isTree ? treeTasks.length : view === 'tasks' ? shownTasks.length : shownProjects.length
-  const isNarrowed = hasFilters(filters) || (isTree && stateChoice !== 'all')
+  const roots = useMemo(() => rootsOf(projects, treeTasks, allTasks), [projects, treeTasks, allTasks])
+  const projectBranches = useMemo(() => new Map(
+    (view === 'projects' ? rootsOf(shownProjects, shownTasks, allTasks) : []).flatMap((root) =>
+      root.kind === 'project' ? [[root.key, root.branches] as const] : [],
+    ),
+  ), [view, shownProjects, shownTasks, allTasks])
+  const shown = usesTree ? treeTasks.length : view === 'projects' ? shownProjects.length : shownTasks.length
+  const isNarrowed = hasFilters(filters) || (usesTree && stateChoice !== 'all')
   const widen = (): void => {
     setFilters(NO_FILTERS)
     setStateChoice('all')
@@ -148,13 +183,15 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
     )
   const taskOpened = opened?.kind === 'task' ? tasks.find((one) => one.key === opened.key) : undefined
   const projectOpened = opened?.kind === 'project' ? projects.find((one) => one.key === opened.key) : undefined
-  // The way back is named for where it goes: the tab, the project a task was opened from, or the task a project was opened from.
+  // The way back is named for where it goes: the page that asked for a task, the project a task was opened from, or the task a project was opened from. The list is beside what is open, so nothing leads back to it.
   const previous = trail.at(-2)
   const previousTask = previous?.kind === 'task' ? tasks.find((one) => one.key === previous.key) : undefined
-  const backTo = isAsked ? opening.back.label : previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask === undefined ? t.unitTasks.detail.back : previousTask.ticket.ref
+  const backTo = isAsked ? opening.back.label : previous?.kind === 'project' ? t.unitTasks.detail.project : previousTask?.ticket.ref
+  const ways: WaysOut = { back: backTo === undefined ? undefined : { label: backTo, go: back }, closeLabel: taskOpened === undefined ? t.unitTasks.detail.closeProject : t.unitTasks.detail.closeTask, onClose: close }
+  const openTitle = taskOpened?.ticket.title ?? (projectOpened === undefined ? undefined : shortTitle(projectOpened.epic.title))
   return (
     <div className="ut">
-      <div className="ut-main" hidden={taskOpened !== undefined || projectOpened !== undefined}>
+      <div ref={list} className="ut-main">
         {missing.length === 0 ? null : (
           <div className="ut-missing" role="status">
             <p>{t.unitTasks.teamsMissing}</p>
@@ -164,6 +201,9 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
               ))}
             </ul>
           </div>
+        )}
+        {missingGrouping.length === 0 ? null : (
+          <p className="ut-missing" role="status">{t.unitTasks.groupingUnavailable(names(missingGrouping))}</p>
         )}
         {!unitTasks.hasTeam ? (
           <div className="empty">
@@ -179,19 +219,16 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
         ) : (
           <>
             <TasksHead
+              choices={choices}
               view={view}
               onView={setView}
-              openTasks={openCount(tasks)}
-              listedProjects={listedProjects.length}
               filters={filters}
               onFilters={setFilters}
               assignees={assigneeChoices}
               projects={projects.map(({ key, epic }) => ({ key, title: epic.title }))}
-              layout={layout}
-              onLayout={setLayout}
               showDone={showDone}
               onShowDone={setShowDone}
-              stateRow={isTree ? { states: statesOf([...tasks, ...provisional], stateChoice), chosen: stateChoice, onChoose: setStateChoice } : undefined}
+              stateRow={usesTree ? { states: statesOf(eligible, stateChoice), chosen: stateChoice, onChoose: setStateChoice } : undefined}
               add={addTask(false)}
             />
             {shown === 0 && isNarrowed ? (
@@ -201,19 +238,33 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                   {t.unitTasks.noMatch.remove}
                 </PlainButton>
               </div>
-            ) : isTree && shown === 0 ? (
+            ) : usesTree && shown === 0 ? missingGrouping.length > 0 ? null : (
               // Projects with no task yet make a tree with no row.
               <div className="empty ut-none">{noTasks}</div>
             ) : isTree ? (
               <TaskTree roots={roots} selected={selected} onOpenTask={(key) => open({ kind: 'task', key }, 'list')} onOpenProject={(key) => open({ kind: 'project', key }, 'list')} />
-            ) : view === 'tasks' ? (
-              layout === 'board' ? (
-                <OnDemandPart key="board" source={taskBoard} shape={<RowsShape rows={3} />}>
-                  {({ TaskBoard }) => <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />}
-                </OnDemandPart>
-              ) : (
-                <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
-              )
+            ) : view === 'board' ? (
+              <OnDemandPart key="board" source={taskBoard} shape={<RowsShape rows={3} />}>
+                {({ TaskBoard }) => <TaskBoard tasks={shownTasks} showDone={showDone} teamName={teamName} selected={selected} onOpen={(key) => open({ kind: 'task', key }, 'list')} />}
+              </OnDemandPart>
+            ) : view === 'list' ? (
+              <TaskList tasks={shownTasks} teamName={teamName} selected={selected} onSelect={(key) => open({ kind: 'task', key }, 'list')} />
+            ) : periods !== undefined && (view === 'milestones' || view === 'iterations') ? (
+              <OnDemandPart key={view} source={taskPeriods} shape={<RowsShape rows={3} />}>
+                {({ TaskPeriods }) => (
+                  <TaskPeriods
+                    view={view}
+                    tracker={choices.tracker}
+                    periods={periods}
+                    tasks={treeTasks}
+                    all={allTasks}
+                    projects={projects}
+                    selected={selected}
+                    onOpenTask={(key) => open({ kind: 'task', key }, 'list')}
+                    onOpenProject={(key) => open({ kind: 'project', key }, 'list')}
+                  />
+                )}
+              </OnDemandPart>
             ) : (
               <OnDemandPart key="projects" source={projectsProgress} shape={<RowsShape rows={shownProjects.length} />}>
                 {({ ProjectsWithProgress }) => (
@@ -224,6 +275,14 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
                     teamName={teamName}
                     selected={selected}
                     onSelect={(key) => open({ kind: 'project', key }, 'list')}
+                    childrenOf={(key) => {
+                      const branches = projectBranches.get(key)
+                      return branches === undefined ? null : (
+                        <div className="ut-project-children">
+                          <TaskBranches parent={key} branches={branches} selected={selected} onOpenTask={(task) => open({ kind: 'task', key: task }, 'list')} />
+                        </div>
+                      )
+                    }}
                   />
                 )}
               </OnDemandPart>
@@ -232,39 +291,42 @@ export function TasksView({ chart, unit, answer, assignee, onAssignee, opening }
         )}
       </div>
       {isAsking && creatable.length > 0 ? <AddTaskSheet chart={chart} org={answer.org} creatable={creatable} onClose={() => setIsAsking(false)} /> : null}
-      {taskOpened === undefined ? null : (
-        <OnDemandPart source={taskDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting backTo={backTo} onClose={back}>{standing}</DetailWaiting>}>
-          {({ TaskDetail }) => (
-            <TaskDetail
-              org={answer.org}
-              task={taskOpened}
-              project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
-              teamName={names(taskOpened.teams)}
-              backTo={backTo}
-              onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}
-              onClose={back}
-            />
+      {openTitle === undefined ? null : (
+        <Side label={openTitle} opener={opener} onClose={close}>
+          {taskOpened === undefined ? null : (
+            <OnDemandPart source={taskDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting ways={ways}>{standing}</DetailWaiting>}>
+              {({ TaskDetail }) => (
+                <TaskDetail
+                  org={answer.org}
+                  task={taskOpened}
+                  requests={requests}
+                  project={taskOpened.project === undefined ? undefined : projects.find((one) => one.key === taskOpened.project?.key)}
+                  teamName={names(taskOpened.teams)}
+                  onOpenProject={(key) => open({ kind: 'project', key }, 'detail')}
+                  ways={ways}
+                />
+              )}
+            </OnDemandPart>
           )}
-        </OnDemandPart>
-      )}
-      {projectOpened === undefined ? null : (
-        <OnDemandPart source={projectDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting backTo={backTo} onClose={back}>{standing}</DetailWaiting>}>
-          {({ ProjectDetail }) => (
-            <ProjectDetail
-              org={answer.org}
-              chart={chart}
-              unit={unit}
-              project={projectOpened}
-              tasks={tasks}
-              teamName={names(projectOpened.teams)}
-              teamNameOf={teamName}
-              selected={selected}
-              backTo={backTo}
-              onOpenTask={(key) => open({ kind: 'task', key }, 'detail')}
-              onClose={back}
-            />
+          {projectOpened === undefined ? null : (
+            <OnDemandPart source={projectDetail} shape={DETAIL_SHAPE} around={(standing) => <DetailWaiting ways={ways}>{standing}</DetailWaiting>}>
+              {({ ProjectDetail }) => (
+                <ProjectDetail
+                  org={answer.org}
+                  chart={chart}
+                  unit={unit}
+                  project={projectOpened}
+                  tasks={tasks}
+                  teamName={names(projectOpened.teams)}
+                  teamNameOf={teamName}
+                  selected={selected}
+                  onOpenTask={(key) => open({ kind: 'task', key }, 'detail')}
+                  ways={ways}
+                />
+              )}
+            </OnDemandPart>
           )}
-        </OnDemandPart>
+        </Side>
       )}
     </div>
   )

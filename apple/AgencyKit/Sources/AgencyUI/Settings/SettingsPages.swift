@@ -69,8 +69,8 @@ public struct SpeedSettingsPage: View {
     }
 }
 
-/// The screen of the voice row: voice input on or off, the language, and where the audio is turned into words, with the agreement to send it to Apple's servers where the
-/// language goes there. The microphone in the composer opens this row when voice is off or has no agreement yet: nothing about voice is chosen under the field.
+/// The screen of the voice row: voice input on or off, the language, and where the audio is turned into words. Where the language goes to Apple's servers, switching
+/// voice on, or choosing that language, asks first. The microphone in the composer opens this row while voice is switched off.
 public struct VoiceSettingsPage: View {
     private let voice: VoiceSettingsStore
 
@@ -82,10 +82,11 @@ public struct VoiceSettingsPage: View {
             if voice.summary == .unavailable {
                 SettingsBlock { SettingsLine { Text(Ja.Settings.Voice.unavailable).foregroundStyle(.secondary).wrapping() } }
             } else {
-                SettingsBlock { SettingsSwitch(Ja.Settings.Voice.use, isOn: Binding(get: { voice.isOn }, set: { voice.setOn($0) })) }
+                SettingsBlock { SettingsSwitch(Ja.Settings.Voice.use, isOn: Binding(get: { voice.isOn }, set: { voice.turn($0) })) }
                 if voice.isOn { choices }
             }
         }
+        .modifier(AsksVoiceConsent(isAsking: voice.question != nil, agree: { voice.agree() }, cancel: { voice.cancel() }))
     }
 
     @ViewBuilder
@@ -94,16 +95,8 @@ public struct VoiceSettingsPage: View {
         switch voice.place {
         case .onDevice:
             SettingsBlock { SettingsLine { Text(Ja.Settings.Voice.onDevice).foregroundStyle(.secondary).wrapping() } }
-        case .viaServers(let isAgreed):
-            SettingsBlock {
-                SettingsLine { Text(Ja.Settings.Voice.note).wrapping() }
-                if isAgreed {
-                    SettingsLine { Text(Ja.Settings.Voice.agreed).foregroundStyle(.secondary).wrapping() }
-                    SettingsLine { Button(Ja.Settings.Voice.withdraw) { voice.withdraw() }.buttonStyle(.bordered) }
-                } else {
-                    SettingsLine { Button(Ja.Settings.Voice.agree) { voice.agree() }.buttonStyle(.bordered) }
-                }
-            }
+        case .viaServers:
+            SettingsBlock { SettingsLine { Text(Ja.Settings.Voice.note).wrapping() } }
         case .unavailable(let why):
             SettingsBlock { SettingsLine { Text(why == .languageNotSupported ? Ja.Talk.Voice.languageNotSupported : Ja.Talk.Voice.notAvailableNow).foregroundStyle(.secondary).wrapping() } }
         }

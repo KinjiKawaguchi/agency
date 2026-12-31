@@ -243,6 +243,9 @@ fn records_of_the_teams() -> Vec<Read> {
             data.rule_breakings().map(|_| ())
         }),
         one("kpi-sources.json", |data| data.kpi_sources().map(|_| ())),
+        one("kpi-link-starts.json", |data| {
+            data.kpi_link_starts().map(|_| ())
+        }),
         named(&timeline, &timeline_said, |data| {
             data.timeline(&acme(), &web(), "dev").map(|_| ())
         }),

@@ -1,5 +1,6 @@
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { AlertMark } from '@/shared/ui/alert-mark'
 import { PlainBadge } from '@/shared/ui/plain-badge'
 import { SeatCircle } from './SeatCircle'
 import '@/shared/ui/theme.css'
@@ -32,5 +33,16 @@ export function SeatBadge() {
       <SeatCircle size={12} />
       {t.orgUnits.notJoined}
     </PlainBadge>
+  )
+}
+
+/** A rule of one of the unit's plugins is not kept, where the tab that says which stands. */
+export function BrokenMark() {
+  const { t } = useI18n()
+  const { title, label } = t.orgUnits.brokenRule
+  return (
+    <span className="unit-broken" role="img" title={title} aria-label={label}>
+      <AlertMark />
+    </span>
   )
 }

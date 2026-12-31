@@ -30,7 +30,7 @@ describe('what the viewer is told', () => {
   it('names a participant who waits, and a work item that is blocked, by their labels and titles', () => {
     const person = sampleTeamView.people[1]!
     expect(noticesFor([e('participant', `participant:acme/app/${person.id}`)], lookups, en, on)[0]?.message).toBe(`${person.label} is waiting for you.`)
-    expect(noticesFor([e('blocked', `blocked:acme/app/${blockedItem.ref}`)], lookups, en, on)[0]?.message).toBe(`Blocked: ${blockedItem.title} (${sampleTeamView.label}): ${en.people.blockedReasons[blockedItem.blocked!.reason]}.`)
+    expect(noticesFor([e('blocked', `blocked:acme/app/${blockedItem.ref}`)], lookups, en, on)[0]?.message).toBe(`Blocked: ${blockedItem.title} (${sampleTeamView.label}): ${en.notices.blockedReasons[blockedItem.blocked!.reason]}.`)
   })
 
   it('names a device that asks, and says nothing of it on the devices screen, which lists devices itself', () => {
@@ -72,7 +72,7 @@ describe('what the viewer is told', () => {
     expect(at('request', 'request:acme/app/r', 3)).toEqual(['3 件のリクエストがあなたを待っています'])
     expect(at('participant', `participant:acme/app/${person.id}`)).toEqual([`${person.label} があなたの返事を待っています`])
     expect(at('participant', 'participant:acme/app/p', 2)).toEqual(['メンバー 2 人があなたの返事を待っています'])
-    expect(at('blocked', `blocked:acme/app/${blockedItem.ref}`)).toEqual([`${sampleTeamView.label}: 「${blockedItem.title}」が止まりました (${ja.people.blockedReasons[blockedItem.blocked!.reason]})`])
+    expect(at('blocked', `blocked:acme/app/${blockedItem.ref}`)).toEqual([`${sampleTeamView.label}: 「${blockedItem.title}」が止まりました (${ja.notices.blockedReasons[blockedItem.blocked!.reason]})`])
     expect(at('blocked', 'blocked:acme/app/x', 2)).toEqual(['2 件の仕事が止まりました'])
     expect(at('device', 'device:k1')).toEqual(['ブラウザやアプリ「Phone」が登録を待っています'])
     expect(at('device', 'device:k', 2)).toEqual(['2 つのブラウザやアプリが登録を待っています'])
@@ -146,7 +146,7 @@ describe('what a notice says when no title may leave the page', () => {
     e('decision', 'decision:d1:refused'),
     e('decision', 'decision:d2:queued'),
   ]
-  const secrets = [request.title, sampleTeamView.label, person.label, blockedItem.title, 'Phone', 'Add a second frontend agent', 'Rename the export endpoint', 'Not the right team.', en.people.blockedReasons[blockedItem.blocked!.reason]]
+  const secrets = [request.title, sampleTeamView.label, person.label, blockedItem.title, 'Phone', 'Add a second frontend agent', 'Rename the export endpoint', 'Not the right team.', en.notices.blockedReasons[blockedItem.blocked!.reason]]
 
   it.each([['English', en], ['Japanese', ja]] as const)('has no title, label, team, or reason in it (%s)', (_language, messages) => {
     const notices = events.flatMap((event) => noticesFor([event], lookups, messages, on))

@@ -77,9 +77,6 @@ private fun ConnectedDesk(state: HostState, model: HostModel, interactive: Boole
     }
     AppShell(selected, entries, interactive, ::select) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                TextButton(onClick = { model.departure.request() }, enabled = interactive) { Text(stringResource(R.string.change_node)) }
-            }
             when (selected) {
                 AppEntry.INBOX -> ConnectedInbox(state, model, interactive, Modifier.weight(1f))
                 AppEntry.TALK -> HostTalkScreen(talk, model, interactive, Modifier.weight(1f))

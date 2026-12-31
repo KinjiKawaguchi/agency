@@ -1,0 +1,93 @@
+/*
+ * The page of an open request, loaded with it. It fills the pane under the head, square and edge to edge, with no box and no line of the app's around it: only its band says whose it is. The
+ * comments' pins are drawn by the app in a layer over the page's frame.
+ */
+.inbox-exp-page.is-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.page-band {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  justify-content: space-between;
+  padding: 0 var(--space-16) var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+.inbox-exp-page.is-main .page-words {
+  margin: 0;
+  padding: var(--space-16) var(--space-16);
+  overflow-y: auto;
+}
+
+.page-frame-box {
+  position: relative;
+}
+
+.inbox-exp-page.is-main .page-frame-box {
+  flex: 1;
+  min-height: 0;
+}
+
+.inbox-exp-mock.is-main {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The pins: the app's layer over the frame, clipped to it. Only the pins take a press: everything else of the page is the page's. */
+.page-pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.page-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--panel);
+  border-radius: 50% 50% 50% 4px;
+  background: var(--ok);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  color: #fff;
+  font-size: var(--text-note);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  transition: scale var(--time-touch);
+}
+
+.page-quote {
+  position: absolute;
+  width: max-content;
+  pointer-events: auto;
+}
+
+.page-pin.is-mine {
+  background: var(--flow);
+}
+
+.page-pin.is-marked {
+  scale: 1.25;
+}
+
+.page-pin:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-pin {
+    transition: none;
+  }
+}

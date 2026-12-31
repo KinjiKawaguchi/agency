@@ -57,6 +57,17 @@ class RetryRule(unittest.TestCase):
         status, calls, _, _ = self.invoke(["Checksum failed for archive.zip", "done"], [1, 0])
         self.assertEqual((status, len(calls)), (0, 2))
 
+    def test_a_cut_ndk_download_retries_within_the_three_run_limit(self) -> None:
+        cut = "An error occurred while preparing SDK package NDK (Side by side) 28.2.13676358: Premature EOF."
+        status, calls, waits, output = self.invoke([cut, cut, "done"], [1, 1, 0])
+        self.assertEqual((status, len(calls), waits), (0, 3, [10, 30]))
+        self.assertIn("transient fault (Premature EOF)", output)
+
+    def test_another_ndk_preparation_error_stops_at_once(self) -> None:
+        denied = "An error occurred while preparing SDK package NDK (Side by side) 28.2.13676358: Permission denied."
+        status, calls, waits, _ = self.invoke([denied], [3])
+        self.assertEqual((status, len(calls), waits), (3, 1, []))
+
     def test_each_listed_fault_counts(self) -> None:
         for text in ("Connection reset", "Read timed out", "Connect timed out", "Premature end of Content-Length delimited message body", "Unexpected end of ZLIB input stream",
                      "Remote host terminated the handshake", "javax.net.ssl.SSLException: x"):

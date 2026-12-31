@@ -35,7 +35,7 @@ export interface CoreCalls {
   me: () => Promise<Me>
   /** What the node says about itself: the capabilities a client checks before it relies on something newer than the first release. */
   about: () => Promise<About>
-  teamSnapshot: (org: string, team: string) => Promise<TeamSnapshot>
+  teamSnapshot: (org: string, team: string, isApart?: boolean, signal?: AbortSignal) => Promise<TeamSnapshot>
   orgDefinition: (org: string) => Promise<OrgDefinition>
   /** The account's recent decisions, newest first. */
   decisions: (limit: number) => Promise<DecisionLog>
@@ -92,6 +92,9 @@ function readToken(): string {
   return document.querySelector('meta[name="agency-token"]')?.getAttribute('content') ?? '' /* stand-in-ok(device): the write token the node put in this page, not a value the node answers with */
 }
 
+/** The statuses whose answer may carry a code (docs/protocol.md, "Refusals"). A 401 is read before this, as a sign-in to make again or as a signature. */
+const CODED_STATUSES: readonly number[] = [400, 403, 404, 409]
+
 /** What a call is answered with. A read's answer is refused when a name or a text in it holds a lone surrogate (a 503, as an answer that is not what the route promises is). */
 async function readJson<T>(response: Response, isRead = false): Promise<T> {
   // Stryker disable next-line all: whatever stands for a body that cannot be read is no JSON, which `parseAnswer` takes as `{}`
@@ -106,8 +109,8 @@ async function readJson<T>(response: Response, isRead = false): Promise<T> {
     const message = typeof body === 'object' && body !== null && 'error' in body ? String(body.error) : `HTTP ${response.status}`
     const waited = Number(response.headers.get('retry-after'))
     const signOut = typeof body === 'object' && body !== null && 'signOut' in body && typeof body.signOut === 'string' ? body.signOut : undefined
-    // Only a 400 and a 409 carry a code; on any other status the field is not protocol and is not read.
-    const code = (response.status === 400 || response.status === 409) && typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : undefined
+    // On any other status the field is not protocol and is not read.
+    const code = CODED_STATUSES.includes(response.status) && typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' ? body.code : undefined
     throw new ApiError(message, response.status, Number.isInteger(waited) && waited >= 0 && response.headers.get('retry-after') !== null ? waited : undefined, signOut, code)
   }
   // The labels in an answer are drawn as they are printed on a terminal: a hidden character is a `?`.
@@ -249,7 +252,7 @@ export function createApiClient(send: FetchLike = (request) => fetch(request), p
     },
     me: async () => checked(readMe)(await get<unknown>(at('GET /api/me'))),
     about: async () => checked(readAbout)(await get<unknown>(at('GET /api/about'))),
-    teamSnapshot: async (org, team) => checked(readTeamSnapshot)(await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team }))),
+    teamSnapshot: async (org, team, isApart = false, signal) => checked(readTeamSnapshot)(await get<unknown>(at('GET /api/orgs/{org}/teams/{team}/view', { org, team }, isApart ? { holds: 'apart', talk: 'apart' } : {}), signal)),
     // Read by the evaluation and by a project's aim, not by every page: the reader is fetched with them.
     orgDefinition: async (org) => checked((await import('./orgDefinitionAnswers')).readOrgDefinition)(await get<unknown>(at('GET /api/orgs/{org}', { org }))),
     decisions: async (limit) => checked(readDecisionLog)(await get<unknown>(at('GET /api/decisions', {}, { limit }))),

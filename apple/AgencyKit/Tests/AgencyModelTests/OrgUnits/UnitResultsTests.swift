@@ -59,7 +59,7 @@ struct UnitResultsTests {
           arguments: [
             ((true, nil), "プラグイン: 読めません"), ((false, nil), nil), ((nil, nil), nil),
             ((nil, "nothingToCount"), "プラグイン: 数える対象がありません"), ((nil, "countedElsewhere"), "プラグイン: 別のノードで数えています"),
-            ((nil, "noTeamOrRepository"), "プラグイン: 付いている単位に、数えるチームかリポジトリがありません"),
+            ((nil, "noTeamOrRepository"), "プラグイン: 付いているチームに、数える対象のエージェントのチームもリポジトリもありません"),
             ((nil, "sharedRepository"), "プラグイン: リポジトリを共有しているため、数えられません"),
             ((true, "countedElsewhere"), "プラグイン: 読めません"), ((nil, "unread"), nil), ((nil, "somethingElse"), nil),
           ] as [((Bool?, String?), String?)])

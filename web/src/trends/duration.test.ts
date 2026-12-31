@@ -1,4 +1,4 @@
-import { durationAxis, formatDuration } from './duration'
+import { durationUnitOf, formatDuration } from './duration'
 
 const units = { minute: 'm', hour: 'h', day: 'd' }
 
@@ -14,20 +14,10 @@ describe('formatDuration', () => {
   })
 })
 
-describe('durationAxis', () => {
-  it('tops out at a round number of one unit and writes every tick in it', () => {
-    const hours = durationAxis(5.5 * 3600, units)
-    expect(hours.max).toBe(10 * 3600)
-    expect([hours.max, hours.max / 2, 0].map(hours.format)).toEqual(['10h', '5h', '0h'])
-    const days = durationAxis(3 * 86_400, units)
-    expect(days.max).toBe(5 * 86_400)
-    expect(days.format(days.max / 2)).toBe('2.5d')
-    const minutes = durationAxis(20 * 60, units)
-    expect(minutes.max).toBe(20 * 60)
-    expect(minutes.format(0)).toBe('0m')
-  })
-
-  it('still has an axis when there is nothing to draw', () => {
-    expect(durationAxis(0, units).max).toBeGreaterThan(0)
+describe('durationUnitOf', () => {
+  it('is minutes under an hour, hours up to two days, and days above', () => {
+    expect([0, 3599, 3600, 2 * 86_400, 2 * 86_400 + 1].map((most) => durationUnitOf(most, units))).toEqual([
+      { size: 60, label: 'm' }, { size: 60, label: 'm' }, { size: 3600, label: 'h' }, { size: 3600, label: 'h' }, { size: 86_400, label: 'd' },
+    ])
   })
 })

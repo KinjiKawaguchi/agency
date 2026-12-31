@@ -3,8 +3,10 @@
 //! version makes is named, or at least counted by kind: a prompt that leaves a change out teaches the owner
 //! that it signs only what it says. A member taking a seat (or anything else into its `formerly`, which
 //! moves to it what was addressed there) is always named, whatever else the version does.
-use agency_proto::history::{ChangeKind, ChangeSubject, HistoryChange};
-use agency_proto::org::printable;
+use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange};
+use agency_proto::org::{printable, Department, TeamPlace};
+use agency_proto::org_units::Agent;
+use agency_proto::seat::Seat;
 use agency_proto::{Id, OrgDefinition};
 
 mod agent_keys;
@@ -14,6 +16,9 @@ mod complete_tests;
 mod fields_tests;
 mod nodes;
 mod people;
+mod places;
+#[cfg(test)]
+mod places_tests;
 #[cfg(test)]
 mod property_tests;
 mod rank;
@@ -79,13 +84,15 @@ fn removed(about: ChangeSubject) -> HistoryChange {
     HistoryChange::new(ChangeKind::Removed, about)
 }
 
-/// The entries of one list in the definition, compared whole by id: added, removed, or changed in any field.
+/// The entries of one list in the definition, compared whole by id: added, removed, or changed in any field. `more_of`
+/// adds the fields that a list has of its own to those of an entry that is added, or changed from what it was.
 fn compare<T: PartialEq>(
     (kind, about): (&'static str, ChangeSubject),
     before: &[T],
     after: &[T],
     id_of: impl Fn(&T) -> &Id,
     label_of: impl Fn(&T) -> &str,
+    more_of: impl Fn(HistoryChange, Option<&T>, &T) -> HistoryChange,
     changes: &mut Vec<Change>,
 ) {
     for entry in after {
@@ -93,12 +100,20 @@ fn compare<T: PartialEq>(
         match before.iter().find(|one| id_of(one) == id) {
             None => changes.push(change(
                 kind,
-                added(about).with_id(id).with_name(label_of(entry)),
+                more_of(
+                    added(about).with_id(id).with_name(label_of(entry)),
+                    None,
+                    entry,
+                ),
                 format!("add {kind} {id} ({})", printable(label_of(entry))),
             )),
             Some(old) if old != entry => changes.push(change(
                 kind,
-                changed(about).with_id(id).with_name(label_of(entry)),
+                more_of(
+                    changed(about).with_id(id).with_name(label_of(entry)),
+                    Some(old),
+                    entry,
+                ),
                 format!("change {kind} {id}"),
             )),
             Some(_) => {}
@@ -141,55 +156,17 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
     root::root_changes(before, after, &mut changes);
     agent_keys::agent_key_changes(before, after, &mut changes);
     people::member_changes(before, after, &mut changes);
-    compare(
-        ("department", ChangeSubject::Department),
-        &before.groups().collect::<Vec<_>>(),
-        &after.groups().collect::<Vec<_>>(),
-        |one| &one.id,
-        |one| &one.label,
-        &mut changes,
-    );
-    compare(
-        ("team", ChangeSubject::Team),
-        &before.teams().collect::<Vec<_>>(),
-        &after.teams().collect::<Vec<_>>(),
-        |one| &one.id,
-        |one| &one.label,
-        &mut changes,
-    );
-    team_node_changes(before, after, &mut changes);
+    department_and_team_changes(before, after, &mut changes);
     compare(
         ("KPI", ChangeSubject::Kpi),
         &before.kpis,
         &after.kpis,
         |one| &one.id,
         |one| &one.label,
+        |fields, _, _| fields,
         &mut changes,
     );
-    compare(
-        ("seat", ChangeSubject::Seat),
-        &before.seats,
-        &after.seats,
-        |one| &one.id,
-        |one| &one.label,
-        &mut changes,
-    );
-    compare(
-        ("external party", ChangeSubject::ExternalParty),
-        &before.externals,
-        &after.externals,
-        |one| &one.id,
-        |one| &one.label,
-        &mut changes,
-    );
-    compare(
-        ("agent", ChangeSubject::Agent),
-        before.agents(),
-        after.agents(),
-        |one| &one.id,
-        |one| &one.label,
-        &mut changes,
-    );
+    staffing_changes(before, after, &mut changes);
     head_changes(before, after, &mut changes);
     budget_changes(before, after, &mut changes);
     settings::settings_changes(before, after, &mut changes);
@@ -200,6 +177,132 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         changes.push(change(UNNAMED, fields, UNNAMED_WORDS.to_owned()));
     }
     changes
+}
+
+fn department_and_team_changes(
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+    changes: &mut Vec<Change>,
+) {
+    compare(
+        ("department", ChangeSubject::Department),
+        &before.groups().collect::<Vec<_>>(),
+        &after.groups().collect::<Vec<_>>(),
+        |one| &one.id,
+        |one| &one.label,
+        |fields, was, now| group_fields(fields, after, was, now),
+        changes,
+    );
+    compare(
+        ("team", ChangeSubject::Team),
+        &before.teams().collect::<Vec<_>>(),
+        &after.teams().collect::<Vec<_>>(),
+        |one| &one.id,
+        |one| &one.label,
+        |fields, was, now| team_fields(fields, before, after, was, now),
+        changes,
+    );
+    team_node_changes(before, after, changes);
+}
+
+fn staffing_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    compare(
+        ("seat", ChangeSubject::Seat),
+        &before.seats,
+        &after.seats,
+        |one| &one.id,
+        |one| &one.label,
+        |fields, was, now| seat_fields(fields, after, was, now),
+        changes,
+    );
+    compare(
+        ("external party", ChangeSubject::ExternalParty),
+        &before.externals,
+        &after.externals,
+        |one| &one.id,
+        |one| &one.label,
+        |fields, _, _| fields,
+        changes,
+    );
+    compare(
+        ("agent", ChangeSubject::Agent),
+        before.agents(),
+        after.agents(),
+        |one| &one.id,
+        |one| &one.label,
+        |fields, was, now| agent_fields(fields, after, was, now),
+        changes,
+    );
+}
+
+/// The fields of a unit that is no team: what it was put in, or moved under.
+fn group_fields(
+    fields: HistoryChange,
+    after: &OrgDefinition,
+    was: Option<&Department>,
+    now: &Department,
+) -> HistoryChange {
+    let parent = now.parent.as_ref();
+    let Some(was) = was else {
+        return places::put_in(fields, after, parent);
+    };
+    let mut moved = was.clone();
+    moved.parent = now.parent.clone();
+    places::moved_to(fields, after, parent, &moved == now)
+}
+
+/// The fields of a team: what it was put in, moved under, or the node it went to. One that did both is only said to have
+/// changed here; its node has a line of its own (`team_node_changes`).
+fn team_fields(
+    fields: HistoryChange,
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+    was: Option<&TeamPlace>,
+    now: &TeamPlace,
+) -> HistoryChange {
+    let unit = now.department.as_ref();
+    let Some(was) = was else {
+        return places::put_in(fields, after, unit);
+    };
+    let mut on_the_node = was.clone();
+    on_the_node.node = now.node.clone();
+    if &on_the_node == now {
+        return fields.with_outcome(places::node_outcome(before, after, &now.node));
+    }
+    let mut moved = was.clone();
+    moved.department = now.department.clone();
+    places::moved_to(fields, after, unit, &moved == now)
+}
+
+fn seat_fields(
+    fields: HistoryChange,
+    after: &OrgDefinition,
+    was: Option<&Seat>,
+    now: &Seat,
+) -> HistoryChange {
+    let unit = after.seat_unit(now);
+    match was {
+        None => places::put_in(fields, after, unit.as_ref()),
+        Some(was) => {
+            let is_only_move = &after.seat_in(was.clone(), unit.clone()) == now;
+            places::moved_to(fields, after, unit.as_ref(), is_only_move)
+        }
+    }
+}
+
+fn agent_fields(
+    fields: HistoryChange,
+    after: &OrgDefinition,
+    was: Option<&Agent>,
+    now: &Agent,
+) -> HistoryChange {
+    let unit = now.unit.as_ref();
+    let Some(was) = was else {
+        return places::put_in(fields, after, unit);
+    };
+    let mut moved = was.clone();
+    moved.unit = now.unit.clone();
+    places::moved_to(fields, after, unit, &moved == now)
 }
 
 /// Where a team goes: the node it moves to, and the node of a team that is added, which the words of a team's change do
@@ -216,12 +319,12 @@ fn team_node_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mu
         match was.iter().find(|old| old.id == team.id) {
             Some(old) if old.node != team.node => changes.push(change(
                 "team",
-                of(),
+                of().with_outcome(places::node_outcome(before, after, &team.node)),
                 format!("move team {id} to the node {}", team.node),
             )),
             None => changes.push(change(
                 "team",
-                of(),
+                of().with_place(places::node_name(before, after, &team.node)),
                 format!("place team {id} on the node {}", team.node),
             )),
             Some(_) => {}
@@ -250,7 +353,8 @@ fn budget_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
                     changed(ChangeSubject::WeeklyBudget)
                 } else {
                     added(ChangeSubject::WeeklyBudget)
-                }),
+                })
+                .with_outcome(ChangeOutcome::WeeklyBudgetUsd(usd)),
                 format!("set a weekly budget of {usd} USD for unit {id}"),
             )),
             (Some(_), None) => changes.push(change(

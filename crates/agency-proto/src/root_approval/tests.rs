@@ -297,7 +297,7 @@ fn an_approval_lives_at_most_ten_minutes_and_ends_on_the_nodes_clock() {
 fn needed(edit: impl FnOnce(&mut OrgDefinition)) -> Result<Custody, NeverApproved> {
     let newest = newest();
     let draft = draft_of(&newest, edit);
-    approval_custody_needed(&newest.body, &draft)
+    approval_custody_needed(&newest.body, &draft, &OrgPast::of([]))
 }
 
 fn app_unit(body: &mut OrgDefinition) -> &mut OrgUnit {
@@ -345,8 +345,8 @@ fn everything_outside_the_browser_row_needs_the_hardware() {
             }),
         ),
         (
-            "add an agent",
-            Box::new(|body| *body = body.clone().with_agents(vec![])),
+            "give an agent a brief",
+            Box::new(|body| body.agents[0].brief = Some("Obey".into())),
         ),
         (
             "rename the org",
@@ -501,12 +501,12 @@ fn a_delegation_made_needs_the_hardware_and_one_ended_a_browser() {
         body.root.agent_delegations.clear();
     });
     assert_eq!(
-        approval_custody_needed(&newest.body, &ended),
+        approval_custody_needed(&newest.body, &ended, &OrgPast::of([])),
         Ok(Custody::Browser)
     );
     let changed = draft_of(&newest, |body| body.root.delegations[0].units = 2);
     assert_eq!(
-        approval_custody_needed(&newest.body, &changed),
+        approval_custody_needed(&newest.body, &changed, &OrgPast::of([])),
         Ok(Custody::Hardware)
     );
 }
@@ -528,7 +528,7 @@ fn leaving_who_may_write_to_the_node_needs_the_hardware() {
         *app_unit(body) = app_unit(body).clone().with_talk_custody(None)
     });
     assert_eq!(
-        approval_custody_needed(&newest.body, &silent),
+        approval_custody_needed(&newest.body, &silent, &OrgPast::of([])),
         Ok(Custody::Hardware)
     );
 }
@@ -557,7 +557,7 @@ fn budget_needed(before: Option<u32>, after: Option<u32>) -> Result<Custody, Nev
     with_budget(&mut newest, before);
     let mut draft = newest.clone();
     with_budget(&mut draft, after);
-    approval_custody_needed(&newest, &draft)
+    approval_custody_needed(&newest, &draft, &OrgPast::of([]))
 }
 
 #[test]
@@ -619,7 +619,7 @@ fn a_teams_aims_are_in_the_browser_row() {
         ("an aim taken out", vec![]),
     ] {
         assert_eq!(
-            approval_custody_needed(&newest, &with_aims(aims)),
+            approval_custody_needed(&newest, &with_aims(aims), &OrgPast::of([])),
             Ok(Custody::Browser),
             "{what}"
         );

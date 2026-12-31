@@ -1,23 +1,38 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { Funding, UsageWindow } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
 import { useI18n } from '../i18n'
 import { Icon } from '../icons/Icon'
+import { readAgain } from '../reading/readAgain'
+import { errorOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { Fold } from '../shared/ui/fold'
 import { Popover } from '../shared/ui/popover'
+import { ReadFailed } from '../shared/ui/read-failed'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { useSignOut } from '../signout/useSignOut'
 import { inOrder } from './limits'
 import '../i18n/areas/accountMenu'
 import '../i18n/areas/claim'
-import '../i18n/areas/unitBudget'
 import '../shared/ui/theme.css'
 import './accountMenu.css'
 
 /** Weekly first: it is the one that decides how much work fits. */
 const ORDER: ReadonlyArray<UsageWindow['name']> = ['sevenDay', 'fiveHour']
+
+/** A reset in the next 24 hours needs only the local time, including nonzero minutes. */
+function WindowTime({ at, label, showMinutes = false }: { at: string; label: (when: string) => string; showMinutes?: boolean }) {
+  const { locale, fmt } = useI18n()
+  if (!fmt.isTime(at)) return <span>{label(fmt.dateTime(at))}</span>
+  const moment = Date.parse(at)
+  const until = moment - Date.now()
+  const withinDay = until >= 0 && until < 86_400_000
+  const clock = { hour: 'numeric', minute: showMinutes && new Date(moment).getMinutes() !== 0 ? '2-digit' : undefined } as const
+  const options: Intl.DateTimeFormatOptions = withinDay ? clock : { month: 'short', day: 'numeric', ...clock }
+  return <time dateTime={at} title={fmt.dateTime(at)}>{label(new Intl.DateTimeFormat(locale, options).format(moment))}</time>
+}
 
 /** One window: how much of it is used, when it runs out if that is before its reset, and when it resets. Every number is the node's. */
 function Window({ reading }: { reading: UsageWindow }) {
@@ -37,8 +52,8 @@ function Window({ reading }: { reading: UsageWindow }) {
         {percent}
       </span>
       <span className="account-when">
-        {fullAt === undefined ? null : <span className="account-short">{text.runsOut(fmt.dateTime(fullAt))}</span>}
-        <span>{text.resets(fmt.dateTime(reading.resetsAt))}</span>
+        {fullAt === undefined ? null : <span className="account-short"><WindowTime at={fullAt} label={text.runsOut} /></span>}
+        <WindowTime at={reading.resetsAt} label={text.resets} showMinutes />
       </span>
     </div>
   )
@@ -80,21 +95,25 @@ function Plans({ sources }: { sources: readonly Funding[] }) {
 function Limits() {
   const { t } = useI18n()
   const me = useRead(meQuery(useApi()))
+  const queries = useQueryClient()
   if (me.status === 'complete' && me.value.funding.length === 0) return null
   return (
     <section className="account-limits">
       <h2>
-        <Icon name="clock" />
+        <Icon name="quota" />
         {t.accountMenu.limits}
       </h2>
       {me.status === 'complete' ? (
         <Plans sources={me.value.funding} />
       ) : me.status === 'unreadable' ? (
-        <p className="account-quiet">{t.unitBudget.unavailable}</p>
+        <ReadFailed error={errorOf(me.failures)} onRetry={() => void readAgain(queries, ['me'])} refused={t.accountMenu.readRefused} />
       ) : (
         <Loading quiet>
-          <Skeleton kind="line" />
-          <Skeleton kind="short" />
+          <div className="account-waiting">
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
         </Loading>
       )}
     </section>
@@ -130,10 +149,20 @@ export default function AccountMenu({ id, label, under }: AccountMenuProps): Rea
   // stand-in-ok(index): counts the openings of this menu, nothing the node says
   const [openings, setOpenings] = useState(0)
   // It goes with what it opens under as the page scrolls, and is no higher than what is left of the screen below that.
-  const stand = () => {
+  const stand = useCallback(() => {
     const at = under?.current?.getBoundingClientRect()
-    if (at !== undefined) setPlace({ top: at.bottom + window.scrollY, '--under': `${at.bottom}px` } as CSSProperties)
-  }
+    if (at === undefined) return
+    const below = at.bottom + 6
+    setPlace({
+      top: below + window.scrollY,
+      '--under': `${below}px`,
+    } as CSSProperties)
+  }, [under])
+  useEffect(() => {
+    if (under === undefined) return
+    window.addEventListener('resize', stand)
+    return () => window.removeEventListener('resize', stand)
+  }, [under, stand])
   const comes = () => {
     stand()
     setOpenings((count) => count + 1)

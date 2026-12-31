@@ -37,7 +37,7 @@ class VoiceSettingsRowTest {
 
     private fun check(language: String) {
         val ja = language == "ja"
-        val title = if (ja) "声で入力" else "Voice input"
+        val title = if (ja) "音声入力" else "Voice input"
         val on = if (ja) "オン" else "On"
         var availability by mutableStateOf(VoiceAvailability.BOTH)
         lateinit var view: View

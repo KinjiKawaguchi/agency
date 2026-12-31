@@ -13,6 +13,11 @@ function remembered(org: string, known: ReadonlySet<string>): ReadonlySet<string
   }
 }
 
+interface Changed {
+  org: string
+  folded: ReadonlySet<string>
+}
+
 export interface Folding {
   folded: ReadonlySet<string>
   toggle: (unit: string) => void
@@ -26,8 +31,9 @@ export interface Folding {
 export function useFolding(org: string, foldable: readonly string[]): Folding {
   const known = useMemo(() => new Set(foldable), [foldable])
   // What the viewer has folded in this session, for the org it was folded in; nothing until they fold.
-  const [changed, setChanged] = useState<{ org: string; folded: ReadonlySet<string> } | undefined>(undefined)
-  const folded = useMemo(() => (changed?.org === org ? changed.folded : remembered(org, known)), [changed, org, known])
+  const [changed, setChanged] = useState<Changed | undefined>(undefined)
+  const foldedIn = useCallback((now: Changed | undefined) => (now?.org === org ? now.folded : remembered(org, known)), [org, known])
+  const folded = useMemo(() => foldedIn(changed), [foldedIn, changed])
   useEffect(() => {
     if (changed?.org !== org) return
     try {
@@ -36,15 +42,22 @@ export function useFolding(org: string, foldable: readonly string[]): Folding {
       // Nothing to keep it in: it is forgotten with the page.
     }
   }, [org, changed])
+  // Each is made from the state before it and not from what was last drawn, so that two calls in one press add up.
   const toggle = useCallback(
-    (unit: string) => setChanged({ org, folded: folded.has(unit) ? new Set([...folded].filter((id) => id !== unit)) : new Set([...folded, unit]) }),
-    [org, folded],
+    (unit: string) =>
+      setChanged((now) => {
+        const before = foldedIn(now)
+        return { org, folded: before.has(unit) ? new Set([...before].filter((id) => id !== unit)) : new Set([...before, unit]) }
+      }),
+    [org, foldedIn],
   )
   const unfold = useCallback(
-    (units: readonly string[]) => {
-      if (units.some((id) => folded.has(id))) setChanged({ org, folded: new Set([...folded].filter((id) => !units.includes(id))) })
-    },
-    [org, folded],
+    (units: readonly string[]) =>
+      setChanged((now) => {
+        const before = foldedIn(now)
+        return units.some((id) => before.has(id)) ? { org, folded: new Set([...before].filter((id) => !units.includes(id))) } : now
+      }),
+    [org, foldedIn],
   )
   const foldAll = useCallback(() => setChanged({ org, folded: new Set(foldable) }), [org, foldable])
   const unfoldAll = useCallback(() => setChanged({ org, folded: new Set() }), [org])

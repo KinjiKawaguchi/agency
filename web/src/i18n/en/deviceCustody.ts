@@ -14,7 +14,7 @@ export const deviceCustody = {
     unknown: 'How this request reached the node is in a form this screen does not know.',
   },
   codeIsTheCheck: 'The code is the check: approve a device only when you are looking at it, with this code on its screen.',
-  holdsHere: (mine: string, theirs: string) => `Approving it here waits for the root key’s node to sign it: this device’s key counts as “${mine}”, which ranks below “${theirs}”.`,
+  holdsHere: (mine: string, theirs: string) => `This browser’s key counts as “${mine}”, which ranks below the requesting device’s “${theirs}”. Registration waits for the node holding the organization’s key to sign.`,
 }
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

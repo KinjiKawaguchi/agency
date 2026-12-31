@@ -1,13 +1,15 @@
 /* The タスク tab of a unit's page: rows and cards stand apart by space, the one under the pointer and the one that is open by a light ground, never a line. */
 .ut { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
 .ut-main { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
-.ut-main[hidden] { display: none; }
-.ut-switch { flex-wrap: wrap; }
-/* The switch while its counts are read, in the place and the size it will have. */
-.ut-reading { display: flex; gap: var(--space-8); }
-.ut-reading > span { display: inline-flex; align-items: center; gap: var(--space-4); min-height: 36px; padding: 0 var(--space-16); color: var(--ink-2); font-size: var(--text-body); font-weight: var(--weight-strong); }
-.ut-reading .icon { width: 16px; height: 16px; }
-.ut-reading .skeleton { width: 2em; }
+/* The row of views, one of them on the ground of a panel, and the button that asks for a task at its end. The views stand on one line that scrolls sideways where they do not fit. */
+.ut-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-width: 0; }
+.ut-views { display: flex; flex-wrap: nowrap; gap: var(--space-2); min-width: 0; padding: var(--space-2); overflow-x: auto; border-radius: var(--radius-control); background: var(--hover); scrollbar-width: none; }
+.ut-views > * { display: inline-flex; flex: none; align-items: center; gap: 6px; box-sizing: border-box; height: var(--height-small); padding: 0 14px 0 10px; border-radius: var(--radius-control); background: none; color: var(--ink-2); font-size: var(--text-support); font-weight: 500; white-space: nowrap; transition: background-color var(--time-change) var(--ease-move), color var(--time-change); }
+.ut-views > :hover { color: var(--ink); }
+.ut-views:has(> :nth-child(6)) > * { padding-inline: 6px; }
+.ut-views > [aria-pressed='true'], .ut-views > [data-on] { background: var(--panel); box-shadow: 0 0 0 1px var(--border); color: var(--ink); }
+.ut-views > :focus-visible { outline-offset: -2px; }
+.ut-views > * > .icon { width: 18px; height: 18px; }
 /* The shapes of the controls over the list, in the sizes of the common parts' small toggles and chips: nothing moves when the controls come. */
 .ut-wait-group { display: flex; width: fit-content; max-width: 100%; gap: var(--space-8); }
 .ut-wait-group > span { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-4); box-sizing: border-box; height: 32px; padding: 0 var(--space-12); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--ink-2); font-size: var(--text-body); font-weight: var(--weight-strong); white-space: nowrap; }
@@ -50,7 +52,10 @@
 /* The tree: a project is faint and its tasks stand under it on lines that join them to it; a task is in ink. */
 .ut-tree, .ut-branches, .ut-under { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .ut-branches { gap: var(--space-8); }
-.ut-under > li { position: relative; padding-left: var(--space-24); }
+/* At any depth keep room for the title. Only the tree scrolls when the branches no longer fit. */
+.ut-tree { overflow-x: auto; }
+.ut-under > li { position: relative; padding-left: var(--space-24); min-width: 16em; }
+.ut-node:focus-visible { outline-offset: -2px; }
 .ut-under > li::before { content: ''; position: absolute; top: 0; left: var(--space-16); box-sizing: border-box; width: var(--space-8); height: 20px; border: 0 solid var(--border-strong); border-width: 0 0 2px 2px; border-bottom-left-radius: var(--space-8); }
 .ut-under > li:not(:last-child)::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--space-16); border-left: 2px solid var(--border-strong); }
 .ut-node { display: flex; align-items: center; gap: var(--space-8); width: 100%; min-height: 36px; padding: var(--space-4) var(--space-12); border: none; border-radius: var(--radius-panel); background: none; color: var(--ink); font: inherit; font-size: var(--text-body); font-weight: var(--weight-strong); text-align: left; cursor: pointer; transition: background-color var(--time-touch); }
@@ -64,24 +69,31 @@
 .ut-node-title > .ut-ref { display: block; font-weight: var(--weight-normal); }
 .ut-node-progress { flex: none; color: var(--ink-3); font-size: var(--text-note); }
 .ut-node-holder { display: inline-flex; flex: none; }
-.ut-states { flex-wrap: wrap; }
-.ut-add { align-self: center; }
+.ut-states { flex: 1 1 16em; flex-wrap: wrap; }
+.ut-add { flex: none; }
+.ut-top > .ut-add > .icon { width: 16px; height: 16px; }
+.ut-tools > .ut-add { margin-left: auto; }
 .ut-none { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
 .ut-projects { display: flex; flex-direction: column; }
-.ut-project { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(8em, 2fr); align-items: center; gap: 12px; }
-.ut-project-head { padding: var(--space-4) var(--space-12); font-size: var(--text-note); color: var(--ink-3); }
-.ut-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ut-progress { align-items: stretch; }
-.ut-progress .gauge-box { width: 100%; }
+.ut-project-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding-inline-end: 8px; border-bottom: 1px solid var(--border); }
+.ut-project.ut-row { min-width: 0; min-height: 36px; flex-wrap: nowrap; padding-inline: 8px; font-weight: var(--weight-strong); }
+.ut-project > .icon { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+.ut-project > .ut-title { order: 0; flex-basis: auto; white-space: nowrap; }
+.ut-project-ring { min-width: 44px; min-height: 44px; padding-inline: 4px; border-radius: var(--radius-control); }
+.ut-project-ring:hover, .ut-project-ring[aria-expanded='true'] { background: var(--hover); }
 
 .ut-skeleton-row { padding: var(--space-12); }
 
-@media (max-width: 719px) {
+/* Where the row of views and the button's word do not fit side by side, the button is its icon. */
+@container (max-width: 520px) {
+  .ut-top > .ut-add { position: relative; min-width: var(--height-small); padding: 0; }
+  .ut-top > .ut-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* A row in a phone's width, which a detail beside the list has too. */
+@container (max-width: 480px) {
   .ut-row { flex-wrap: wrap; }
   .ut-title { flex-basis: 100%; white-space: normal; order: 5; }
-  .ut-project { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .ut-project-head { display: none; }
 }
 
 /* The board: a column for each state side by side, the head of each stuck to the top, and in it a card for each task. */
@@ -106,16 +118,21 @@
 .ut-card-team { font-size: var(--text-note); color: var(--ink-3); }
 .ut-card-more { margin: 0; padding: var(--space-8) var(--space-4); font-size: var(--text-note); }
 
-/* The detail of a task or a project: a screen over the list or the board, the text on the left and the properties in a column on the right (under the text when narrow). */
 .ut { container-type: inline-size; }
-.ut-detail { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.ut-back { align-self: flex-start; }
-.ut-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); align-items: start; }
-.ut-detail-body { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
-.ut-detail-body h2 { margin: 0; font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
+/* The detail of a task or a project, beside the list or the board: its head stays while the rest scrolls under it. */
+.ut-detail { min-width: 0; container-type: inline-size; }
+.ut-detail-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: var(--space-12); min-height: 60px; padding: 0 var(--space-12) 0 20px; background: var(--bg); }
+.ut-detail-head > .ut-back { flex: 0 1 auto; min-width: 0; min-height: 32px; overflow: hidden; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: var(--text-support); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ut-detail-head > .ut-back:hover { color: var(--ink); }
+.ut-detail-head > .ut-ref { overflow: hidden; font-family: inherit; font-size: var(--text-support); color: var(--ink-2); text-overflow: ellipsis; }
+.ut-detail-head > .ut-close { margin-left: auto; }
+.ut-detail-body { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); padding: 0 20px var(--space-48); animation: ut-comes var(--time-change) var(--ease-move); }
+@keyframes ut-comes { from { opacity: 0; transform: translateY(6px); } }
+.ut-detail-body h2 { margin: 0 0 calc(var(--space-8) * -1); font-size: var(--text-title); line-height: var(--leading-row); overflow-wrap: anywhere; }
 .ut-detail-body p { margin: 0; }
-.ut-detail-props dl { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 0 var(--space-12); margin: 0; font-size: var(--text-body); }
-.ut-detail-props dt { padding: var(--space-8) 0; color: var(--ink-2); line-height: var(--leading-row); }
+.ut-detail-body > .muted { font-size: var(--text-support); }
+.ut-detail-props dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); margin: 0; font-size: var(--text-body); }
+.ut-detail-props dt { padding: var(--space-8) 0; color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); }
 .ut-detail-props dd { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; min-height: 36px; overflow-wrap: anywhere; }
 .ut-aims { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ut-aims li, .ut-aim-failed { display: grid; gap: 2px; }
@@ -125,7 +142,7 @@
 /* A property's value is a flex row: a bar that stands in for one takes the row, or it has no width to draw in. */
 .ut-detail-props dd > [aria-busy='true'] { flex: 1 1 auto; }
 .ut-link { border: none; background: none; padding: 0; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
-.ut-events h3 { margin: var(--space-12) 0 var(--space-8); font-size: var(--text-body); }
+.ut-events h3 { margin: 0 0 var(--space-8); font-size: var(--text-support); }
 .ut-events ul { list-style: none; margin: 0; padding: 0; }
 /* What happened, along a line of dots, the newest at the top. */
 .ut-events li { position: relative; padding: 0 0 var(--space-12) 18px; font-size: var(--text-body); line-height: var(--leading-row); }
@@ -133,12 +150,11 @@
 .ut-events li:not(:last-child)::after { content: ''; position: absolute; top: 18px; bottom: -4px; left: 5px; border-left: 1px solid var(--border-strong); }
 .ut-events time { color: var(--ink-2); font-size: var(--text-note); }
 .ut-tally { color: var(--ink-2); font-size: var(--text-body); }
-@container (min-width: 700px) {
-  .ut-detail-grid { grid-template-columns: minmax(0, 1fr) 260px; }
-}
 
-.ut-tools { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px 16px; }
-.ut-layout { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; margin-left: auto; gap: 8px 16px; }
+/* The filters, and beside them what the view has of its own; open or with a choice in force, the filters have the line to themselves. Their button stands at the top beside states on two lines too, so that it stays under the pointer that presses it. */
+.ut-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px var(--space-12); }
+.ut-tools > .ut-filters { align-self: flex-start; }
+.ut-tools > .ut-filters:has(.ut-fpanel), .ut-tools > .ut-filters:has(.ut-fapplied) { flex-basis: 100%; }
 .ut-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-body); cursor: pointer; }
 .ut-note { flex-basis: 100%; font-size: var(--text-note); }
 
@@ -162,5 +178,14 @@
 .ut-project-progress .gauge { height: 26px; box-sizing: border-box; border: 2px dotted var(--border-strong); border-radius: 13px; overflow: hidden; background: none; }
 .ut-project-progress .gauge > i { background: var(--ink-3); opacity: 0.55; }
 
-@media (max-width: 719px) { .ut-group-head, .ut-more { min-height: 44px; } }
-@media (prefers-reduced-motion: reduce) { .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card { transition: none; } }
+@media (max-width: 719px) {
+  .ut-group-head, .ut-more { min-height: 44px; }
+  /* The first line of the states stands level with the filters' button, which is as high as a finger needs. */
+  .ut-states { padding-block: 6px; }
+}
+@media (pointer: coarse) {
+  .ut-views > * { height: var(--height-large); }
+  .ut-top > .ut-add { min-width: var(--height-large); min-height: var(--height-large); }
+}
+@media (prefers-reduced-motion: reduce) { .ut-detail-body { animation: none; } .ut-group-head, .ut-group-head > .icon, .ut-row, .ut-card, .ut-views > * { transition: none; } }
+.ut-project-children { grid-column: 1 / -1; min-width: 0; padding-inline: var(--space-8); }

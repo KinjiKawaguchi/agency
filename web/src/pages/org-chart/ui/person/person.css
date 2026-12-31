@@ -1,27 +1,63 @@
-/* The page of a person or an agent: who they are, then its parts one under the other (shared/part.css), told apart by space. */
-.person-page { display: flex; flex-direction: column; gap: var(--space-32); min-width: 0; }
-.person-page > .unit-back { margin-bottom: calc(var(--space-24) * -1); }
-.person-page p { margin: 0; overflow-wrap: anywhere; }
+/* The page of a person or an agent: the bar over it, as a unit's page has (bar/bar.css), then its parts one under the other (shared/part.css), told apart by space. */
+.person-body p { margin: 0; overflow-wrap: anywhere; }
+.person-body .agent-settings-button { max-width: 100%; height: auto; min-height: 2rem; padding-block: var(--space-4); white-space: normal; overflow-wrap: anywhere; }
+.unit-body.person-body:has(.agent-slot .chart-draft) { padding-bottom: 96px; }
 
-.person-head { display: flex; gap: var(--space-16); align-items: flex-start; }
-.person-head-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.person-head h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
-.person-head p { font-size: var(--text-body); }
+/* The head badge follows the wider of the two lines. A short name and path need none of the space a unit reserves beside its controls. */
+.unit-head:has(.person-where) { gap: 10px; }
+.unit-title:has(> .person-where) { min-width: 0; margin-left: var(--space-4); }
+.unit-title:has(> .person-where) h2 { font-size: var(--text-body); }
+.unit-title:has(> .person-where):has(> .unit-badge) { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; column-gap: 10px; }
+.unit-title > .person-where { grid-area: 2 / 1; }
+.unit-title:has(> .person-where) > .unit-badge { grid-area: 1 / 2 / 3; }
+
+/* The padding leaves room around the place button and its focus ring. */
+.person-where { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin-inline: calc(var(--space-8) * -1); padding-inline: var(--space-8); overflow-x: clip; color: var(--ink-2); font-size: var(--text-note); white-space: nowrap; }
+.person-where > :not(.place-line) { flex: none; }
+.person-where > .place-line { min-width: 0; }
+/* The units they head besides stand under "where they are" too. */
+@media (max-width: 719px) { .person-also { display: none; } }
+/* The path gives up width before the states. */
+@container (max-width: 480px) {
+  .unit-head:has(.person-state + .person-state) { column-gap: var(--space-4); }
+  .person-where:has(.person-state + .person-state) { column-gap: 6px; }
+  .unit-title:has(.person-state) > .unit-badge { grid-area: 1 / 2; }
+  .unit-title:has(.person-state) > .person-where { grid-column: 1 / -1; }
+  .person-where .place-above { flex: 0 0 auto; max-width: 100%; }
+  .person-where .place-name:first-child { flex-shrink: 0; max-width: 6em; }
+  .person-where .place-end { flex: 0 1 auto; min-width: 0; }
+  .person-where .place-mark + .place-end { max-width: 45%; }
+  .person-where:has(.person-state + .person-state) .place-above { flex-shrink: 1; }
+  .person-where:has(.person-state + .person-state) .place-end { flex-shrink: 0; }
+}
+@media (max-width: 719px) {
+  .person-where > .place-line { margin-inline: 0; padding-inline: 0; }
+  .person-where:has(.person-state + .person-state) { flex-wrap: wrap; }
+  .person-where:has(.person-state + .person-state) > .place-line { flex: none; }
+  .person-where:has(.person-state + .person-state) .place-above { flex: none; }
+  .person-where:has(.person-state + .person-state) .place-above > span { display: none; }
+  .person-where:has(.person-state + .person-state) .place-above::before { content: '…'; }
+  .person-where:has(.person-state + .person-state) .place-end { max-width: 6em; }
+  body:has(.tw-pill) .unit-body.person-body { padding-bottom: 96px; }
+}
+@container (max-width: 340px) {
+  .person-where:has(.person-state + .person-state) { flex-wrap: wrap; gap: 0 var(--space-4); padding-inline: var(--space-4) 0; }
+  .person-where:has(.person-state + .person-state) > .person-state { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .person-where:has(.person-state + .person-state) > .place-line { flex: none; margin: 0; padding-inline: 0; font-size: var(--text-note); }
+  .person-where:has(.person-state + .person-state) > .place-line::before { content: '…'; }
+  .person-where:has(.person-state + .person-state) > .place-line > span { display: none; }
+}
+.person-state[data-state='working'] { color: var(--flow); }
+/* "Talk to" with its word is as low as a button where there is a pointer. It is 44 px across where a finger presses it, and where the bar has no room for the word and the icon is all there is. */
 .person-talk { flex: none; }
-
-.person-sub { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
-.person-recent { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
-.person-feed { margin: 0; padding: 0; list-style: none; }
-.person-event { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) 0; font-size: var(--text-body); }
-.person-event-time { flex: none; width: 4.5em; font-size: var(--text-note); font-variant-numeric: tabular-nums; }
-.person-event-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.person-event-text { display: block; color: var(--ink-2); font-size: var(--text-support); }
-.person-event-team { margin-right: var(--space-8); padding: 0 var(--space-8); border-radius: var(--radius-control); background: var(--hover); color: var(--ink-2); font-size: var(--text-note); }
-.person-unread { font-size: var(--text-support); }
-.person-live { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--ok); font-size: var(--text-support); font-weight: var(--weight-heading); }
-.person-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: person-live 1.6s ease-in-out infinite; }
-@keyframes person-live { 50% { opacity: 0.25; } }
-@media (prefers-reduced-motion: reduce) { .person-live i { animation: none; } }
+/* The line under the name gives way, never the button: what holds it is not made narrower than it. */
+.unit-head-end:has(> .person-talk) { flex-shrink: 0; }
+.person-talk > .icon { width: 16px; height: 16px; }
+@media (pointer: coarse) { .person-talk { min-width: 44px; min-height: 44px; } }
+@container (max-width: 420px) {
+  .person-talk { min-width: 44px; min-height: 44px; }
+  .person-talk > span { display: none; }
+}
 
 .person-rows { margin: 0; padding: 0; list-style: none; }
 .person-row { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; font-size: var(--text-body); }
@@ -33,5 +69,7 @@
 
 .person-held-group { display: flex; flex-direction: column; gap: var(--space-4); }
 .person-held-group h4 { margin: 0; color: var(--ink-2); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: var(--leading-row); }
-.person-held-task { flex: 1 1 auto; min-width: 0; padding: var(--space-8) 0; color: inherit; overflow-wrap: anywhere; }
+.person-held .lineage-title { margin: 0; }
+.person-held .lineage li + li { margin-top: 0; }
+.person-held-task { color: inherit; }
 .person-held-task:hover { text-decoration: underline; text-underline-offset: 3px; }

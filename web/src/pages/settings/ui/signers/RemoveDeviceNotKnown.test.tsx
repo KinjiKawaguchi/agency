@@ -14,12 +14,12 @@ const pathOf = (request: Request): string => new URL(request.url, 'http://mock.l
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 const listedBy = async (node: ReturnType<typeof createTestNode>): Promise<Array<[string, string[]]>> =>
   (await createApiClient((request) => node.handle(request)).devices()).orgs.map((one) => [one.org, one.devices.map((device) => device.label)])
-const confirmRemoval = async (user: ReturnType<typeof userEvent.setup>, name = 'Remove this device') => {
+const confirmRemoval = async (user: ReturnType<typeof userEvent.setup>, name = 'Remove') => {
   const button = await screen.findByRole('button', { name })
   await waitFor(() => expect(button).toBeEnabled())
   await user.click(button)
 }
-const NOT_KNOWN = 'The node’s answer did not come back, so it is not known whether the removal took effect. The list shows the devices as they are now.'
+const NOT_KNOWN = 'The home node did not answer. The list shows the devices as they are now.'
 const REMOVED = 'Work laptop is removed. It can never sign again.'
 
 /** What the node does with the nth change (from 0): `apply` takes it and answers, `applyLost` takes it and the answer is lost, `lost` loses it unread, `down` answers 503 without taking it. */
@@ -47,7 +47,7 @@ const removeLaptop = async (node: ReturnType<typeof createTestNode>, client: Ret
   const user = userEvent.setup()
   renderApp({ path: '/devices', node, client, enrolled: true, ...(locale === undefined ? {} : { locale }) })
   await user.click(await screen.findByRole('button', { name: locale === 'ja' ? 'Work laptopの登録を解除' : 'Remove Work laptop' }))
-  await confirmRemoval(user, locale === 'ja' ? 'このブラウザの登録を解除' : undefined)
+  await confirmRemoval(user, locale === 'ja' ? '登録を解除' : undefined)
 }
 
 describe('a removal whose answer or list read did not come back', () => {
@@ -102,14 +102,14 @@ describe('a removal whose answer or list read did not come back', () => {
   it('says it in Japanese', async () => {
     const node = withLaptop()
     await removeLaptop(node, clientFor(node, ['lost']), 'ja')
-    expect(await screen.findByText('ノードの答えが届かなかったため、登録を解除できたかどうか分かりません。一覧は、いまの状態を示しています。')).toBeInTheDocument()
+    expect(await screen.findByText('ホームノードの返事が届きませんでした。この一覧は、いまの状態を示しています。')).toBeInTheDocument()
   })
 
   describe('in several orgs', () => {
     it('keeps the org the device left when the next org’s answer did not come back', async () => {
       const node = withLaptop(['acme', 'club'])
       await removeLaptop(node, clientFor(node, ['apply', 'lost']))
-      expect(await screen.findByText('Work laptop is removed from acme. It can never sign there again.')).toBeInTheDocument()
+      expect(await screen.findByText('Work laptop is removed from Acme. It can never sign there again.')).toBeInTheDocument()
       expect(await screen.findByText(NOT_KNOWN)).toBeInTheDocument()
       expect(screen.queryByText(/Could not remove the device/)).not.toBeInTheDocument()
     })
@@ -126,15 +126,15 @@ describe('a removal whose answer or list read did not come back', () => {
     it('keeps the org the device left when the next org refused, and says the refusal', async () => {
       const node = withLaptop(['acme', 'club'])
       await removeLaptop(node, clientFor(node, ['apply', 'refuse']))
-      expect(await screen.findByText('Work laptop is removed from acme. It can never sign there again.')).toBeInTheDocument()
+      expect(await screen.findByText('Work laptop is removed from Acme. It can never sign there again.')).toBeInTheDocument()
       expect(await screen.findByText('Could not remove the device. The node did not accept it: “The root refused it.”')).toBeInTheDocument()
     })
 
     it('says both where the device is removed and where the removal was handed on', async () => {
       const node = withLaptop(['acme', 'club'])
       await removeLaptop(node, clientFor(node, ['apply', 'deliver']))
-      expect(await screen.findByText('Work laptop is removed from acme. It can never sign there again.')).toBeInTheDocument()
-      expect(await screen.findByText('Handed to the root key’s node. The list shows it once this node has caught up.')).toBeInTheDocument()
+      expect(await screen.findByText('Work laptop is removed from Acme. It can never sign there again.')).toBeInTheDocument()
+      expect(await screen.findByText('It will leave the list when this home node receives the result.')).toBeInTheDocument()
       expect(screen.queryByText(REMOVED)).not.toBeInTheDocument()
     })
   })

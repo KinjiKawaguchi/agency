@@ -43,6 +43,8 @@ for (const lang of ['en', 'ja'] as const) {
         await screenshot(page, { path: `${DIRECTORY}/unit-tasks-filters-closed-${lang}-${theme}-${width.name}.png`, animations: 'disabled' })
 
         await button.click()
+        // It stays under the pointer: the choices open under it, and the states beside it give way.
+        expect((await button.boundingBox())!.y).toBeCloseTo(box.y, 0)
         await filters.getByRole('group', { name: words.priority }).getByRole('button', { name: /Deferred|後回し/ }).click()
         await filters.getByRole('group', { name: words.assignee }).getByRole('button', { name: 'bob' }).click()
         expect(await pageScrollsSideways(page)).toBe(false)

@@ -3,9 +3,13 @@
  */
 
 /* The heading of a group: a button with an arrow that turns as the group folds, the group's picture, its name and its count. */
+.inbox > section:has(> .inbox-group-head) {
+  margin-block-start: calc(-1 * var(--space-8));
+}
+
 .inbox-group-head {
   display: flex;
-  margin: var(--space-8) var(--space-4) var(--space-2);
+  margin: var(--space-16) var(--space-4) var(--space-4);
   font-size: var(--text-support);
 }
 
@@ -13,11 +17,10 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  min-height: var(--height-small);
+  gap: 6px;
   padding: var(--space-4) var(--space-8);
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -31,8 +34,8 @@
 }
 
 .inbox-group-head .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   color: var(--ink-2);
 }
 
@@ -41,6 +44,8 @@
 }
 
 .inbox-group-arrow .icon {
+  width: 14px;
+  height: 14px;
   transition: rotate var(--time-change) var(--ease-move);
 }
 
@@ -51,32 +56,23 @@
 .inbox-group-head .count {
   color: var(--ink-3);
   font-size: var(--text-note);
-  font-weight: var(--weight-normal);
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
-/* Where a group's heading will be, as tall as it is, before the group is known. */
-.inbox-group-shape {
-  display: flex;
-  align-items: center;
-  height: var(--height-small);
-  margin: var(--space-8) var(--space-12) var(--space-2);
-}
-
 .inbox-rows {
-  container: inbox-rows / inline-size;
   animation: inbox-come var(--time-change) var(--ease-move);
 }
 
-/* A row: the face, the words, and the time at the end. The open one has a light fill. */
+/* A row: the face, the words, and the time at the end of the title's line, at every width of the list. The open one has a light fill. */
 .inbox-card {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-12);
+  gap: 14px;
   width: 100%;
   padding: var(--space-12);
   border: none;
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-row);
   background: none;
   color: var(--ink);
   font: inherit;
@@ -85,7 +81,7 @@
 }
 
 button.inbox-card:hover {
-  background: color-mix(in oklch, var(--hover) 60%, transparent);
+  background: color-mix(in oklab, var(--hover) 60%, transparent);
 }
 
 button.inbox-card.is-selected {
@@ -97,22 +93,6 @@ button.inbox-card.is-selected {
   min-width: 0;
 }
 
-/* In a narrow list the time would take the words' room: it stands under them, in line with them past the face (36px) and its gap. */
-@container inbox-rows (max-width: 319px) {
-  .inbox-card {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-
-  .inbox-card-words {
-    flex-basis: calc(100% - 36px - var(--space-12));
-  }
-
-  .inbox-card > .inbox-when {
-    margin-left: calc(36px + var(--space-12));
-  }
-}
-
 /* A change to sign is no one's request: the mark of a signature stands where a face would. */
 .inbox-sign-mark,
 .skeleton.inbox-face-shape {
@@ -120,6 +100,10 @@ button.inbox-card.is-selected {
   width: 36px;
   height: 36px;
   border-radius: 50%;
+}
+
+.skeleton.inbox-face-shape {
+  border-radius: 28%;
 }
 
 .inbox-sign-mark {
@@ -137,6 +121,11 @@ button.inbox-card.is-selected {
   overflow-wrap: anywhere;
 }
 
+/* A request that does not wait for the viewer is told more quietly. */
+.inbox-card.is-quiet .inbox-title {
+  font-weight: var(--weight-medium);
+}
+
 .inbox-new-dot {
   display: inline-block;
   width: 8px;
@@ -148,7 +137,11 @@ button.inbox-card.is-selected {
 }
 
 .inbox-when {
+  float: inline-end;
   flex: none;
+  white-space: nowrap;
+  margin-inline-start: var(--space-4);
+  padding-top: var(--space-2);
   color: var(--ink-3);
   font-size: var(--text-note);
   line-height: var(--leading-body);
@@ -158,17 +151,35 @@ button.inbox-card.is-selected {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-8);
+  gap: 0 var(--space-12);
   color: var(--ink-2);
   font-size: var(--text-note);
-  line-height: var(--leading-body);
+  line-height: 20px;
 }
 
 .inbox-sub > * {
   min-width: 0;
 }
 
-.inbox-sub .icon,
+/* The name and the team stay on one line, cut at the end. */
+.inbox-sub .participant-name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-sub .participant-name small {
+  margin-inline-start: 3px;
+  font-size: 11px;
+}
+
+.inbox-sub .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .inbox-via .icon {
   width: 12px;
   height: 12px;
@@ -213,11 +224,6 @@ button.inbox-card.is-selected {
   color: var(--hold);
 }
 
-.inbox-new-text {
-  color: var(--seal);
-  font-weight: var(--weight-heading);
-}
-
 .inbox-hit {
   display: block;
   margin: var(--space-4) 0;
@@ -237,8 +243,7 @@ button.inbox-card.is-selected {
   color: inherit;
 }
 
-/* The team's tag, and the mark of a request raised with an agent key in the same shape: muted, a revoked key's too, since it says how the request came and nothing of whether it is true. */
-.inbox-tag,
+/* The mark of a request raised with an agent key: muted, a revoked key's too, since it says how the request came and nothing of whether it is true. */
 .inbox-via {
   padding: 0 var(--space-8);
   border: 1px solid var(--border-strong);
@@ -248,26 +253,12 @@ button.inbox-card.is-selected {
   line-height: var(--leading-body);
 }
 
-.inbox-tag:empty {
-  display: none;
-}
-
 .inbox-via {
   display: inline-flex;
   gap: var(--space-4);
   align-items: center;
   border-color: transparent;
   background: var(--raised);
-}
-
-.inbox-signs {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-sign code {
-  font-family: var(--mono);
 }
 
 .inbox-card-shape {
@@ -285,16 +276,17 @@ button.inbox-card.is-selected {
 }
 
 @media (max-width: 719px) {
+  /* A screen of its own has the page's room at its sides: the rows reach into it, so that a face stands near the edge. */
+  .inbox > section {
+    margin-inline: calc(-1 * var(--space-12));
+  }
+
+  .inbox-card {
+    padding-inline: var(--space-8);
+  }
+
   .inbox-group-head {
-    margin-inline: 0;
-  }
-
-  .inbox-group-head button {
-    min-height: var(--height-large);
-  }
-
-  .inbox-group-shape {
-    height: var(--height-large);
+    margin-inline: var(--space-4);
   }
 }
 

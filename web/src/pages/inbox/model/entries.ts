@@ -2,7 +2,9 @@ import type { Me } from '@/api/clientApi'
 import { placeLabel } from '@/shared/orgMark'
 import { printable } from '@/shared/printable'
 import type { HeldChange } from '@/rootchange/changes'
+import type { Named } from '@/entities/participant'
 import { blockedPeople, lastAtOf, type DeskItem } from '@/entities/request'
+import type { PersonStatus, TeamView } from '@/api/teamview'
 import type { ListKind } from './kinds'
 
 /** A request the inbox lists, with what its card says of it, worked out once. */
@@ -22,8 +24,6 @@ export interface RequestEntry {
   raisedBy: string
   /** When the last post was made: the last message of the thread, or the request itself. */
   lastAt: string
-  /** The posts of the request: the first explanation and each message after it. */
-  posts: number
   /** How many members cannot go on until it is decided. */
   waiting: number
 }
@@ -43,7 +43,6 @@ export type InboxEntry = RequestEntry | SignEntry
 const orgLabelOf = (me: Me, id: string): string => me.orgs.find((org) => org.id === id)?.label ?? id
 
 export function requestEntryOf(me: Me, item: DeskItem): RequestEntry {
-  const thread = item.request.thread ?? [] /* stand-in-ok(optional): the node leaves the thread out when a request has none, in an answer that has come */
   return {
     type: 'request',
     key: item.key,
@@ -56,9 +55,18 @@ export function requestEntryOf(me: Me, item: DeskItem): RequestEntry {
     teamLabel: item.view.label,
     raisedBy: item.drafter?.label ?? printable(item.request.from),
     lastAt: lastAtOf(item.request),
-    posts: 1 + thread.length,
     waiting: blockedPeople(item).length,
   }
+}
+
+/**
+ * Someone a request names, for their card: none for what is not a person on the team, such as the board, and none before the team's view has said who they are. `by` is the org's own id
+ * of the one who wrote a post, where the post gives it: they are found by that alone, since a team may call two of them by one name.
+ */
+export function namedIn(view: TeamView | undefined, person: PersonStatus | undefined, by?: string): Named | undefined {
+  if (view === undefined || person === undefined) return undefined
+  const named = { name: person.label, kind: person.kind, org: view.org, team: view.team, teamLabel: view.label }
+  return by === undefined ? { ...named, participant: person.id } : { ...named, member: by }
 }
 
 export const signEntryOf = (me: Me, change: HeldChange): SignEntry => ({ type: 'sign', key: `sign:${change.id}`, kind: 'sign', org: change.org, orgLabel: orgLabelOf(me, change.org), change })

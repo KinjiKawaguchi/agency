@@ -1,5 +1,5 @@
 import type { Me } from '../api/clientApi'
-import { isId } from './recoveries'
+import { isId } from '../shared/idForm'
 
 /** What the node says of one org's recovery key: it exists, it does not, or the node did not say (an older node, or no answer in the form expected). */
 export type KeyState = 'made' | 'notMade' | 'notKnown'
@@ -26,8 +26,18 @@ export function keysOfRootOrgs(me: Me): OrgKey[] {
   })
 }
 
+/** The day a key was made, in the viewer's time zone. The year is said where it is not this one. */
+export function dayMade(iso: string, locale: string, now: Date): string {
+  const made = new Date(iso)
+  const year = made.getFullYear() === now.getFullYear() ? {} : ({ year: 'numeric' } as const)
+  return new Intl.DateTimeFormat(locale, { ...year, month: 'short', day: 'numeric' }).format(made)
+}
+
 /** The command that makes the key, or replaces one that is there. An id the node would not have made is never put into a command to paste: only its name is shown. */
 export const commandOf = (key: OrgKey): string => {
   if (!isId(key.org.id)) return 'agency root-recovery'
   return `agency root-recovery --org ${key.org.id}${key.state === 'made' ? ' --replace' : ''}`
 }
+
+/** The command that ends the change of a key once its wait is over, by the same rule. */
+export const finishCommandOf = (key: OrgKey): string => (isId(key.org.id) ? `agency root-recover --org ${key.org.id} --finish` : 'agency root-recover')

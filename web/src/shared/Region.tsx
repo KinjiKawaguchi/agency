@@ -4,6 +4,7 @@ import { failureText } from '../api/failure'
 import { POLL_MS } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { useI18n } from '../i18n'
+import { LoadNotice } from './lib/loading/LoadFailed'
 import { useSecondsUntil } from './useCountdown'
 
 /**
@@ -14,7 +15,7 @@ import { useSecondsUntil } from './useCountdown'
  * threw is read again (the error the boundary caught is that read's own `state.error`): another read of the
  * app that is in error on purpose, such as token use that a team does not report (404), does not hold it back.
  */
-function RegionFailed({ what, error, retry }: { what: string; error: Error; retry: () => void }) {
+function RegionFailed({ what, error, retry, isPictured }: { what: string; error: Error; retry: () => void; isPictured: boolean }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [failedAt, setFailedAt] = useState(() => Date.now())
@@ -32,13 +33,24 @@ function RegionFailed({ what, error, retry }: { what: string; error: Error; retr
       }
     })
   }, [seconds, isTrying, queryClient, retry, error])
+  const line = error instanceof SignInExpiredError ? failureText(t, error) : t.loading.failed(what, failureText(t, error))
+  const again = <span className="muted">{isTrying ? t.loading.retrying : t.loading.retryIn(seconds)}</span>
+  const button = <button type="button" className="btn small" onClick={retry}>{t.loading.tryAgain}</button>
+  if (isPictured) {
+    return (
+      <LoadNotice line={line}>
+        {again}
+        {button}
+      </LoadNotice>
+    )
+  }
   return (
     <div className="region-failed" role="alert">
       <p>
-        {error instanceof SignInExpiredError ? failureText(t, error) : t.loading.failed(what, failureText(t, error))}
-        <span className="muted">{isTrying ? t.loading.retrying : t.loading.retryIn(seconds)}</span>
+        {line}
+        {again}
       </p>
-      <button type="button" className="btn small" onClick={retry}>{t.loading.tryAgain}</button>
+      {button}
     </div>
   )
 }
@@ -77,6 +89,8 @@ interface RegionProps {
   /** The shape of the region while it loads. */
   skeleton: ReactNode
   children: ReactNode
+  /** Whether the failure has the picture of the plug over its sentence: where the region is the whole of a pane. */
+  isPictured?: boolean
 }
 
 /**
@@ -84,11 +98,11 @@ interface RegionProps {
  * only this part says so, with the reason and when it tries again, and a button to try now. The rest of the
  * page is never blanked by it.
  */
-export function Region({ what, skeleton, children }: RegionProps) {
+export function Region({ what, skeleton, children, isPictured = false }: RegionProps) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <Boundary onReset={reset} failed={(error, retry) => <RegionFailed what={what} error={error} retry={retry} />}>
+        <Boundary onReset={reset} failed={(error, retry) => <RegionFailed what={what} error={error} retry={retry} isPictured={isPictured} />}>
           <Suspense fallback={skeleton}>{children}</Suspense>
         </Boundary>
       )}

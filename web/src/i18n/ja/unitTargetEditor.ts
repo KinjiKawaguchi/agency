@@ -2,6 +2,7 @@ import type { Messages } from '../en'
 export const unitTargetEditor: Messages['unitTargetEditor'] = {
   setTarget: '目標を決める',
   editTarget: '編集',
+  editTargetFor: (name) => `${name}の目標を編集`,
   sheetTitle: unit => `${unit}の目標`,
   kpiInput: 'KPI',
   valueInput: '値',
@@ -19,6 +20,6 @@ export const unitTargetEditor: Messages['unitTargetEditor'] = {
   waitingUnknown: '目標の変更が、組織の鍵の署名を待っています。',
   stays: value => `署名されるまで、今の ${value} のままです。`,
   staysUnset: '署名されるまで、今は目標がありません。',
-  inInbox: 'インボックスの「署名が必要」に出ています。',
+  inInbox: 'インボックスに出ています。',
   notChanged: '目標は変更されませんでした。',
 }

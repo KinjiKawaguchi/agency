@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '@/i18n'
 
@@ -33,7 +34,7 @@ type Drawing = 'waiting' | 'ready' | 'refused'
 
 function Relay({ title, author, html, fallback }: MockFrameProps) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   const frame = useRef<HTMLIFrameElement>(null)
   const [drawing, setDrawing] = useState<Drawing>('waiting')
   useEffect(() => {
@@ -74,9 +75,9 @@ export function MockWords({ title, author, fallback }: { title: string | undefin
   const { t } = useI18n()
   return (
     <div className="inbox-exp-part is-wide">
-      <p className="inbox-exp-title">{t.desk.inbox.explanation.mock(author)}</p>
+      <p className="inbox-exp-title">{t.requestText.explanation.mock(author)}</p>
       {title === undefined ? null : <p className="inbox-post-text"><b>{title}</b></p>}
-      <p className="muted">{t.desk.inbox.explanation.mockNotDrawn}</p>
+      <p className="muted">{t.requestText.explanation.mockNotDrawn}</p>
       <p className="inbox-post-text">{fallback}</p>
     </div>
   )

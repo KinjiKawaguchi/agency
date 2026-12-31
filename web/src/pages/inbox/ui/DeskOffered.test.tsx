@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { TeamView } from '@/api/teamview'
 import { openItems } from '@/entities/request'
-import { showOthers } from '@/test/inboxMenus'
+import { openDecide, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { teamOf, withRequestFor } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
@@ -25,12 +25,17 @@ const openTitle = () => screen.queryByRole('article')?.querySelector('h2')?.text
 const settled = () => new Promise((resolve) => setTimeout(resolve, 100))
 
 describe('what the page opens by itself while the filter leaves out what waits for another member', () => {
-  it('is nothing when none waits for the viewer, and the first of the others once the filter lists them', async () => {
+  it('is nothing, also once the filter lists the others, until one of them is picked', async () => {
+    const user = userEvent.setup()
     renderApp({ path: '/desk', view: viewWith() })
     expect(await screen.findByText(EMPTY)).toBeInTheDocument()
     await settled()
     expect(screen.queryByRole('article')).toBeNull()
     await showOthers()
+    const row = await screen.findByRole('option', { name: (name) => name.includes(OTHERS) })
+    await settled()
+    expect(screen.queryByRole('article')).toBeNull()
+    await user.click(row)
     await waitFor(() => expect(openTitle()).toBe(OTHERS))
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(OTHERS)
   })
@@ -45,27 +50,31 @@ describe('what the page opens by itself while the filter leaves out what waits f
     expect(screen.queryByRole('article')).toBeNull()
   })
 
-  it('is one of the viewer’s own after the last of them was decided, while more of them wait', async () => {
+  it('offers the first waiting request of the viewer after the last one is decided', async () => {
     const user = userEvent.setup()
     const view = withRequestFor('frontend')
     const own = openItems([teamOf(view)]).filter((item) => item.isMine)
     expect(own.at(-1)?.request.title).toBe(QUESTION)
     const { node } = renderApp({ path: `/desk?item=${encodeURIComponent(own.at(-1)?.key ?? '')}`, view })
-    await user.click(await screen.findByRole('checkbox', { name: /SQLite/ }))
-    await user.click(screen.getByRole('button', { name: /SQLite/ }))
-    await waitFor(() => expect(openTitle()).toBe(own.at(-2)?.request.title))
+    const box = await openDecide(QUESTION)
+    await user.click(box.getByRole('checkbox', { name: /SQLite/ }))
+    await user.click(box.getByRole('button', { name: /SQLite/ }))
+    await user.click(await screen.findByRole('button', { name: 'Next request' }))
+    await waitFor(() => expect(openTitle()).toBe(own[0]?.request.title))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
   })
 
-  it('is nothing after the last one was decided, though it was opened by its key: nobody is told that it is not there', async () => {
+  it('keeps the last decision without offering another member’s request or showing a missing request', async () => {
     const user = userEvent.setup()
     const { node } = renderApp({ path: '/desk?item=acme%3Aapp%3Ar-20261124-113000-c3d4', view: viewWith(PROPOSAL) })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
-    await user.click(screen.getByRole('button', { name: /^Decide with/ }))
+    const box = await openDecide(PROPOSAL)
+    await user.click(box.getByRole('checkbox', { name: /Approve/ }))
+    await user.click(box.getByRole('button', { name: /^Decide with/ }))
     expect(await screen.findByText(EMPTY)).toBeInTheDocument()
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     await settled()
-    expect(screen.queryByRole('article')).toBeNull()
+    expect(screen.getByRole('article')).toHaveTextContent('Decided on “Approve”')
+    expect(screen.queryByRole('button', { name: 'Next request' })).toBeNull()
     expect(screen.queryByText(/is not in the inbox/)).toBeNull()
   })
 

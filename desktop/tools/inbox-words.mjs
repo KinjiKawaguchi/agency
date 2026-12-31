@@ -17,7 +17,7 @@ const labels = {
   failed_refused: 'app.refused', failed_other: 'failed.other', back: 'detail.back', nothing_open: 'detail.nothingOpen',
   theme_light: 'settings.themeLight', theme_dark: 'settings.themeDark',
   // The hint of the confirmation's row quotes the check box's own words, as the confirmation reads them: the web says them so, and the desktop says what the web says.
-  settings_hint: 'desk.inbox.settings.hint',
+  settings_hint: 'inbox.settings.hint',
   root_unknown_change: 'rootChanges.unknownChange', just_now: 'time.justNow', time_unknown: 'time.unknown',
   only_this_team: 'detail.onlyThisTeam', sign_here: 'detail.signHere', copy: 'detail.copy', copied: 'detail.copied',
   you: 'thread.you', jump_to_first: 'thread.jumpToFirst', fold_older: 'thread.foldOlder',
@@ -41,8 +41,8 @@ const labels = {
   // The button of a kept decision.
   kept_send_again: 'decided.resend',
   // The setting that turns the confirmation back on, and the button that opens it.
-  settings_button: 'nav.settings', settings_title: 'desk.inbox.settings.title', settings_label: 'desk.inbox.settings.label',
-  settings_on_note: 'desk.inbox.settings.onNote', settings_off_note: 'desk.inbox.settings.offNote',
+  settings_button: 'nav.settings', settings_title: 'inbox.settings.title', settings_label: 'inbox.settings.label',
+  settings_on_note: 'inbox.settings.onNote', settings_off_note: 'inbox.settings.offNote',
 }
 // The web's sentence with a part of it changed for the desktop app (the app is not a browser, and it has no Command
 // key): the web's own sentence is the source, and a change that finds its part not exactly once fails.
@@ -292,10 +292,12 @@ export const readWeb = webRoot => Promise.all(locales.map(async locale => {
   const { app, settings, time, nav } = await import(new URL(`src/i18n/${locale}/shell.ts`, webRoot))
   const { rootChanges } = await import(new URL(`src/i18n/${locale}/rootChanges.ts`, webRoot))
   const { desk } = await import(new URL(`src/i18n/${locale}/desk.ts`, webRoot))
-  const { talk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
+  const { talk: webTalk } = await import(new URL(`src/i18n/${locale}/talk.ts`, webRoot))
+  const { talkNative } = await import(new URL(`src/i18n/${locale}/talkNative.ts`, webRoot))
+  const talk = { ...webTalk, ...talkNative, head: { ...webTalk.head, ...talkNative.head } }
   const { talkRefusal } = await import(new URL(`src/i18n/${locale}/talkRefusal.ts`, webRoot))
   const { notices } = await import(new URL(`src/i18n/${locale}/notices.ts`, webRoot))
-  return { ...inbox, app, settings, time, nav, rootChanges, desk, talk, talkRefusal, notices }
+  return { ...inbox, inbox, app, settings, time, nav, rootChanges, desk, talk, talkRefusal, notices }
 }))
 
 const webRoot = new URL('../../web/', import.meta.url)

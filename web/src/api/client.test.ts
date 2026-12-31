@@ -113,7 +113,7 @@ describe('the write token, which changes each time the node starts', () => {
     }
   })
 
-  it('carries the code of a 400 and a 409 on the error, and reads none from any other status or from a code that is not a text', async () => {
+  it('carries the code of a 400, a 403, a 404 and a 409 on the error, and reads none from any other status or from a code that is not a text', async () => {
     const codeOf = async (status: number, body: unknown): Promise<unknown> => {
       const api = createApiClient(() => Promise.resolve(new Response(JSON.stringify(body), { status })))
       return api.registerPushToken(PUSH).then(
@@ -123,6 +123,8 @@ describe('the write token, which changes each time the node starts', () => {
     }
     expect(await codeOf(409, { error: 'the unit has that budget', code: 'budgetAlreadySet' })).toBe('budgetAlreadySet')
     expect(await codeOf(400, { error: 'bad body', code: 'invalid' })).toBe('invalid')
+    expect(await codeOf(403, { error: 'not yours to send', code: 'messageNotAllowed' })).toBe('messageNotAllowed')
+    expect(await codeOf(404, { error: 'not found', code: 'teamGone' })).toBe('teamGone')
     expect(await codeOf(409, { error: 'no code from an older node' })).toBeUndefined()
     expect(await codeOf(409, { error: 'x', code: 7 })).toBeUndefined()
     expect(await codeOf(422, { error: 'x', code: 'budgetAlreadySet' })).toBeUndefined()

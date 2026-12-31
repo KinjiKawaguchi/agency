@@ -3,6 +3,6 @@ export { alwaysOffered, offeredToMembers, type Offer, type PageRow, type RowCont
 export { useOfferOfEach, useOffers } from './model/useOffers'
 export { MenuPages, type MenuPage, type MenuPagesProps } from './ui/MenuPages'
 export { OpenPage } from './ui/OpenPage'
-export { ReadFailed } from './ui/ReadFailed'
+export { ReadFailed } from '@/shared/ui/read-failed'
 export { RowList } from './ui/RowList'
 export { RowMark, type RowMarkOf } from './ui/RowMark'

@@ -4,7 +4,7 @@ import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { alwaysOffered, ReadFailed, useReadAgain } from '@/widgets/page-rows'
 import type { SettingsRow } from '../../model/row'
-import { SignersSection } from './SignersSection'
+import { SignerList, SignersSection } from './SignersSection'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsScreen'
 import '@/i18n/areas/settingsSigners'
@@ -13,7 +13,7 @@ import '@/i18n/areas/settingsSigners'
 function Detail() {
   const devices = useRead(devicesQuery(useApi()))
   const readAgain = useReadAgain(['devices'])
-  if (devices.status === 'unreadable') return <ReadFailed error={errorOf(devices.failures)} onRetry={readAgain} />
+  if (devices.status === 'unreadable') return <SignerList><ReadFailed error={errorOf(devices.failures)} onRetry={readAgain} /></SignerList>
   return <SignersSection />
 }
 
@@ -25,7 +25,6 @@ export const signersRow: SettingsRow = {
   icon: 'devices',
   title: (t) => t.settingsScreen.rows.browsers,
   short: (t) => t.settingsSigners.short,
-  about: (t) => t.settingsScreen.about.browsers,
   useOffer: alwaysOffered,
   Detail,
 }

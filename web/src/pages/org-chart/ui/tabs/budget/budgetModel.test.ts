@@ -1,9 +1,14 @@
 import { budgetChart as chart, budgetFunding, sameFunding, teamBudget } from '@/test/unitBudget'
-import { breakdownOf, sameAsOf, spendOf, teamsOf, thresholdOf } from './budgetModel'
+import { breakdownOf, overBy, sameAsOf, spendOf, teamsOf, thresholdOf } from './budgetModel'
 
 const readings = () => teamsOf(chart, 'design').map((unit, i) => ({ unit, answer: teamBudget([10, 30, 60][i]!) }))
 
 describe('a unit’s budget data', () => {
+  it('says how much an amount is past its budget only where the money shows it', () => {
+    const money = (amount: number) => `$${amount.toFixed(0)}`
+    expect(overBy(130, 100, money)).toBe('$30')
+    expect([overBy(100.2, 100, money), overBy(100, 100, money), overBy(40, 100, money)]).toEqual([undefined, undefined, undefined])
+  })
   it('includes its team and deeply nested teams, excluding siblings and departments', () => {
     expect(teamsOf(chart, 'design').map(one => one.id)).toEqual(['design', 'product', 'lab'])
     expect(teamsOf(chart, 'research').map(one => one.id)).toEqual(['lab'])
