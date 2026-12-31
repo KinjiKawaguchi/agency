@@ -51,7 +51,7 @@ describe('scales', () => {
   it('breaks at the two breakpoints, except in the stylesheets that have not moved', () => {
     const odd = stylesheets.flatMap((file) => oddWidths(source(file)).map((width) => `${file}: ${width}`))
     expect(odd).toEqual([
-      'claim/claim.css: max 480px',
+      'pages/claim/ui/claim.css: max 480px',
       'pages/org-chart/ui/plugins/pluginSheet.css: max 520px',
       'pages/org-chart/ui/tabs/goal/targetSheet.css: max 520px',
       'theme/tokens.css: max 720px',
