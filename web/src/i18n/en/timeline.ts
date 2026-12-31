@@ -14,6 +14,13 @@ export const timeline = {
   between: (from: string, to: string) => `${from} to ${to}`,
   since: (from: string) => `from ${from}`,
   fold: (count: number) => `${count} done`,
+  /** A background run that is over. Whether it went well is not known, so it is not called done. */
+  ended: 'Ended',
+  endedRuns: (count: number) => `${count} ended background ${count === 1 ? 'run' : 'runs'}`,
+  /** A background run whose words the answer does not give. */
+  untitledRun: 'Background run',
+  /** Beside a title: how many runs of that title stand in the row. */
+  often: (count: number) => `${count} times`,
   openRequest: 'Open the request',
   withheld: 'Not shown',
   unreadable: 'Its record cannot be read',

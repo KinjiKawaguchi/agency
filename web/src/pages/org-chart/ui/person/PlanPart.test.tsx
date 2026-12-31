@@ -81,6 +81,14 @@ describe('the timeline on an agent’s page', () => {
     expect(within(timeline).queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('lists the background run under way, and folds those that are over', async () => {
+    const runs = [{ id: 'r1', text: 'types', from: at('10:00'), to: at('10:05') }, { id: 'r2', text: 'tests', from: at('11:50') }]
+    show({ timelines: () => answerOf([agentWith([], { runs })]) })
+    const timeline = within(await partSaying('tests'))
+    expect(timeline.getByRole('button', { name: /^In progress\s*tests\s*10 min$/ })).toBeInTheDocument()
+    expect(timeline.getByRole('button', { name: /1 ended background run$/ })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('shows a step the node calls unchanged as stalled, and for how long', async () => {
     show({ timelines: () => answerOf([agentWith([step('a', 'doing', { isUnchanged: true, changedAt: at('11:15'), spans: [{ state: 'doing', from: at('11:00') }] })])]) })
     const timeline = await partSaying('Step a')
