@@ -10,6 +10,8 @@ export interface Start {
   telemetry: Telemetry
   client: ApiClient
   queryClient: QueryClient
+  /** Ends when what every page reads is there, or could not be read. */
+  read: Promise<void>
 }
 
 /** The claim page is a person's first page, before there is anything of the app for them: it has none of the app's bar and notices. */
@@ -41,16 +43,27 @@ export async function readAhead(api: ApiClient, queries: QueryClient): Promise<v
   const readAbout = askedAhead(api)
   const me = await viewer
   if (me === undefined) return
-  if (me.guest === undefined) void queries.prefetchQuery({ ...aboutQuery(api), queryFn: readAbout })
-  void queries.prefetchQuery(decisionsQuery(api))
-  for (const org of me.orgs) for (const team of org.teams) void queries.prefetchQuery(teamQuery(api, org.id, team.id))
+  await Promise.all([
+    ...(me.guest === undefined ? [queries.prefetchQuery({ ...aboutQuery(api), queryFn: readAbout })] : []),
+    queries.prefetchQuery(decisionsQuery(api)),
+    ...me.orgs.flatMap((org) => org.teams.map((team) => queries.prefetchQuery(teamQuery(api, org.id, team.id)))),
+  ])
 }
+
+/** How long the first drawing waits for what is read ahead, in milliseconds. */
+export const FIRST_DRAWING_WAITS_MS = 100
+
+/**
+ * Ends when what is read ahead is there, and after `FIRST_DRAWING_WAITS_MS` in any case. A page that is drawn before its answers is drawn twice, first as the shape of what comes, and the
+ * answers wait for that drawing to end. Where the node answers at once the one drawing with everything in it is there sooner; where it does not, the shape is drawn as before.
+ */
+export const readOrLate = (read: Promise<unknown>): Promise<void> => Promise.race([read.then(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, FIRST_DRAWING_WAITS_MS))])
 
 /** Makes what the app at `path` is drawn with, and has it read ahead; the claim page has no teams to show, so nothing is asked for it. */
 export function startOfApp(path: string): Start {
   const telemetry = createTelemetry()
   const client = createApiClient(undefined, undefined, { onSample: telemetry.record })
   const queryClient = createQueryClient()
-  if (!isClaimPath(path)) void readAhead(client, queryClient)
-  return { telemetry, client, queryClient }
+  const read = isClaimPath(path) ? Promise.resolve() : readAhead(client, queryClient)
+  return { telemetry, client, queryClient, read }
 }

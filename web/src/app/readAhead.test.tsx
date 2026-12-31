@@ -1,13 +1,13 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { createApiClient } from '@/api/client'
-import { aboutQuery, meQuery, teamQuery } from '@/api/queries'
+import { aboutQuery, decisionsQuery, meQuery, teamQuery } from '@/api/queries'
 import { createQueryClient } from '@/api/queryClient'
 import { pile } from '@/test/pile'
 import { createTestNode, testKeyStore } from '@/test/testDevice'
 import { warmInbox, warmSettings } from '@/test/warmPages'
 import { App } from './App'
-import { isClaimPath, readAhead, startOfApp } from './readAhead'
+import { FIRST_DRAWING_WAITS_MS, isClaimPath, readAhead, readOrLate, startOfApp } from './readAhead'
 
 // The settings are the page that a test opens after the inbox.
 beforeAll(async () => {
@@ -62,6 +62,20 @@ describe('what is asked before the app is drawn', () => {
     expect(asked).toEqual(['/api/me', '/api/about', '/api/decisions', APP, SITE])
   })
 
+  it('ends when the teams and the log have been read, so that a page drawn then has them', async () => {
+    const node = createTestNode()
+    const late = held(() => new Response())
+    const { client } = nodeWith((path) => (path === SITE ? late.reply().then(() => node.handle(new Request(`http://mock.local${SITE}?holds=apart&talk=apart`))) : undefined))
+    const queries = createQueryClient([])
+    let hasEnded = false
+    const read = readAhead(client, queries).then(() => (hasEnded = true))
+    await waitFor(() => expect(queries.getQueryData(teamQuery(client, 'acme', 'app').queryKey)).toBeDefined())
+    expect(hasEnded).toBe(false)
+    late.release()
+    await read
+    for (const key of [teamQuery(client, 'acme', 'site').queryKey, decisionsQuery(client).queryKey, aboutQuery(client).queryKey]) expect(queries.getQueryData(key)).toBeDefined()
+  })
+
   it('asks the node once more what it can do when the early answer failed, and reads the teams by that', async () => {
     let failures = 1
     const { client, count } = nodeWith((path) => (path === '/api/about' && failures-- > 0 ? Promise.resolve(new Response('{}', { status: 503 })) : undefined))
@@ -113,6 +127,35 @@ describe('what is asked before the app is drawn', () => {
     expect(isClaimPath(path)).toBe(isClaim)
     expect(asked.includes('/api/me')).toBe(!isClaim)
     expect(start.queryClient.getQueryData(meQuery(start.client).queryKey) === undefined).toBe(isClaim)
+    await expect(start.read).resolves.toBeUndefined()
+  })
+})
+
+describe('the first drawing', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  /** Whether the drawing has begun, for a read that ends when the test says so. */
+  function waiting() {
+    let end: (() => void) | undefined
+    const state = { hasBegun: false, end: () => end?.() }
+    void readOrLate(new Promise<void>((resolve) => (end = resolve))).then(() => (state.hasBegun = true))
+    return state
+  }
+
+  it('begins as soon as what is read ahead is there', async () => {
+    const drawing = waiting()
+    await vi.advanceTimersByTimeAsync(FIRST_DRAWING_WAITS_MS - 1)
+    expect(drawing.hasBegun).toBe(false)
+    drawing.end()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(drawing.hasBegun).toBe(true)
+  })
+
+  it('waits a tenth of a second at the most for a node that is far or does not answer', async () => {
+    const drawing = waiting()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(drawing.hasBegun).toBe(true)
   })
 })
 
@@ -197,7 +240,7 @@ describe('the app drawn after it', () => {
     const log = held(() => Response.json({ entries: [entry] }))
     const { client } = nodeWith((path) => (path === '/api/decisions' ? log.reply() : undefined))
     const queries = createQueryClient([])
-    await readAhead(client, queries)
+    void readAhead(client, queries)
     draw(client, queries)
     expect(await pile.findByText(other.title)).toBeInTheDocument()
     await act(async () => log.release())
