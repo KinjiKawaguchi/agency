@@ -123,9 +123,18 @@ export const MOST_DECISIONS = 200
 /** The whole of what the node gives of the log in one read, for what is counted over it (not polled: read when it is asked for). */
 export const allDecisionsQuery = (api: ApiClient) => queryOptions({ queryKey: [...DECISIONS_KEY, MOST_DECISIONS], queryFn: () => api.decisions(MOST_DECISIONS) })
 
-/** The newest of the log. Its first answer is asked for before the app is drawn, and serves every screen of that load. */
+/**
+ * The newest of the log. Its first answer is asked for before the app is drawn (app/readAhead.ts) and serves every screen that is opened while the page loads. A person who comes back to the
+ * window has it read anew even then, since a decision made elsewhere is told from it.
+ */
 export const decisionsQuery = (api: ApiClient) =>
-  queryOptions({ queryKey: [...DECISIONS_KEY, RECENT_DECISIONS], queryFn: () => api.decisions(RECENT_DECISIONS), refetchInterval: POLL_MS, staleTime: freshWhileLoading })
+  queryOptions({
+    queryKey: [...DECISIONS_KEY, RECENT_DECISIONS],
+    queryFn: () => api.decisions(RECENT_DECISIONS),
+    refetchInterval: POLL_MS,
+    staleTime: freshWhileLoading,
+    refetchOnWindowFocus: 'always',
+  })
 
 /** One decision, opened from the recent ones, with the request it answered. */
 // Stryker disable next-line StringLiteral: no read or write names the keys of `decisionQuery` by more than `DECISIONS_KEY`, so any word in the middle keeps one decision's key its own
