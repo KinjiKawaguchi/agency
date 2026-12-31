@@ -1,8 +1,7 @@
 import { useEffect } from 'react'
-import { useApi } from '../api/context'
-import { useThisDeviceId } from '../device/useThisDeviceId'
-import { registerHeldSubscription } from './pushRegistration'
-import { useWebPushBrowser } from './WebPushBrowserContext'
+import { useApi } from '../../api/context'
+import { useThisDeviceId } from '../../device/useThisDeviceId'
+import { registerHeldSubscription, useWebPushBrowser } from '../../shared/web-push'
 
 /**
  * Keeps the node told of this browser's push subscription: when any page of the app opens, and when the worker says

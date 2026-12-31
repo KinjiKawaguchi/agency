@@ -1,6 +1,6 @@
 import type { PushFailure } from '@/api/clientApi'
 import type { OsNoticeChoice } from '@/notifications/osChoice'
-import type { WebPushControl, WebPushState } from '@/pwa/useWebPush'
+import type { WebPushControl, WebPushState } from '../../model/useWebPush'
 
 /** What is said under the switch of this browser: what holds for every notice. */
 export type Remark = 'blocked' | 'unsupported' | 'onlyOpen'

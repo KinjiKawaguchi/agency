@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type FakeWindow, startWorker } from '../test/fakeWorker'
-import { hiddenRanges, sharedHidden } from '../test/hiddenChars'
-import { printable } from '../shared/printable'
+import { type FakeWindow, startWorker } from '../../test/fakeWorker'
+import { hiddenRanges, sharedHidden } from '../../test/hiddenChars'
+import { printable } from '../../shared/printable'
 
 const network = () => Promise.resolve(new Response('x'))
 const payload = (value: unknown): string => JSON.stringify(value)

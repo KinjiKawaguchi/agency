@@ -1,5 +1,5 @@
 import { useI18n } from '@/i18n'
-import type { WebPushControl } from '@/pwa/useWebPush'
+import type { WebPushControl } from '../../model/useWebPush'
 import { Badge } from '@/shared/ui/badge'
 import { Button } from '@/shared/ui/button'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/shared/ui/item'

@@ -1,4 +1,4 @@
-import type { ApiClient } from '../api/client'
+import type { ApiClient } from '@/api/client'
 import { type BrowserSupport, type NodeTakes, type PushDelivery, browserLabel, deliveryOf, isMadeWith, isWebPushOffered, keyBytes, pushCompany, subscriptionInput } from './webPush'
 
 /** What the hook needs of the browser, so that a test stands in for it. */
