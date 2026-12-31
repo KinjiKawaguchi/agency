@@ -36,7 +36,7 @@ describe('corners', () => {
     ['theme/base.css', '.btn', 'control'],
     ['pages/inbox/ui/list/list.css', '.inbox-achip', 'control'],
     ['pages/inbox/ui/frame.css', '.inbox-search-shape', 'control'],
-    ['features/conversation/ui/dock.css', '.talk-composer-row', 'panel'],
+    ['shared/ui/write-box.css', "[data-slot='write-box']", 'panel'],
     ['pages/inbox/ui/request/item.css', ".inbox-note[data-slot='textarea']", 'panel'],
     ['device/device.css', '.device-card', 'panel'],
     ['recovery/recovery.css', '.recovery-notice', 'panel'],

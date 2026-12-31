@@ -5,7 +5,7 @@ export const SLIDE_MS = 350
 
 /**
  * Whether the line between the list and the page is sliding now: for a moment after something is opened or closed, and never at the first draw. Only then does the
- * list's width move by itself; a drag of its edge, and its hiding and showing, are done at once.
+ * list's width move by itself; a drag of its edge is followed at once.
  */
 export function useSliding(isOpen: boolean): boolean {
   const [last, setLast] = useState({ isOpen, isSliding: false })

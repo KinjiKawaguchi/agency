@@ -110,8 +110,8 @@ describe('the settings of the organization itself', () => {
   it('opens the settings of the organization whose row is pressed, where there are several', async () => {
     const { user, history } = show('/org', { moreOrgs: true })
     // The chips above the trees have the same names.
-    const rows = () => screen.findAllByRole('group', { name: 'Tree of units' })
-    const rowOf = async (at: number, name: string) => within((await rows())[at] as HTMLElement).findByRole('button', { name })
+    // Each tree comes when its organization was read, in any order: a row is looked for anew until its tree is there.
+    const rowOf = (at: number, name: string) => waitFor(() => within(screen.getAllByRole('group', { name: 'Tree of units' })[at] as HTMLElement).getByRole('button', { name }))
     await user.click(await rowOf(1, 'Lab'))
     await settings('Lab settings')
     expect(history.location.pathname).toBe('/org/lab')

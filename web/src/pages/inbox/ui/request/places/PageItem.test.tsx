@@ -282,7 +282,7 @@ describe('an open request with a page', () => {
     expect(drawerButton()).toHaveAccessibleName('Add a comment (3)')
     const drawer = await openComments()
     const posts = [...document.querySelectorAll<HTMLElement>('.page-drawer .inbox-post')]
-    expect(posts.map((post) => post.querySelector('.inbox-post-place')?.firstChild?.textContent)).toEqual([undefined, '“Cost per month”', undefined, '“An old section”'])
+    expect(posts.map((post) => post.querySelector('.inbox-post-place > span')?.textContent)).toEqual([undefined, '“Cost per month”', undefined, '“An old section”'])
     expect(posts[0]).toHaveClass('is-first')
     expect(within(posts[3] as HTMLElement).getByText('Not a place of the page as it is now')).toBeInTheDocument()
     expect(within(posts[1] as HTMLElement).queryByText('Not a place of the page as it is now')).toBeNull()
@@ -294,29 +294,29 @@ describe('an open request with a page', () => {
 })
 
 describe('the list beside an open request', () => {
-  it('gives the opened request the whole window even with a kept folded setting', async () => {
+  it('is shown and as wide as it was kept though it was kept hidden, wider by its edge, with no button there', async () => {
     const user = userEvent.setup()
     window.localStorage.setItem('agency.sidebar.inbox', JSON.stringify({ hidden: true, width: 340 }))
     await open()
     expect(screen.getByRole('option', { name: new RegExp(PROPOSAL) })).toHaveAttribute('aria-selected', 'true')
+    const edge = screen.getByRole('separator', { name: 'Width of the list' })
+    expect(edge).toHaveAttribute('aria-valuenow', '340')
+    expect([...document.querySelectorAll('#desk-list > *')]).toEqual([document.querySelector('#desk-list > .sidebar-body'), edge])
+    edge.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toEqual({ hidden: false, width: 356 })
+  })
+
+  it('steps aside only for the button of the whole window, not for Enter on its edge, and is back at Escape', async () => {
+    const user = userEvent.setup()
+    await open()
+    screen.getByRole('separator', { name: 'Width of the list' }).focus()
+    await user.keyboard('{Enter}')
+    expect(document.documentElement).not.toHaveAttribute('data-whole')
     await user.click(screen.getByRole('button', { name: 'Show this request in full screen' }))
     expect(document.documentElement).toHaveAttribute('data-whole', 'page')
     await user.keyboard('{Escape}')
     expect(document.documentElement).not.toHaveAttribute('data-whole')
-    expect(screen.queryByRole('button', { name: 'Hide the list' })).not.toBeInTheDocument()
-  })
-})
-
-describe('the list beside an open request, as a sidebar', () => {
-  it('is made wider by its edge, and the width is kept', async () => {
-    const user = userEvent.setup()
-    await open()
-    const edge = screen.getByRole('separator', { name: 'Width of the list' })
-    expect(edge).toHaveAttribute('aria-valuenow', '296')
-    edge.focus()
-    await user.keyboard('{ArrowRight}')
-    expect(edge).toHaveAttribute('aria-valuenow', '312')
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.inbox') ?? '{}')).toEqual({ hidden: false, width: 312 })
   })
 })
 
@@ -337,6 +337,11 @@ describe('the comments of a request, as a sidebar', () => {
     expect(await screen.findByRole('separator', { name: 'Width of the comments' })).toHaveAttribute('aria-valuenow', '336')
     expect(await screen.findByRole('complementary', { name: 'Comments' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('complementary', { name: 'Comments' })).toBeNull()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 336 })
+    await user.click(drawerButton())
+    screen.getByRole('separator', { name: 'Width of the comments' }).focus()
+    await user.keyboard('{Enter}')
     expect(screen.queryByRole('complementary', { name: 'Comments' })).toBeNull()
     expect(JSON.parse(window.localStorage.getItem('agency.sidebar.drawer') ?? '{}')).toEqual({ hidden: true, width: 336 })
   })

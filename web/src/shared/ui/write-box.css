@@ -1,0 +1,20 @@
+/* One box holds the field and its two buttons, and takes the focus of the field as its own. */
+[data-slot='write-box'] { display: flex; align-items: flex-end; gap: var(--space-4); box-sizing: border-box; min-height: var(--height-large); padding: 0 6px 0 0; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); transition: border-color var(--time-touch), box-shadow var(--time-touch); }
+[data-slot='write-box']:has(.write-field:focus-visible) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+[data-slot='write-box']:has(.write-field[aria-invalid="true"]) { border-color: var(--destructive-text); box-shadow: none; }
+.write-field { box-sizing: border-box; flex: 1; width: 100%; min-width: 0; min-height: 42px; max-height: 12.5rem; padding: 9px 4px 9px 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.7; resize: none; field-sizing: content; }
+.write-field:focus-visible { outline: none; }
+.write-send { background: var(--accent); color: var(--on-accent); transition: transform var(--time-change) var(--ease-move), opacity var(--time-change); }
+.write-send:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+[data-slot='write-box'] .icon-button { width: 32px; height: 32px; margin-block: 5px; }
+[data-slot='write-box'] .icon-button .icon { width: 16px; height: 16px; }
+[data-slot='write-box'] .write-send:disabled { opacity: 0.28; transform: scale(0.86); }
+
+/* While the browser listens the whole box has the colour of it. */
+[data-slot='write-box']:has(.is-listening) { border-color: var(--seal); box-shadow: 0 0 0 3px var(--seal-soft); }
+[data-slot='write-box'] .icon-button.is-listening { background: var(--seal-soft); color: var(--seal); }
+
+@media (max-width: 719px) {
+  .write-field { font-size: 16px; }
+  [data-slot='write-box'] .icon-button { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+}

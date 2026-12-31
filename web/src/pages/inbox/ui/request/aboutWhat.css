@@ -1,0 +1,11 @@
+/* What a comment is about, on the line over it. Where it can be pressed it is one line, cut at its end; where it cannot, all of it stands there. */
+.inbox-post-place { position: relative; display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; padding: 0 6px; border: 0; border-radius: var(--radius-control); background: none; color: var(--ink-2); font: inherit; font-size: var(--text-note); text-align: left; }
+.inbox-post-place .icon { width: 14px; height: 14px; }
+button.inbox-post-place { cursor: pointer; }
+button.inbox-post-place:hover { background: var(--hover); color: var(--ink); }
+button.inbox-post-place > span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 719px) {
+  /* As tall as a finger needs, over the space around it. */
+  button.inbox-post-place::after { content: ''; position: absolute; inset: -12px 0; }
+}

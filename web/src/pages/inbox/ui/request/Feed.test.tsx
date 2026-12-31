@@ -77,7 +77,7 @@ describe('the place a post is about', () => {
     expect(screen.getByText('Plain words.')).toBeInTheDocument()
     view.rerender(shown(itemOf([post('[place #p-1: Old heading]\n')])))
     expect(screen.getByText('“Old heading”')).toBeInTheDocument()
-    expect(list().querySelector('.inbox-post-text')).toBeNull()
+    expect(list().querySelector('.message-text')).toBeNull()
   })
 })
 
@@ -103,7 +103,7 @@ describe('the posts of a request', () => {
   it('say who wrote each: the reader as You, a person of the team by their label, any other by the name as it is', () => {
     const item = itemOf([post('mine', { by: 'owner' }), post('his', { from: 'backend', by: 'someone' }), post('agent’s', { from: 'stranger' })])
     render(shown(item))
-    const whoOf = (text: string): string => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who b')?.textContent ?? ''
+    const whoOf = (text: string): string => (screen.getByText(text).closest('li') as HTMLElement).querySelector('[data-slot="message-who"]')?.textContent ?? ''
     expect(whoOf('mine')).toBe('You')
     // Whose card it would be is known to the reader.
     expect(within(screen.getByText('mine').closest('li') as HTMLElement).queryByTestId('card')).toBeNull()
@@ -113,7 +113,31 @@ describe('the posts of a request', () => {
 
   it('say the name as it is when the team’s view was not read', () => {
     render(shown(itemOf([post('his', { from: 'backend', by: 'someone' })], { view: undefined })))
-    expect((screen.getByText('his').closest('li') as HTMLElement).querySelector('.inbox-who b')).toHaveTextContent('backend')
+    expect((screen.getByText('his').closest('li') as HTMLElement).querySelector('[data-slot="message-who"]')).toHaveTextContent('backend')
+  })
+
+  it('stand at the side of whoever wrote them: the reader’s own at the right in a bubble with only the time over it, any other’s at the left with the name and the time', () => {
+    render(shown(itemOf([post('mine', { by: 'owner' }), post('his', { from: 'backend', by: 'someone' }), post('from no account', { from: 'You' })])))
+    const rowOf = (text: string) => screen.getByText(text).closest('li') as HTMLElement
+    const sideOf = (text: string) => rowOf(text).querySelector('[data-slot="message"]')?.getAttribute('data-align')
+    const whoOf = (text: string) => rowOf(text).querySelector('[data-slot="message-who"]') as HTMLElement
+    expect(sideOf('mine')).toBe('end')
+    expect(rowOf('mine')).toHaveClass('is-mine')
+    expect(whoOf('mine')).toHaveClass('sr-only')
+    expect(rowOf('mine').querySelector('[data-slot="own-words"]')).toHaveTextContent('mine')
+    // One that no account is named for is another's, whatever name it has.
+    for (const [text, name] of [['his', 'Backend'], ['from no account', 'You']] as const) {
+      expect(sideOf(text)).toBe('start')
+      expect(rowOf(text)).not.toHaveClass('is-mine')
+      expect(whoOf(text).closest('.sr-only')).toBeNull()
+      expect(whoOf(text)).toHaveTextContent(name)
+      expect(rowOf(text).querySelector('[data-slot="own-words"]')).toBeNull()
+    }
+    for (const text of ['mine', 'his', 'from no account']) {
+      const time = rowOf(text).querySelector('time') as HTMLElement
+      expect(time).toHaveAttribute('datetime', '2026-11-24T10:00:00Z')
+      expect(time.closest('.sr-only')).toBeNull()
+    }
   })
 
   it('mark the posts of the owners, and only those', () => {
@@ -125,7 +149,7 @@ describe('the posts of a request', () => {
   it('say the option a post chose by its words, by its key when the request has no such option, and nothing when it chose none', () => {
     const [approve] = proposal().options
     render(shown(itemOf([post('chose well', { choice: (approve as { key: string }).key }), post('chose oddly', { choice: 'zzz' }), post('chose nothing')])))
-    const choiceOf = (text: string): string | null => (screen.getByText(text).closest('li') as HTMLElement).querySelector('.inbox-who > span:not([data-testid]):not(:last-child)')?.textContent ?? null
+    const choiceOf = (text: string): string | null => (screen.getByText(text).closest('li') as HTMLElement).querySelector('[data-slot="message-who"] ~ span')?.textContent ?? null
     expect(choiceOf('chose well')).toBe(`chose “${(approve as { text: string }).text}”`)
     expect(choiceOf('chose oddly')).toBe('chose “zzz”')
     expect(choiceOf('chose nothing')).toBeNull()
@@ -159,6 +183,23 @@ describe('the posts about a place of the page', () => {
     view.rerender(shown(item, { places: [], onShow }))
     expect(screen.queryByRole('button', { name: '“Cost”' })).toBeNull()
     expect(screen.getByText('Not a place of the page as it is now')).toBeInTheDocument()
+  })
+
+  it('have the place on the line of the name and the time, over their words, and as text where nothing can show it', () => {
+    const item = itemOf([about('too high', '2026-11-24T10:00:00Z')])
+    const view = render(shown(item, { hasFirst: false, places: [{ id: 'p-1', heading: 'Cost' }], onShow: vi.fn() }))
+    const place = screen.getByRole('button', { name: '“Cost”' })
+    expect(place).toHaveAttribute('title', 'Show it in the page')
+    expect(place.closest('[data-slot="message-head"]')?.querySelector('time')).not.toBeNull()
+    expect(screen.getByText('too high').closest('[data-slot="bubble"]')).not.toContainElement(place)
+    view.rerender(shown(item, { hasFirst: false, places: [{ id: 'p-1', heading: 'Cost' }] }))
+    expect(screen.queryByRole('button', { name: '“Cost”' })).toBeNull()
+    expect(screen.getByText('“Cost”').closest('[title]')).toBeNull()
+  })
+
+  it('show characters that hide or turn text as marks, in the place as in the page’s own heading', () => {
+    render(shown(itemOf([post('[place #p-9: Co\u202est]\nwhy')]), { hasFirst: false, places: [] }))
+    expect(document.querySelector('.inbox-post-place')?.textContent).not.toContain('\u202e')
   })
 
   it('have the id of their pin, are marked with it, and unfold the older ones when theirs is among them', () => {

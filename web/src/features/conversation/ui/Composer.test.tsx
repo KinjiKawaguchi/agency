@@ -35,7 +35,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
     const box = await field()
     expect(send()).toHaveAttribute('title', expect.stringMatching(/^Send \((⌘|Ctrl) Enter\)$/))
-    expect(send().closest('.talk-composer-row')).toContainElement(box)
+    expect(send().closest('[data-slot="write-box"]')).toContainElement(box)
     expect(screen.queryByText(/Enter sends/)).not.toBeInTheDocument()
     expect(screen.queryByText(/voice/i)).not.toBeInTheDocument()
   })

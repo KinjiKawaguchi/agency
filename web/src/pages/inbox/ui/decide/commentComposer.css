@@ -16,61 +16,20 @@
   font-size: var(--text-support);
 }
 
-/* One box: the words, the microphone and the button that sends. */
-.page-composer-row {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-end;
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--panel);
+.page-composer .write-field::placeholder {
+  color: var(--ink-2);
 }
 
-.page-composer-row:focus-within {
-  border-color: var(--ink);
-}
-
-.page-composer-row > .inbox-note[data-slot='textarea'] {
-  min-height: 0;
-  padding: 4px var(--space-12);
-  border: 0;
-  outline: none;
-}
-
-.page-send {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin: 2px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.page-send .icon {
-  width: 16px;
-  height: 16px;
-}
-
-.page-send:disabled {
-  opacity: 0.35;
+@supports not (field-sizing: content) {
+  /* The field does not grow with the words there: it has room for two lines, and whoever writes can drag it taller. */
+  .page-composer .write-field {
+    min-height: calc(2lh + 2 * var(--space-8));
+    resize: vertical;
+  }
 }
 
 @media (max-width: 719px) {
   .page-composer [data-slot='button'] {
     height: var(--height-large);
-  }
-
-  .page-composer .page-send[data-slot='button'] {
-    width: var(--height-large);
-    height: var(--height-large);
-    margin: 0;
-  }
-
-  .page-composer-row > .inbox-note[data-slot='textarea'] {
-    padding-block: 10px;
   }
 }
