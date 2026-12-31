@@ -1,6 +1,6 @@
 import '@/i18n/areas/requestText'
 import { useI18n } from '@/i18n'
-import { LinkedText } from '@/links/LinkedText'
+import { LinkedText } from '@/shared/ui/links'
 import { MockFrame } from './MockFrame'
 import type { BarModel, DeltaRowModel, PartModel } from '../model/model'
 
