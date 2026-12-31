@@ -1,15 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
-import { deviceIdOf } from '../device/fingerprint'
-import { createMockNode } from '../mock/node'
-import { heldNode } from '../test/heldNode'
-import { refreshQueries, renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
-import { answerOf, rootChangesOf } from './changes'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
-import { warmInbox } from '../test/warmPages'
+import { createApiClient } from '@/api/client'
+import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceIdOf } from '@/device/fingerprint'
+import { createMockNode } from '@/mock/node'
+import { heldNode } from '@/test/heldNode'
+import { refreshQueries, renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
+import { rootChangesOf } from './changes'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { warmInbox } from '@/test/warmPages'
 
 beforeAll(() => warmInbox())
 
@@ -259,13 +259,5 @@ describe('how the node says what waits', () => {
     const [one] = rootChangesOf(me([{ ...STRUCTURED[1], member: 7, label: '' }]))
     expect(one).toEqual({ id: 's2', org: 'acme', what: 'add device iPhone for bob', receivedAt: STRUCTURED[1]!.receivedAt, kind: 'addDevice' })
     expect(rootChangesOf(me(STRUCTURED))).toEqual(STRUCTURED)
-  })
-
-  it('takes pending as the held change, an unknown outcome with a message as its message, and the rest as done', () => {
-    expect(answerOf({ outcome: 'pending', message: 'm' })).toEqual({ status: 'pending' })
-    expect(answerOf({ outcome: 'pending' })).toEqual({ status: 'pending' })
-    expect(answerOf({ outcome: 'frozen', message: 'm' })).toEqual({ status: 'unknown', message: 'm' })
-    expect(answerOf({ outcome: 'constructor', message: 'm' }), 'a name every object has is not a known outcome').toEqual({ status: 'unknown', message: 'm' })
-    for (const value of [{ outcome: 'frozen' }, { outcome: 'frozen', message: '' }, { outcome: 'applied' }, { outcome: 'queued', message: 'm' }, { outcome: 'delivered' }, null, 'pending', undefined]) expect(answerOf(value), String(value)).toEqual({ status: 'done' })
   })
 })

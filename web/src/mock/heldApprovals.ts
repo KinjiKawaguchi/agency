@@ -7,7 +7,7 @@ import type { Custody, RootChangeKind } from '../api/clientApi.ts'
 import { waitsForRoot, custodyOf } from '../device/custody.ts'
 import { heldChangeDigest } from '../rootchange/approval/heldApproval.ts'
 import { leastCustodyFor } from '../rootchange/approval/offer.ts'
-import type { HeldChange } from '../rootchange/changes.ts'
+import type { HeldChange } from '../entities/root-change/index.ts'
 import type { MockDevices } from './devices.ts'
 import { failure, json } from './features/feature.ts'
 

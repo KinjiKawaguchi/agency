@@ -1,5 +1,5 @@
 import type { Waiting } from '@/shared/lib/navCount'
-import { rootChangesOf } from '@/rootchange/changes'
+import { rootChangesOf } from '@/entities/root-change/@x/request'
 import { useOutbox } from '@/entities/outbox/@x/request'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useTeams } from '@/entities/team/@x/request'
