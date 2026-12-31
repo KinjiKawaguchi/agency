@@ -89,6 +89,7 @@ button {
   background: var(--panel);
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .btn:hover:not(:disabled) {
