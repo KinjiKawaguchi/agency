@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
-import { TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
+import type { Custody, DeviceList, DeviceRequest } from '@/api/clientApi'
+import { TEST_DEVICE, TEST_DEVICE_ID } from '@/test/testDevice'
 import { approvalPlanOf, approveRequest, type ApprovalWords } from './approve'
 
 const words: ApprovalWords = { accountUnknown: 'account unknown', claimsUnknown: 'claims unknown', nowhereToAdd: 'nowhere to add', pending: 'waits for the root key' }

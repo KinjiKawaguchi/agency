@@ -1,4 +1,4 @@
-import { printable } from '../shared/printable'
+import { printable } from '@/shared/printable'
 
 /** How a request reached the node, as the node wrote it when it took the request (never from what the request says). An address the node left out is left out. */
 export type Via = { kind: 'access'; email?: string } | { kind: 'oidc'; subject?: string } | { kind: 'local' } | { kind: 'notRecorded' } | { kind: 'unknown' }

@@ -1,6 +1,6 @@
 import '@/i18n/areas/chatState'
 import { Link } from '@tanstack/react-router'
-import { MISSING_ORGS_ID } from '@/device/missingOrgs'
+import { MISSING_ORGS_ID } from '@/shared/missingOrgs'
 import { useI18n } from '@/i18n'
 import { plainLook, PlainButton } from '@/shared/ui/plain-button'
 import { NotGone } from '../Said'

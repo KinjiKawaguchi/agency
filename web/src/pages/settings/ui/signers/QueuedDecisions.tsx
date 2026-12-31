@@ -1,5 +1,5 @@
 import { useI18n } from '@/i18n'
-import type { QueuedCount } from '@/device/queuedCount'
+import type { QueuedCount } from '../../model/signers/queuedCount'
 import '@/i18n/areas/deviceRemoval'
 
 interface Props {

@@ -1,4 +1,4 @@
-import type { DeviceChangeOutcome } from '../api/clientApi'
+import type { DeviceChangeOutcome } from '@/api/clientApi'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 

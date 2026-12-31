@@ -1,7 +1,7 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/oneByOne'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Press, type ReactNode } from 'react'
-import { charactersOver } from '@/device/messageText'
+import { charactersOver } from '@/shared/messageText'
 import type { Draft } from '@/entities/draft'
 import { AnswerDraftNotice, AnswerLimitNotice } from '../decide/AnswerNotices'
 import type { DeskItem } from '@/entities/request'

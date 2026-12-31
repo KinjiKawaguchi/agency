@@ -1,4 +1,4 @@
-import type { DeviceList } from '../api/clientApi'
+import type { DeviceList } from '@/api/clientApi'
 import { labelOf, labelProblem, labelsApart, MAX_LABEL, renameChangeFor, renamePlanOf, stillOldIn } from './rename'
 
 const device = (id: string, publicKey: string, label: string) => ({ id, label, publicKey, addedAt: '2026-11-20T09:00:00Z' })

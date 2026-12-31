@@ -1,7 +1,7 @@
-import { ApiError } from '../api/errors'
-import { SignInExpiredError } from '../api/session'
-import { writeFailureTail, writeFailureText } from '../api/writeFailure'
-import type { Messages } from '../i18n/en'
+import { ApiError } from '@/api/errors'
+import { SignInExpiredError } from '@/api/session'
+import { writeFailureTail, writeFailureText } from '@/api/writeFailure'
+import type { Messages } from '@/i18n/en'
 
 /** A failure the node gave (an answer with a status, an ended sign-in) or not reaching it at all (`fetch` rejects with a TypeError). */
 const isFromTheNode = (failure: unknown): boolean => failure instanceof ApiError || failure instanceof SignInExpiredError || failure instanceof TypeError

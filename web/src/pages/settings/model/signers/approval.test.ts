@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DeviceList } from '../api/clientApi'
+import type { DeviceList } from '@/api/clientApi'
 import fc from 'fast-check'
 import { approvalOf, firstApproversOf, nodeCommandOf } from './approval'
 

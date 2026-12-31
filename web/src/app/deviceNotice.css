@@ -1,24 +1,3 @@
-.device-card {
-  max-width: 640px;
-  margin-top: 20px;
-  padding: 18px 0 0;
-  border-top: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-}
-
-.device-card .sub-head {
-  margin-top: 0;
-}
-
-.open-page > header + .device-card {
-  padding-top: 0;
-  border-top: none;
-}
-
-.device-card .btn {
-  margin-top: 4px;
-}
-
 .device-notice {
   display: flex;
   flex-wrap: wrap;

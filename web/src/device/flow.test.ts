@@ -1,8 +1,7 @@
 import vectors from '../../../testdata/vectors.json' with { type: 'json' }
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
-import { deviceIdOf, fromBase64 } from '@/shared/public-key'
-import { addChangeFor, signChange } from './changes'
-import { canonicalJson, type Json, signedText, timestampOf } from '@/shared/signed-text'
+import { fromBase64 } from '@/shared/public-key'
+import { canonicalJson, type Json, timestampOf } from '@/shared/signed-text'
 import { deviceKeyOf } from './deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
 import { deviceIdIn, enrollmentOf, orgsLacking, requestsFromOthers } from './enrollment'
@@ -42,38 +41,6 @@ describe('a decision as an envelope', () => {
     const ids = new Set(Array.from({ length: 20 }, newEnvelopeId))
     expect(ids.size).toBe(20)
     for (const id of ids) expect(id).toMatch(/^[0-9a-f]{32}$/)
-  })
-})
-
-describe('adding a device', () => {
-  const request: DeviceRequest = { label: 'Laptop', publicKey: vectors.device.publicKey, deviceId: 'laptop', pairingCode: vectors.device.pairingCode, requestedAt: '2026-11-24T11:59:00Z' }
-
-  it('is the vector device change, byte for byte', () => {
-    expect(canonicalJson(addChangeFor(request, 'acme', 'alice', AT) as unknown as Json)).toBe(vectors.deviceChange.canonical)
-  })
-
-  it.each([
-    ['hardware', vectors.deviceChangeHardware],
-    ['browser', vectors.deviceChangeBrowser],
-    ['file', vectors.deviceChangeFile],
-  ] as const)('is the vector device change with its custody (%s), byte for byte and signed as the vector is', async (custody, vector) => {
-    const tablet: DeviceRequest = { label: 'Tablet', publicKey: 'VV9GnCIYjpABW92FuIlnjUWfhr349700lxsQubOFhgk=', deviceId: 'd-71857d1d2d3d', pairingCode: '7185-7d1d-2d3d', requestedAt: '2026-11-24T11:59:00Z', custody }
-    const change = addChangeFor(tablet, 'acme', 'alice', AT)
-    expect(canonicalJson(change as unknown as Json)).toBe(vector.canonical)
-    expect(await signChange(await vectorDeviceKey(), 'laptop', change)).toEqual({ body: change, signer: 'laptop', signature: vector.signature })
-  })
-
-  it('names a device by its pairing code', () => {
-    expect(deviceIdOf(vectors.device.pairingCode)).toBe('d-dbc298251c51')
-  })
-
-  it('is signed as kind device, so it does not pass as a decision', async () => {
-    const key = await vectorDeviceKey()
-    const body = addChangeFor(request, 'acme', 'alice', AT) as unknown as Json
-    const publicKey = await crypto.subtle.importKey('raw', fromBase64(vectors.device.publicKey), 'Ed25519', true, ['verify'])
-    const signature = fromBase64(await key.sign(signedText('device', body)))
-    expect(await crypto.subtle.verify('Ed25519', publicKey, signature, signedText('device', body))).toBe(true)
-    expect(await crypto.subtle.verify('Ed25519', publicKey, signature, signedText('envelope', body))).toBe(false)
   })
 })
 

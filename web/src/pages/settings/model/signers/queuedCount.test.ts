@@ -1,4 +1,4 @@
-import { MOST_DECISIONS } from '../api/queries'
+import { MOST_DECISIONS } from '@/api/queries'
 import { queuedCount } from './queuedCount'
 
 const laptop = [{ org: 'acme', deviceId: 'd-laptop' }]
