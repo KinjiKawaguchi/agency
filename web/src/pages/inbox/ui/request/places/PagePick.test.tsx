@@ -135,7 +135,8 @@ describe('the comment mode', () => {
     expect(composer.parentElement?.querySelector('.place-composer-outline')).toHaveStyle('top: 100px')
     expect(composer).toHaveStyle('--section-top: 132px')
     const field = within(composer).getByRole('textbox', { name: 'Comment' })
-    expect(field).toHaveFocus()
+    // The box takes the focus just after it is drawn.
+    await waitFor(() => expect(field).toHaveFocus())
     expect(screen.queryByRole('complementary', { name: 'Comments' })).not.toBeInTheDocument()
     expect(mode()).toHaveAttribute('aria-pressed', 'false')
     expect(sent()).toHaveLength(afterRequest)
@@ -162,7 +163,8 @@ describe('the comment mode', () => {
     expect(document.querySelector('.inbox-decide-menu')).toBeNull()
     expect(mode()).toHaveAttribute('aria-pressed', 'true')
     say(`${FROM_RELAY_ABOUT.picked}cost`)
-    expect(await screen.findByRole('textbox', { name: 'Comment' })).toHaveFocus()
+    const field = await screen.findByRole('textbox', { name: 'Comment' })
+    await waitFor(() => expect(field).toHaveFocus())
   })
 
   it('stops at its button and at Escape, which leaves the whole window as it is', async () => {
