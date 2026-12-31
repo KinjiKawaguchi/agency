@@ -23,6 +23,8 @@ export const chatState: Messages['chatState'] = {
   notSent: 'まだ送れていません',
   reconnect: 'つながりしだい送ります。',
   homeNotReached: 'メッセージの送信期限の1時間を過ぎました。',
+  homeNotAccepted: 'ホームノードが受け付けませんでした。',
+  homeRefused: (reason) => `ホームノードが受け付けませんでした: 「${reason}」`,
   checking: '届いたか確認しています',
   checkingWhy: 'メッセージが届いたかどうか、まだ確認できていません。',
   unknownWhy: 'このブラウザでは、ノードが返したメッセージの状態を読み取れません。',

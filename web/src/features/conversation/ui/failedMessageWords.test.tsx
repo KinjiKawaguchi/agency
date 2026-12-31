@@ -62,7 +62,7 @@ describe('what a message that did not go says of why', () => {
     [403, 'The node does not allow this.'],
     [404, 'It is no longer there. Open the page again to check.'],
     [413, 'This is too large for the node to take. Make it smaller.'],
-    [422, 'The node did not accept it.'],
+    [422, 'The home node did not accept it.'],
   ])('says it in our words for a %s, with no sentence of the node', async (status, words) => {
     const row = await stoppedWith(status, 'en', 'Please look at #12')
     expect(await within(row).findByRole('button', { name: 'Not sent' })).toBeInTheDocument()
@@ -73,13 +73,14 @@ describe('what a message that did not go says of why', () => {
   it.each([400, 409])('keeps the node’s own reason after our words for a %s', async (status) => {
     const row = await stoppedWith(status, 'en', 'Please look at #12')
     expect(await within(row).findByRole('button', { name: 'Not sent' })).toBeInTheDocument()
-    expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent(`The node did not accept it: “${PROBE}”`)
+    expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent(`The home node did not accept it: “${PROBE}”`)
   })
 
   it.each([
     [403, 'このノードでは、この操作は許されていません。'],
     [413, '大きすぎて、ノードが受け取れません。小さくしてください。'],
-    [409, `ノードが受け付けませんでした: 「${PROBE}」`],
+    [409, `ホームノードが受け付けませんでした: 「${PROBE}」`],
+    [422, 'ホームノードが受け付けませんでした。'],
   ])('says it in Japanese for a %s, and the node’s English only as the reason of a refusal', async (status, words) => {
     const row = await stoppedWith(status, 'ja', 'お願いします')
     expect(await within(row).findByRole('button', { name: '送れませんでした' })).toBeInTheDocument()
