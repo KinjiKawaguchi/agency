@@ -6,6 +6,8 @@
 use agency_core::ports::OrgStore;
 use std::collections::BTreeSet;
 
+#[path = "earlier_releases/bound_readers.rs"]
+mod bound_readers;
 #[path = "earlier_releases/checks.rs"]
 mod checks;
 #[path = "earlier_releases/counters.rs"]
