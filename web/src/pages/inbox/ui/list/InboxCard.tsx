@@ -1,7 +1,7 @@
 import { useI18n } from '@/i18n'
 import { since } from '@/i18n/since'
 import { Icon } from '@/icons/Icon'
-import { personOf } from '@/people/viewer'
+import { personOf } from '@/entities/person'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace, WhoName } from '@/entities/participant'

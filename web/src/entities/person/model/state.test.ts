@@ -1,4 +1,4 @@
-import type { PersonStatus } from '../api/teamview'
+import type { PersonStatus } from '@/api/teamview'
 import { presenceOf } from './state'
 
 const person = (change: Partial<PersonStatus>): PersonStatus => ({
