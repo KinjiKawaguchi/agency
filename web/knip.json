@@ -18,6 +18,6 @@
     // The whole Japanese catalog, for tests and tools: the client loads a language in parts.
     "src/i18n/ja/index.ts",
     // The rule on what a view may show before the node answers: the source tests of the web, Android and Apple clients hold to it.
-    "src/reading/readingRule.ts"
+    "src/shared/reading/readingRule.ts"
   ]
 }

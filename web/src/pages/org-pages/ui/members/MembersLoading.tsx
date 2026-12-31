@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/i18n'
-import { readAgain } from '@/reading/readAgain'
+import { readAgain } from '@/shared/reading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
 import './membersLoading.css'

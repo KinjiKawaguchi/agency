@@ -128,7 +128,7 @@ const deskRoute = createRoute({
 const nonEmpty = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
 // The address names the org and the unit (`/org/<org>/<unit>`), and the tab is a search parameter, or it names one of the pages beside the chart (`?page=`), with the org it begins with (`?org=`); all are read as the page reads them (pages/org-chart/ui/UnitsPage.tsx), which is loaded with the page and not with the first script.
-const orgSearch = (search: Record<string, unknown>): { tab?: unknown; person?: unknown; seat?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown; page?: unknown; org?: unknown } => search
+const orgSearch = (search: Record<string, unknown>): { tab?: unknown; person?: unknown; seat?: unknown; settings?: unknown; assignee?: unknown; task?: unknown; heldBy?: unknown; via?: unknown; page?: unknown; org?: unknown } => search
 
 // One route for the list and for a unit's page, so that opening a unit does not draw the list again (its place in the list is kept).
 const orgRoute = createRoute({
@@ -136,17 +136,17 @@ const orgRoute = createRoute({
   path: '/org/{-$org}/{-$unit}',
   validateSearch: orgSearch,
   component: function OrgRoute() {
-    const { tab, person, seat, assignee, task, heldBy, via, page, org: orgOfPage } = orgRoute.useSearch()
+    const { tab, person, seat, settings, assignee, task, heldBy, via, page, org: orgOfPage } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
     // On a phone a unit, a person or a seat is a screen of its own, with its own way back.
     const isPhone = useMediaQuery(PHONE)
-    const isAlone = isPhone && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined)
+    const isAlone = isPhone && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined || settings === true)
     const head = isAlone ? null : (
       <Suspense fallback={null}>
         <OrgHead account={isPhone ? <AccountFace /> : null} />
       </Suspense>
     )
-    const chart = <OrgPage head={head} org={org} unit={unit} tab={tab} person={person} seat={seat} assignee={assignee} task={task} heldBy={heldBy} via={via} />
+    const chart = <OrgPage head={head} org={org} unit={unit} tab={tab} person={person} seat={seat} settings={settings} assignee={assignee} task={task} heldBy={heldBy} via={via} />
     if (!isOrgPage(page)) return chart
     return (
       <OrgPages page={page} org={nonEmpty(orgOfPage) ?? org}>

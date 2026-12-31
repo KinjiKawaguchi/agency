@@ -1,7 +1,6 @@
 import { useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { completeOf } from '@/reading/reading'
-import { useReadDetail } from '@/reading/useRead'
+import { completeOf, useReadDetail } from '@/shared/reading'
 import { useBlocker } from '@tanstack/react-router'
 import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import type { OrgChart } from '@/api/clientApi'
@@ -33,7 +32,8 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
   const draft = useLocalDraft(base)
   const editor = useContext(Editing)
   const panel = editor?.panel
-  const [isEditing, edit] = useState(editor?.team === undefined)
+  // Begun from settings, the chart beside them only marks what changes.
+  const [isEditing, edit] = useState(editor?.team === undefined && editor?.first === undefined)
   const [leaving, setLeaving] = useState(false)
   const dirty = draft.changes.length > 0
   const stale = chart.org !== org || chart.version !== base.definition.version || (initial.definition.version >= base.definition.version && initial.digest !== base.digest) || chart.shape !== 2
@@ -48,7 +48,7 @@ function Session({ base: initial, canWait, org, chart, leave, children }: Props 
     if (blocker.status === 'blocked') blocker.proceed()
     leave()
   }
-  const mark = (unit: string) => draft.marked.has(unit) ? words.changed : undefined
+  const mark = (unit?: string) => draft.marked.has(unit) ? words.changed : undefined
   return (
     <Context value={draft}>
       {isEditing ? <EditButton finish={() => dirty ? edit(false) : leave()} />

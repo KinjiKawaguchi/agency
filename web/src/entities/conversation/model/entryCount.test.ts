@@ -1,5 +1,5 @@
 import type { ConversationListAnswer, ShownAgent } from '@/api/conversationAnswers'
-import { complete, loading, unreadable } from '@/reading/reading'
+import { complete, loading, unreadable } from '@/shared/reading'
 import { talkEntryCount } from './entryCount'
 import type { TalkAccess } from './useTalkAccess'
 

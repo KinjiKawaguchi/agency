@@ -17,11 +17,11 @@ const chartOf = (...units: ChartUnit[]): OrgChart => ({ org: 'acme', label: 'Acm
 
 const noStates: AgentStates = { states: new Map(), isLoading: false }
 
-function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; onOpenPerson?: (member: string, unit: string | undefined) => void; onOpenSeat?: (seat: string, unit: string | undefined) => void; agentStates?: AgentStates } = {}) {
+function show(chart: OrgChart, props: { selected?: string; onSelect?: (id: string) => void; onOpenOrg?: () => void; onOpenPerson?: (member: string, unit: string | undefined) => void; onOpenSeat?: (seat: string, unit: string | undefined) => void; agentStates?: AgentStates } = {}) {
   window.localStorage.clear()
   return render(
     <I18nProvider initial="en">
-      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} onOpenPerson={props.onOpenPerson ?? (() => undefined)} onOpenSeat={props.onOpenSeat ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
+      <UnitTree org="acme" chart={chart} selected={props.selected} onSelect={props.onSelect ?? (() => undefined)} onOpenOrg={props.onOpenOrg ?? (() => undefined)} onOpenPerson={props.onOpenPerson ?? (() => undefined)} onOpenSeat={props.onOpenSeat ?? (() => undefined)} agentStates={props.agentStates ?? noStates} />
     </I18nProvider>,
   )
 }
@@ -49,7 +49,8 @@ describe('the tree of units', () => {
   it('folds the organization without opening a page or losing a unit fold', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
-    show(chart, { onSelect })
+    const onOpenOrg = vi.fn()
+    show(chart, { onSelect, onOpenOrg })
     await user.click(screen.getByRole('button', { name: 'Fold Unit a' }))
     const org = screen.getByRole('button', { name: 'Fold Acme', expanded: true })
     await user.click(org)
@@ -58,6 +59,10 @@ describe('the tree of units', () => {
     await user.keyboard('{Enter}')
     expect(screen.getByRole('button', { name: 'Open Unit a' })).toBeInTheDocument()
     expect(onSelect).not.toHaveBeenCalled()
+    expect(onOpenOrg).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Acme' }))
+    expect(onOpenOrg).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Fold Acme', expanded: true })).toBeInTheDocument()
   })
 
   it('draws every unit, a parent before its children', () => {
@@ -289,7 +294,7 @@ describe('one unit shown alone', () => {
     await user.click(screen.getByRole('button', { name: 'Show only Unit b' }))
     view.rerender(
       <I18nProvider initial="en">
-        <UnitTree org="acme" chart={chart} selected="e" onSelect={() => undefined} onOpenPerson={() => undefined} onOpenSeat={() => undefined} agentStates={noStates} />
+        <UnitTree org="acme" chart={chart} selected="e" onSelect={() => undefined} onOpenOrg={() => undefined} onOpenPerson={() => undefined} onOpenSeat={() => undefined} agentStates={noStates} />
       </I18nProvider>,
     )
     expect(way()).not.toBeInTheDocument()
@@ -349,7 +354,7 @@ describe('the seats in the tree', () => {
     const marked = (props: { openedSeat?: string; openedPerson?: string }): string[] => {
       const view = render(
         <I18nProvider initial="en">
-          <UnitTree org="acme" chart={{ ...chart, members: [{ id: 'bob', label: 'Bob', kind: 'person', unit: 'a', heads: [] }] }} selected="a" {...props} onSelect={() => undefined} onOpenPerson={() => undefined} onOpenSeat={() => undefined} agentStates={noStates} />
+          <UnitTree org="acme" chart={{ ...chart, members: [{ id: 'bob', label: 'Bob', kind: 'person', unit: 'a', heads: [] }] }} selected="a" {...props} onSelect={() => undefined} onOpenOrg={() => undefined} onOpenPerson={() => undefined} onOpenSeat={() => undefined} agentStates={noStates} />
         </I18nProvider>,
       )
       const rows = Array.from(tree().querySelectorAll('[aria-current="true"]')).map((row) => row.getAttribute('aria-label') ?? row.textContent ?? '')

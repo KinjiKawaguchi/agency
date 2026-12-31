@@ -1,8 +1,7 @@
 import type { ActivityEvent } from '@/api/activityApi'
 import { ApiError } from '@/api/errors'
 import { useApi } from '@/api/context'
-import { mapReading, type Missing, type Reading } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { mapReading, useRead, type Missing, type Reading } from '@/shared/reading'
 import { activityCalls } from '@/api/calls/activity'
 
 /** How far back a detail looks for what happened to a task: the last six hours. */
