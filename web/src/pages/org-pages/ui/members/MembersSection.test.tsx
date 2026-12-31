@@ -122,14 +122,38 @@ describe('the owner’s members, on a page of the organization', () => {
     expect(screen.queryByRole('group', { name: 'State' })).not.toBeInTheDocument()
   })
 
-  it('says why the agents cannot be listed when the chart cannot be read', async () => {
-    const node = createTestNode({ members: true })
-    const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/chart') ? refused(500)() : node.handle(request)))
+  it('says why the agents cannot be listed when the chart cannot be read, and reads it again on a press', async () => {
+    let isRefusing = true
+    const node = createTestNode({ members: true, chart: 'sample' })
+    const client = createApiClient((request) => (isRefusing && new URL(request.url, 'http://mock.local').pathname.endsWith('/chart') ? refused(500)() : node.handle(request)))
     renderApp({ path: '/org?page=members', node, client, enrolled: true })
     await people()
     await userEvent.click(screen.getByRole('button', { name: 'Agents' }))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.load-failed-mark')).toBeInTheDocument())
+    const failed = within(document.querySelector('.load-failed-mark')?.closest('[role="alert"]') as HTMLElement)
     expect(screen.queryByText('This org has no agents.')).not.toBeInTheDocument()
+    isRefusing = false
+    await userEvent.click(failed.getByRole('button', { name: 'Load again' }))
+    expect(within(await screen.findByRole('list', { name: 'Agents' })).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('draws rows in the place of the agents while the chart is read', async () => {
+    const node = createTestNode({ members: true, chart: 'sample' })
+    const client = createApiClient((request) => (new URL(request.url, 'http://mock.local').pathname.endsWith('/chart') ? new Promise<never>(() => undefined) : node.handle(request)))
+    renderApp({ path: '/org?page=members', node, client, enrolled: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Agents' }))
+    await waitFor(() => expect(document.querySelectorAll('.mb-loading-row')).toHaveLength(7))
+    expect(screen.queryByRole('list', { name: 'Agents' })).not.toBeInTheDocument()
+  })
+
+  it.each([['en', 'browser or CLI key', 'phone or app key'], ['ja', 'ブラウザや CLI の鍵', '電話・アプリの鍵']] as const)('says who makes each kind of key and never the name of its algorithm, in %s', async (locale, browser, app) => {
+    const addedAt = new Date(Date.now() - 5_000).toISOString()
+    const devices = [{ id: 'd-000000000001', label: 'One', keyKind: 'ed25519', addedAt }, { id: 'd-000000000002', label: 'Two', keyKind: 'p256', addedAt }]
+    const { node, client } = answering({ org: 'acme', members: [{ id: 'bob', label: 'Bob', role: 'member', isHosted: false, devices }], seats: [], externals: [] })
+    renderApp({ path: '/org?page=members', node, client, enrolled: true, locale })
+    expect((await screen.findByText('One')).closest('li')).toHaveTextContent(browser)
+    expect(screen.getByText('Two').closest('li')).toHaveTextContent(app)
+    expect(document.body).not.toHaveTextContent(/Ed25519|P-256/)
   })
 
   it('says nothing of a sign-in that is set, and never an address', async () => {

@@ -31,7 +31,7 @@ export const members = {
     const span = `${size.toLocaleString('en')} ${unit}${size === 1 ? '' : 's'}`
     return isPast ? `${span} ago` : `in ${span}`
   },
-  keyKinds: { ed25519: 'Ed25519 key', p256: 'P-256 key' },
+  keyKinds: { ed25519: 'browser or CLI key', p256: 'phone or app key' },
   addedNow: 'Added just now',
   signIn: { unset: 'Cannot sign in yet', about: 'About the sign-in', why: 'No email address to sign in with is set for this member. Once an administrator of this node sets it, they can sign in.' },
   units: 'the units',

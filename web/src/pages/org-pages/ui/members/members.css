@@ -2,7 +2,8 @@
 .mb-org-name { display: flex; align-items: center; gap: var(--space-8); margin: var(--space-16) var(--space-12) var(--space-8); font-size: var(--text-title); }
 .mb-org-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .mb-kinds { padding-inline: var(--space-12); }
-.mb-kinds + .find .find-box { padding-block: var(--space-4) 0; }
+.mb-kinds + .find .find-box { margin-block: calc(-1 * var(--space-12)); padding-block: var(--space-12) var(--space-8); }
+.mb-kinds + .find .find-box > .icon { top: calc(50% + 2px); }
 .mb-list, .mb-details, .mb-held { margin: 0; padding: 0; list-style: none; }
 .mb-row { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: var(--space-4) var(--space-12); border-radius: var(--radius-row); color: var(--ink); font-size: var(--text-body); line-height: 1.35; text-align: left; }
 /* The search stays over the list: a row that the keyboard reaches stops under it. */
@@ -51,6 +52,7 @@
 .mb-details > li::before { position: absolute; top: -8px; left: -33px; width: 20px; height: 26px; border: solid var(--border); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; content: ''; }
 .mb-details > li:not(:last-child)::after { position: absolute; top: 10px; bottom: 0; left: -33px; border-left: 1px solid var(--border); content: ''; }
 .mb-details .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.mb-details [data-slot='info'] { color: var(--ink-2); font-weight: var(--weight-normal); }
 .mb-device { min-width: 0; }
 .mb-added { margin-left: auto; color: var(--ink-2); font-size: var(--text-note); }
 .mb-invite { margin: 0 0 var(--space-8) 29px; padding: var(--space-4) var(--space-12) var(--space-4) 33px; }
@@ -70,6 +72,7 @@ b.mb-asks { font-weight: var(--weight-strong); }
 .mb-held > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); min-height: 36px; color: var(--ink-2); font-size: var(--text-support); }
 .mb-change { min-width: 0; overflow-wrap: anywhere; }
 .mb-waits { margin-left: auto; }
+.mb-waits [data-slot='info'] { font-weight: var(--weight-normal); }
 
 @media (prefers-reduced-motion: reduce) {
   .mb-turn { transition: none; }
