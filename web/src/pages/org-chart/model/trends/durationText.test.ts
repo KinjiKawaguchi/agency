@@ -1,8 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import table from '../../../testdata/duration-texts.json' with { type: 'json' }
-import { durationUnits as en } from '../i18n/en/durationUnits'
-import { durationUnits as ja } from '../i18n/ja/durationUnits'
+import table from '../../../../../../testdata/duration-texts.json' with { type: 'json' }
+import { durationUnits as en } from '@/i18n/en/durationUnits'
+import { durationUnits as ja } from '@/i18n/ja/durationUnits'
 import { formatDuration, type DurationUnits } from './formatDuration'
 import { durationSeconds } from './durationText'
 
