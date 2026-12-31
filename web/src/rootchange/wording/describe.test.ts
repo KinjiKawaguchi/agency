@@ -1,7 +1,7 @@
-import { en } from '../i18n/en'
-import { ja } from '../i18n/ja'
-import type { Me } from '../api/clientApi'
-import { rootChangesOf, type HeldChange } from './changes'
+import { en } from '../../i18n/en'
+import { ja } from '../../i18n/ja'
+import type { Me } from '../../api/clientApi'
+import { rootChangesOf, type HeldChange } from '../changes'
 import { describeChange, titleOfChange } from './describe'
 import { NO_NAMES, type HeldNames } from './names'
 

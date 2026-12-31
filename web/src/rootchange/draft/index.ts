@@ -1,3 +1,5 @@
+export { above } from './apply'
 export { draftOrg, undoChange, type UndoResult } from './draft'
 export { newOrgId } from './id'
-export { type OrgChange, type OrgDraft, type DraftFacts, type DraftRow } from './change'
+export { canDeleteTeam, runningNode, runningNodes } from './settings'
+export { entriesOf, type OrgChange, type OrgDraft, type DraftFacts, type DraftRow } from './change'

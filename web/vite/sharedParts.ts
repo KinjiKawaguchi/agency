@@ -24,7 +24,7 @@ export const sharedParts: readonly SharedPart[] = [
     ],
   },
   // The inbox and the organization: the changes that are held.
-  { name: 'heldNames', files: ['rootchange/names.ts', 'rootchange/useHeldNames.ts', 'recovery/recoveries.ts'] },
+  { name: 'heldNames', files: ['rootchange/wording/names.ts', 'rootchange/wording/useHeldNames.ts', 'recovery/recoveries.ts'] },
   // Every page that writes: what is refused, and what a text and an id may be.
   { name: 'writeFailure', files: ['api/writeFailure.ts', 'shared/refusalCode.ts', 'shared/messageLimit.ts', 'shared/idForm.ts', 'shared/lib/placeId.ts'] },
   // The pages with a list for each organization, and a part that opens to the whole page.
