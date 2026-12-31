@@ -53,3 +53,13 @@ export function narrowTree(tree: UnitTree, hits: readonly UnitHit[]): Narrowed {
     seats: new Set(hits.flatMap((hit) => (hit.kind === 'seat' ? [hit.id] : []))),
   }
 }
+
+/** Whether every word typed is in a name. */
+export const isFoundByName = (name: string, query: string): boolean => wordsOf(query).every((word) => foldText(name).includes(word))
+
+/** The whole of an organization, as what a search leaves of it. */
+export function everythingIn(chart: OrgChart): Narrowed {
+  const units = new Set(chart.units.map((unit) => unit.id))
+  // stand-in-ok(optional): a node that gives no seats to this reader leaves them out; none is drawn.
+  return { whole: units, on: units, people: new Set(chart.members.map((one) => one.id)), seats: new Set((chart.seats ?? []).map((seat) => seat.id)) }
+}

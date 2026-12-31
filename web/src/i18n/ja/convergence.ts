@@ -1,7 +1,7 @@
-// The region of the org screen that says which version of the org's definition each node of the org holds (docs/glossary.md, "Convergence").
-import type { Messages } from '../en'
+import type { convergence as english } from '../en/convergence'
 
-export const convergence: Messages['convergence'] = {
+// Which version of the org's definition each node of the org holds (docs/glossary.md, "Convergence"), as the iPhone and Android apps say it. Their tools and tests read this file; no screen of the web loads it.
+export const convergence: typeof english = {
   title: '組織の構成と権限の反映状況',
   what: '組織の構成と権限の反映状況',
   loading: '組織のノードに、どの版を持っているかを問い合わせています。',

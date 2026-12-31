@@ -271,11 +271,6 @@ describe('what the organization page waits for before it is drawn', () => {
     expect(loaded.filter((file) => ['pages/org-chart/ui/place/PlaceLevels.tsx', 'pages/org-chart/ui/SeatPage.tsx'].includes(file))).toEqual([])
   })
 
-  it('is not what only the owner of the node sees under the tree, which version each node holds, but its room', () => {
-    expect(loaded.filter((file) => file.startsWith('pages/org-chart/ui/convergence/') && file.endsWith('.tsx'))).toEqual(['pages/org-chart/ui/convergence/ConvergenceShape.tsx'])
-    expect(loaded).not.toContain('i18n/areas/convergence.ts')
-  })
-
   it('is the tree and the page of a unit', () => {
     expect(loaded).toEqual(expect.arrayContaining(['pages/org-chart/ui/tree/UnitTree.tsx', 'pages/org-chart/ui/UnitPage.tsx']))
   })

@@ -13,6 +13,8 @@
     "src/pages/org-chart/ui/tabs/tasks/tasksViewFixture.tsx",
     "src/rootchange/review/example.testdata.ts",
     // Words that the tools and tests of the Android, Apple and desktop apps read.
+    "src/i18n/en/convergence.ts",
+    "src/i18n/ja/convergence.ts",
     "src/i18n/en/talkNative.ts",
     "src/i18n/ja/talkNative.ts",
     // The whole Japanese catalog, for tests and tools: the client loads a language in parts.
