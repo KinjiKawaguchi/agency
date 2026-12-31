@@ -40,6 +40,12 @@ class TheTestsInParts(unittest.TestCase):
         check = next(candidate for candidate in JOB['steps'] if 'check-clean-tree.sh' in candidate.get('run', ''))
         self.assertNotIn('matrix.part', check['if'])
 
+    def test_the_borders_of_the_folders_and_the_unused_files_are_checked_once(self) -> None:
+        for name, command in (('Check the borders between the folders', 'npm run folders'), ('Find the files that the client does not reach', 'npm run unused')):
+            self.assertEqual(step(name)['run'], command)
+            self.assertEqual(step(name)['working-directory'], 'web')
+            self.assertIn('matrix.part == 1', step(name)['if'], name)
+
     def test_the_flaky_summary_is_shown_by_every_part(self) -> None:
         summary = next(candidate for candidate in JOB['steps'] if candidate.get('uses') == './.github/actions/flaky-summary')
         self.assertNotIn('matrix.part', summary['if'])
