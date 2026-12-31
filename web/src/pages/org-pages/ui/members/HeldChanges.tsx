@@ -1,6 +1,9 @@
+import type { ReactNode } from 'react'
 import type { WaitingClaim } from '@/api/calls/seatClaims'
 import type { ChangeKind, OrgMembers, RootChangeRef } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
+import type { Messages } from '@/i18n/en'
+import type { Around } from '@/i18n/en/around'
 import { describeChange } from '@/rootchange/describe'
 import type { HeldNames } from '@/rootchange/names'
 import { useHeldNames } from '@/rootchange/useHeldNames'
@@ -28,6 +31,24 @@ function nameIn(list: readonly Named[], id: string): string {
 }
 
 /**
+ * A change of a device by the name of its person, which stands in bold, and the name of the device. Nothing where the page does not have both names: a bare id is then said by the sentence that
+ * calls it a device.
+ */
+function deviceChange({ org, kind, member, device, label }: RootChangeRef, { members }: OrgMembers, names: HeldNames, words: Messages['members']['heldDevice']): ReactNode {
+  const id = names.memberOf(org, member)
+  const person = members.find((one) => one.id === id)
+  if (person === undefined) return undefined
+  const said = (around: Around) => <>{around[0]}<b>{nameIn(members, person.id)}</b>{around[1]}</>
+  if (kind === 'addDevice') return label === undefined ? undefined : said(words.add(printable(label)))
+  const listed = person.devices.find((one) => one.id === device)
+  if (listed === undefined) return undefined
+  const name = printable(listed.label)
+  const idBeside = person.devices.filter((one) => one.label === listed.label).length === 1 ? undefined : listed.id
+  if (kind === 'removeDevice') return said(words.remove(name, idBeside))
+  return kind === 'renameDevice' && label !== undefined ? said(words.rename(name, printable(label), idBeside)) : undefined
+}
+
+/**
  * The change with the names that the page has for whom it is about. A change of a device carries the person's account, which only the org's definition ties to their id: without it the change
  * stays as the node sent it, since another person's id may read the same. A seat is named among the seats, and every other kind says whom it is about by itself.
  */
@@ -52,7 +73,7 @@ export function HeldChanges({ members, orgLabel, claims }: { members: OrgMembers
       {listed.map((change) => (
         <li key={change.id}>
           <KindIcon kind={markOf(change)} />
-          <span className="mb-change">{describeChange(named(change, members, names), t.rootChanges, names)}</span>
+          <span className="mb-change">{deviceChange(change, members, names, text.heldDevice) ?? describeChange(named(change, members, names), t.rootChanges, names)}</span>
           <span className="mb-waits">
             <Info label={text.aboutHeld} said={text.heldWaits}>
               {text.heldWhy(orgLabel, fmt.relative(change.receivedAt, t.time.justNow))}

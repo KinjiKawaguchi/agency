@@ -36,6 +36,11 @@ export const members: Messages['members'] = {
   names: (names) => names.join('、'),
   owner: 'チームの既定の回答者',
   held: '組織の鍵の署名待ち',
+  heldDevice: {
+    add: (device) => ['', `のブラウザやアプリ「${device}」を追加`],
+    remove: (device, id) => ['', `の「${device}」${id === undefined ? '' : `（${id}）`}を削除`],
+    rename: (device, label, id) => ['', `の「${device}」${id === undefined ? '' : `（${id}）`}の名前を「${label}」に変更`],
+  },
   heldWaits: 'このノードを動かしているマシンでの承認待ち',
   aboutHeld: '承認を待つ変更の説明',
   heldWhy: (org, when) => `そのマシンで承認すると、${org}に反映されます。受信: ${when}`,
