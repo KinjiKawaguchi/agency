@@ -9,6 +9,7 @@
   line-height: var(--leading-row);
   overflow-wrap: anywhere;
 }
+.team-slot > .team-settings { min-height: 0; flex: 1; }
 .team-settings > header, .team-tabs { flex: none; padding-inline: var(--space-24); }
 .team-settings > header, .team-tabs {
   display: flex;
@@ -46,8 +47,8 @@
   overscroll-behavior: contain;
   padding: var(--space-24) var(--space-32) var(--space-48);
 }
-.team-content > .part { gap: var(--space-4); }
-.team-content > .part + .part { margin-top: var(--space-32); }
+.team-content .part { gap: var(--space-4); }
+.team-content .part + .part, .org-teams { margin-top: var(--space-32); }
 .team-content .part-head { gap: 10px; }
 .team-delegates .part-head { position: relative; }
 .team-delegates .part-head > .icon:last-child {

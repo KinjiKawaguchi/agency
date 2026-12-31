@@ -1,6 +1,6 @@
 import { useApi } from '../api/context'
 import { devicesQuery } from '../api/queries'
-import { useRead } from '../reading/useRead'
+import { useRead } from '@/shared/reading'
 import { enrollmentOf } from './enrollment'
 import { useDeviceKey } from './useDeviceKey'
 

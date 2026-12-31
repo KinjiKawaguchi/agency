@@ -4,7 +4,7 @@ import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
 import type { ShownPlugin } from '@/api/pluginsAnswers'
 import { guestOf } from '@/entities/viewer'
-import { useRead } from '@/reading/useRead'
+import { useRead } from '@/shared/reading'
 import { pluginsCalls } from '@/api/calls/plugins'
 
 /** The key of the plugin list in the cache: the read, the switches that change one entry of it (the pane is given it), and a read made again after a failure. */

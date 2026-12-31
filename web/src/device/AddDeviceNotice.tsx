@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useApi } from '../api/context'
 import { devicesPoll, devicesQuery } from '../api/queries'
-import { useRead } from '../reading/useRead'
+import { useRead } from '@/shared/reading'
 import { useI18n } from '../i18n'
 import { useSaidByPage } from '../shared/saidByPage'
 import { enrollmentOf } from './enrollment'

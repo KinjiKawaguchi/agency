@@ -2,9 +2,7 @@ import { useApi } from '@/api/context'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { orgChartQuery } from '@/api/lazyQueries/chart'
 import { alsoHeads, unitsAbove } from '@/api/chartWay'
-import { completeOf } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
-import { useReadParts } from '@/reading/useReadParts'
+import { completeOf, useCapability, useReadParts } from '@/shared/reading'
 
 export interface Unit {
   id: string

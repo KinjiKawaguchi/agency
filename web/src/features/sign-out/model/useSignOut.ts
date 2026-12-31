@@ -2,7 +2,7 @@ import { useApi } from '@/api/context'
 import { SIGN_OUT_PATH } from './signOut'
 import type { About } from '@/api/clientApi'
 import { aboutQuery } from '@/api/queries'
-import { useRead } from '@/reading/useRead'
+import { useRead } from '@/shared/reading'
 
 /** The sign-out of the page: not answered yet, none to draw, or where it leads. */
 export type SignOut = { status: 'unknown' } | { status: 'none' } | { status: 'at'; href: string }

@@ -1,5 +1,4 @@
-import { completeOf } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
+import { completeOf, useCapability } from '@/shared/reading'
 
 /** What the node can do for the talk list, as it lists it in `about`: a thing it does not list is not asked of it, and is never an empty answer standing for "not supported". */
 export interface TalkCapabilities {

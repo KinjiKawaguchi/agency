@@ -1,6 +1,6 @@
 import { useI18n } from '@/i18n'
 import { useRecoveryKeys, useStartedRecoveries } from '@/recovery/useRecoveryKeys'
-import type { Reading } from '@/reading/reading'
+import type { Reading } from '@/shared/reading'
 import { lazyPage } from '@/shared/lib/lazyPage'
 import { Skeleton } from '@/shared/Skeleton'
 import type { Offer, PageRow, RowContext, RowMarkOf } from '@/widgets/page-rows'

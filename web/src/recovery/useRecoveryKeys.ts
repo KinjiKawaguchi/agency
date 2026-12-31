@@ -1,8 +1,7 @@
 import type { Me } from '../api/clientApi'
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
-import { mapReading, type Reading } from '../reading/reading'
-import { useRead } from '../reading/useRead'
+import { mapReading, useRead, type Reading } from '@/shared/reading'
 import { recoveriesOf, type Recovery } from './recoveries'
 import { keysOfRootOrgs, type OrgKey } from './recoveryKeys'
 

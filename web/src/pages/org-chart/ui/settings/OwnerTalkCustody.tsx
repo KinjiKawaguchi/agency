@@ -10,8 +10,7 @@ import { MalformedAnswer } from '@/api/malformedAnswer'
 import { meQuery } from '@/api/queries'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
-import { completeOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { completeOf, useRead } from '@/shared/reading'
 import { BROWSERS_TOO, HARDWARE_ONLY, letsBrowsers, talkCustodyCalls } from './talkCustodyChanges'
 
 /**

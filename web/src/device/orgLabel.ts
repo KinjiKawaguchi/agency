@@ -1,7 +1,6 @@
 import { useApi } from '../api/context'
 import { meQuery } from '../api/queries'
-import { completeOf } from '../reading/reading'
-import { useRead } from '../reading/useRead'
+import { completeOf, useRead } from '@/shared/reading'
 
 /** The name of an org as its owner wrote it; the org's id until the viewer is read. */
 export function useOrgLabel(): (org: string) => string {

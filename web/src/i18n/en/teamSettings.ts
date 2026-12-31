@@ -5,6 +5,8 @@ export const teamSettings = {
     title: 'Settings', job: 'Job', edit: 'Change job', product: 'Product', model: 'Model', effort: 'Reasoning effort', brief: 'Instructions',
     about: 'After approval, changes take effect the next time the agent starts.',
   },
+  /** Of the organization itself, whose name and head no screen changes. */
+  org: { name: 'It can’t be changed for now.', head: 'Change it on the home node with the command agency org-head.' },
   title: (name: string) => `${name} settings`,
   back: 'Back to the chart', close: 'Close settings',
   basics: 'Basics', team: 'Team', agents: 'Agents', name: 'Name',
