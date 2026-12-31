@@ -15,6 +15,8 @@ LOCKED = f"isKeyguardShowing=true\n{SHADE}\nmFocusedApp=ActivityRecord{{abc u0 {
 OPEN = f"isKeyguardShowing=false\nmCurrentFocus=Window{{456 u0 {ACTIVITY}}}"
 FIELD = {"text": "Home node address", "package": PACKAGE, "enabled": "true", "bounds": "[10,20][30,40]"}
 FOCUSED = {"package": PACKAGE, "class": "android.widget.EditText", "focused": "true", "enabled": "true"}
+TREE = '<hierarchy><node text="Clock" /></hierarchy>'
+TIMED_OUT = "Screen dump reached its device timeout\n"
 
 
 class EmulatorTest(unittest.TestCase):
@@ -111,6 +113,39 @@ class EmulatorTest(unittest.TestCase):
         self.device.run.assert_not_called()
         self.assertIn("2>&1", self.device.shell.call_args_list[0].args[0])
         self.assertIn("null root node", (self.device.output / "screen-error.txt").read_text())
+
+    def test_a_normal_dump_reads_the_tree_without_a_timeout(self):
+        self.device.shell.return_value = "UI hierarchy dumped\n"
+        self.device.run.return_value = TREE
+        self.assertEqual(self.device.screen(), [{"text": "Clock"}])
+        self.assertEqual(self.device.dump_failures, 0)
+        self.assertEqual(self.device.dump_timeouts, 0)
+
+    @patch("builtins.print")
+    def test_a_device_timeout_can_leave_a_whole_tree(self, log):
+        self.device.shell.return_value = "UI hierarchy dumped\n" + TIMED_OUT
+        self.device.run.return_value = TREE
+        self.assertEqual(self.device.screen(), [{"text": "Clock"}])
+        command = self.device.shell.call_args.args[0]
+        self.assertIn("rm -f /data/local/tmp/ui.xml && { timeout -k 2s 15s uiautomator dump", command)
+        self.device.run.assert_called_once_with("exec-out", "cat", "/data/local/tmp/ui.xml")
+        self.assertEqual(self.device.last_tree, TREE)
+        self.assertEqual(self.device.dump_failures, 0)
+        log.assert_called_once_with("Screen dump reached its device timeout (1 so far)", flush=True)
+
+    @patch("builtins.print")
+    def test_a_device_timeout_without_a_whole_tree_is_a_failed_read(self, log):
+        self.device.shell.return_value = TIMED_OUT
+        self.device.last_tree = TREE
+        self.device.run.side_effect = ["<hierarchy><node", "", Failed("No such file")]
+        for count in (1, 2, 3):
+            with self.subTest(count=count):
+                self.assertEqual(self.device.screen(), [])
+                self.assertEqual(self.device.dump_failures, count)
+                self.assertEqual(self.device.dump_timeouts, count)
+                self.assertEqual(self.device.last_tree, TREE)
+        self.assertIn("No such file", self.device.last_dump_error)
+        log.assert_called_with("Screen dump reached its device timeout (3 so far)", flush=True)
 
     def test_timed_out_dumps_keep_the_device_log_and_the_dump_failure(self):
         self.device.shell.return_value = "events"
