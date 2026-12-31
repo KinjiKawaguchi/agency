@@ -17,6 +17,8 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
      of the list, and the box to write at the foot of the conversation. */
   body:has(main.page .talk-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
   body:has(main.page .talk-split) .shell-body > main.page { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; padding: 0; }
+  /* What the app says over the page keeps its room from the edges. */
+  main.page:has(> .talk-split) > :not(.talk-split) { margin-inline: var(--gutter); }
   .talk-split { min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .talk-list-pane, .talk-detail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   /* With the page to itself, the list keeps a width that is easy to read, in the middle. */
@@ -28,15 +30,16 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
   .talk-detail :is(.talk-back, .talk-head .icon-button) .icon { width: 16px; height: 16px; }
   .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); translate: 0 var(--space-8); }
   .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
-  .talk-detail .talk-head { margin-inline: calc(-1 * var(--space-16)); padding: 0 var(--space-8) 0 calc(var(--height-large) + var(--space-8)); }
+  .talk-detail .talk-head { margin-inline: calc(-1 * var(--space-16)); padding: 0 var(--space-12) 0 calc(var(--height-large) + var(--space-8)); }
   /* The rows of the list reach nearer the edges than a page's text does, and the head of a chat stands at the top across the whole width. */
   body:has(main.page .talk-split) .shell-body > main.page { padding: var(--space-8) var(--space-4) 96px; }
+  main.page:has(> .talk-split:not([data-open])) > :not(.talk-split) { margin-inline: calc(var(--gutter) - var(--space-4)); }
   body:has(main.page .talk-split[data-open]) .shell-body > main.page { padding: 0 var(--space-16); }
 }
-/* The button that gives the chat the whole window stands at the end of the head's row, and stays in sight with it. */
+/* The button that gives the chat the whole window stands at the end of the head's row, and stays in sight with it. The two buttons have the room that those of an open request have: at the edge, and between them. */
 @media (min-width: 720px) {
-  .talk-detail > .talk-whole.icon-button { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-end; height: 40px; margin-bottom: -40px; translate: 0 10px; }
-  .talk-detail .talk-head { padding-right: 48px; }
+  .talk-detail > .talk-whole.icon-button { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-end; height: 40px; margin-bottom: -40px; margin-right: var(--space-16); translate: 0 10px; }
+  .talk-detail .talk-head { padding-right: calc(var(--space-16) + 32px + var(--space-8)); }
   [data-whole] .talk-split[data-open] { grid-template-columns: minmax(0, 1fr); }
   [data-whole] .talk-split[data-open] .talk-list-pane { display: none; }
   [data-whole] .talk-split[data-open] .talk-detail { padding-left: 0; }
