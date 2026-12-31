@@ -9,6 +9,8 @@ export interface RequestHoldsOptions {
   held?: Readonly<Record<string, RequestHold>>
   /** The requests the viewer is in talk about, by their id. */
   inTalk?: Readonly<Record<string, RequestInTalk>>
+  /** The requests whose proposal changed after the viewer put them off or commented on them. */
+  changed?: readonly string[]
   /** Refuses each new hold with these words, as a node does for a request that was answered meanwhile. */
   refuseHoldsWith?: string
 }
@@ -75,9 +77,12 @@ export const requestHoldsFeature: MockFeature<RequestHoldsOptions, { requestHold
         listedApart: (snapshot, url) => {
           const heldHere = url.searchParams.get('holds') === 'apart' ? within(held, snapshot.mine) : {}
           const talkHere = url.searchParams.get('talk') === 'apart' ? within(inTalk, snapshot.mine.filter((id) => heldHere[id] === undefined)) : {}
+          const mine = snapshot.mine.filter((id) => heldHere[id] === undefined && talkHere[id] === undefined)
+          const changed = url.searchParams.get('holds') === 'apart' ? mine.filter((id) => options.changed?.includes(id)) : []
           return {
             ...snapshot,
-            mine: snapshot.mine.filter((id) => heldHere[id] === undefined && talkHere[id] === undefined),
+            mine,
+            ...(changed.length === 0 ? {} : { changed }),
             ...(Object.keys(heldHere).length === 0 ? {} : { held: heldHere }),
             ...(Object.keys(talkHere).length === 0 ? {} : { inTalk: talkHere }),
           }

@@ -3,7 +3,8 @@
 //! hold ends when the person takes it back or answers.
 mod common;
 
-use agency_adapters::memory::AgentMessageGate;
+use agency_adapters::files::DataDir;
+use agency_adapters::memory::{AgentMessageGate, MemoryRuntime};
 use agency_core::notice::NoticeKind;
 use agency_core::push::notify_waiting;
 use agency_core::views::refresh;
@@ -434,11 +435,31 @@ fn told(running: &Running, from: usize) -> Vec<(String, u32)> {
 /// Alice with a token for requests, after the first pass, which only records that r-1 waits.
 async fn with_token() -> (Running, Memory) {
     let (alice, memory) = alice().await;
-    let input = json!({ "token": TOKEN_A, "environment": "sandbox", "label": "iPhone" });
-    let call = post(&alice, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
-    assert_eq!(call.send().await.unwrap().status(), 200);
-    notify_waiting(&alice.node).await.unwrap();
+    registers(&alice).await;
     (alice, memory)
+}
+
+/// Registers a token for requests and makes the first pass, which only records what waits.
+async fn registers(running: &Running) {
+    let input = json!({ "token": TOKEN_A, "environment": "sandbox", "label": "iPhone" });
+    let call = post(running, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&running.node).await.unwrap();
+}
+
+/// The node of `running` opened again on its data directory, as after a restart. It has the same clock, runtime and
+/// notifier.
+fn started_again(running: &Running, memory: &Memory) -> Arc<agency_core::Node> {
+    let overrides = agency_node::Overrides {
+        runtime: Some(Arc::new(MemoryRuntime(memory.clone()))),
+        clock: Some(Arc::new(running.clock.clone())),
+        notifier: Some(Arc::new(running.notifier.clone())),
+        delivery: Some(Arc::new(running.delivery.clone())),
+        root_keys: Some(running.root_keys.clone()),
+        ..agency_node::Overrides::default()
+    };
+    let data = DataDir::new(running.data_dir());
+    agency_node::open(data, overrides).unwrap().node
 }
 
 #[tokio::test]
@@ -468,6 +489,51 @@ async fn a_request_whose_hold_time_has_passed_is_told_once_more() {
     notify_waiting(&alice.node).await.unwrap();
 
     assert_eq!(told(&alice, 0), vec![("r-1".to_owned(), 1)]);
+}
+
+#[tokio::test]
+async fn a_hold_outlasts_a_restart_and_its_request_stays_out_of_notices_and_badge() {
+    let (alice, memory) = with_token().await;
+    assert_eq!(hold(&alice, "r-1", json!({})).await.0, 200);
+    file_request(&memory, "r-2");
+
+    notify_waiting(&started_again(&alice, &memory))
+        .await
+        .unwrap();
+
+    assert_eq!(told(&alice, 0), vec![("r-2".to_owned(), 1)], "r-2 alone");
+}
+
+#[tokio::test]
+async fn a_hold_whose_time_passed_while_the_node_was_off_is_told_once_after_it_starts() {
+    let (alice, memory) = with_token().await;
+    let until = json!({ "until": "2026-11-24T13:00:00Z" });
+    assert_eq!(hold(&alice, "r-1", until).await.0, 200);
+    alice.clock.advance(Duration::hours(5));
+
+    let started = started_again(&alice, &memory);
+    notify_waiting(&started).await.unwrap();
+    notify_waiting(&started).await.unwrap();
+    notify_waiting(&started_again(&alice, &memory))
+        .await
+        .unwrap();
+
+    assert_eq!(told(&alice, 0), vec![("r-1".to_owned(), 1)]);
+}
+
+#[tokio::test]
+async fn the_hold_of_a_closed_request_is_dropped_without_a_call_of_the_person() {
+    let (alice, memory) = with_token().await;
+    assert_eq!(hold(&alice, "r-1", json!({})).await.0, 200);
+    memory.lock().unwrap().requests.clear();
+
+    alice.clock.advance(Duration::minutes(9));
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(kept_requests(&alice), ["r-1"], "it may be a slow read");
+
+    alice.clock.advance(Duration::minutes(1));
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(kept_requests(&alice), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -633,4 +699,49 @@ async fn a_hold_of_a_request_another_node_stops_listing_is_kept_for_thirty_days(
     bob.clock.advance(Duration::days(1));
     notify_waiting(&bob.node).await.unwrap();
     assert_eq!(kept_requests(&bob), Vec::<String>::new());
+}
+
+/// bob, whose node reads acme/app from alice's, with `r-1` waiting for him and a token for requests.
+async fn bob_elsewhere() -> (Running, Running, Memory) {
+    let (alice, memory) = alice().await;
+    let bob = joined_bob(&alice).await;
+    for_bob(&alice, &memory, "r-1");
+    refresh(&bob.node).await.unwrap();
+    registers(&bob).await;
+    (alice, bob, memory)
+}
+
+#[tokio::test]
+async fn a_request_of_a_team_on_another_node_is_held_apart_and_told_once_when_its_time_passes() {
+    let (_alice, bob, _memory) = bob_elsewhere().await;
+    let until = json!({ "until": "2026-11-24T13:00:00Z" });
+    assert_eq!(hold(&bob, "r-1", until).await.0, 200);
+    notify_waiting(&bob.node).await.unwrap();
+    assert_eq!(lists(&bob).await, (json!([]), vec!["r-1".to_owned()]));
+    assert_eq!(told(&bob, 0), vec![], "while it is held");
+
+    bob.clock.advance(Duration::hours(1));
+    notify_waiting(&bob.node).await.unwrap();
+    notify_waiting(&bob.node).await.unwrap();
+
+    assert_eq!(lists(&bob).await, (json!(["r-1"]), vec![]));
+    assert_eq!(told(&bob, 0), vec![("r-1".to_owned(), 1)]);
+}
+
+#[tokio::test]
+async fn a_held_request_of_a_team_on_another_node_comes_back_when_what_it_asks_changes() {
+    let (_alice, bob, memory) = bob_elsewhere().await;
+    assert_eq!(hold(&bob, "r-1", json!({})).await.0, 200);
+    memory.lock().unwrap().requests[0].1 = "Another question?".into();
+    bob.clock.advance(Duration::seconds(1));
+    refresh(&bob.node).await.unwrap();
+
+    let snapshot = read(&bob, APART).await;
+    notify_waiting(&bob.node).await.unwrap();
+    notify_waiting(&bob.node).await.unwrap();
+
+    assert_eq!(snapshot["changed"], json!(["r-1"]));
+    assert_eq!(snapshot["mine"], json!(["r-1"]));
+    assert!(snapshot.get("held").is_none());
+    assert_eq!(told(&bob, 0), vec![("r-1".to_owned(), 1)]);
 }

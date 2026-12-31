@@ -50,3 +50,12 @@ it('opens a folded group during a search and folds it back when cleared', async 
   await user.clear(search)
   expect(group).toHaveAttribute('aria-expanded', 'false')
 })
+
+it('marks a request whose proposal changed on its row in the inbox, and no other', async () => {
+  open({ changed: [id] })
+  const row = await screen.findByRole('option', { name: new RegExp(title) })
+  expect(await within(row).findByText('Changed')).toBeVisible()
+  expect(screen.getAllByRole('option').length).toBeGreaterThan(1)
+  expect(screen.getAllByText('Changed')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: /^(On hold|In talk)/ })).toBeNull()
+})
