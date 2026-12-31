@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Me } from '../api/clientApi'
+import type { Me } from '@/api/clientApi'
 import { isNativeApp, listedNodes, loadHomeNodes, MAX_NODE_LABEL, NO_NODES, parseNodeAddress, saveHomeNodes, withNode, withoutNode, withSelfLabel, type HomeNodes } from './homeNodes'
 
 const SELF = 'https://agency.example'

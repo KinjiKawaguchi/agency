@@ -1,4 +1,4 @@
-import { MAX_NODES, type HomeNodes, type ListedNode } from '@/nodes/homeNodes'
+import { MAX_NODES, type HomeNodes, type ListedNode } from '@/entities/home-node'
 import { nodeRefusalOf } from './nodeRefusal'
 
 const SELF = 'https://home.example.com'
