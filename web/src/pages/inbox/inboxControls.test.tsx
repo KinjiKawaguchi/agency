@@ -125,7 +125,7 @@ describe('the controls, when they come', () => {
     expect(pile.scrollTop).toBe(40)
   })
 
-  it('stand in the order the keyboard goes through: the filter, the order, the search, the kinds, what is in force, the list', async () => {
+  it('stand in the order the keyboard goes through: the search, the kinds, the filter, the order, what is in force, the list', async () => {
     keepLab()
     renderApp({ path: PROPOSAL_OPEN, moreOrgs: true })
     await row(OF_LAB)
@@ -133,8 +133,23 @@ describe('the controls, when they come', () => {
     await end(0, 'arrive')
     const stops = [...inbox().querySelectorAll<HTMLElement>('button, input')].filter((one) => one.closest('[popover]') === null)
     const names = stops.map((one) => one.getAttribute('aria-label') ?? one.textContent)
-    expect(names.slice(0, 7)).toEqual([expect.stringMatching(/^Filter/), 'Sort', 'Search requests', 'All', 'Needs a reply', 'Needs a signature', 'Remove Lab'])
+    expect(names.slice(0, 7)).toEqual(['Search requests', 'All', 'Needs a reply', 'Needs a signature', expect.stringMatching(/^Filter/), 'Sort', 'Remove Lab'])
     expect(stops.findIndex((one) => one.getAttribute('role') === 'option')).toBeGreaterThan(6)
+  })
+
+  it('put the way to go one by one in the heading, before all of them, and the two menus in the row of the kinds, which held their places', async () => {
+    renderApp({ path: '/desk' })
+    await row(QUESTION)
+    const heading = () => within(inbox().querySelector('header') as HTMLElement).queryAllByRole('button').map((one) => [one.textContent, one.title])
+    const inRow = () => within(inbox().querySelector('.inbox-tools') as HTMLElement).getAllByRole('button').map((one) => one.getAttribute('aria-label') ?? one.textContent)
+    expect(heading()).toEqual([])
+    expect(inRow()).toEqual(['Filter', 'Sort'])
+    await idle()
+    await end(0, 'arrive')
+    expect(heading()).toEqual([['One by one', 'One by one']])
+    expect(inRow()).toEqual(['All', 'Needs a reply', 'Needs a signature', 'Filter', 'Sort'])
+    const start = within(inbox()).getByRole('button', { name: 'One by one' })
+    expect(start.compareDocumentPosition(search() as HTMLElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
   it('are there from the first draw where their files already are', async () => {

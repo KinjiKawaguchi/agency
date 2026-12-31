@@ -19,7 +19,7 @@ import { requestEntryOf, signEntryOf, type RequestEntry, type SignEntry } from '
 import { GroupBody, GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
-import { InboxSkeleton, NarrowShape } from '../InboxSkeleton'
+import { InboxSkeleton } from '../InboxSkeleton'
 import { raisersOf } from './narrow/people'
 import type { RunPlace } from '../run/RunPlace'
 import { isToAnswer } from '../../model/toAnswer'
@@ -205,9 +205,9 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
           <Icon name="inbox" />
           {text.title}
         </h1>
-        {isListLost ? null : head.part === undefined ? <NarrowShape /> : <head.part.Narrow me={me} raisers={raisers} conditions={conditions} onChange={setConditions} />}
+        {head.part === undefined || runKeys.length < 2 ? null : <head.part.RunStart onStart={(Place) => onStart({ Place, keys: runKeys })} />}
       </header>
-      {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} onStart={runKeys.length < 2 ? undefined : (Place) => onStart({ Place, keys: runKeys })} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
+      {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
         <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />

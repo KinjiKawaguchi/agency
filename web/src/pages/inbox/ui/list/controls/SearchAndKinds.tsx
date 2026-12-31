@@ -3,20 +3,14 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Input } from '@/shared/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
-import type { Conditions, KindFilter } from '../../../model/conditions'
+import type { KindFilter } from '../../../model/conditions'
 import { KIND_ICONS } from '../kindIcons'
 import { LIST_KINDS } from '../../../model/kinds'
-import { RunStart, type StartRun } from '../../run/RunStart'
+import { Narrow, type NarrowProps } from '../narrow/Narrow'
 
-export interface SearchAndKindsProps {
-  conditions: Conditions
-  onChange: (next: Conditions) => void
-  /** Goes through what the list shows one after another; none where fewer than two wait. */
-  onStart: StartRun | undefined
-}
-
-/** The search over the list, and the kinds of request it can be narrowed to. */
-export function SearchAndKinds({ conditions, onChange, onStart }: SearchAndKindsProps) {
+/** The search over the list, and in the row under it the kinds of request it can be narrowed to, with the two menus at the end. */
+export function SearchAndKinds(props: NarrowProps) {
+  const { conditions, onChange } = props
   const { t } = useI18n()
   const text = t.inboxPage
   return (
@@ -46,7 +40,7 @@ export function SearchAndKinds({ conditions, onChange, onStart }: SearchAndKinds
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {onStart === undefined ? null : <RunStart onStart={onStart} />}
+        <Narrow {...props} />
       </div>
     </>
   )

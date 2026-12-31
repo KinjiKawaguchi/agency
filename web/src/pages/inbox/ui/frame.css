@@ -1,5 +1,5 @@
 /*
- * What the inbox's list has over its rows: its heading, the search and the kinds. The skeleton stands in these looks while the page itself is fetched, so they are part of
+ * What the inbox's list has over its rows: its heading, the search, and the kinds with the two menus. The skeleton stands in these looks while the page itself is fetched, so they are part of
  * the first stylesheet (styles.ts), and the list that takes its place has the same.
  */
 .inbox {
@@ -9,30 +9,36 @@
   min-width: 0;
 }
 
-/* The list's heading: its icon and name, and the buttons that narrow and order the list. */
+/* The list's heading: its icon and name, and at its end the way to go through the requests one by one. */
 .inbox-head {
   display: flex;
-  gap: 0;
+  gap: var(--space-8);
   align-items: center;
-  /* As tall as with its buttons while it is only a heading, so that the rows under it do not move when the buttons come. */
+  /* As tall as with its button while it is only a heading, so that the rows under it do not move when the button comes or goes. */
   min-height: var(--height-normal);
 }
 
 .inbox-head h1 {
-  display: flex;
   flex: 1;
-  gap: 10px;
-  align-items: center;
   min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-size: var(--text-heading);
   font-weight: var(--weight-heading);
   line-height: var(--leading-heading);
+  text-overflow: ellipsis;
+}
+
+/* One line in every language: the page breaks a Japanese heading into balanced lines. */
+.inbox .inbox-head h1 {
+  white-space: nowrap;
 }
 
 .inbox-head h1 .icon {
   width: 24px;
   height: 24px;
+  margin-inline-end: 10px;
+  vertical-align: -4px;
 }
 
 .inbox-top {
@@ -79,13 +85,13 @@
 
 .inbox-tools {
   display: flex;
-  gap: var(--space-8);
   align-items: center;
   min-width: 0;
 }
 
 .inbox-tools > .inbox-kinds {
   flex: 1;
+  margin-inline-end: var(--space-4);
 }
 
 /* The kinds stand on one line at any width: where they do not fit, the line scrolls sideways. */
@@ -113,10 +119,12 @@
   height: 16px;
 }
 
-.inbox-kinds > button[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+/* The kind that is chosen, which is all of them before one can be pressed: a light ground, as the only filled button is the one of the heading. */
+.inbox-kinds > :is([aria-pressed='true'], span:first-child) {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  color: var(--ink);
+  font-weight: var(--weight-heading);
 }
 
 /* A kind before it can be pressed, as tall and wide as the button that takes its place. */
@@ -129,7 +137,6 @@
   padding: 0 var(--space-12);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
-  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
@@ -151,6 +158,7 @@
 
   .inbox-head {
     box-sizing: border-box;
+    min-height: calc(var(--space-16) + var(--height-normal));
     padding: var(--space-16) var(--space-24) 0;
   }
 
@@ -179,6 +187,10 @@
     padding-top: var(--space-8);
   }
 
+  .inbox-head {
+    min-height: var(--height-large);
+  }
+
   .inbox-search {
     margin-inline: calc(-1 * var(--space-12));
   }
@@ -199,28 +211,17 @@
   .inbox-search-shape {
     font-size: var(--text-title);
   }
-
-  .inbox-tools {
-    display: grid;
-    gap: var(--space-4);
-    align-items: stretch;
-  }
-
-  /* Keep room below the kinds while the run control is loading. */
-  .inbox-tools[data-reserve-run] {
-    grid-template-rows: auto var(--height-large);
-  }
 }
 
-.inbox .inbox-head > button {
+.inbox .inbox-tools > button {
   min-width: var(--height-normal);
   width: var(--height-normal);
   height: var(--height-normal);
   min-height: var(--height-normal);
 }
 
-.inbox-head .narrow-button.is-on { color: var(--ink); }
-.inbox-head .narrow-button.is-on::after {
+.inbox-tools .narrow-button.is-on { color: var(--ink); }
+.inbox-tools .narrow-button.is-on::after {
   width: 7px;
   height: 7px;
   top: 7px;

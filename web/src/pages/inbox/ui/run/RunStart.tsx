@@ -9,15 +9,15 @@ import './runStart.css'
 /** A load that fails ahead of time is not told: the screen's own place asks again, and says it. */
 const warm = (): void => void runScreen.load().catch(() => undefined)
 
-export type StartRun = (place: typeof RunPlace) => void
+type StartRun = (place: typeof RunPlace) => void
 
-/** Starts going through the requests one after another. */
+/** Starts going through the requests one after another: the filled button at the end of the list's heading. Where the heading has no room for its words it shows its icon alone. */
 export function RunStart({ onStart }: { onStart: StartRun }) {
   const { t } = useI18n()
   return (
-    <PlainButton look="primary" className="run-start" onPointerEnter={warm} onFocus={warm} onClick={() => onStart(RunPlace)}>
+    <PlainButton look="primary" className="run-start" title={t.oneByOne.title} onPointerEnter={warm} onFocus={warm} onClick={() => onStart(RunPlace)}>
       <Icon name="one-by-one" />
-      {t.oneByOne.title}
+      <span>{t.oneByOne.title}</span>
     </PlainButton>
   )
 }

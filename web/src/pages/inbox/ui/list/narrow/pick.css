@@ -1,4 +1,4 @@
-/* What the two menus of the list's heading show: the tree of places and people, and the orders. */
+/* What the two menus over the list show: the tree of places and people, and the orders. */
 /* The one line over the tree. */
 .pick-others {
   margin-bottom: var(--space-8);

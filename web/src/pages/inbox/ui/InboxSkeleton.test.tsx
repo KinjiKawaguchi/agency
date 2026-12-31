@@ -33,6 +33,9 @@ describe('the inbox’s page before it is here', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Inbox')
     expect(screen.getByRole('button', { name: 'Filter' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Sort' })).toBeDisabled()
+    // The heading has no button of its own yet, and the two menus stand after the kinds, as they will.
+    expect(document.querySelector('.inbox-head')?.querySelector('button')).toBeNull()
+    expect([...(document.querySelector('.inbox-tools')?.children ?? [])].map((one) => one.getAttribute('aria-label') ?? one.textContent)).toEqual(['AllReplySign', 'Filter', 'Sort'])
     expect(document.querySelector('.inbox-search-shape')).toHaveTextContent('Requests, names, teams')
     expect(document.querySelectorAll('.inbox-card-shape')).toHaveLength(4)
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
