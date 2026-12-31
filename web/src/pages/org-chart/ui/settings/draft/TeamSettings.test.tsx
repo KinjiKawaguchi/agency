@@ -96,6 +96,15 @@ it('offers only removing browser access, and keeps the read-only values and thei
   expect(await screen.findByText((value) => value.endsWith(about) && value !== about)).toBeInTheDocument()
 })
 
+it.each([
+  ['en', 'About “Who can change the organization”', '“Permissions” on the page of each shows what needs approval.'],
+  ['ja', '「組織変更が可能なメンバー」について', '何に承認が必要かは、その人やエージェントのページの「権限」で見られます。'],
+] as const)('says where to see what the members with a delegation need approval for (%s)', async (locale, about, where) => {
+  open('app', [], locale)
+  fireEvent.click(await screen.findByRole('button', { name: about }))
+  expect(await screen.findByRole('dialog', { name: about })).toHaveTextContent(where)
+})
+
 it('adds and undoes a subteam, and can delete an empty team and undo the deletion', () => {
   const { changed } = open('empty')
   expect(screen.queryByText('Node')).toBeNull()
