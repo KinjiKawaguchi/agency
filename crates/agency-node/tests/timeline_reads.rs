@@ -527,8 +527,18 @@ async fn an_answer_of_another_node_that_is_not_valid_is_not_passed_on() {
         ("another team", "ext1", sample("other"), false),
         ("a name twice", "ext2", twice("ext2"), false),
         ("a title past its length", "ext3", long("ext3"), false),
-        ("by an older view", "ext4", by_view_of("ext4", "11:42:30"), true),
-        ("by a view too old", "ext5", by_view_of("ext5", "11:39:59"), false),
+        (
+            "by an older view",
+            "ext4",
+            by_view_of("ext4", "11:42:30"),
+            true,
+        ),
+        (
+            "by a view too old",
+            "ext5",
+            by_view_of("ext5", "11:39:59"),
+            false,
+        ),
     ] {
         let place = TeamPlace::new(id(team), "ext", lying_node(axum::Json(answer)).await);
         orgs::add_team(&alice.node, &id("acme"), place).unwrap();
