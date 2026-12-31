@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { Me } from '@/api/clientApi'
-import type { UnreadTeam } from '@/teams/useTeams'
+import type { UnreadTeam } from '@/entities/team'
 import { SignInExpiredError } from '@/api/session'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
@@ -201,7 +201,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
   return (
     <section className="inbox" aria-labelledby="inbox-title" onFocus={isHeadHeld ? ask : undefined}>
       <header className="inbox-head" {...atTheirPlace}>
-        <h1 id="inbox-title" aria-description={inboxCount > 0 ? t.notices.requestsMark(inboxCount) : undefined}>
+        <h1 id="inbox-title" aria-description={inboxCount > 0 ? t.menuCounts.requestsMark(inboxCount) : undefined}>
           <Icon name="inbox" />
           {text.title}
         </h1>

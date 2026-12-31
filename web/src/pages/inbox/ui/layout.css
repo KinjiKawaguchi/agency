@@ -74,7 +74,7 @@
 
   /* What is said above the inbox (a device to add, a recovery) keeps its room from the edges. */
   main.page:has(.desk) > :not(.desk, .run, .run-missing) {
-    margin: 12px 16px 0;
+    margin: 12px var(--gutter) 0;
   }
 
   .desk {

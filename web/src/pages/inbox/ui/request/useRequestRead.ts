@@ -3,7 +3,7 @@ import type { SnapshotSource } from '@/api/clientApi'
 import { SignInExpiredError } from '@/api/session'
 import { openItems, type DeskItem } from '@/entities/request'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
-import type { Teams } from '@/teams/useTeams'
+import type { Teams } from '@/entities/team'
 
 const canConfirmAbsence = (source: SnapshotSource): boolean =>
   source.kind === 'local' || (source.fetchedAt !== undefined && !hasReplicaNotice(source))

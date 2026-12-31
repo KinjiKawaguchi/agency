@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.29.0](https://github.com/KinjiKawaguchi/agency/compare/v0.28.0...v0.29.0) (2026-12-31)
+
+
+### Features
+
+* **web:** a settings page for the organization itself ([#6213](https://github.com/KinjiKawaguchi/agency/issues/6213)) ([9285257](https://github.com/KinjiKawaguchi/agency/commit/9285257de72a9bc3c9a9e0a028a9b3b24406a51a))
+* **web:** build the pane of comments from the parts of the chat ([#6230](https://github.com/KinjiKawaguchi/agency/issues/6230)) ([43f3ceb](https://github.com/KinjiKawaguchi/agency/commit/43f3ceb900ad675aa4b90d233167de7e7143a287)), closes [#6215](https://github.com/KinjiKawaguchi/agency/issues/6215)
+* **web:** draw several organizations in one tree ([#6234](https://github.com/KinjiKawaguchi/agency/issues/6234)) ([57d940d](https://github.com/KinjiKawaguchi/agency/commit/57d940d7a4da55f7218fd9ee83be74c69be3b4bd))
+* **web:** put whom a comment reaches behind a mark by its heading ([#6238](https://github.com/KinjiKawaguchi/agency/issues/6238)) ([5880670](https://github.com/KinjiKawaguchi/agency/commit/5880670a7921c4eebff0cf73e5fc1f5499b0e1d7)), closes [#6215](https://github.com/KinjiKawaguchi/agency/issues/6215)
+* **web:** tell "one by one" from the kinds at the head of the inbox ([#6226](https://github.com/KinjiKawaguchi/agency/issues/6226)) ([ea6a42f](https://github.com/KinjiKawaguchi/agency/commit/ea6a42f3d3e1ac13d491d9c3106330a0c07fda86))
+
+
+### Bug fixes
+
+* **timeline:** give a timeline while the team runtime is slow ([#6237](https://github.com/KinjiKawaguchi/agency/issues/6237)) ([7a5f354](https://github.com/KinjiKawaguchi/agency/commit/7a5f354400f996b99f81ea77b1a80032c31e65f5))
+* **web:** draw background runs as timeline rows, and fold old ones ([#6233](https://github.com/KinjiKawaguchi/agency/issues/6233)) ([c02143d](https://github.com/KinjiKawaguchi/agency/commit/c02143db47061b830ba747b70c6944d676904c43))
+* **web:** keep the words of a button on one line ([#6225](https://github.com/KinjiKawaguchi/agency/issues/6225)) ([917cc15](https://github.com/KinjiKawaguchi/agency/commit/917cc153baee7ba2bf2a01e17ef82409af0063a0))
+* **web:** make each way out of an unsent message do what it says ([#6178](https://github.com/KinjiKawaguchi/agency/issues/6178)) ([6754c65](https://github.com/KinjiKawaguchi/agency/commit/6754c65b855c272e026c0544c391b78212e2e870))
+* **web:** move a request at once when it is put off or commented on ([#6239](https://github.com/KinjiKawaguchi/agency/issues/6239)) ([1132c59](https://github.com/KinjiKawaguchi/agency/commit/1132c59249459471bb5e35f12dbfe0617cf91dbd))
+* **web:** name the device of a person in a change that waits ([#6180](https://github.com/KinjiKawaguchi/agency/issues/6180)) ([a0caa58](https://github.com/KinjiKawaguchi/agency/commit/a0caa58a5ee6c3b564c94ab4ae7d141df871ec5d))
+* **web:** no button on the edge between a list and its page ([#6223](https://github.com/KinjiKawaguchi/agency/issues/6223)) ([ead6103](https://github.com/KinjiKawaguchi/agency/commit/ead6103e08ba74cd0ae82c9fc66e5d1398809dcc)), closes [#6218](https://github.com/KinjiKawaguchi/agency/issues/6218)
+* **web:** say that the home node refused a message that was not sent ([#6208](https://github.com/KinjiKawaguchi/agency/issues/6208)) ([1b82d12](https://github.com/KinjiKawaguchi/agency/commit/1b82d12159f2bd754ec523ec0339e363b7b496e1)), closes [#5882](https://github.com/KinjiKawaguchi/agency/issues/5882)
+* **web:** say where to see what a delegation needs approval for ([#6171](https://github.com/KinjiKawaguchi/agency/issues/6171)) ([aaa23ff](https://github.com/KinjiKawaguchi/agency/commit/aaa23ff44d6878715b05dcbef8a41043d1c29917)), closes [#5890](https://github.com/KinjiKawaguchi/agency/issues/5890)
+* **web:** say who makes a key and let the agents be read again ([#6179](https://github.com/KinjiKawaguchi/agency/issues/6179)) ([34a1bef](https://github.com/KinjiKawaguchi/agency/commit/34a1bef22ce7e84731599a11b0588bb01e6f4062))
+* **web:** show no id in place of a unit's name among the members ([#6209](https://github.com/KinjiKawaguchi/agency/issues/6209)) ([2da2aed](https://github.com/KinjiKawaguchi/agency/commit/2da2aed41e91212b20f0394a15618e6af05cdbdf)), closes [#5899](https://github.com/KinjiKawaguchi/agency/issues/5899)
+
+
+### Performance
+
+* **web:** draw the first page once when its answers are near ([#6162](https://github.com/KinjiKawaguchi/agency/issues/6162)) ([720ac65](https://github.com/KinjiKawaguchi/agency/commit/720ac65b5f2bf9d95631f459d753eba0fc8e06f7))
+* **web:** put the inbox's small shared files together ([#6166](https://github.com/KinjiKawaguchi/agency/issues/6166)) ([2370347](https://github.com/KinjiKawaguchi/agency/commit/2370347cdfba4f5f72469a80bd80137e2cf97b08))
+
+
+### Refactoring
+
+* **web:** delete the activity stream that no screen reads ([#6169](https://github.com/KinjiKawaguchi/agency/issues/6169)) ([824d461](https://github.com/KinjiKawaguchi/agency/commit/824d461a5f9f80f5fd69f17ee46b0d3b6c4c2882)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** delete the chart legend that no screen draws ([#6184](https://github.com/KinjiKawaguchi/agency/issues/6184)) ([4c573ab](https://github.com/KinjiKawaguchi/agency/commit/4c573ab0c4ca76dcc7317a9fb068b9d1193afa00)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** give the chart's page the durations it counts ([#6183](https://github.com/KinjiKawaguchi/agency/issues/6183)) ([720cb39](https://github.com/KinjiKawaguchi/agency/commit/720cb39ca7019625c57264571789205fa2feb2d2)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** give the chart's page the parts only it uses ([#5865](https://github.com/KinjiKawaguchi/agency/issues/5865)) ([355c8f8](https://github.com/KinjiKawaguchi/agency/commit/355c8f82d6c1db9a202a3c61cf302a9f11b1ffc6))
+* **web:** keep the drawing of Markdown with the shared parts ([#6188](https://github.com/KinjiKawaguchi/agency/issues/6188)) ([3d090b4](https://github.com/KinjiKawaguchi/agency/commit/3d090b414e59bac594a3a68c831384299fb46438)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** keep the links of a written text with the shared parts ([#6187](https://github.com/KinjiKawaguchi/agency/issues/6187)) ([ead9bb3](https://github.com/KinjiKawaguchi/agency/commit/ead9bb3a8b130e0f5ca7be9e40ca21edfa402d15)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** keep the report of slow calls with the app ([#6190](https://github.com/KinjiKawaguchi/agency/issues/6190)) ([f87872b](https://github.com/KinjiKawaguchi/agency/commit/f87872b6adf348a7aead2711117c53ea14984427)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** keep the type of a read with the shared parts ([#6219](https://github.com/KinjiKawaguchi/agency/issues/6219)) ([cf49c72](https://github.com/KinjiKawaguchi/agency/commit/cf49c722dc48e9ec2a52ded0f00ba0b051bd06ed)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** keep what the node says of the viewer in one place ([#6201](https://github.com/KinjiKawaguchi/agency/issues/6201)) ([3efc9c4](https://github.com/KinjiKawaguchi/agency/commit/3efc9c40fc2fe393bb8d100ae80e85745ff04c5d))
+* **web:** keep what the page tells the iPhone app with the app ([#6193](https://github.com/KinjiKawaguchi/agency/issues/6193)) ([cc5e45a](https://github.com/KinjiKawaguchi/agency/commit/cc5e45a689b3798557d569e81d6e4c607ac687cf)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** make a person's face and state an entity ([#6210](https://github.com/KinjiKawaguchi/agency/issues/6210)) ([79f73f6](https://github.com/KinjiKawaguchi/agency/commit/79f73f63581de6b89a73a893109ce6bdc2d869cc)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** make signing out a feature of its own ([#6194](https://github.com/KinjiKawaguchi/agency/issues/6194)) ([1c21022](https://github.com/KinjiKawaguchi/agency/commit/1c21022ceb7a749d5a5ec8ddcfc5d0e8ba090ef2)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** make the list of home nodes an entity ([#5866](https://github.com/KinjiKawaguchi/agency/issues/5866)) ([4150e28](https://github.com/KinjiKawaguchi/agency/commit/4150e2894355c5e3474cffdefd26e6933cc3e1f2))
+* **web:** make the page of an invitation one of the pages ([#6206](https://github.com/KinjiKawaguchi/agency/issues/6206)) ([869ef60](https://github.com/KinjiKawaguchi/agency/commit/869ef60740ce888b0bbd70cffb0c8b5d7146c5bd)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** part Web Push from what the app does at its start ([#5867](https://github.com/KinjiKawaguchi/agency/issues/5867)) ([41a6343](https://github.com/KinjiKawaguchi/agency/commit/41a63430e5f582b8d582f155fdea9564f870dbe5))
+
 ## [0.28.0](https://github.com/KinjiKawaguchi/agency/compare/v0.27.0...v0.28.0) (2026-12-30)
 
 
