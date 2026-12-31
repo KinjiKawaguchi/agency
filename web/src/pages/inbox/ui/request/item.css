@@ -157,45 +157,6 @@
   color: var(--ink-2);
 }
 
-/* The posts are told apart by hairlines, not boxes; the viewer's own has a thin rule at its left. */
-.inbox-thread {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-post {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-8) 0;
-  border-top: 1px solid var(--border);
-}
-
-.inbox-post.is-owner {
-  padding-left: var(--space-8);
-  border-left: 2px solid var(--border-strong);
-}
-
-.inbox-post.is-first {
-  gap: var(--space-8);
-  padding: var(--space-12) 0 var(--space-8);
-}
-
-.inbox-who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-  color: var(--ink-2);
-  font-size: var(--text-support);
-}
-
-.inbox-post.is-first .inbox-who {
-  font-size: var(--text-body);
-}
-
 .inbox-post-text {
   margin: 0;
   white-space: pre-line;
@@ -204,16 +165,6 @@
 .inbox-paragraphs {
   display: grid;
   gap: 1em;
-}
-
-.inbox-fold {
-  display: flex;
-  justify-content: center;
-}
-
-.inbox-fold > [data-slot='button'] {
-  height: var(--height-normal);
-  padding-inline: var(--space-16);
 }
 
 .inbox-cmd {
@@ -269,23 +220,4 @@
     min-height: var(--height-large);
     margin-block: -23px -11px;
   }
-}
-
-/* The words of the page a post is about, quoted; pressed, they lead to the place. */
-.inbox-post-place {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-support);
-  text-align: left;
-}
-
-button.inbox-post-place {
-  color: var(--flow);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }

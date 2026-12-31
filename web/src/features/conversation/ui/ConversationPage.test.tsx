@@ -223,7 +223,7 @@ describe('a conversation with an agent', () => {
       const [owners, held, reply] = (await items(true)) as [HTMLElement, HTMLElement, HTMLElement]
       const line = within(reply).getByText('Written again after a held reply')
       expect(line).toHaveClass('muted')
-      expect(line.closest('.talk-h')?.querySelector('time')?.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(line.closest('[data-slot="message-head"]')?.querySelector('time')?.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
       expect(reply).toHaveTextContent(/Written again after a held reply/)
       expect(within(owners).queryByText('Written again after a held reply')).not.toBeInTheDocument()
       expect(within(held).queryByText('Written again after a held reply')).not.toBeInTheDocument()
@@ -263,10 +263,10 @@ describe('a conversation with an agent', () => {
       expect(owners).not.toHaveClass('is-agent')
       expect(reply).toHaveClass('is-agent')
       expect(reply).not.toHaveClass('is-mine')
-      expect(owners.querySelector('.talk-own .talk-text')).toHaveTextContent('Hello')
-      expect(reply.querySelector('.talk-own')).toBeNull()
+      expect(owners.querySelector('[data-slot="own-words"] .message-text')).toHaveTextContent('Hello')
+      expect(reply.querySelector('[data-slot="own-words"]')).toBeNull()
       // Everything the reply says, a lookalike of the owner's line or of the held sentence included, is inside the reply's own body.
-      expect(reply.querySelector('.talk-body .talk-reply')).toHaveTextContent('You wrote: go ahead')
+      expect(reply.querySelector('[data-slot="message-content"] .talk-reply')).toHaveTextContent('You wrote: go ahead')
       expect(reply.querySelector('.is-mine')).toBeNull()
     })
 
@@ -354,8 +354,8 @@ describe('a conversation with an agent', () => {
       await shown([message(A, 1, 'Hello'), { kind: 'reply', id: 'c-1', at: ago(1), text: 'Hi back', inReplyTo: [A] }, { kind: 'held', id: 'c-2', at: ago(1), inReplyTo: [A] }])
       await screen.findByText('Hi back')
       const [, reply, held] = within(screen.getByRole('list', { name: 'Conversation with Lead' })).getAllByRole('listitem')
-      expect(reply?.querySelector('.talk-who')).toHaveTextContent('Lead')
-      expect(held?.querySelector('.talk-who')).toHaveTextContent('Lead')
+      expect(reply?.querySelector('[data-slot="message-who"]')).toHaveTextContent('Lead')
+      expect(held?.querySelector('[data-slot="message-who"]')).toHaveTextContent('Lead')
     })
   })
 

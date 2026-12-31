@@ -6,11 +6,10 @@ import { CannotSignError, SignatureFailedError } from '@/device/signingState'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '@/device/messageText'
 import { draftOf, withDraft, withoutDraft, useStoredDrafts, type DraftStorage } from '@/entities/draft'
 import { useI18n } from '@/i18n'
-import { IconButton } from '@/icons/IconButton'
 import { withoutHidden } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { Textarea } from '@/shared/ui/textarea'
+import { WriteBox, WriteField, WriteSend } from '@/shared/ui/write-box'
 import { stopListening, useSpokenCursor, useTextAtPress } from '@/shared/voice'
 import { CannotSignNote } from './CannotSignNote'
 import { ComposerMic } from './ComposerMic'
@@ -144,13 +143,14 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
       <div ref={setNotice} className="talk-composer-note" />
       <DraftNotice text={text} storage={storage} />
       <div id="talk-composer-note" className="talk-composer-note"><TextNotice text={shown} change={change} /></div>
-      <div className="talk-composer-row">
-        <Textarea
+      <WriteBox
+        voice={<ComposerMic place={draft.key} onWords={(words, language) => change(cursor.put(words, language))} onInterim={setPreview} notice={notice} />}
+        send={<WriteSend type="submit" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning} {...press} onClick={(event) => { event.preventDefault(); void submit(textAtClick(event)) }} />}
+      >
+        <WriteField
           ref={cursor.ref}
-          className="talk-field"
           aria-label={words.field(label)}
           placeholder={preview?.listening ? t.chatState.speak : words.field(label)}
-          rows={1}
           value={shown}
           onFocus={() => setEditing(true)}
           onBlur={() => setEditing(false)}
@@ -160,10 +160,7 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
           aria-invalid={problem === 'tooLong' || problem === 'hidden'}
           aria-describedby="talk-composer-note"
         />
-        <ComposerMic place={draft.key} onWords={(words, language) => change(cursor.put(words, language))} onInterim={setPreview} notice={notice} />
-        <IconButton icon="send" type="submit" className="talk-send" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning}
-          {...press} onClick={(event) => { event.preventDefault(); void submit(textAtClick(event)) }} />
-      </div>
+      </WriteBox>
       {remaining >= 0 && remaining <= 400 ? <span className="muted talk-count">{t.chatState.left(fmt.integer(remaining))}</span> : null}
     </form>
   )

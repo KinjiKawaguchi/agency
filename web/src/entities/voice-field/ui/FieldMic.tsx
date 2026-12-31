@@ -1,11 +1,10 @@
 import { useEffect } from 'react'
 import { useI18n } from '@/i18n'
-import { IconButton } from '@/icons/IconButton'
 import { useToast } from '@/shared/Toasts'
 import { VoiceQuestion } from '@/shared/voice-consent'
 import type { VoiceLanguage } from '@/shared/voice-recognition'
 import { useComposerVoice } from '../model/useComposerVoice'
-import './voiceField.css'
+import { MicButton } from './MicButton'
 import '@/i18n/areas/talk'
 
 interface FieldMicProps {
@@ -34,7 +33,7 @@ export default function FieldMic({ place, onWords, onInterim }: FieldMicProps) {
   if (recognition === undefined) return null
   return (
     <>
-      <IconButton icon="mic" {...(choices.settings.isOff ? { label: t.talk.voice.offTitle } : {})} className={voice.state === 'listening' ? 'is-listening' : ''} aria-pressed={voice.state === 'listening'} disabled={voice.state === 'starting'} onClick={press} />
+      <MicButton state={voice.state} label={choices.settings.isOff ? t.talk.voice.offTitle : t.icons.words.mic} onPress={press} />
       <VoiceQuestion {...question} />
     </>
   )

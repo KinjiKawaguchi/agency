@@ -1,0 +1,12 @@
+/* Who wrote a message and when, on the line over it, with what stands beside them. */
+[data-slot='message-head'].is-seen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-8); max-width: 100%; color: var(--ink-3); font-size: var(--text-note); }
+.message-facts { display: flex; flex-wrap: wrap; min-width: 0; }
+.message-facts > :not(:last-child, .sr-only)::after { content: ' · '; white-space: pre; }
+.message-facts:lang(ja) > :not(:last-child, .sr-only)::after { content: '・'; }
+
+.message-text { line-height: var(--leading-body); white-space: pre-wrap; }
+/* The reader's own words, with what stands beside them at the bubble's left. */
+[data-slot='own-words'] { display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; width: 100%; }
+[data-slot='own-words'] .message-text { transition: color var(--time-change), background-color var(--time-change); }
+/* Paler: it is not taken yet. */
+[data-slot='own-words'][data-waiting] .message-text { color: var(--ink-3); background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
