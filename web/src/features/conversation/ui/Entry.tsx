@@ -6,7 +6,7 @@ import type { Messages } from '@/i18n/en'
 import { OthersWords } from '@/shared/ui/message-row'
 import { askAgain } from '@/shared/lib/loading'
 import { refusalOf } from '../model/refusalOf'
-import { writeAgain } from '../model/writeAgain'
+import { useWriteAgain } from '../model/useWriteAgain'
 import { RefusalLine } from './refusal/RefusalLine'
 import { SendAgain } from './Sending'
 import { RequestMentions } from './RequestMentions'
@@ -44,6 +44,7 @@ function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Ow
   const failed = state === 'expired' || state === 'refused'
   const [wasFailed] = useState(!isComing && failed)
   const showAgain = hasNoReply(entry, conversation)
+  const takeUp = useWriteAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })
   return (
     <li className="talk-item is-mine">
       <Said who={t.talk.youWrote} isMine at={entry.at} isAfterPause={isAfterPause}>
@@ -62,7 +63,7 @@ function OwnEntry({ entry, conversation, isAfterPause, isComing }: EntryProps<Ow
             state={state}
             text={entry.text}
             refusal={state === 'expired' ? { kind: 'expired' } : entry.code === 'agentGone' ? { kind: entry.code } : refusalOf(entry.reason)}
-            onWriteAgain={() => writeAgain({ org: conversation.org, team: conversation.team, talkWith: conversation.talkWith, text: entry.text })}
+            onWriteAgain={takeUp}
           />
         ) : null}
       </Said>

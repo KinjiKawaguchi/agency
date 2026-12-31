@@ -34,7 +34,8 @@ export function Notices() {
   const { orgs, me } = useTeamStates({ inBackground: isOn })
   // What the notices are made of is what was read: a read that has not answered, or failed, gives the engine nothing to compare.
   const devices = completeOf(useRead({ ...devicesQuery(api), refetchIntervalInBackground: isOn }))
-  const decisions = completeOf(useRead({ ...decisionsQuery(api), refetchIntervalInBackground: isOn }))
+  // The log is asked for once the viewer is known (app/readAhead.ts): asked for before, it would be read twice.
+  const decisions = completeOf(useRead({ ...decisionsQuery(api), enabled: me !== undefined, refetchIntervalInBackground: isOn }))
   const path = useRouterState({ select: (state) => state.location.pathname })
   const state = useRef<EngineState>(START)
   // The conversation on screen is read too: a reply read there is not news again when the page is left.
