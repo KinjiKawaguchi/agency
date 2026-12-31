@@ -15,7 +15,7 @@ import type { RequestHoldsApi } from './features/requestHolds.ts'
 import { failure, json } from './features/feature.ts'
 import { agentPartiesOf } from './features/timelines.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
-import type { MeWithGuest } from '../guest/provisional.ts'
+import type { MeWithGuest } from '../entities/viewer/index.ts'
 import { withPlans } from './effort.ts'
 import { earlierDecisions, fundingSources, MORE_ORGS, moreOrgDefinition, moreTeamViews, ORG_DEFINITION, siteTeamView, STALE_TEAM, UNREADABLE_TEAM } from './fixtures.ts'
 

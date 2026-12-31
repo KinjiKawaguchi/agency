@@ -1,5 +1,5 @@
 import { useRouterState } from '@tanstack/react-router'
-import { useStanding } from '../guest/useStanding'
+import { useStanding } from '@/entities/viewer'
 import { useIsLatencyShown } from '../shared/lib/trials'
 import { GROUPS, GUEST_GROUPS, isOn, LATENCY, type Group } from './navGroups'
 

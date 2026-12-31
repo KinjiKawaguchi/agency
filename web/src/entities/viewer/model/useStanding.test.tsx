@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { fails, held, meAnswer, readsInTurn } from '../test/readsInTurn'
+import { fails, held, meAnswer, readsInTurn } from '@/test/readsInTurn'
 import { useStanding } from './useStanding'
 
 const asGuest = (me: Record<string, unknown>) => ({ ...me, guest: { member: 'bob', org: 'acme' } })

@@ -1,4 +1,4 @@
-import { useOwnerAccess, type OwnerAccess } from '@/reading/useOwnerAccess'
+import { useOwnerAccess, type OwnerAccess } from '@/entities/viewer'
 import { historyCalls } from '@/api/calls/history'
 
 /**

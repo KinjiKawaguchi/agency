@@ -37,7 +37,7 @@ const meShape = obj<Me>({
   rootApprovals: maybe(anything()),
   // The nodes of the owner's teams that were silent, for an app that is not pushed to (Android): no screen of the web reads them.
   teamNodeNotices: maybe(anything()),
-  // A guest is taken as one in whatever shape the node says it (`guest/provisional.ts`), so only that it is there is asked.
+  // A guest is taken as one in whatever shape the node says it (`entities/viewer/model/provisional.ts`), so only that it is there is asked.
   guest: maybe(anything()),
   supportsRequestGroups: maybe(flag),
 })

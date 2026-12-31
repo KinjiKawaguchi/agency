@@ -1,11 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { ApiError, createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
-import { ticketsQuery } from '../api/lazyQueries/tickets'
-import { createQueryClient } from '../api/queryClient'
-import { createMockNode } from '../mock/node'
+import { ApiError, createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
+import { ticketsQuery } from '@/api/lazyQueries/tickets'
+import { createQueryClient } from '@/api/queryClient'
+import { createMockNode } from '@/mock/node'
 import { isNotTheOwner, useOwnerAccess } from './useOwnerAccess'
 
 type Node = ReturnType<typeof createMockNode>
