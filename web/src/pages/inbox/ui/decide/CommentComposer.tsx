@@ -5,11 +5,10 @@ import type { SigningState } from '@/device/useDecide'
 import { charactersOver } from '@/device/messageText'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/requestParts'
-import { Icon } from '@/icons/Icon'
 import { printable } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { Textarea } from '@/shared/ui/textarea'
+import { WriteBox, WriteField, WriteSend } from '@/shared/ui/write-box'
 import { useTextAtPress } from '@/shared/voice'
 import type { Draft } from '@/entities/draft'
 import { AnswerDraftNotice, AnswerLimitNotice } from './AnswerNotices'
@@ -99,12 +98,13 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
         {words.commentReaches(author)}
       </p>
       {isAtPlace && !canSign ? <p className="hint is-over" role="status">{words.commentUnavailable}</p> : null}
-      <div className="page-composer-row">
-        <Textarea
+      <WriteBox
+        voice={voice.mic}
+        send={canSign ? <WriteSend label={t.desk.inbox.box.comment} hint={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} data-inbox-send {...press} onClick={(event) => submit(textAtClick(event))} /> : null}
+      >
+        <WriteField
           id={id}
           ref={field}
-          className="inbox-note"
-          rows={1}
           aria-label={words.commentLabel}
           placeholder={isAtPlace ? words.commentLabel : t.requestParts.commentTo(author)}
           value={voice.shown}
@@ -119,13 +119,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
           onSelect={voice.onSelect}
           onKeyDown={onKeyDown}
         />
-        {voice.mic}
-        {canSign ? (
-          <PlainButton look="bare" className="page-send" aria-label={t.desk.inbox.box.comment} title={box.withSendKey(t.desk.inbox.box.comment, sendKeyOf())} disabled={!canSend} data-inbox-send {...press} onClick={(event) => submit(textAtClick(event))}>
-            <Icon name="send" />
-          </PlainButton>
-        ) : null}
-      </div>
+      </WriteBox>
       {voice.interim}
       <AnswerDraftNotice hasText={draft.text !== ''} />
       {isAtPlace || draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}

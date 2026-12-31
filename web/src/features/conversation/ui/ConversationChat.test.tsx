@@ -29,7 +29,7 @@ describe('a conversation read as a chat', () => {
     const { node, client } = answering(() => ({ ...sample, entries: written(12) }))
     renderApp({ path: PATH, node, client, enrolled: true })
     const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
-    expect(thread.getAllByRole('listitem').map((item) => item.querySelector('.talk-text')?.textContent)).toEqual(Array.from({ length: 8 }, (_, index) => `Message ${index + 5}`))
+    expect(thread.getAllByRole('listitem').map((item) => item.querySelector('.message-text')?.textContent)).toEqual(Array.from({ length: 8 }, (_, index) => `Message ${index + 5}`))
     await user.click(screen.getByRole('button', { name: 'Show the 4 earlier entries' }))
     expect(thread.getAllByRole('listitem')).toHaveLength(12)
     expect(thread.getAllByRole('listitem')[0]).toHaveTextContent('Message 1')
@@ -254,11 +254,11 @@ describe('a conversation read as a chat', () => {
     const { node, client } = answering(() => ({ ...sample, entries: [...written(1), queued] }))
     renderApp({ path: PATH, node, client, enrolled: true })
     const waiting = (await screen.findByText('Waiting one')).closest('li') as HTMLElement
-    expect(waiting.querySelector('.talk-own')).toHaveAttribute('data-waiting', 'queued')
+    expect(waiting.querySelector('[data-slot="own-words"]')).toHaveAttribute('data-waiting', 'queued')
     expect(within(waiting).getByRole('dialog', { hidden: true }).querySelector('strong')).toHaveTextContent('Checking delivery')
     expect(within(waiting).getAllByRole('button').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Checking delivery Details'])
     const taken = screen.getByText('Message 1').closest('li') as HTMLElement
-    expect(taken.querySelector('.talk-own')).not.toHaveAttribute('data-waiting')
+    expect(taken.querySelector('[data-slot="own-words"]')).not.toHaveAttribute('data-waiting')
     expect(within(taken).queryByRole('button')).not.toBeInTheDocument()
   })
 

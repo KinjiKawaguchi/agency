@@ -282,7 +282,7 @@ describe('an open request with a page', () => {
     expect(drawerButton()).toHaveAccessibleName('Add a comment (3)')
     const drawer = await openComments()
     const posts = [...document.querySelectorAll<HTMLElement>('.page-drawer .inbox-post')]
-    expect(posts.map((post) => post.querySelector('.inbox-post-place')?.firstChild?.textContent)).toEqual([undefined, '“Cost per month”', undefined, '“An old section”'])
+    expect(posts.map((post) => post.querySelector('.inbox-post-place > span')?.textContent)).toEqual([undefined, '“Cost per month”', undefined, '“An old section”'])
     expect(posts[0]).toHaveClass('is-first')
     expect(within(posts[3] as HTMLElement).getByText('Not a place of the page as it is now')).toBeInTheDocument()
     expect(within(posts[1] as HTMLElement).queryByText('Not a place of the page as it is now')).toBeNull()

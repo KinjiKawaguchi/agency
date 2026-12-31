@@ -3,9 +3,8 @@ import '@/i18n/areas/chatState'
 import { createPortal } from 'react-dom'
 import { Link } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { useComposerVoice } from '@/entities/voice-field'
+import { MicButton, useComposerVoice } from '@/entities/voice-field'
 import { useI18n } from '@/i18n'
-import { IconButton } from '@/icons/IconButton'
 import { VoiceQuestion } from '@/shared/voice-consent'
 import { plainLook, PlainButton } from '@/shared/ui/plain-button'
 import type { VoiceLanguage } from '@/shared/voice-recognition'
@@ -22,14 +21,8 @@ type Dictation = ReturnType<typeof useDictation>
 function Microphone({ voice, press, isOff, isAvailable }: Dictation) {
   const { t } = useI18n()
   if (!isAvailable) return null
-  if (voice.state !== 'listening') {
-    return <IconButton icon="mic" label={isOff ? t.talk.voice.offTitle : t.icons.words.mic} aria-pressed={false} disabled={voice.state === 'starting'} onClick={press} />
-  }
-  return (
-    <button type="button" className="icon-button is-listening" aria-label={t.chatState.stopVoice} title={t.chatState.stopVoice} aria-pressed onClick={press}>
-      <span className="talk-bars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-    </button>
-  )
+  const label = voice.state === 'listening' ? t.chatState.stopVoice : isOff ? t.talk.voice.offTitle : t.icons.words.mic
+  return <MicButton state={voice.state} label={label} onPress={press} />
 }
 
 function VoiceNotice({ voice, press, question }: Dictation) {

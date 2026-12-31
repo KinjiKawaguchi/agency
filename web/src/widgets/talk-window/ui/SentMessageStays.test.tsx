@@ -45,7 +45,7 @@ function holdingNode(options: { refuseWith?: string } = {}) {
  */
 function watchWords(root: HTMLElement, words: string) {
   const seen: boolean[] = []
-  const onScreen = (): boolean => [...root.querySelectorAll('textarea')].some((field) => field.value.includes(words)) || [...root.querySelectorAll('.talk-text')].some((text) => text.textContent === words)
+  const onScreen = (): boolean => [...root.querySelectorAll('textarea')].some((field) => field.value.includes(words)) || [...root.querySelectorAll('.message-text')].some((text) => text.textContent === words)
   const observer = new MutationObserver(() => seen.push(onScreen()))
   return {
     seen,
