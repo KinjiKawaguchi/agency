@@ -1,7 +1,7 @@
 import type { KpiInfo } from '@/api/outcomesApi'
 import type { Locale } from '@/i18n/locale'
-import { durationUnitOf, type DurationUnits } from '@/trends/duration'
-import { MINUTE_SECONDS } from '@/trends/time'
+import { durationUnitOf, type DurationUnits } from '../../../model/trends/duration'
+import { MINUTE_SECONDS } from '../../../model/trends/time'
 import { formatKpiAxis, formatKpiSeconds } from './format'
 
 /** About how many steps an axis has. */

@@ -15,7 +15,7 @@ describe('the links of an explanation', () => {
     expect(sources.length).toBeGreaterThan(10)
     for (const { name, text } of sources) {
       expect(text, name).not.toMatch(/<a[\s>]/)
-      expect(text, name).not.toMatch(/\bhref\b|dangerouslySetInnerHTML|react-markdown|markdown\/Markdown/)
+      expect(text, name).not.toMatch(/\bhref\b|dangerouslySetInnerHTML|react-markdown|shared\/ui\/Markdown/)
     }
   })
 

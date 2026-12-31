@@ -5,8 +5,8 @@ import type { EntryKind, KeptDecision, KeptMessage, OutboxEntry } from './entry'
 import { refusalOf, type Refusal } from './priorityRefusal'
 import { ticketRefusalOf } from './ticketRefusal'
 
-/** Where discarding a failed entry gives what was typed back to: the desk's draft of the request, the conversation's composer, or nowhere. */
-export type DraftReturn = 'desk' | 'conversation' | 'none'
+/** Where discarding a failed entry gives what was typed back to: the desk's draft of the request, or nowhere. */
+export type DraftReturn = 'desk' | 'none'
 
 export interface KindBehavior<Entry extends OutboxEntry = OutboxEntry> {
   /** Sends the kept document to the node. A 2xx is "the node has it". */
@@ -33,8 +33,8 @@ export const KIND_BEHAVIORS: Behaviors = {
   priority: { send: sendEnvelope, draftReturnsTo: 'none', refusalOf, invalidates: decisionReads },
   // A new ticket answers no request either, so nothing of the desk is given back (the dialog that made it keeps what was typed until the node takes it); the refusals of the owner-only kind have words of their own.
   ticket: { send: sendEnvelope, draftReturnsTo: 'none', refusalOf: ticketRefusalOf, invalidates: decisionReads },
-  // A message answers no request and is no decision: what the node says of it is in its conversation.
-  message: { send: sendMessage, draftReturnsTo: 'conversation', refusalOf: () => undefined, invalidates: () => [CONVERSATIONS_KEY] },
+  // A message answers no request and is no decision: what the node says of it is in its conversation. Discarding one drops it; "Write again" is what gives its words back.
+  message: { send: sendMessage, draftReturnsTo: 'none', refusalOf: () => undefined, invalidates: () => [CONVERSATIONS_KEY] },
 }
 
 /** The behavior of an entry's kind. One row serves the entries of its kind only, which is what the table's type says; the union is asked once, here. */

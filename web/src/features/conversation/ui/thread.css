@@ -27,6 +27,7 @@
 @keyframes talk-appear { from { opacity: 0; } }
 
 .talk-status { margin: 0; color: var(--ink-2); font-size: var(--text-support); line-height: var(--leading-row); }
+.talk-why-title { display: block; font-weight: var(--weight-strong); }
 p.talk-status { display: flex; align-items: center; gap: var(--space-4); }
 .talk-refusal { display: flex; align-self: flex-end; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 12px; max-width: 90%; padding: 0 4px; }
 .talk-actions { display: inline-flex; flex-wrap: wrap; gap: 2px; }

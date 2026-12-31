@@ -135,10 +135,12 @@ describe.each(places)('a message sent from $name', ({ open }) => {
     expect(scope.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
     expect(row(scope)).not.toHaveTextContent('Sending…')
     expect(within(row(scope)).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
-    // Giving it up puts the words back in the box, and the conversation no longer holds them.
-    await user.click(within(row(scope)).getByRole('button', { name: 'Discard' }))
-    expect(await scope.findByRole('textbox', { name: 'Message to Lead' })).toHaveValue(WORDS)
+    // Giving it up drops it: the conversation no longer holds it, and the box stays as it was.
+    const dropped = row(scope)
     watch.stop()
+    await user.click(within(row(scope)).getByRole('button', { name: 'Discard' }))
+    expect(dropped).not.toBeInTheDocument()
+    expect(scope.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
     expect(watch.seen.every(Boolean)).toBe(true)
   })
 })
