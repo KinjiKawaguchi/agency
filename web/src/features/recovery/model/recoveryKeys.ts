@@ -1,5 +1,5 @@
-import type { Me } from '../api/clientApi'
-import { isId } from '../shared/idForm'
+import type { Me } from '@/api/clientApi'
+import { isId } from '@/shared/idForm'
 
 /** What the node says of one org's recovery key: it exists, it does not, or the node did not say (an older node, or no answer in the form expected). */
 export type KeyState = 'made' | 'notMade' | 'notKnown'

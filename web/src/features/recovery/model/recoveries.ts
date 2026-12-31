@@ -1,5 +1,5 @@
-import type { Me } from '../api/clientApi'
-import { isId } from '../shared/idForm'
+import type { Me } from '@/api/clientApi'
+import { isId } from '@/shared/idForm'
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 
