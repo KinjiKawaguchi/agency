@@ -4,7 +4,7 @@
 import type { HeldApproval } from '../../../bindings/HeldApproval'
 import type { HeldApprovalUsed } from '../../../bindings/HeldApprovalUsed'
 import type { Custody, RootChangeKind } from '../api/clientApi.ts'
-import { waitsForRoot, custodyOf } from '../device/custody.ts'
+import { custodyOf, waitsForRoot } from '../entities/device-key/model/custody.ts'
 import { heldChangeDigest } from '../features/approve-root-change/model/heldApproval.ts'
 import { leastCustodyFor } from '../features/approve-root-change/model/leastCustody.ts'
 import type { HeldChange } from '../entities/root-change/index.ts'

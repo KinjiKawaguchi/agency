@@ -1,4 +1,4 @@
-import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
+import type { Custody, DeviceList, DeviceRequest } from '@/api/clientApi'
 import { claimOf, custodyOf, holdFor, isCustody, waitsForRoot } from './custody'
 
 const RANKED: readonly Custody[] = ['file', 'browser', 'hardware']

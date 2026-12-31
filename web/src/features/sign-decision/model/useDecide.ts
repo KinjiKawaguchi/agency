@@ -1,15 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { useApi } from '../api/context'
-import type { DecisionAnswer, DecisionResult, Envelope, Signed } from '../api/clientApi'
-import { devicesQuery, meQuery } from '../api/queries'
+import { useApi } from '@/api/context'
+import type { DecisionAnswer, DecisionResult, Envelope, Signed } from '@/api/clientApi'
+import { devicesQuery, meQuery } from '@/api/queries'
 import { rememberSent } from '@/entities/outbox'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
-import { deviceIdIn } from './enrollment'
-import { CannotSignError } from './signingState'
-import { useSettledDeviceKey } from './useDeviceKey'
-
-export { CannotSignError, useDeviceCustody, useHasAskedToBeAdded, useSigningState, type SigningState } from './signingState'
+import { CannotSignError, deviceIdIn, useSettledDeviceKey } from '@/entities/device-key'
 
 /** How long a list of devices is trusted before a decision asks the node again. */
 const DEVICES_FRESH_MS = 5_000

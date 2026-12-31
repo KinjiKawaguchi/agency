@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 import { createApiClient } from '@/api/client'
-import { settledDeviceKey } from '@/device/useDeviceKey'
+import { settledDeviceKey } from '@/entities/device-key'
 import { createMockNode } from '@/mock/node'
 import { openComments, openDecide } from '@/test/inboxMenus'
 import { memoryKeyStore, renderApp } from '@/test/render'

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { sampleTeamView } from '@/api/teamview'
-import type { SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/entities/device-key'
 import { I18nProvider } from '@/i18n'
 import { teamOf } from '@/test/views'
 import type { Draft } from '@/entities/draft'

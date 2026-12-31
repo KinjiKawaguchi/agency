@@ -1,5 +1,5 @@
 import type { Custody, Me } from '@/api/clientApi'
-import { waitsForRoot } from '@/device/custody'
+import { waitsForRoot } from '@/entities/device-key'
 import type { HeldChange } from '@/entities/root-change'
 import { leastCustodyFor } from './leastCustody'
 
