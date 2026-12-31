@@ -32,7 +32,7 @@ fn waits_for(change: &TimelineOp) -> Option<Name> {
         | TimelineOp::Done { id, .. }
         | TimelineOp::Block { id, .. }
         | TimelineOp::Split { id, .. } => Some(Name::Step(id.clone())),
-        TimelineOp::Ran { id } => Some(Name::Run(id.clone())),
+        TimelineOp::Ran { id, .. } => Some(Name::Run(id.clone())),
         _ => None,
     }
 }
@@ -56,7 +56,7 @@ pub(super) fn named_by(change: &TimelineOp) -> Vec<Name> {
         | TimelineOp::Done { id, .. }
         | TimelineOp::Block { id, .. }
         | TimelineOp::Drop { id } => vec![step(id)],
-        TimelineOp::Run { id, .. } | TimelineOp::Ran { id } => vec![Name::Run(id.clone())],
+        TimelineOp::Run { id, .. } | TimelineOp::Ran { id, .. } => vec![Name::Run(id.clone())],
         TimelineOp::Running { .. }
         | TimelineOp::Begin
         | TimelineOp::End
@@ -172,11 +172,13 @@ fn of_the_steps(folded: &mut Folded, held: &Held) -> bool {
             drop_step(&mut folded.steps, id, at);
         }
         TimelineOp::Run { id, text } => run(folded, id, text.as_ref(), at),
-        TimelineOp::Ran { id } => {
+        TimelineOp::Ran { id, outcome } => {
             let Some(run) = folded.runs.iter_mut().find(|run| &run.id == id) else {
                 return false;
             };
             run.end(at);
+            // The first that says it counts, also of a run that had ended without a word.
+            run.outcome = run.outcome.or(*outcome);
         }
         TimelineOp::Running { runs } => folded
             .runs
@@ -354,5 +356,6 @@ fn run(folded: &mut Folded, id: &str, text: Option<&String>, at: Millis) {
         step,
         from: at,
         to: None,
+        outcome: None,
     });
 }

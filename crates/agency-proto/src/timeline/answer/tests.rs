@@ -1,4 +1,6 @@
-use super::super::{AgentTimeline, BackgroundRun, Step, StepRequest, StepSpan, Timelines};
+use super::super::{
+    AgentTimeline, BackgroundRun, RunOutcome, Step, StepRequest, StepSpan, Timelines,
+};
 use super::{
     AGENTS, DEPTH, LINE, REF, REQUESTS, RUNS, SPANS_OF_AGENT, SPANS_OF_STEP, STEPS, TITLE,
 };
@@ -261,4 +263,24 @@ fn an_agent_has_so_many_runs_each_once_and_of_a_step_that_is_given() {
     assert!(refused(&with(|agent| {
         agent.runs[0].step = Some("0a1b2c3d.gone".into());
     })));
+}
+
+#[test]
+fn an_outcome_is_that_of_a_run_that_is_over() {
+    let given = |to: bool, outcome| {
+        with(|agent| {
+            let run = &mut agent.runs[0];
+            run.to = run.to.take().filter(|_| to);
+            run.outcome = outcome;
+        })
+    };
+    for outcome in [
+        RunOutcome::Succeeded,
+        RunOutcome::Failed,
+        RunOutcome::Stopped,
+    ] {
+        assert!(!refused(&given(true, Some(outcome))));
+        assert!(refused(&given(false, Some(outcome))));
+    }
+    assert!(!refused(&given(false, None)));
 }

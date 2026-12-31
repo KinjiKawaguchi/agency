@@ -8,15 +8,22 @@ export const timeline = {
   waitingFor: (time: string) => `Waiting for ${time}`,
   unchangedFor: (time: string) => `No change for ${time}`,
   pausedFor: (time: string) => `Paused for ${time}`,
-  running: (text: string | undefined, time: string) => (text === undefined ? `Running in the background, ${time}` : `Running in the background: ${text}, ${time}`),
-  ran: (text: string | undefined, time: string) => (text === undefined ? `Ran in the background, ${time}` : `Ran in the background: ${text}, ${time}`),
+  /** A background run of a step, by where it stands. */
+  runs: {
+    doing: (text: string | undefined, time: string) => (text === undefined ? `Running in the background, ${time}` : `Running in the background: ${text}, ${time}`),
+    ended: (text: string | undefined, time: string) => (text === undefined ? `Ran in the background, ${time}` : `Ran in the background: ${text}, ${time}`),
+    failed: (text: string | undefined, time: string) => (text === undefined ? `Failed in the background, ${time}` : `Failed in the background: ${text}, ${time}`),
+    stopped: (text: string | undefined, time: string) => (text === undefined ? `Stopped in the background, ${time}` : `Stopped in the background: ${text}, ${time}`),
+  },
   droppedNote: 'Dropped',
   between: (from: string, to: string) => `${from} to ${to}`,
   since: (from: string) => `from ${from}`,
   fold: (count: number) => `${count} done`,
-  /** A background run that is over. Whether it went well is not known, so it is not called done. */
-  ended: 'Ended',
+  /** Where a background run of no step stands. One that is over is not called done: that it went well is not known. */
+  runStates: { doing: 'In progress', ended: 'Ended', failed: 'Failed', stopped: 'Stopped' },
   endedRuns: (count: number) => `${count} ended background ${count === 1 ? 'run' : 'runs'}`,
+  /** After their number, when some of them failed. */
+  failedRuns: (count: number) => ` (${count} failed)`,
   /** A background run whose words the answer does not give. */
   untitledRun: 'Background run',
   /** Beside a title: how many runs of that title stand in the row. */

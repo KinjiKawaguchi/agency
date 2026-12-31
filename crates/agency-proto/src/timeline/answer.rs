@@ -157,6 +157,9 @@ fn check_runs(runs: &[BackgroundRun], steps: &HashSet<&str>) -> Result<(), Strin
             return Err("a run twice".into());
         }
         check_text(run.text.as_ref(), LINE)?;
+        if run.outcome.is_some() && run.to.is_none() {
+            return Err("an outcome of a run that goes on".into());
+        }
         if run
             .step
             .as_ref()
