@@ -210,6 +210,31 @@ async fn a_runtime_that_answers_something_else_than_a_view_is_not_answered_for()
     }
 }
 
+/// A read the runtime refuses is answered with the refusal, also when another read has brought a view meanwhile.
+#[tokio::test]
+async fn a_refused_read_is_not_answered_by_the_view_of_a_read_after_it() {
+    let (alice, memory, _bob) = team().await;
+    let gate = AgentMessageGate::default();
+    memory.lock().unwrap().view_gate = Some(gate.clone());
+    let refuse_after_another_read = async {
+        gate.entered.notified().await;
+        // The first read has looked for an older view by then, found none, and waits for the runtime to the end.
+        tokio::time::sleep(LONGER).await;
+        alice.clock.advance(Duration::seconds(1));
+        view_is_made_now(&alice, &memory);
+        let given = read_team(&alice, "app").await;
+        assert_only(&given, &["backend", "frontend"], &["viewAt"]);
+        memory.lock().unwrap().refuses_view = Some(RuntimeError {
+            status: 404,
+            message: "no such team".into(),
+        });
+        gate.release.notify_one();
+    };
+    let both = async { tokio::join!(read_team(&alice, "app"), refuse_after_another_read) };
+    let ((status, text), ()) = in_time(both).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{text}");
+}
+
 #[tokio::test]
 async fn a_name_that_is_a_members_by_now_is_not_given_by_an_older_view() {
     let (alice, memory, bob) = team_read_before(10).await;
