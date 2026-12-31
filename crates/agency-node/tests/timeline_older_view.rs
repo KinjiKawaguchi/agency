@@ -278,14 +278,35 @@ async fn a_name_mapped_to_another_agent_since_the_view_is_given_with_no_step() {
     }
 }
 
-/// Sends a step titled `title` for `backend`, as its hook does, from `session`.
-async fn sends(alice: &Running, session: &str, title: &str) {
+/// What the node answers to a step titled `title` for `backend`, sent from `session` as the agent's hook does.
+async fn answer_to(alice: &Running, session: &str, title: &str) -> StatusCode {
     let batch = json!({"session": session, "changes": [
         {"seq": 7, "at": alice.node.now_text(), "op": "add", "step": {"id": "t7", "title": title}},
     ]});
     let path = "/api/orgs/acme/teams/app/agents/backend/timeline";
     let request = post(alice, path, &batch).header("x-agency-token", TOKEN);
-    assert_eq!(request.send().await.unwrap().status(), StatusCode::OK);
+    request.send().await.unwrap().status()
+}
+
+async fn sends(alice: &Running, session: &str, title: &str) {
+    assert_eq!(answer_to(alice, session, title).await, StatusCode::OK);
+}
+
+/// A session is noted before its changes are kept, so that no reader is given them as another agent's in between: a
+/// save that fails leaves the name unsure all the same.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_new_session_is_noted_before_its_changes_are_kept() {
+    use std::os::unix::fs::PermissionsExt;
+    let (alice, memory, _bob) = team_read_before(10).await;
+    stops(&memory);
+    let folder = alice.data_dir().join("timelines/acme/app");
+    let set = |mode| std::fs::set_permissions(&folder, PermissionsExt::from_mode(mode)).unwrap();
+    set(0o555);
+    let status = answer_to(&alice, "s2", "Words of another agent").await;
+    set(0o755);
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_unsure(&read_team(&alice, "app").await, &[WORDS]);
 }
 
 #[tokio::test]

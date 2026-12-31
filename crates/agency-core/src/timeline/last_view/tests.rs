@@ -103,6 +103,21 @@ fn the_time_of_a_view_is_when_the_runtime_made_it_and_no_later_than_the_read_of_
     }
 }
 
+/// A view whose time is between the two sessions says nothing of the first, although the second came after the clock was
+/// set back.
+#[test]
+fn a_session_that_begins_after_the_clock_was_set_back_does_not_hide_the_one_before() {
+    let views = LastViews::default();
+    let begins = |at: i64| views.note_session(&id("acme"), &id("app"), "builder", || second(at));
+    begins(100);
+    begins(50);
+    notes(&views, 95);
+    let team = hosted([].into());
+    let older = views.older(&team, || second(97)).unwrap();
+    let unsure = views.unsure_of(&older, &team, || second(97));
+    assert!(unsure.contains("builder"), "{unsure:?}");
+}
+
 #[test]
 fn a_view_read_earlier_and_answered_later_does_not_take_the_place_of_a_newer_one() {
     let views = LastViews::default();
