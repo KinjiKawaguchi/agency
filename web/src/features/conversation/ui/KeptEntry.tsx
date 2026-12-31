@@ -5,11 +5,13 @@ import type { Messages } from '@/i18n/en'
 import { MESSAGE_ANCHOR, type KeptMessage } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { writeAgain } from '../model/writeAgain'
 import { SignIn } from './DockNotice'
 import '@/i18n/areas/chatState'
 import '@/i18n/areas/talkRefusal'
 import { RequestMentions } from './RequestMentions'
 import { NotGone, OwnText, Said } from './Said'
+import { useMessageSending } from './Sending'
 import './thread.css'
 import '@/i18n/areas/talk'
 
@@ -32,17 +34,24 @@ function whyNotSent(t: Messages, entry: KeptMessage): string {
 /**
  * A message of the owner's that the node's copy has not replaced yet: kept on this device and sent as often as it takes, or taken by the node and waiting for the
  * conversation to hold it. It shows as written, in its place at the end, and paler until the node's copy takes its place; when the sending stopped it says so instead,
- * with the way to send it again or to discard it.
+ * with the way to send it again, or to write it again once its hour is over, and the way to discard it, which drops it.
  */
 export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessage; isAfterPause: boolean; isComing: boolean }) {
   const { t } = useI18n()
   const outbox = useOutbox()
+  const { note } = useMessageSending()
   const row = useRef<HTMLLIElement>(null)
   const words = t.talk.keptState
   const isStopped = entry.phase === 'failed'
   const permanent = permanentReason(t, entry)
   const canWriteAgain = entry.isUnreachable === true
   const canRetry = permanent === undefined && !canWriteAgain
+  // Without a box to write in, nothing would take the words.
+  const hasNoBox = note?.kind === 'off' || note?.kind === 'takes'
+  const takeUp = () => {
+    writeAgain({ org: entry.org, team: entry.team, talkWith: entry.talkWith, text: entry.signed.body.text })
+    outbox.discard(entry.id)
+  }
   const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
   // Sending the same signed message again can fail afresh.
   if (wasStopped && !isStopped) setWasStopped(false)
@@ -73,7 +82,7 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
             </NotGone>
             <span className="talk-actions">
               {canRetry ? <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>{t.chatState.sendAgain}</PlainButton> : null}
-              {canWriteAgain ? <PlainButton look="outline" onClick={() => outbox.discard(entry.id)}>{t.talkRefusal.writeAgain}</PlainButton> : null}
+              {canWriteAgain ? <PlainButton look="outline" disabled={hasNoBox} onClick={takeUp}>{t.talkRefusal.writeAgain}</PlainButton> : null}
               <PlainButton look={canRetry || canWriteAgain ? 'ghost' : 'outline'} onClick={() => outbox.discard(entry.id)}>
                 {t.desk.tray.discard}
               </PlainButton>

@@ -66,6 +66,7 @@ export function OwnText({ text, waiting, isPaused }: OwnTextProps & { isPaused?:
         <span className="talk-own-mark">
           <span className="sr-only" role="status">{waiting.what}</span>
           <Info label={t.talk.more(waiting.what)}>
+            <strong className="talk-why-title">{waiting.what}</strong>
             <span className={`talk-status is-${waiting.state}`}>{waiting.why}</span>
           </Info>
         </span>

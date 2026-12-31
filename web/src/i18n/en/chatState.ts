@@ -3,7 +3,7 @@ export const chatState = {
   awayTitle: (name: string) => `${name} is not running`,
   away: 'A message waits until it starts. After an hour it expires, and is not delivered later.',
   queued: (name: string) => `Waiting for ${name}`,
-  queuedAway: 'It expires if an hour passes before it starts.',
+  queuedAway: 'It is delivered when the agent starts. If the agent does not start within an hour, it is not delivered.',
   hidden: 'A character here cannot be sent.',
   leads: {
     notAdded: 'This device cannot write here yet.',
@@ -28,6 +28,7 @@ export const chatState = {
   register: 'Register this browser',
   registerAgain: 'Register this browser again',
   registrationFailed: 'The team could not verify the registration of the browser or app that signed this message.',
+  signatureNotVerified: 'The signature could not be verified.',
   apps: (team: string) => `Use the iPhone or Mac app to write to agents on ${team}.`,
   closed: (team: string) => `You can’t send messages to agents on ${team} right now.`,
   closedWhy: 'This team does not take messages from any browser or app.',
