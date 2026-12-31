@@ -26,6 +26,8 @@ interface AppProps {
   /** What keeps how long the calls of `client` took; one of the app's own when absent. */
   telemetry?: Telemetry
   history?: RouterHistory
+  /** The app's pages, the one of the address found already; made of `history` when absent. */
+  router?: ReturnType<typeof createAppRouter>
   locale?: Locale
   /** Where this device's key is kept; the browser's IndexedDB when absent. */
   keyStore?: KeyStore
@@ -35,11 +37,11 @@ interface AppProps {
   webPushBrowser?: WebPushBrowser
 }
 
-export function App({ client, telemetry: givenTelemetry, history, locale, keyStore, queryClient: given, webPushBrowser }: AppProps) {
+export function App({ client, telemetry: givenTelemetry, history, router: givenRouter, locale, keyStore, queryClient: given, webPushBrowser }: AppProps) {
   const [telemetry] = useState(() => givenTelemetry ?? createTelemetry())
   const [api] = useState(() => client ?? createApiClient(undefined, undefined, { onSample: telemetry.record }))
   const [queryClient] = useState(() => given ?? createQueryClient())
-  const [router] = useState(() => createAppRouter(history))
+  const [router] = useState(() => givenRouter ?? createAppRouter(history))
   return (
     <I18nProvider {...(locale === undefined ? {} : { initial: locale })}>
       <QueryClientProvider client={queryClient}>

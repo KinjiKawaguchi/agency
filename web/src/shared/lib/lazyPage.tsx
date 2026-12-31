@@ -1,8 +1,9 @@
-import { Component, lazy, Suspense, useEffect, useSyncExternalStore, type ComponentProps, type ComponentType, type LazyExoticComponent, type ReactElement, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, useSyncExternalStore, type ComponentProps, type ComponentType, type LazyExoticComponent, type ReactElement, type ReactNode } from 'react'
 import { Loading, Skeleton } from '../Skeleton'
 import { fetchPageIcons } from '@/icons/pageIcons'
 import { askAgain } from './loading/askAgain'
 import { LoadFailed } from './loading/LoadFailed'
+import type { LoadOnce } from './loadOnce'
 
 export { loadOnce } from './loadOnce'
 
@@ -85,8 +86,10 @@ function arrivalOfPage() {
  * component, since `React.lazy` keeps the failure it had. The drawings of the pages' icons are a file of their own (icons/pageIcons.ts), which a page asks for and does not wait for.
  *
  * It is drawn again by itself when the page has come (`arrival`): React alone holds what replaces a skeleton back until the skeleton has stood for 300 ms.
+ *
+ * A page whose files were fetched ahead (`loadOnce`) and are here when it is opened is drawn at once: `React.lazy` would draw the skeleton first even then.
  */
-export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ default: Page }>, Waiting: ComponentType<any> = PageSkeleton): (props: ComponentProps<Page>) => ReactElement {
+export function lazyPage<Page extends ComponentType<any>>(load: (() => Promise<{ default: Page }>) & Partial<Pick<LoadOnce<{ default: Page }>, 'now'>>, Waiting: ComponentType<any> = PageSkeleton): (props: ComponentProps<Page>) => ReactElement {
   const arrival = arrivalOfPage()
   let standing = 0
   const fetchPage = (): LazyExoticComponent<Page> =>
@@ -105,12 +108,15 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
   let Lazy = fetchPage()
   return function LazyPage(props) {
     useSyncExternalStore(arrival.subscribe, arrival.has)
+    // Settled as the page is opened: another component in its place later would draw the page anew and lose what was typed in it.
+    const [here] = useState(() => load.now?.())
     useEffect(() => {
       standing += 1
+      if (here !== undefined) void fetchPageIcons().catch(() => undefined)
       return () => {
         standing -= 1
       }
-    }, [])
+    }, [here])
     return (
       <LoadFailure
         waiting={<Waiting {...props} />}
@@ -118,11 +124,14 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
           Lazy = fetchPage()
         }}
       >
-        {() => (
-          <Suspense fallback={<Waiting {...props} />}>
-            <Lazy {...(props as ComponentProps<Page>)} />
-          </Suspense>
-        )}
+        {() => {
+          const Opened: ComponentType<any> = here?.default ?? Lazy
+          return (
+            <Suspense fallback={<Waiting {...props} />}>
+              <Opened {...props} />
+            </Suspense>
+          )
+        }}
       </LoadFailure>
     )
   }

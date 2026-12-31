@@ -59,7 +59,38 @@ describe('a page that is fetched when it is first opened', () => {
   })
 })
 
+describe('a page whose files were fetched ahead', () => {
+  it('is drawn at once, with no skeleton first', async () => {
+    const ask = loadOnce(() => Promise.resolve({ default: Greeting }))
+    const Page = lazyPage(ask)
+    await ask()
+    draw(Page)
+    expect(screen.getByText('Hello, Alice')).toBeInTheDocument()
+    expect(document.querySelectorAll('.skeleton')).toHaveLength(0)
+  })
+
+  it('keeps what was typed in it when it is drawn again after its files came while it stood open', async () => {
+    let arrive: (page: { default: () => ReactElement }) => void = () => undefined
+    const Page = lazyPage(loadOnce(() => new Promise<{ default: () => ReactElement }>((resolve) => (arrive = resolve))))
+    const { rerender } = render(<Page />, { wrapper: ({ children }) => <I18nProvider initial="en">{children}</I18nProvider> })
+    arrive({ default: () => <input aria-label="Name" /> })
+    const box = await screen.findByRole('textbox', { name: 'Name' })
+    rerender(<Page />)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBe(box)
+  })
+})
+
 describe('a load that is asked for once', () => {
+  it('has what it loaded once that is here, and nothing before or after a failure', async () => {
+    const load = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error('gone')).mockResolvedValue('files')
+    const ask = loadOnce(load)
+    expect(ask.now()).toBeUndefined()
+    await expect(ask()).rejects.toThrow('gone')
+    expect(ask.now()).toBeUndefined()
+    await ask()
+    expect(ask.now()).toBe('files')
+  })
+
   it('is one load for all who ask, while it comes and after', async () => {
     const load = vi.fn(() => Promise.resolve('files'))
     const ask = loadOnce(load)

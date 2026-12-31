@@ -7,6 +7,7 @@ import { pile } from '@/test/pile'
 import { createTestNode, testKeyStore } from '@/test/testDevice'
 import { warmInbox, warmSettings } from '@/test/warmPages'
 import { App } from './App'
+import { createAppRouter } from './router'
 import { FIRST_DRAWING_WAITS_MS, isClaimPath, readAhead, readOrLate, startOfApp } from './readAhead'
 
 // The settings are the page that a test opens after the inbox.
@@ -168,6 +169,15 @@ describe('the app drawn after it', () => {
     draw(client, queries)
     expect((await requests()).length).toBeGreaterThan(0)
     expect([count('/api/me'), count(APP), count(SITE)]).toEqual([1, 1, 1])
+  })
+
+  it('has the requests in its first drawing when the answers, the files and the page of the address are there', async () => {
+    const { client } = nodeWith()
+    const queries = createQueryClient([])
+    const router = createAppRouter(createMemoryHistory({ initialEntries: ['/desk'] }))
+    await Promise.all([readAhead(client, queries), router.load()])
+    render(<App client={client} queryClient={queries} router={router} keyStore={testKeyStore()} locale="en" />)
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(0)
   })
 
   it('joins the read of the viewer that is still on its way', async () => {
