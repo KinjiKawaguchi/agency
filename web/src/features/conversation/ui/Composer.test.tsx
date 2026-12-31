@@ -317,6 +317,22 @@ describe('writing to an agent', () => {
     expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
+  it('says only that the message could not be signed when the browser fails to sign with its key', async () => {
+    renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+    await userEvent.type(await field(), 'Try again')
+    const send = screen.getByRole('button', { name: /^Send \(/ })
+    await waitFor(() => expect(send).toBeEnabled())
+    const signing = vi.spyOn(crypto.subtle, 'sign').mockRejectedValue(new DOMException('no', 'OperationError'))
+    try {
+      await userEvent.click(send)
+      const alert = await within((await field()).closest('form')!).findByRole('alert')
+      expect(alert).toHaveTextContent('Could not sign the message')
+      expect(alert).not.toHaveTextContent('cannot be reached')
+    } finally {
+      signing.mockRestore()
+    }
+  })
+
   it('drops a discarded message and leaves what has been written since as it is', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true, refuseMessagesWith: 'refused' })
