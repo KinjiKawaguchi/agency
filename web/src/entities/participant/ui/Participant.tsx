@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 import type { PersonKind } from '@/api/teamview'
 import type { StateKind } from '@/icons/registry'
 import { StateMark } from '@/icons/StateMark'
-import { initials } from '@/people/identity'
-import { Face, type FaceSize } from '@/people/Face'
+import { Face, type FaceSize, initials } from '@/entities/person/@x/participant'
 import './participant.css'
 
 /** An agent or a person, as a list names them. */

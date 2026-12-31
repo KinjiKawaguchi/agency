@@ -1,7 +1,7 @@
 import type { OrgStates } from '@/teams/useTeams'
 import { teamKey, type Team } from '@/api/teams'
 import type { PersonState, PersonStatus, TeamRequest } from '@/api/teamview'
-import { presenceOf, type Presence } from '@/people/state'
+import { presenceOf, type Presence } from '@/entities/person/@x/presence'
 import type { AgentReading } from './useAgentStates'
 
 /** A member as one team lists them: the participant, and what they need from the viewer there. */
