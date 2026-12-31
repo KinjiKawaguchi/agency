@@ -110,26 +110,6 @@ button {
   background: color-mix(in srgb, var(--accent) 86%, var(--bg));
 }
 
-.btn.big {
-  height: 42px;
-  padding: 0 22px;
-  font-size: 14px;
-}
-
-.kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-bottom-width: 2px;
-  border-radius: 3px;
-  background: var(--raised);
-  color: var(--ink-2);
-  font: 600 11px/1 var(--font);
-}
-
 .count {
   margin-left: 6px;
   color: var(--ink-3);
@@ -160,12 +140,8 @@ button {
   }
 }
 
-/* A touch screen has no keyboard to advise about, and iOS zooms the page into any control set below 16px. */
+/* On a touch screen iOS zooms the page into any control set below 16px. */
 @media (hover: none) and (pointer: coarse) {
-  .keys-only {
-    display: none;
-  }
-
   input,
   select,
   textarea {
@@ -182,7 +158,7 @@ button {
 }
 
 /* Initial-script panes use CSS aliases to avoid adding code to that script. */
-:is(.pane-scroll, .desk-pile, .inbox-item, .inbox-act, .inbox-others, .inbox-cmd, .inbox-sheet, .inbox-exp-scroll, .md pre, .md-table) {
+:is(.pane-scroll, .desk-pile, .inbox-item, .inbox-others, .inbox-cmd, .inbox-sheet, .inbox-exp-scroll, .md pre, .md-table) {
   --scroll-thumb: transparent;
   scrollbar-gutter: stable;
 }

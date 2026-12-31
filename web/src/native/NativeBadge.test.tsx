@@ -1,9 +1,11 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openDecide } from '@/test/inboxMenus'
 import { createApiClient } from '../api/client'
 import { createTestNode } from '../test/testDevice'
 import { renderApp } from '../test/render'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -20,6 +22,7 @@ afterEach(() => {
 })
 
 const counts = (native: Native): number[] => native.setBadge.mock.calls.map(([count]) => count as number)
+const signature = { id: 'join', org: 'acme', receivedAt: '2026-11-24T09:00:00Z' }
 
 describe('the app icon’s badge', () => {
   it('shows the number of requests waiting for the owner, the same number the desk’s tab shows, and never a 0 on the way', async () => {
@@ -30,11 +33,20 @@ describe('the app icon’s badge', () => {
     expect(counts(native).every((count) => count === 3)).toBe(true)
   })
 
+  it('includes a pending signature in both counts', async () => {
+    const native = installApp()
+    const node = createTestNode({ rootChanges: [signature] })
+    renderApp({ node, enrolled: true })
+    await waitFor(() => expect(counts(native)).toContain(4))
+    expect(screen.getByRole('link', { name: 'Inbox, 4 waiting for you' }).parentElement).toHaveTextContent('4')
+    expect(new Set(counts(native))).toEqual(new Set([4]))
+  })
+
   it('does not count what waits on someone else', async () => {
     const native = installApp()
     const { withRequestFor } = await import('../test/views')
     renderApp({ view: withRequestFor('frontend') })
-    await screen.findByRole('heading', { level: 2, name: /Needs a reply/ })
+    await screen.findByRole('listbox', { name: 'Inbox' })
     await waitFor(() => expect(counts(native).length).toBeGreaterThan(0))
     expect(new Set(counts(native))).toEqual(new Set([3]))
   })
@@ -60,8 +72,8 @@ describe('the app icon’s badge', () => {
   it('goes down when a decision is made', async () => {
     const user = userEvent.setup()
     const native = installApp()
-    renderApp()
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    renderApp({ path: PROPOSAL_OPEN })
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(counts(native).at(-1)).toBe(2), { timeout: 5000 })
   })
@@ -73,9 +85,9 @@ describe('the app icon’s badge', () => {
     expect(native.setBadge).not.toHaveBeenCalled()
   })
 
-  it('says nothing when one team cannot be read, since the number would be short', async () => {
+  it('says nothing when a signature is known and a team cannot be read', async () => {
     const native = installApp()
-    const node = createTestNode()
+    const node = createTestNode({ rootChanges: [signature] })
     const client = createApiClient((request) =>
       request.url.includes('/teams/site/view') ? Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 503, headers: { 'content-type': 'application/json' } })) : node.handle(request),
     )

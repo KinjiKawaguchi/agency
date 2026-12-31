@@ -49,7 +49,7 @@ pub(crate) async fn apply(
 
 /// Only the team's owner sets a priority: not another member, not a guest, and not the org's root. Whoever is
 /// refused is told the same words, which say nothing of the ticket.
-fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
+pub(crate) fn check_owner(hosted: &HostedTeam, person: &Id) -> Result<()> {
     if &hosted.owner == person {
         return Ok(());
     }

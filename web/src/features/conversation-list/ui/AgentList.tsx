@@ -1,112 +1,64 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
-import { failureText } from '@/api/failure'
-import type { ConversationListAnswer, ShownAgent } from '@/api/conversationAnswers'
+import { useRef, useState, type ComponentType, type ReactNode } from 'react'
+import type { ShownAgent } from '@/api/conversationAnswers'
 import { useTalkCapabilities, type TalkAccess } from '@/entities/conversation'
-import { useI18n } from '@/i18n'
-import { Icon } from '@/icons/Icon'
-import { Loading, Skeleton } from '@/shared/Skeleton'
-import { PlainButton } from '@/shared/ui/plain-button'
-import { NO_FILTER, filterAgents, totalUnread, type AgentFilter } from '../model/agentFilter'
-import { groupsOf, type AgentGroup } from '../model/groupsOf'
-import { useNodeSearch, wordsOfSearch } from '../model/useNodeSearch'
-import { useTalkOrgs } from '../model/useTalkOrgs'
-import { AgentRow, type OnChoose } from './AgentRow'
-import { Missing } from './Missing'
-import { SearchLine } from './SearchLine'
-import { TalkHead } from './TalkHead'
+import { matchedOf } from '../model/agentFilter'
+import { agentKey, NO_PLACE, type PlaceOf } from '../model/place'
+import { useKeptTo } from '../model/useKeptTo'
+import { useNodeSearch } from '../model/useNodeSearch'
+import { OpenAgent, type OnChoose } from './AgentRow'
+import type { FilterProps } from './filterProps'
+import { ListBody } from './ListBody'
+import { ListHead } from './ListHead'
+import { SearchField } from './SearchField'
 import '@/shared/ui/theme.css'
 import './conversationList.css'
-import '@/i18n/areas/talk'
-
-/** Where an agent's team is in its org, from the top down to the team; nothing where that is not known. */
-export type WayOf = (agent: ShownAgent) => readonly string[] | undefined
 
 interface Props {
+  access: Exclude<TalkAccess, { status: 'none' }>
+  /** The screen's heading, which starts the row the filter ends. */
+  title?: ReactNode
+  /** What stands after the filter, at the end of that row. */
+  end?: ReactNode
+  /** The conversation to mark when a button opens it in place. */
+  current?: ShownAgent | undefined
   /** What choosing an agent does, when it is not opening its page. */
   onChoose?: OnChoose | undefined
-  /** Given where the org's chart is read. Without it each row names the team. */
-  wayOf?: WayOf | undefined
+  /** Given where the org's chart is read. Without it each row names the team alone. */
+  placeOf?: PlaceOf | undefined
+  /** The button that keeps the list to some of the units and agents, where the screen has one. */
+  Filter?: ComponentType<FilterProps> | undefined
 }
 
-/** What the list pane says while the access is read, when it could not be read (with the way to read it again), and when the list is there. */
-export function AgentList({ access, ...rows }: Props & { access: Exclude<TalkAccess, { status: 'none' }> }) {
-  const { t } = useI18n()
-  const queryClient = useQueryClient()
-  if (access.status === 'loading') return <Loading quiet><Skeleton kind="short" /><Skeleton /></Loading>
-  if (access.status === 'unknown') return <Failed message={failureText(t, access.error)} onRetry={() => void queryClient.refetchQueries({ predicate: (query) => query.state.status === 'error' })} />
-  return <Agents answer={access.list} {...rows} />
-}
+const NO_AGENTS: readonly ShownAgent[] = []
 
-/** A failed read, as a failure, with the button to read again. */
-function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const { t } = useI18n()
-  return (
-    <div className="empty talk-failed" role="alert">
-      <p>{message}</p>
-      <PlainButton look="outline" onClick={onRetry}>
-        {t.talk.readAgain}
-      </PlainButton>
-    </div>
-  )
-}
-
-function Agents({ answer, ...rows }: Props & { answer: ConversationListAnswer }) {
-  const { t } = useI18n()
-  const { canSearch } = useTalkCapabilities()
-  const [filter, setFilter] = useState<AgentFilter>(NO_FILTER)
-  // Every org the account belongs to is listed, unless some are chosen (on this screen).
-  const { orgs, orgChoice, inShownOrgs, markOf } = useTalkOrgs()
-  const search = useNodeSearch(filter.query, canSearch)
+/**
+ * The list pane: its heading's row and search stand from the start, and under them the rows, their shape while they are read, or why they could not be. The search field keeps its
+ * place through all of that, so that what was typed into it while the list was read stays there.
+ */
+export function AgentList({ access, title, end, current, onChoose, placeOf = NO_PLACE, Filter }: Props) {
+  // Not before the list is here: whoever the list is not for (a member the node hosts) is never asked what it can do.
+  const { canSearch } = useTalkCapabilities({ enabled: access.status === 'available' })
+  // stand-in-ok(device): the words typed in the search of the list
+  const [query, setQuery] = useState('')
+  const answer = access.status === 'available' ? access.list : undefined
+  const agents = answer?.agents ?? NO_AGENTS
+  const { orgs, markOf, chosen, choose, keptTo } = useKeptTo(agents, placeOf)
+  const search = useNodeSearch(query, canSearch)
   // What the rows were before a search that has not answered (or failed): they stay, and are not emptied for it.
   const lastRows = useRef<readonly ShownAgent[] | undefined>(undefined)
-  const agents = inShownOrgs(answer.agents)
   const isNodeSearch = canSearch && search.status !== 'unsupported'
-  const named = search.status === 'found' ? inShownOrgs(search.answer.agents) : !isNodeSearch ? undefined : search.status === 'off' ? agents : lastRows.current ?? agents
-  // With the node's search the words are the node's to match; a node that does not search keeps the names-and-teams filter on this side. The team chips narrow either.
-  const shown = named === undefined ? filterAgents(agents, filter) : filterAgents(named, { ...filter, query: '' }, agents)
-  if (search.status === 'found' || search.status === 'off') lastRows.current = shown
+  const matched = matchedOf({ agents, search, isNodeSearch, query, last: lastRows.current })
+  const shown = keptTo(matched)
+  if (answer !== undefined && (search.status === 'found' || search.status === 'off')) lastRows.current = matched
+  const isEmpty = answer !== undefined && answer.agents.length === 0
+  const filter = Filter === undefined || isEmpty ? null : <Filter isLoading={access.status === 'loading'} agents={agents} orgs={orgs} placeOf={placeOf} chosen={chosen} onChange={choose} />
   return (
     <>
-      <Missing answer={answer} />
-      {answer.agents.length === 0 ? (
-        // "No agent takes messages" is said only when every team was read: a team that could not be is not one with no agent.
-        answer.unavailable.length === 0 ? <p className="muted">{t.talk.empty}</p> : null
-      ) : (
-        <>
-          <TalkHead agents={agents} shown={shown} filter={filter} onChange={setFilter} isNodeSearch={isNodeSearch} unread={totalUnread(answer)} orgs={orgs} orgChoice={orgChoice} />
-          {isNodeSearch && wordsOfSearch(filter.query) !== '' ? <SearchLine search={search} /> : null}
-          {shown.length === 0 && search.status !== 'searching' && search.status !== 'failed' ? (
-            <p className="muted talk-no-match">{t.talk.head.noMatch}</p>
-          ) : (
-            <ul className="talk-list" aria-label={t.talk.list}>
-              {groupsOf(shown).map((group) => (
-                <Group key={group.kind} group={group} markOf={markOf} {...rows} />
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </>
-  )
-}
-
-const GROUP_ICONS = { recent: 'clock', others: 'agent' } as const
-
-/** The heading of a group and its agents. All the groups are one list, so the heading is an item of it that is not counted as one. */
-function Group({ group, markOf, onChoose, wayOf }: Props & { group: AgentGroup; markOf: ReturnType<typeof useTalkOrgs>['markOf'] }) {
-  const { t } = useI18n()
-  return (
-    <>
-      <li className="talk-group" role="presentation">
-        <h2>
-          <Icon name={GROUP_ICONS[group.kind]} />
-          {t.talk.groups[group.kind]}
-        </h2>
-      </li>
-      {group.agents.map((agent) => (
-        <AgentRow key={`${agent.org}/${agent.team}/${agent.talkWith}`} agent={agent} orgLabel={markOf(agent)} way={wayOf?.(agent)} onChoose={onChoose} />
-      ))}
+      {title != null || end != null || filter !== null ? <ListHead title={title} end={end}>{filter}</ListHead> : null}
+      {isEmpty ? null : <SearchField value={query} onChange={setQuery} isNodeSearch={isNodeSearch} />}
+      <OpenAgent value={current === undefined ? undefined : agentKey(current)}>
+        <ListBody access={access} shown={shown} search={search} query={query} isNodeSearch={isNodeSearch} chosen={chosen} onChange={choose} markOf={markOf} placeOf={placeOf} onChoose={onChoose} />
+      </OpenAgent>
     </>
   )
 }

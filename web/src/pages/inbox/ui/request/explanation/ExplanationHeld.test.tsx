@@ -1,8 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openComments, openDecide } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -11,7 +13,7 @@ beforeAll(() => warmInbox())
 // setting says. The iPhone does the same, with the same words.
 const PROPOSAL = 'Add a second frontend agent'
 const PROPOSAL_ID = 'r-20261124-113000-c3d4'
-const CHANGED = 'The explanation was rewritten. Read it again before you decide.'
+const CHANGED = 'The contents differ from what you read. Read them again to be able to decide.'
 
 /** A node whose view of the proposal's explanation can be replaced after the page has read it. */
 function nodeWithReplaceableExplanation() {
@@ -42,59 +44,57 @@ function nodeWithReplaceableExplanation() {
 async function openWithAnOptionPicked(confirmBefore = false) {
   const user = userEvent.setup()
   const { node, replaceBy } = nodeWithReplaceableExplanation()
-  renderApp({ node, enrolled: true, confirmBefore })
+  renderApp({ path: PROPOSAL_OPEN, node, enrolled: true, confirmBefore })
   await screen.findByRole('heading', { level: 2, name: PROPOSAL })
   await waitFor(() => expect(document.querySelector('.inbox-explanation')).not.toBeNull())
-  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
   return { user, node, replaceBy }
 }
 
-type Watcher = { callback: IntersectionObserverCallback; target: Element | undefined }
-const watchers: Watcher[] = []
-
-/** A browser that says, when the test tells it to, that the box to decide is out of view (so that the bar that keeps deciding in reach is drawn). */
-function stubIntersectionObserver(): void {
-  watchers.length = 0
-  class Stub {
-    private readonly watcher: Watcher
-    constructor(callback: IntersectionObserverCallback) {
-      this.watcher = { callback, target: undefined }
-      watchers.push(this.watcher)
-    }
-    observe(target: Element): void {
-      this.watcher.target = target
-    }
-    disconnect(): void {}
-    unobserve(): void {}
-    takeRecords(): IntersectionObserverEntry[] {
-      return []
-    }
-  }
-  Object.defineProperty(window, 'IntersectionObserver', { value: Stub, configurable: true })
-}
-
-const setBoxOutOfView = (): void => {
-  for (const { callback, target } of watchers) if (target?.classList.contains('inbox-act')) act(() => callback([{ isIntersecting: false, target } as IntersectionObserverEntry], {} as IntersectionObserver))
-}
-
-afterEach(() => Reflect.deleteProperty(window, 'IntersectionObserver'))
-
 const decide = () => screen.getByRole('button', { name: 'Decide with “Approve”' })
 
+describe('an explanation beside another page', () => {
+  it('closes the confirmation on replacement and sends only after the new reading is acknowledged and confirmed', async () => {
+    const user = userEvent.setup()
+    const { node, replaceBy } = nodeWithReplaceableExplanation()
+    renderApp({ path: '/talk?request=acme:app:' + PROPOSAL_ID, node, enrolled: true, confirmBefore: true })
+    await screen.findByRole('heading', { name: PROPOSAL })
+    await waitFor(() => expect(document.querySelector('.inbox-explanation')).not.toBeNull())
+    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    await user.click(decide())
+    await screen.findByRole('alertdialog')
+    await replaceBy('Decide this instead.')
+    await screen.findByText(CHANGED)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(decide()).toBeDisabled()
+    expect(node.decisions()).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'I have read it' }))
+    await user.click(decide())
+    const dialog = await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Decide' }))
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(await screen.findByText('Decided on “Approve”')).toBeVisible()
+  })
+})
+
 describe('an explanation that was replaced after the owner opened the request', () => {
-  it('says so above the box, draws the new one, holds what sends, and leaves picking and typing', async () => {
+  it('says so in the head, closes the menu, draws the new one, holds what sends, and leaves picking and typing', async () => {
     const { user, replaceBy } = await openWithAnOptionPicked()
     expect(screen.queryByText(CHANGED)).toBeNull()
     expect(decide()).toBeEnabled()
     await replaceBy('Decide this instead.')
     const note = await screen.findByText(CHANGED)
-    expect(await screen.findByText('Decide this instead.')).toBeVisible()
-    expect(note.compareDocumentPosition(screen.getByRole('group', { name: 'Options' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(decide()).toBeDisabled()
-    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'A note.')
+    const explained = await screen.findByText('Decide this instead.')
+    expect(explained).toBeVisible()
+    expect(note.compareDocumentPosition(explained) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.type((await openComments()).getByRole('textbox', { name: 'Comment' }), 'A note.')
     expect(screen.getByRole('button', { name: 'Send a comment' })).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: /Reject/ }))
-    expect(screen.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
+    const box = await openDecide()
+    expect(decide()).toBeDisabled()
+    await user.click(box.getByRole('checkbox', { name: /Reject/ }))
+    expect(box.getByRole('checkbox', { name: /Reject/ })).toBeChecked()
+    expect(box.getByRole('button', { name: 'Decide with “Reject”' })).toBeDisabled()
   })
 
   it('sends nothing from the keyboard while it is held, and asks nothing', async () => {
@@ -103,7 +103,7 @@ describe('an explanation that was replaced after the owner opened the request', 
     await screen.findByText(CHANGED)
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     expect(node.decisions()).toHaveLength(0)
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('lets the owner send once they have read it, and asks first even when the confirmation is off, only that once', async () => {
@@ -111,40 +111,44 @@ describe('an explanation that was replaced after the owner opened the request', 
     await replaceBy('Decide this instead.')
     await user.click(await screen.findByRole('button', { name: 'I have read it' }))
     expect(screen.queryByText(CHANGED)).toBeNull()
+    await openDecide()
     expect(decide()).toBeEnabled()
     await user.click(decide())
-    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     expect(node.decisions()).toHaveLength(0)
     // Cancelled: what is asked is the owner's setting again, which is off here, so the next press sends.
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    await openDecide()
     await user.click(decide())
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
   it('sends nothing from the keyboard while that confirmation is open: only its button signs', async () => {
     const { user, node, replaceBy } = await openWithAnOptionPicked()
     await replaceBy('Decide this instead.')
     await user.click(await screen.findByRole('button', { name: 'I have read it' }))
+    await openDecide()
     await user.click(decide())
-    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
+    const sheet = await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(node.decisions()).toHaveLength(0)
     expect(sheet).toBeInTheDocument()
-    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Decide' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
   })
 
   it('confirms a comment too, the first time after it was read', async () => {
     const { user, node, replaceBy } = await openWithAnOptionPicked()
-    await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'A question.')
+    await user.type((await openComments()).getByRole('textbox', { name: 'Comment' }), 'A question.')
     await replaceBy('Decide this instead.')
     await user.click(await screen.findByRole('button', { name: 'I have read it' }))
     await user.click(screen.getByRole('button', { name: 'Send a comment' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Send this?' })
-    expect(sheet).toHaveTextContent('Only a comment is sent.')
-    await user.click(within(sheet).getByRole('button', { name: 'Sign and send' }))
+    const sheet = await screen.findByRole('alertdialog', { name: 'Send this?' })
+    expect(sheet.querySelector('.confirm-note')).toHaveTextContent(/^A question\.$/)
+    await user.click(within(sheet).getByRole('button', { name: 'Send a comment' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ text: 'A question.' })
     expect(node.decisions()[0]).not.toHaveProperty('choice')
@@ -153,9 +157,9 @@ describe('an explanation that was replaced after the owner opened the request', 
   it('does not sign on what was confirmed under an explanation that was replaced meanwhile: the confirmation closes and the note is what is left', async () => {
     const { user, node, replaceBy } = await openWithAnOptionPicked(true)
     await user.click(decide())
-    await screen.findByRole('dialog', { name: 'Send this?' })
+    await screen.findByRole('alertdialog', { name: 'Decide on “Approve”?' })
     await replaceBy('Decide this instead.')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(await screen.findByText(CHANGED)).toBeVisible()
     expect(node.decisions()).toHaveLength(0)
   })
@@ -166,22 +170,29 @@ describe('an explanation that was replaced after the owner opened the request', 
     expect(screen.queryByText(CHANGED)).toBeNull()
     expect(decide()).toBeEnabled()
   })
+})
 
-  it('holds the buttons of the bar that keeps deciding in reach, and closes the box that was open from it', async () => {
-    stubIntersectionObserver()
-    const { user, replaceBy } = await openWithAnOptionPicked()
-    setBoxOutOfView()
-    const bar = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>('.inbox-bar')
-      expect(found).not.toBeNull()
-      return found as HTMLElement
-    })
-    expect(within(bar).getByRole('button', { name: 'Decide with “Approve”' })).toBeEnabled()
-    await user.click(within(bar).getByRole('button', { name: 'Comment' }))
-    await screen.findByRole('dialog')
-    await replaceBy('Decide this instead.')
-    await screen.findByText(CHANGED)
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    for (const button of within(bar).getAllByRole('button')) expect(button).toBeDisabled()
+describe('a revised explanation in One by one', () => {
+  it('ends a pending confirmation on a second revision and requires a fresh choice before signing', async () => {
+    const user = userEvent.setup()
+    const { node, replaceBy } = nodeWithReplaceableExplanation()
+    renderApp({ path: '/desk', node, enrolled: true, confirmBefore: false })
+    await user.click(await screen.findByRole('button', { name: 'One by one' }))
+    const run = within(await screen.findByRole('dialog', { name: 'One by one' }))
+    for (let turn = 0; turn < 3 && run.queryByRole('heading', { name: PROPOSAL }) === null; turn += 1) await user.click(await run.findByRole('button', { name: /^Skip/ }))
+    await run.findByRole('heading', { name: PROPOSAL })
+    await waitFor(() => expect(document.querySelector('.run .inbox-explanation')).not.toBeNull())
+    await replaceBy('A second explanation.')
+    await user.click(await run.findByRole('button', { name: 'I have read it' }))
+    await user.click(await run.findByRole('button', { name: /Approve/ }))
+    await screen.findByRole('alertdialog')
+    await replaceBy('A third explanation.')
+    await run.findByText(CHANGED)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await user.click(await run.findByRole('button', { name: 'I have read it' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await user.click(await run.findByRole('button', { name: /Approve/ }))
+    await screen.findByRole('alertdialog')
+    expect(node.decisions()).toHaveLength(0)
   })
 })

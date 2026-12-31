@@ -2,6 +2,7 @@ import type { Messages } from '../en'
 
 export const accountMenu: Messages['accountMenu'] = {
   limits: '契約の枠',
+  readRefused: '契約の枠を読み込めませんでした。',
   windows: { sevenDay: '1週間', fiveHour: '5時間' },
   used: (window, percent) => `${window}の枠の${percent}を使用`,
   runsOut: (when) => `${when}ごろに使い切る見込み`,

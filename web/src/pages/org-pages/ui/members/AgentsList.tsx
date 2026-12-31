@@ -1,37 +1,51 @@
 import { failureText } from '@/api/failure'
+import { memberNamed, WhoCard, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
-import { Face } from '@/people/Face'
 import { errorOf } from '@/reading/reading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { Fold } from '@/shared/ui/fold'
+import { useTeams } from '@/teams/useTeams'
 import { contains } from '../find/pageSearch'
 import { NotFound } from '../find/Find'
-import { textOf, useChart, usePlaceOf } from './usePlaces'
+import { statesOf, type AgentFilter } from './agentStates'
+import { PlaceLine, placeIn, textOf, useChart } from './usePlaces'
 import '@/i18n/areas/members'
 
-/** The agents of the org as its chart gives them, each with its unit. The chart says nothing of what an agent is doing, so nothing is said of it here. */
-export function AgentsList({ org, words }: { org: string; words: string }) {
+/**
+ * The agents of the org as its chart gives them, each with its unit. What one is doing is a mark at its face, as its team's view tells it: one whose team was not read has no mark, and is
+ * found under no filter but the one for all.
+ */
+export function AgentsList({ org, words, filter }: { org: string; words: string; filter: AgentFilter }) {
   const { t } = useI18n()
   const chart = useChart(org, true)
-  const placeOf = usePlaceOf(chart)
+  const states = statesOf(useTeams().teams, org)
   if (chart.status === 'unreadable') return <p className="empty" role="alert">{failureText(t, errorOf(chart.failures))}</p>
   if (chart.status !== 'complete') return <Loading quiet><Skeleton kind="short" /></Loading>
-  const agents = chart.value.members.filter((one) => one.kind === 'agent').map((agent) => ({ ...agent, place: placeOf(agent) }))
+  const agents = chart.value.members.filter((one) => one.kind === 'agent').map((agent) => ({ ...agent, place: placeIn(chart.value, { member: agent.id, unit: agent.unit }), state: states.get(agent.id) }))
   if (agents.length === 0) return <p className="muted">{t.members.noAgents}</p>
-  const shown = agents.filter(({ label, place }) => contains(textOf(label, place), words))
-  if (shown.length === 0) return <NotFound />
+  const isShown = ({ label, place, state }: (typeof agents)[number]) => (filter === 'all' || state === filter) && contains(textOf(label, place), words)
   return (
-    <ul className="mb-list" aria-label={t.members.agents}>
-      {shown.map(({ id, label, place }) => (
-        <li key={id}>
-          <div className="mb-row">
-            <Face label={label} kind="agent" />
-            <span className="mb-who">
-              <b>{label}</b>
-              {place.shown === undefined ? null : <span className="mb-place">{place.shown}</span>}
-            </span>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="mb-list" aria-label={t.members.agents}>
+        {agents.map((agent) => (
+          <li key={agent.id} aria-hidden={!isShown(agent) || undefined}>
+            <Fold isOpen={isShown(agent)}>
+              <div className="mb-row" data-hover-card-name>
+                <WhoFace who={{ name: agent.label, kind: 'agent' }} size="md" state={agent.state} />
+                <span className="mb-who">
+                  <b>
+                    <WhoCard isPressed side="bottom" className="mb-row-open" who={memberNamed(org, agent, agent.state)}>
+                      {agent.label}
+                    </WhoCard>
+                  </b>
+                  <PlaceLine place={agent.place} />
+                </span>
+              </div>
+            </Fold>
+          </li>
+        ))}
+      </ul>
+      {agents.some(isShown) ? null : <NotFound />}
+    </>
   )
 }

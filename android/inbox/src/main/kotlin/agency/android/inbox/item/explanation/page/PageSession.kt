@@ -126,7 +126,7 @@ internal class PageSession(
 
     private fun release() {
         isFinished = true
-        connection?.let { link -> try { context.unbindService(link) } catch (_: IllegalArgumentException) { /* not bound */ } }
+        connection?.let { PageBinds.unbind(context, it) }
         connection = null
         surface = null
         host = null

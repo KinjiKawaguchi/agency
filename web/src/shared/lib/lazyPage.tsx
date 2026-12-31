@@ -1,6 +1,7 @@
-import { Component, lazy, Suspense, useSyncExternalStore, type ComponentProps, type ComponentType, type ReactElement, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useEffect, useSyncExternalStore, type ComponentProps, type ComponentType, type LazyExoticComponent, type ReactElement, type ReactNode } from 'react'
 import { Loading, Skeleton } from '../Skeleton'
 import { fetchPageIcons } from '@/icons/pageIcons'
+import { askAgain } from './loading/askAgain'
 import { LoadFailed } from './loading/LoadFailed'
 
 export { loadOnce } from './loadOnce'
@@ -80,18 +81,21 @@ function arrivalOfPage() {
 /**
  * A page that is fetched when it is first opened, not with every page: the script of a page nobody has opened is not downloaded,
  * parsed, or run. While it comes, `Waiting` stands in its place (a skeleton, as any region that is waiting on something). Both take the
- * props of the page. A page that cannot be fetched says so (`LoadFailed`), and a try again fetches it through a new lazy
+ * props of the page. Files that do not come are asked for again by themselves while the page is wanted (`askAgain`). A page that cannot be fetched says so (`LoadFailed`), and a try again fetches it through a new lazy
  * component, since `React.lazy` keeps the failure it had. The drawings of the pages' icons are a file of their own (icons/pageIcons.ts), which a page asks for and does not wait for.
  *
  * It is drawn again by itself when the page has come (`arrival`): React alone holds what replaces a skeleton back until the skeleton has stood for 300 ms.
  */
 export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ default: Page }>, Waiting: ComponentType<any> = PageSkeleton): (props: ComponentProps<Page>) => ReactElement {
   const arrival = arrivalOfPage()
-  const fetchPage = () =>
+  let standing = 0
+  const fetchPage = (): LazyExoticComponent<Page> =>
     lazy(() => {
       // Asked for again where an earlier request failed, and not waited for: a page stands without its icons rather than not at all.
       void fetchPageIcons().catch(() => undefined)
-      const page = load().catch((reason: unknown) => {
+      const page = askAgain(load, () => standing > 0).catch((reason: unknown) => {
+        // Nobody is told of a failure while the page is not open: it is fetched anew when it is opened again.
+        if (standing === 0) Lazy = fetchPage()
         throw new PageLoadError(reason)
       })
       // Told after `lazy` has taken the page: `lazy` listens to this promise as soon as it is returned, and what listens later is called later.
@@ -101,6 +105,12 @@ export function lazyPage<Page extends ComponentType<any>>(load: () => Promise<{ 
   let Lazy = fetchPage()
   return function LazyPage(props) {
     useSyncExternalStore(arrival.subscribe, arrival.has)
+    useEffect(() => {
+      standing += 1
+      return () => {
+        standing -= 1
+      }
+    }, [])
     return (
       <LoadFailure
         waiting={<Waiting {...props} />}

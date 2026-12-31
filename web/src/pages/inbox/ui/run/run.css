@@ -1,0 +1,333 @@
+/* The dialog scrolls inside the request. The list behind it needs no scrollbar or reserved gutter. */
+:root:has(.run) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
+/* The requests one after another: over the whole window, with what one can answer always at the foot. */
+.run {
+  /* No bar of the entries stands under it. */
+  --tabbar-h: 0px;
+  position: fixed;
+  z-index: calc(var(--layer-window) + 2);
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--bg);
+}
+
+.run-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px var(--space-12);
+  align-items: center;
+  min-height: 48px;
+  padding: var(--space-8) 20px 4px var(--space-12);
+}
+
+.run-head > button .icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* How far one is: a piece for each request, filled from the left. */
+.run-way {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding-left: var(--space-8);
+}
+
+.run-way i {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.run-way i::after {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ok);
+  transform-origin: left;
+  transition: scale var(--time-tell) var(--ease-move);
+  scale: 0 1;
+}
+
+.run-way i[data-done]::after {
+  scale: 1 1;
+}
+
+.run-left {
+  min-width: 4.5em;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.run-one {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+  animation: run-next var(--time-appear) var(--ease-move);
+}
+
+.run-one > .inbox-item.is-request {
+  min-height: 0;
+  height: auto;
+}
+
+@keyframes run-next {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
+/* The request's own head: a heading over the text, in line with it, and no bar. */
+.run .request-head-row {
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  padding-inline: var(--space-24);
+  border: 0;
+}
+
+.run .request-head-text h2 {
+  font-size: var(--text-heading);
+  white-space: normal;
+}
+
+.run .request-body {
+  padding-block-start: var(--space-8);
+}
+
+.run kbd {
+  display: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+}
+
+@media (hover: hover) {
+  .run kbd {
+    display: inline-grid;
+  }
+}
+
+/* What was just done, for as long as it can be taken back: in the head, where it covers nothing of the next one. */
+.run-said {
+  display: flex;
+  gap: var(--space-8);
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--height-large);
+}
+
+.run-last {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--height-large);
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+  font-size: var(--text-body);
+  animation: run-said var(--time-change) var(--ease-move);
+}
+
+.run-last > span:last-child {
+  padding-right: var(--space-12);
+}
+
+.run-last > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.run-last > button {
+  flex: none;
+}
+
+.run-last > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--ok);
+}
+
+.run-last kbd {
+  margin-left: 6px;
+}
+
+/* Why it was not sent is read whole. */
+.run-last.is-failed {
+  border-radius: var(--radius-row);
+  color: var(--danger);
+}
+
+.run-last.is-failed > span {
+  white-space: normal;
+}
+
+.run-last.is-failed > .icon {
+  color: inherit;
+}
+
+@keyframes run-said {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+
+@property --run-time-elapsed {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.run-ring {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: conic-gradient(var(--border-strong) var(--run-time-elapsed, 0%), var(--ok) 0);
+  mask-image: radial-gradient(circle, transparent 6px, #000 6.5px 8.5px, transparent 9px);
+  animation-name: run-count;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes run-count {
+  to {
+    --run-time-elapsed: 100%;
+  }
+}
+
+/* Nothing waits any more. */
+.run-end {
+  display: grid;
+  gap: var(--space-12);
+  align-content: center;
+  justify-items: center;
+  padding: var(--space-24);
+  text-align: center;
+}
+
+.run-end > .icon {
+  width: 72px;
+  height: 72px;
+  color: var(--ok);
+  animation: run-complete 700ms var(--ease-move) backwards;
+}
+
+@keyframes run-complete {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+.run-end h2 {
+  margin: var(--space-8) 0 0;
+  font-size: 24px;
+  line-height: var(--leading-heading);
+}
+
+.run-end p {
+  margin: 0;
+  font-size: var(--text-read);
+}
+
+.run-end ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--space-24);
+  justify-content: center;
+  margin: var(--space-8) 0 20px;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-body);
+  list-style: none;
+}
+
+.run-end li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.run-end li b {
+  color: var(--ink);
+}
+
+.run-end li .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 719px) {
+  .run .request-head-row {
+    padding-inline: var(--space-16);
+  }
+
+  .run .request-head-text h2 {
+    font-size: 17px;
+  }
+
+  .run-head {
+    column-gap: 4px;
+    padding-inline: 4px var(--space-12);
+  }
+
+  /* There is no room for both: how many are left is back once the last answer was sent. */
+  .run-said:not(:empty) + .run-left {
+    display: none;
+  }
+
+  .run-said:not(:empty) {
+    flex-direction: column;
+    grid-column: 2 / -1;
+    align-items: flex-end;
+  }
+
+  .run-last {
+    font-size: var(--text-support);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-one,
+  .run-last,
+  .run-end > .icon {
+    animation: none;
+  }
+
+  .run-ring {
+    animation-timing-function: steps(5, end);
+  }
+
+  .run-way i::after {
+    transition: none;
+  }
+}

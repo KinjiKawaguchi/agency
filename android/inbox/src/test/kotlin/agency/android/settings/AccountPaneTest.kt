@@ -5,7 +5,6 @@ import agency.android.inbox.InboxTheme
 import agency.android.settings.account.AccountPane
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,15 +16,13 @@ import org.robolectric.annotation.Config
 class AccountPaneTest {
     @get:Rule val compose = createComposeRule()
     private val words = SettingsWords.forLanguage("en")
-    private var changed = 0
 
-    private fun show(name: Reading<String, Nothing>) = compose.setContent { InboxTheme { AccountPane(name, words, { changed++ }) } }
+    private fun show(name: Reading<String, Nothing>) = compose.setContent { InboxTheme { AccountPane(name, words) } }
 
-    @Test fun theNameIsWhatTheNodeGaveAndTheButtonChangesTheHomeNode() {
+    @Test fun theNameIsWhatTheNodeGaveAndTheWayToAnotherHomeNodeIsNotHere() {
         show(Reading.Complete("Alice"))
         compose.onNodeWithTag("account-name").assertTextEquals("Alice")
-        compose.onNodeWithText("Change home node").performClick()
-        assertEquals(1, changed)
+        compose.onNodeWithText("Change home node").assertDoesNotExist()
     }
 
     @Test fun aNameBeingReadIsABarAndNoWordStandsInItsPlace() {

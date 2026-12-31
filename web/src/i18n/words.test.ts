@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { en } from './en'
+import { ja } from './ja'
 
 // The words of an area that a page brings with it (see registry.ts) are loaded by the files that read them, so a file that reads one has to import it:
 // a file that does not would show the area when another page has loaded it, and fail when it has not.
@@ -36,6 +37,13 @@ const takesWhole = (text: string): boolean => new RegExp(String.raw`import\s+\{[
 const reads = (text: string, area: string): boolean => new RegExp(`\\b(?:t|text|words|messages)\\.${area}\\b`).test(text)
 
 describe('the words that load with the code that reads them', () => {
+  it('keeps Android destination labels out of the browser’s notification catalog', () => {
+    for (const words of [en, ja]) {
+      expect(words.notices).not.toHaveProperty('destinations')
+      expect(words.settingsNotices.destinations).toBeTruthy()
+    }
+  })
+
   it('are imported by every file that reads them', () => {
     const missing = sources(SRC).flatMap((file) => {
       const text = readFileSync(file, 'utf8')
@@ -57,6 +65,13 @@ describe('the words that load with the code that reads them', () => {
     expect(imports('i18n/registry.ts').sort()).toEqual(['./en', './locale'].sort())
     expect(readFileSync(join(SRC, 'i18n/areas/all.ts'), 'utf8')).not.toMatch(/^import\s/m)
     expect(readFileSync(join(SRC, 'i18n/registry.ts'), 'utf8')).not.toMatch(/LAZY_AREAS/)
+  })
+
+  it('leave filters and decision history out of the words of the inbox skeleton', () => {
+    expect(en.desk.inbox).not.toHaveProperty('filters')
+    expect(en.desk.inbox).not.toHaveProperty('decided')
+    expect(en.inboxPage).toHaveProperty('filters')
+    expect(en.inboxPage).toHaveProperty('decided')
   })
 
   it('find an area from its file: a file added to areas/ is an area, with no other edit', () => {

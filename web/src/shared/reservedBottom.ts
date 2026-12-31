@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore, type RefObject } from 'react'
 
 /**
- * What sticks to the foot of the page and must not be covered by what floats over it: the bar of the inbox's sign buttons. Each such bar says how high it is while it is drawn, and a
+ * What sticks to the foot of the page and must not be covered by what floats over it: the foot of the inbox's comments, where one is written. Each such bar says how high it is while it is drawn, and a
  * floating window or a pill keeps above the highest.
  */
 const heights = new Map<symbol, number>()

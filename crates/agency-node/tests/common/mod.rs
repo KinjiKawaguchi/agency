@@ -6,6 +6,7 @@ pub mod agent_keys;
 pub mod agent_unit;
 pub mod built_in_fake;
 pub mod claims;
+pub mod drafts;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
@@ -733,6 +734,31 @@ pub fn agency_in(dir: &std::path::Path) -> std::process::Command {
         .arg("--dir")
         .arg(dir);
     command
+}
+
+/// Signs a version of `org` in units with what `edit` writes. An org not in units yet is moved first, in a version
+/// of its own: no node takes the move with anything else in it.
+pub fn amend_in_units(
+    node: &agency_core::node::Node,
+    org: &str,
+    edit: impl FnOnce(&mut agency_proto::org::OrgDefinition),
+) {
+    let org = id(org);
+    if !node
+        .store()
+        .load_org(&org)
+        .unwrap()
+        .unwrap()
+        .body
+        .is_in_units()
+    {
+        agency_core::units::org_shape(node, &org).unwrap();
+    }
+    agency_core::orgs::amend(node, &org, |body| {
+        edit(body);
+        Ok(())
+    })
+    .unwrap();
 }
 
 /// Writes the org as its root signs it when it moves it to units: the next version of what `alice` has, with

@@ -9,7 +9,8 @@ export interface TalkCapabilities {
   canCountUnread: boolean
 }
 
-export function useTalkCapabilities(): TalkCapabilities {
+/** A screen that does not yet know whether it may ask the node anything (`enabled: false`) asks nothing, and takes what was already read. */
+export function useTalkCapabilities(options: { enabled?: boolean } = {}): TalkCapabilities {
   // A node that has not yet said what it lists, or could not, offers nothing of this: only an answer that lists a thing offers it.
-  return { canSearch: completeOf(useCapability('conversationSearch')) === true, canCountUnread: completeOf(useCapability('conversationUnread')) === true }
+  return { canSearch: completeOf(useCapability('conversationSearch', options)) === true, canCountUnread: completeOf(useCapability('conversationUnread', options)) === true }
 }

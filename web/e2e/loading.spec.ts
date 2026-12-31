@@ -47,11 +47,11 @@ for (const screen of SCREENS) {
     const { reads } = await notReady(page, 4)
     await page.goto(screen.path)
     await page.clock.runFor(1_000)
-    await expect(page.locator('.region-failed')).toHaveCount(0)
+    await expect(page.locator('.region-failed, .load-failed')).toHaveCount(0)
     // The tab reads the views again on its own pace; the clock is moved on until a read after the four refused ones.
     await waitOnClock(page, async () => reads() > 4)
     await expect(page.locator('.skeleton')).toHaveCount(0)
-    await expect(page.locator('.region-failed')).toHaveCount(0)
+    await expect(page.locator('.region-failed, .load-failed')).toHaveCount(0)
   })
 }
 

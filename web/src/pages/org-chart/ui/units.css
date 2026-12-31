@@ -1,47 +1,71 @@
 /* The org screen's tree of units. Flat: a line leads from each unit to what is under it, and the open row has a soft fill. */
-/* Wide: the list on the left and the page of the open unit on the right. A phone shows one of them, the page once a unit is open. */
+/* Wide: the list on the left and the page of the open unit on the right, each scrolling by itself. A phone shows one of them, the page once a unit is open. */
 .units-page { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.units-count { margin: 0 0 var(--space-8); color: var(--ink-2); font-size: var(--text-body); }
-.units-seats { display: inline-flex; align-items: center; gap: var(--space-4); margin-left: var(--space-8); vertical-align: middle; }
+/* The page begins at the window's edge, and what is only read aloud must not lie past it. */
+.units-page > .sr-only { margin: 0; }
+.units-list > .org-head { display: flex; align-items: center; min-height: 36px; padding-inline: 12px; margin-bottom: 8px; }
+.org-head > h2.org-page-word { margin: 0; font-size: 20px; line-height: 1.4; }
+/* While the tree is read: a face and a bar for a name on each row. */
+.units-wait { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.units-wait > .skeleton.box { flex: none; width: 28px; height: 28px; border-radius: 28%; }
+.units-wait > .skeleton.short { width: 40%; }
 .seat-circle { flex: none; box-sizing: border-box; border: 1px dashed var(--ink-3); border-radius: 50%; }
-.units-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--space-32); align-items: start; }
+.units-split { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .units-split[data-open] .units-list { display: none; }
-.units-split:not([data-open]) .units-detail { display: none; }
+.units-split:not([data-open]) > .units-main { display: none; }
+.units-detail > .team-slot { display: flex; flex-direction: column; height: 100%; margin: 0; }
+.settings-notice { padding: var(--space-16); }
 @media (min-width: 720px) {
-  .units-split { grid-template-columns: auto minmax(0, 1fr); }
-  .units-split[data-open] .units-list, .units-split:not([data-open]) .units-detail { display: block; }
+  .units-split[data-open] .units-list { display: flex; }
+  /* The two fill the screen from edge to edge, in a page as tall as it that does not scroll. */
+  body:has(main.page .units-split) .shell-body { display: flex; flex-direction: column; height: 100dvh; }
+  body:has(main.page .units-split) .shell-body > main.page { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: none; min-height: 0; padding: 0; }
+  main.page > .units-page:has(.units-split) { flex: 1; min-height: 0; }
+  .units-split { flex: 1; display: flex; align-items: stretch; min-height: 0; overflow: hidden; }
+  /* Opening something slides the line between the two (useSliding.ts): the page keeps its width and comes in from the right. */
+  .units-split[data-sliding] > .sidebar { transition: width var(--time-appear) var(--ease-move); }
+  .units-split > .units-main { flex: 1 0 calc(100% - var(--list-w)); min-width: 0; }
+  .units-list, .units-detail { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .units-list { --chart-edge: max(12px, (100% - 744px) / 2); padding: var(--space-16) var(--chart-edge) var(--space-24); }
+  /* A page switch is 44px high where the static heading is 36px. Keep their centers level with the other pages. */
+  .units-list:has(> .org-head > .org-page-name) { padding-top: var(--space-12); }
+  /* A notice over the chart already leaves room for its heading. */
+  .units-page:not(:first-child) .units-list { padding-top: 0; }
+  .units-page:not(:first-child) .units-whole.whole-button { top: 0; }
+  /* At its end a tree hands the wheel to the list, which holds the trees of the other organizations. */
+  .units-list .unit-tree { overscroll-behavior: auto; }
+  /* The tree of the only org fills the list under the search, to the window's end: the two read as one list, with the search at its top. */
+  .units-list { display: flex; flex-direction: column; container-type: size; }
+  .units-list > * { flex: none; }
+  .units-list > .units-of-org:only-of-type { display: flex; flex-direction: column; flex: 1 0 auto; }
+  .units-of-org:only-of-type > * { flex: none; }
+  /* It keeps a height to read in: where what stands under it is long, or the window low, the list scrolls instead. */
+  .units-of-org:only-of-type > .unit-tree { flex: 1 1 0; max-height: none; min-height: 320px; }
+  .units-of-org:only-of-type:has(> .cv) > .unit-tree { min-height: max(320px, calc(100cqh - 44px)); }
+  .units-split[data-open] > .units-main { border-left: 1px solid var(--border); }
+  /* The strip of a hidden list has that line. */
+  .units-split > .is-hidden + .units-main { border-left: 0; }
+  /* What the app says over a page keeps its distance from the edges. */
+  main.page:has(.units-split) > :not(.units-page) { margin-inline: var(--gutter); }
 }
-.units-choose { margin: var(--space-16) 0; }
+/* The bar of the page goes from edge to edge on a phone too, and the page has the room beside it. */
+@media (max-width: 719px) {
+  .units-detail > .team-slot { position: fixed; inset: 0 0 var(--tabbar-h); height: auto; background: var(--bg); z-index: 2; }
+  .units-list > .org-head { padding-inline: 8px; }
+  .org-head > .account-face { flex: none; margin-left: auto; }
+  .units-split:not([data-open]) { margin-inline: calc(4px - var(--gutter)); }
+  .units-page:first-child { --chart-head-shift: -24px; }
+  .units-page:first-child .org-head { margin-top: var(--chart-head-shift); }
+  main.page:has(.units-split[data-open]) { padding: 0; }
+  main.page:has(.units-split[data-open]) > :not(.units-page) { margin-inline: var(--gutter); }
+}
+/* What has no bar (a page that is read, was not read, or is not chosen) has the room that a page has under one. */
+.units-detail > :not(.unit-page, .units-tools, .team-slot) { margin: var(--space-24); }
 
 .units-page .empty > .icon { display: block; width: 28px; height: 28px; margin-bottom: var(--space-8); }
 .unit-not-loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); font-size: var(--text-body); }
 
-.unit-page { display: flex; flex-direction: column; gap: var(--space-16); min-width: 0; }
-.unit-back { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
-.unit-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); }
-/* The name takes the free width, and the one who answers for the unit stands after it. */
-.unit-title { flex: 1 1 auto; min-width: 0; }
-.unit-head h2 { margin: 0; font-size: var(--text-heading); overflow-wrap: anywhere; }
-.unit-name-line { display: flex; align-items: center; gap: var(--space-8); }
-.unit-name-line h2 { min-width: 0; }
-/* The gear's place beside the name, held before the gear's own script is here so that nothing moves when it comes. It takes no height: the button is taller than the name's line. */
-.unit-gear { display: flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 0; }
-.unit-gear:has(> .unit-gear-none) { display: none; }
-@media (max-width: 719px) { .unit-gear { width: 44px; } }
-.unit-answers { display: flex; align-items: center; gap: var(--space-8); min-width: 0; margin: 0; font-size: var(--text-body); }
-.unit-seat-where { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
-.unit-seat-where a { text-decoration: underline; text-underline-offset: 3px; }
-.unit-tabbar { display: flex; align-items: flex-end; gap: var(--space-8); border-bottom: 1px solid var(--border); }
-.unit-tabs { display: flex; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
-.unit-actions { display: flex; align-items: center; flex: none; }
-.unit-actions:empty { display: none; }
-.unit-tabs a { min-height: 40px; margin-bottom: -1px; padding: 0 var(--space-12); display: inline-flex; align-items: center; gap: var(--space-4); border-bottom: 2px solid transparent; color: var(--ink-2); font-size: var(--text-body); }
-.unit-tabs a:hover { color: var(--ink); }
-.unit-tabs a > .icon { width: 18px; height: 18px; }
-.unit-tabs a[aria-current='page'] { border-bottom-color: var(--ink); color: var(--ink); font-weight: var(--weight-strong); }
-.unit-tabs-reading { min-height: 41px; align-items: center; padding: 0 var(--space-12); }
-.unit-tabs-reading .skeleton { width: 40%; height: 14px; }
-.unit-frame { min-height: 120px; }
+.unit-page { display: flex; flex-direction: column; min-width: 0; }
 
 /* The tree scrolls inside its own frame, so that the units stacked on top stay on top. */
 .unit-tree {
@@ -53,7 +77,6 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  border-top: 1px solid var(--border);
   /* A row scrolled or focused to the top edge comes to rest below the stack that is on top, not behind it. */
   scroll-padding-top: var(--stack);
 }
@@ -95,11 +118,9 @@
   --x: max(var(--shift), min(calc(var(--d) * var(--ind)), calc(var(--shift) + var(--cap))));
   display: flex;
   align-items: center;
-  gap: var(--space-2);
   margin-left: var(--x);
   width: calc(100% - max(0px, var(--x) - var(--shift)));
   position: relative;
-  padding-left: var(--space-2);
   min-height: 44px;
   font-size: var(--text-body);
 }
@@ -116,12 +137,10 @@
   pointer-events: none;
 }
 .unit-line { bottom: 0; width: var(--thin); background: var(--border-strong); }
-.unit-elbow { width: max(0px, var(--x) - var(--from) - 10px); height: 50%; border: solid var(--border-strong); border-width: 0 0 var(--thin) var(--thin); border-bottom-left-radius: 6px; }
-/* A row with nothing to fold has room as far as its face or its name. */
-.unit-row:has(> span.unit-fold) > .unit-elbow { width: max(0px, var(--x) - var(--from) + 6px); }
+.unit-elbow { width: max(0px, var(--x) - var(--from) - 11px); height: 50%; border: solid var(--border-strong); border-width: 0 0 var(--thin) var(--thin); border-bottom-left-radius: 8px; }
 
-.unit-row > .unit-fold { flex: none; width: 22px; min-width: 22px; min-height: 32px; }
-.unit-fold > .icon { width: 16px; height: 16px; transition: transform var(--time-change) var(--ease-move); }
+.unit-row > .unit-fold { flex: none; width: 28px; min-width: 28px; min-height: 36px; border-radius: 10px; }
+.unit-fold > .icon { width: 14px; height: 14px; transition: transform var(--time-change) var(--ease-move); }
 .unit-fold[aria-expanded='false'] > .icon { transform: rotate(-90deg); }
 
 .unit-node {
@@ -129,51 +148,74 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: 10px;
   min-height: 44px;
-  padding: 0 var(--space-8);
+  padding: 2px 10px 2px var(--space-8);
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: 12px;
   background: none;
   color: var(--ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--time-touch);
 }
-.unit-node:hover { background: var(--hover); }
+.unit-node:hover { background: color-mix(in oklab, var(--hover) 60%, transparent); }
 .unit-node[aria-current='true'] { background: var(--accent-soft); }
 .unit-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The node says a plugin's rule of the unit is broken: a small amber square, to look at and nothing to press. */
-.unit-mark { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 2px; background: var(--hold); color: var(--bg); font-size: var(--text-note); font-weight: var(--weight-heading); line-height: 1; }
-.unit-level { flex: none; margin-left: auto; font-size: var(--text-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.unit-node > .unit-name { flex: 1; font-weight: 700; }
+/* After a unit's name: the faces of who is in it while it is folded, and the mark of a rule that is not kept. */
+.unit-marks { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); }
+.unit-waiting-count { flex: none; display: inline-grid; min-width: 18px; min-height: 18px; place-items: center; padding-inline: 4px; border-radius: 999px; background: var(--seal); color: white; font-size: 11px; font-weight: var(--weight-strong); }
+.unit-mates { display: inline-flex; align-items: center; gap: var(--space-2); }
+.unit-mates > .face { width: 18px; height: 18px; font-size: 8px; }
+.unit-mates > small { color: var(--ink-2); font-size: 11px; }
+.unit-marks > .unit-broken { display: inline-grid; width: 18px; height: 18px; color: var(--destructive-text); }
+.unit-level { flex: none; font-size: var(--text-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { .unit-canvas, .unit-fold > .icon { transition: none; } }
 
 /* A person, an agent or a seat under a unit: a face, the name, and what they are here. The head comes first; no job titles. The whole row is the name's to press. */
-.unit-person { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-8); min-height: 40px; padding: 0 var(--space-8); border-radius: var(--radius-control); }
-.unit-person:hover { background: var(--hover); }
-.unit-person:has([aria-current='true']) { background: var(--accent-soft); }
-.unit-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
-.unit-dot.is-working { background: var(--ok); }
-.unit-dot.is-idle { border: 2px solid var(--ink-3); }
-.unit-dot.is-away { background: var(--idle); }
-.unit-dot.is-loading { background: var(--hover); }
+.unit-person { position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px 0 6px; border-radius: 12px; transition: background-color var(--time-touch); }
+.unit-person:hover { background: color-mix(in oklab, var(--hover) 60%, transparent); }
+.unit-person:has([aria-current='true']) { --participant-ground: color-mix(in oklch, var(--ink) 7%, var(--bg)); background: var(--accent-soft); }
+.unit-face { position: relative; display: inline-flex; flex: none; }
+/* Where the mark of an agent's state will be, while the teams are read. */
+.unit-state-waiting { position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--hover); }
 .unit-seat { color: var(--ink-2); }
-.unit-person-name { padding: 0; border: none; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+:is(.unit-seat, .unit-head) > .seat-circle { display: grid; place-items: center; border: 1.5px dashed var(--border-strong); color: var(--ink-3); }
+:is(.unit-seat, .unit-head) > .seat-circle > .icon { width: 18px; height: 18px; }
+.unit-person-name { padding: 0; border: none; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.unit-seat .unit-person-name { font-weight: 500; }
 .unit-person-name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .unit-seat .unit-person-name { color: inherit; }
 /* Over the name's press, so that the pointer can rest on what the badge says. */
 .unit-badge[title] { position: relative; z-index: 1; }
 .unit-talk { flex: none; margin-right: var(--space-4); }
-
-/* Wide, the list is beside the page, so the page needs no way back to it, and the rows are as low as a pointer needs. */
 @media (min-width: 720px) {
-  .unit-back { display: none; }
-  .unit-row, .unit-node { min-height: 36px; }
-  .unit-person { min-height: 34px; }
+  @container (width < 400px) {
+    .units-split[data-open] .unit-talk { display: none; }
+    .units-split[data-open] .unit-row[data-agent] .unit-person { gap: var(--space-4); }
+    .units-split[data-open] .unit-row[data-agent] .unit-person-name { min-width: 6ch; }
+    .units-split[data-open] .unit-row[data-agent] .unit-badge { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+    .units-split[data-open] .chart-tools .unit-row[data-agent] .unit-badge { display: none; }
+  }
 }
+
+/* Wide, the rows are as low as a pointer needs. */
+@media (min-width: 720px) {
+  .unit-row, .unit-node, .unit-person { min-height: 40px; }
+}
+@media (max-width: 719px) { .unit-row > .unit-fold { min-height: 44px; } }
+/* What opens grows into its place, and what closes shrinks out of it (useFoldMotion.ts, which waits as long). */
+.unit-row[data-motion] { overflow: hidden; animation: unit-row-move var(--time-change) var(--ease-move) both; }
+/* Closing has a name of its own, so that a row that is still growing starts anew and is not run backwards from where it was. */
+.unit-row[data-motion='go'] { animation-name: unit-row-go; }
+@keyframes unit-row-move { from { max-height: 0; min-height: 0; opacity: 0; } to { max-height: 56px; opacity: 1; } }
+@keyframes unit-row-go { from { max-height: 56px; opacity: 1; } to { max-height: 0; min-height: 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .unit-node, .unit-person, .units-split > .sidebar { transition: none !important; } }
 @media (max-width: 719px) { .unit-more { min-height: 44px; } }
 /* The orgs' chips above the trees (the inbox's chips), and each org's name above its tree. */
-.units-orgs { margin: 0 0 var(--space-12); }
+.units-orgs { margin: 0 0 var(--space-16); }
 .units-of-org + .units-of-org { margin-top: var(--space-24); }
 .units-org-name { margin: 0 0 var(--space-8); font-size: var(--text-title); font-weight: var(--weight-heading); color: var(--ink); }

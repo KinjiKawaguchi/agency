@@ -8,8 +8,9 @@ use crate::evaluation::TeamUnavailable;
 use crate::ids::Id;
 use crate::org::{has_hidden, printable};
 use crate::ticket_change::is_assignee;
+use crate::ticket_groups::{known_tracker, Iteration, Milestone, Tracker};
 use crate::timestamp::Timestamp;
-use crate::view::{limits, WorkStatus};
+use crate::view::{limits, Blocked, WorkStatus};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use ts_rs::TS;
@@ -45,6 +46,24 @@ pub struct Tickets {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<String>>", optional)]
     pub assignees: Vec<String>,
+    /// The milestones that the tickets of this answer name. An empty list says that they name none; left out, the
+    /// runtime does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub milestones: Option<Vec<Milestone>>,
+    /// The iterations that the tickets of this answer name, as `milestones`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub iterations: Option<Vec<Iteration>>,
+    /// The service the board is on, for the words a client says a milestone and an iteration in. Left out when it is
+    /// none of those, or the runtime does not say.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_tracker"
+    )]
+    #[ts(optional)]
+    pub tracker: Option<Tracker>,
 }
 
 /// `GET /api/orgs/<org>/tickets`: the tickets of every team of the org that could answer, in the
@@ -138,6 +157,20 @@ pub struct Ticket {
     /// The target an `assign` decision names, under the same rule.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assign_with: Option<String>,
+    /// The ref of the ticket right above it: its epic, or another child of the same epic. Left out on an epic, on a
+    /// ticket in no epic, and where the runtime does not say, when a client draws the ticket right under its epic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Why it cannot go on, and since when, as a work item's `blocked`. Left out when it is not blocked, or the
+    /// runtime does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<Blocked>,
+    /// The `id` of one of `Tickets.milestones`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub milestone: Option<String>,
+    /// The `id` of one of `Tickets.iterations`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iteration: Option<String>,
     /// Its open pull requests.
     pub pull_requests: Vec<OpenPullRequest>,
 }
@@ -190,6 +223,7 @@ impl Tickets {
         if !self.assignees.iter().all(|name| is_assignee(name)) {
             return Err("named an assignee that is malformed".into());
         }
+        self.check_groups()?;
         let all = self.all();
         if all.len() > MAX_TICKETS {
             return Err(format!("reported more than {MAX_TICKETS} tickets"));
@@ -204,9 +238,9 @@ impl Tickets {
         Ok(())
     }
 
-    /// The answer with every text the board's people wrote (titles, Team options, assignees, pull request
-    /// titles) made printable: each character that hides or reorders how a line reads becomes `?`. A node
-    /// serves an answer only this way, so no client has to.
+    /// The answer with every text the board's people wrote (the titles of tickets, pull requests, milestones and
+    /// iterations, Team options, assignees) made printable: each character that hides or reorders how a line reads
+    /// becomes `?`. A node serves an answer only this way, so no client has to.
     pub fn printable(self) -> Self {
         Self {
             epics: self
@@ -223,6 +257,12 @@ impl Tickets {
                 .into_iter()
                 .map(Ticket::printable)
                 .collect(),
+            milestones: self
+                .milestones
+                .map(|all| all.into_iter().map(Milestone::printable).collect()),
+            iterations: self
+                .iterations
+                .map(|all| all.into_iter().map(Iteration::printable).collect()),
             ..self
         }
     }

@@ -3,7 +3,7 @@ import { useI18n } from '@/i18n'
 import { Info } from '@/shared/ui/info'
 import { SwitchRow } from '@/shared/ui/switch-row'
 import { Section } from '../parts/Section'
-import { ConfirmPicture } from './ConfirmPicture'
+import { LoadedConfirmPicture } from './LoadedConfirmPicture'
 import '@/i18n/areas/settingsLook'
 
 /** Whether a confirmation comes before a decision is signed: the same value as the confirmation's own "do not ask again". */
@@ -17,7 +17,7 @@ export function InboxSection() {
         label={text.confirm.label}
         info={
           <Info label={text.confirm.about} isWide>
-            <ConfirmPicture />
+            <LoadedConfirmPicture /> <span className="settings-except">{text.confirm.except}</span>
           </Info>
         }
         checked={isOn}

@@ -18,6 +18,8 @@ export interface NodeOptions extends AskedOfFeatures {
   homeNodes?: boolean
   /** The org's recovery was started and waits, as the node says it. */
   recovery?: boolean
+  /** What the node says of the recovery key of its orgs: that there is none, or nothing (`absent`). Otherwise each has one. */
+  recoveryKey?: 'none' | 'absent'
   /** Two changes wait for the root key's signature, as the node tells its owner. */
   rootChanges?: boolean
   /** The root's node takes approvals from the owner's devices, and holds a target taken off a unit and a device added. */
@@ -45,6 +47,7 @@ export async function resetNode(request: APIRequestContext, options: NodeOptions
   if (options.metrics !== undefined) query.set('metrics', options.metrics)
   if (options.homeNodes === true) query.set('homeNodes', '1')
   if (options.recovery === true) query.set('recovery', '1')
+  if (options.recoveryKey !== undefined) query.set('recoveryKey', options.recoveryKey)
   if (options.rootChanges === true) query.set('rootChanges', '1')
   if (options.rootApprovals === true) query.set('rootApprovals', '1')
   if (options.pendingRoot === true) query.set('pendingRoot', '1')
@@ -65,6 +68,27 @@ export async function showFirstRequest(page: Page): Promise<void> {
   await expect(page.locator('.inbox').getByRole('option').first()).toBeVisible()
   if (!(await article.isVisible())) await page.locator('.inbox').getByRole('option').first().click()
   await expect(article).toBeVisible()
+  await settled(page)
+}
+
+/** Opens the menu to decide from the head of the open request, and gives the box in it. */
+export async function openDecide(page: Page): Promise<Locator> {
+  const button = page.locator('.inbox-decide > button')
+  await expect(button).toBeVisible()
+  if ((await button.getAttribute('aria-expanded')) === 'false') await button.click()
+  const box = page.locator('.inbox-decide-menu .inbox-box')
+  await expect(box).toBeVisible()
+  return box
+}
+
+/** Opens the comments from the head of the open request. */
+export async function openComments(page: Page): Promise<Locator> {
+  const button = page.locator('.request-comments > button')
+  await expect(button).toBeVisible()
+  if ((await button.getAttribute('aria-pressed')) === 'false') await button.click()
+  const drawer = page.getByRole('complementary', { name: 'Comments' })
+  await expect(drawer).toBeVisible()
+  return drawer
 }
 
 /** The group of what was handled in the inbox, unfolded: as given it is only its name and its count. */
@@ -122,7 +146,7 @@ export async function enrolBrowser(page: Page, request: APIRequestContext, origi
     if (window.localStorage.getItem('agency.inbox.confirmBefore') === null) window.localStorage.setItem('agency.inbox.confirmBefore', 'off')
   })
   await page.goto(`${origin}/devices`)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   const code = (await page.getByLabel('Pairing code of this device').textContent()) ?? ''
   expect((await request.post(`/__mock/device-add?code=${code}`)).status()).toBe(204)
@@ -222,4 +246,34 @@ export async function behindInfo(page: Page, label: string, said: Locator): Prom
   await expect(said).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(said).toBeHidden()
+}
+
+/** A link to the sample's proposal: the desk opens no request by itself. */
+export const PROPOSAL_AT = '/desk?item=acme:app:r-20261124-113000-c3d4'
+
+/** Gives every request a text longer than the screen. */
+export async function withLongText(page: Page): Promise<void> {
+  await page.route('**/api/orgs/*/teams/*/view', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as { view: { requests: object[] } }
+    const context = Array.from({ length: 24 }, (_, index) => `Paragraph ${index + 1} of what the author wrote, long enough to run to the right edge of the screen and under whatever stands there.`).join('\n\n')
+    const requests = body.view.requests.map((request) => ({ ...request, context }))
+    await route.fulfill({ response, json: { ...body, view: { ...body.view, requests } } })
+  })
+}
+
+/** Waits until what opening a request set in motion on the desk has come to rest, so that a position measured after it holds. */
+export async function settled(page: Page): Promise<void> {
+  await page.locator('.desk').evaluate(async (desk) => {
+    // Opening a request can remove a notice that was animating. Its cancelled animation no longer moves the desk.
+    for (;;) {
+      const animations = desk.getAnimations({ subtree: true }).filter((one) =>
+        one.effect?.getComputedTiming().iterations !== Infinity && (one.pending || one.playState === 'running'),
+      )
+      if (animations.length === 0) return
+      await Promise.all(animations.map((one) => one.finished.catch((error: unknown) => {
+        if (!(error instanceof DOMException) || error.name !== 'AbortError') throw error
+      })))
+    }
+  })
 }

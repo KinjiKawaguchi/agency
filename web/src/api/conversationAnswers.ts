@@ -23,7 +23,7 @@ export interface ShownAgent {
   state?: PersonState
   orgAgent?: string
   /** `text` is the node's one-line last line; left out for a reply held back, and by a node from before it: never stood in for. */
-  last?: { at: string; kind: LastKind; text?: string }
+  last?: { at: string; kind: LastKind; text?: string; state?: MessageState }
   isAwaitingReply: boolean
   /** How many of the agent's replies the account has not read, as the node counts them: left out when the node keeps no read marks, so it is never 0 by default and never counted by the client. */
   unread?: number
@@ -41,7 +41,7 @@ export interface ConversationListAnswer {
 }
 
 export type ShownItem =
-  | { kind: 'message'; id: string; at: string; text: string; state: ShownMessageState; reason?: string }
+  | { kind: 'message'; id: string; at: string; text: string; state: ShownMessageState; reason?: string; code?: 'agentGone' }
   /** `isWrittenAgain`: the agent wrote it after a held reply answered one of the owner's messages; left out when it did not. */
   | { kind: 'reply'; id: string; at: string; text: string; inReplyTo: readonly string[]; isWrittenAgain?: true }
   | { kind: 'held'; id: string; at: string; inReplyTo: readonly string[] }
@@ -55,6 +55,9 @@ export interface ConversationAnswer {
   state?: PersonState
   /** Left out until the home node has read the team's node: the screen then says it is being read, never "no messages". */
   readAt?: string
+  /** Only the home node can count new replies and identify the first one. */
+  unread?: number
+  firstUnread?: string
   isAwaitingReply: boolean
   /** Oldest first. */
   entries: readonly ShownItem[]
@@ -114,11 +117,20 @@ function hitOf(value: unknown): ShownAgent['hit'] {
   return { id: given.id, at: given.at, kind, text: printable(given.text) }
 }
 
+function lastOf(last: Raw): NonNullable<ShownAgent['last']> {
+  const kind = LAST_KINDS.find((one) => one === last.kind) ?? 'unknown'
+  const state = kind === 'message' ? MESSAGE_STATES.find((one) => one === last.state) : undefined
+  return {
+    at: text(last.at, 'last entry time'), kind,
+    ...(last.text === undefined || kind === 'unknown' ? {} : { text: printable(text(last.text, 'last line')) }),
+    ...(state === undefined ? {} : { state }),
+  }
+}
+
 function agent(raw: unknown): ShownAgent {
   const given = asObject(raw, 'agent')
   const state = stateOf(given.state)
   const last = given.last === undefined ? undefined : asObject(given.last, 'last entry')
-  const lastKind: LastKind = LAST_KINDS.find((one) => one === last?.kind) ?? 'unknown'
   return {
     org: text(given.org, 'agent org'),
     team: text(given.team, 'agent team'),
@@ -127,7 +139,7 @@ function agent(raw: unknown): ShownAgent {
     label: printable(text(given.label, 'agent label')),
     ...(state === undefined ? {} : { state }),
     ...(given.orgAgent === undefined ? {} : { orgAgent: text(given.orgAgent, 'org agent') }),
-    ...(last === undefined ? {} : { last: { at: text(last.at, 'last entry time'), kind: lastKind, ...(last.text === undefined || lastKind === 'unknown' ? {} : { text: printable(text(last.text, 'last line')) }) } }),
+    ...(last === undefined ? {} : { last: lastOf(last) }),
     isAwaitingReply: flag(given.isAwaitingReply, 'agent awaiting a reply'),
     ...(count(given.unread) === undefined ? {} : { unread: count(given.unread) as number }),
     ...(hitOf(given.hit) === undefined ? {} : { hit: hitOf(given.hit) as NonNullable<ShownAgent['hit']> }),
@@ -157,7 +169,12 @@ function item(raw: unknown): ShownItem | undefined {
   const at = text(given.at, 'entry time')
   if (given.kind === 'message') {
     const reason = given.reason === undefined ? undefined : printable(text(given.reason, 'refusal'))
-    return { kind: 'message', id, at, text: printableText(text(given.text, 'message')), state: MESSAGE_STATES.find((one) => one === given.state) ?? 'unknown', ...(reason === undefined ? {} : { reason }) }
+    const state = MESSAGE_STATES.find((one) => one === given.state) ?? 'unknown'
+    return {
+      kind: 'message', id, at, text: printableText(text(given.text, 'message')), state,
+      ...(reason === undefined ? {} : { reason }),
+      ...(state === 'refused' && given.code === 'agentGone' ? { code: given.code } : {}),
+    }
   }
   // Only `true` says it; any other value is no say, and the thread is kept.
   if (given.kind === 'reply') return { kind: 'reply', id, at, text: printableText(text(given.text, 'reply')), inReplyTo: replyIds(given.inReplyTo), ...(given.isWrittenAgain === true ? { isWrittenAgain: true as const } : {}) }
@@ -168,6 +185,14 @@ function item(raw: unknown): ShownItem | undefined {
 export function readConversation(raw: unknown): ConversationAnswer {
   const given = asObject(raw, 'answer')
   const state = stateOf(given.state)
+  const entries = asList(given.entries, 'entries').flatMap((one) => {
+    const shown = item(one)
+    return shown === undefined ? [] : [shown]
+  })
+  const unread = count(given.unread)
+  const first = unread !== undefined && unread > 0 && typeof given.firstUnread === 'string'
+    ? entries.find((entry) => entry.id === given.firstUnread && entry.kind !== 'message')
+    : undefined
   return {
     org: text(given.org, 'org'),
     team: text(given.team, 'team'),
@@ -177,10 +202,9 @@ export function readConversation(raw: unknown): ConversationAnswer {
     ...(state === undefined ? {} : { state }),
     ...(given.readAt === undefined ? {} : { readAt: text(given.readAt, 'read time') }),
     isAwaitingReply: flag(given.isAwaitingReply, 'conversation awaiting a reply'),
-    entries: asList(given.entries, 'entries').flatMap((one) => {
-      const shown = item(one)
-      return shown === undefined ? [] : [shown]
-    }),
+    ...(unread === undefined ? {} : { unread }),
+    ...(first === undefined ? {} : { firstUnread: first.id }),
+    entries,
   }
 }
 

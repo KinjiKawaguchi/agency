@@ -1,0 +1,4 @@
+.command { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.command > code { min-width: 0; overflow-x: auto; font-family: var(--mono); font-size: var(--text-body); line-height: var(--leading-body); white-space: nowrap; scrollbar-width: none; user-select: all; }
+.command > .icon-button { flex: none; }
+.command > .icon-button > .icon { width: 14px; height: 14px; }

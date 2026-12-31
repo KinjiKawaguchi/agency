@@ -1,7 +1,8 @@
 import { useI18n } from '@/i18n'
+import { BlockedMark } from './BlockedMark'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { PriorityIcon, StateIcon } from './icons'
-import { BOARD_MOST, columnsOf, type StateGroup, type Task } from './taskModel'
+import { PriorityIcon, StateIcon, type Task } from '@/entities/task'
+import { BOARD_MOST, columnsOf, type StateGroup } from './taskModel'
 import '@/i18n/areas/unitTasks'
 
 interface BoardProps {
@@ -49,6 +50,7 @@ function Column({ column, teamName, selected, onOpen }: { column: StateGroup } &
               <span className="ut-card-top">
                 <PriorityIcon priority={task.ticket.effectivePriority} />
                 <span className="ut-ref">{task.ticket.ref}</span>
+                <BlockedMark ticket={task.ticket} />
                 <span className="ut-tag">{task.ticket.assignee ?? t.unitTasks.row.unassigned}</span>
               </span>
               <span className="ut-card-title">{task.ticket.title}</span>

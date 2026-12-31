@@ -149,6 +149,10 @@ pub struct LastEntry {
     /// for a reply held back (`held`), whose words were never kept, and for an entry with nothing on any line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Where the account's message is, as the conversation's own entry says it: only for `message`, so that a row can
+    /// say that it did not arrive (`expired`, `refused`). Left out for a reply, and by a node from before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<MessageState>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -187,6 +191,14 @@ pub struct Conversation {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, type = "boolean")]
     pub has_stopped_asking: bool,
+    /// How many of `entries` are replies the account has not read, held ones included: the list's `unread`. Left out by
+    /// a node that keeps no read marks (or cannot read them now), so a missing one never means 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<u32>,
+    /// The id of the first of those replies, in the order of `entries`: where a client draws the line of the new
+    /// replies. Left out when there is none, and with `unread`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_unread: Option<String>,
     pub entries: Vec<ConversationItem>,
 }
 
@@ -205,6 +217,11 @@ pub enum ConversationItem {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         reason: Option<String>,
+        /// Why sending it again would change nothing, as things are now: `agentGone` (`RefusalCode`) on a refused message
+        /// whose agent has left the org. A text, as `Refusal::code` is. Left out for every other message.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        code: Option<String>,
     },
     #[serde(rename_all = "camelCase")]
     Reply {

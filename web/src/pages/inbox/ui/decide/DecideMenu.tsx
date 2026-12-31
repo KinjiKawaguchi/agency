@@ -1,36 +1,45 @@
-import '@/i18n/areas/pagePlaces'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { useI18n } from '@/i18n'
+import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { IconButton } from '@/icons/IconButton'
+import { DraftMark } from './DraftMark'
+import './decideMenu.css'
 
 interface DecideMenuProps {
   id: string
-  /** Whether the request asks a question: the button is Reply, not Decide. */
-  isQuestion: boolean
+  /** What is done from here, which is the button's name and the menu's: to decide, to reply, to approve. */
+  label: string
   isOpen: boolean
+  /** Whether something picked or written in the box waits to be sent: the button says it while the menu is closed. */
+  hasDraft: boolean
   onOpenChange: (isOpen: boolean) => void
   /** Whether Escape is another's: while a place is picked in the page, Escape ends the pick and leaves the menu open. */
   isEscapeTaken: boolean
-  /** What the menu holds: the box to decide, or who decides when the viewer does not. */
+  /** The pointer or the focus came to the button: what the menu holds can be loaded before it is pressed. */
+  onApproach: () => void
+  /** What the menu holds: the box to decide, or what is approved. */
   children: ReactNode
 }
 
+/** Puts the focus in the menu as it is drawn, so that the keys and a screen reader go on from there. */
+const takeFocus = (menu: HTMLElement | null): void => menu?.focus({ preventScroll: true })
+
 /**
- * Decide in the header over a request's page: a button with the check, and the menu it opens under it (a sheet at the foot of a phone's screen). The menu is the app's own; it holds the box to
- * decide as it is everywhere, so what is signed and how is the box's. A press outside the menu or Escape closes it (but an Escape that ends a pick in the page).
+ * Decide in the head of the open request: a button with the check, and the menu it opens under it. The menu is the app's own; it holds the box to decide as it is
+ * everywhere, so what is signed and how is the box's. A press outside the menu or Escape closes it (but an Escape that ends a pick in the page).
  */
-export function DecideMenu({ id, isQuestion, isOpen, onOpenChange, isEscapeTaken, children }: DecideMenuProps) {
-  const { t } = useI18n()
-  const words = t.pagePlaces
-  const label = isQuestion ? words.replyMenu : words.decideMenu
+export function DecideMenu({ id, label, isOpen, hasDraft, onOpenChange, isEscapeTaken, onApproach, children }: DecideMenuProps) {
   const wrap = useRef<HTMLDivElement>(null)
+  const waitsId = hasDraft && !isOpen ? `${id}-draft` : undefined
+  const giveFocusBack = useCallback(() => wrap.current?.querySelector('button')?.focus(), [])
   useEffect(() => {
     if (!isOpen) return
     const onPress = (event: PointerEvent): void => {
       if (event.target instanceof Node && wrap.current?.contains(event.target) !== true) onOpenChange(false)
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !isEscapeTaken) onOpenChange(false)
+      // An Escape that was used already (it ended a pick) is not the menu's, though the pick is over by the time the key comes here.
+      if (event.key !== 'Escape' || isEscapeTaken || event.defaultPrevented) return
+      onOpenChange(false)
+      giveFocusBack()
     }
     document.addEventListener('pointerdown', onPress)
     document.addEventListener('keydown', onKey)
@@ -38,12 +47,13 @@ export function DecideMenu({ id, isQuestion, isOpen, onOpenChange, isEscapeTaken
       document.removeEventListener('pointerdown', onPress)
       document.removeEventListener('keydown', onKey)
     }
-  }, [isOpen, onOpenChange, isEscapeTaken])
+  }, [isOpen, onOpenChange, isEscapeTaken, giveFocusBack])
   return (
-    <div className="page-decide" ref={wrap}>
-      <IconButton icon="check" className="page-icon is-main" label={label} aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpenChange(!isOpen)} />
+    <div className="inbox-decide" ref={wrap}>
+      <IconButton icon="check" className="request-icon is-main" label={label} aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={id} aria-describedby={waitsId} onPointerEnter={onApproach} onFocus={onApproach} onClick={() => onOpenChange(!isOpen)} />
+      {waitsId === undefined ? null : <DraftMark id={waitsId} />}
       {isOpen ? (
-        <section id={id} className="page-decide-menu" role="dialog" aria-label={label}>
+        <section id={id} className="inbox-decide-menu" role="dialog" aria-label={label} tabIndex={-1} ref={takeFocus}>
           {children}
         </section>
       ) : null}

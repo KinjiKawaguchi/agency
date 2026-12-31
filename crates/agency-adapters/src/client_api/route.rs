@@ -2,6 +2,7 @@
 //! besides the owner may reach it and whether a client may report its timing. The guard's tables, the routes
 //! a client may report and `testdata/route-templates.json` are read off these declarations, so a route is
 //! added in one place.
+use agency_proto::refusal::RefusalCode;
 
 /// One route behind the guard: `method` and `path` as the router has them (`{org}`, `{team}`, `{id}` and
 /// `{token}` stand for one segment each).
@@ -14,6 +15,7 @@ pub struct Route {
     is_reported: bool,
     is_for_local_agents: bool,
     owner_refusal: Option<&'static str>,
+    write_refusal: Option<RefusalCode>,
 }
 
 impl Route {
@@ -26,6 +28,7 @@ impl Route {
             is_reported: false,
             is_for_local_agents: false,
             owner_refusal: None,
+            write_refusal: None,
         }
     }
 
@@ -79,6 +82,19 @@ impl Route {
             is_for_local_agents: true,
             ..self
         }
+    }
+
+    /// The same route, whose 403 for someone signed in as another than the node's owner carries `code`, so that a client
+    /// does not send the write again.
+    pub const fn refused_with(self, code: RefusalCode) -> Self {
+        Self {
+            write_refusal: Some(code),
+            ..self
+        }
+    }
+
+    pub fn write_refusal(&self) -> Option<RefusalCode> {
+        self.write_refusal
     }
 
     pub fn is_for_local_agents(&self) -> bool {

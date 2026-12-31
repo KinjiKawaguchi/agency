@@ -171,9 +171,28 @@ async fn an_answerer_does_not_read_a_teams_tickets() {
     agency_core::invites::join(&carol.node, &link, |_| true)
         .await
         .unwrap();
-    let (status, _) = federated(&alice, &carol, &id("carol"), PATH, PATH).await;
+    let (status, text) = federated(&alice, &carol, &id("carol"), PATH, PATH).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+    for (field, said) in SAID {
+        assert!(!text.contains(said), "{field}: {text}");
+    }
+    let bob = joined_bob(&alice).await;
+    let (_, text) = federated(&alice, &bob, &id("bob"), PATH, PATH).await;
+    for (field, said) in SAID {
+        assert!(text.contains(said), "a member reads {field}: {text}");
+    }
 }
+
+/// What the sample says in each field that tells how the tickets are gathered, and in `blocked`.
+const SAID: [(&str, &str); 7] = [
+    ("milestones", "Version 1.0"),
+    ("iterations", "Iteration 12"),
+    ("tracker", "github"),
+    ("parent", r#""parent":"app#13""#),
+    ("blocked", "waitingOnPrevious"),
+    ("milestone", r#""milestone":"acme/app/2""#),
+    ("iteration", r#""iteration":"acme/3/it-13""#),
+];
 
 /// A node that answers every request with `answer` (a status and a body) and counts the requests.
 async fn stub_node(status: StatusCode, body: String) -> (String, Arc<AtomicUsize>) {
@@ -251,7 +270,11 @@ async fn a_node_read_lately_without_the_capability_is_not_asked_and_its_release_
 async fn a_node_that_was_not_read_is_asked_and_what_it_says_is_checked_and_made_printable() {
     let (url, hits) = stub_node(
         StatusCode::OK,
-        ext_sample(|tickets| tickets["withoutEpic"][0]["title"] = "Pay\u{202E}later".into()),
+        ext_sample(|tickets| {
+            tickets["withoutEpic"][0]["title"] = "Pay\u{202E}later".into();
+            tickets["milestones"][0]["title"] = "One\u{202E}point".into();
+            tickets["epics"][0]["children"][0]["parent"] = "secret#1".into();
+        }),
     )
     .await;
     let alice = alice_with_ext(&url, None).await;
@@ -260,6 +283,13 @@ async fn a_node_that_was_not_read_is_asked_and_what_it_says_is_checked_and_made_
     let served = answer["teams"].as_array().unwrap();
     let ext = served.iter().find(|team| team["team"] == "ext").unwrap();
     assert_eq!(ext["withoutEpic"][0]["title"], "Pay?later");
+    assert_eq!(ext["milestones"][0]["title"], "One?point");
+    let child = &ext["epics"][0]["children"][0];
+    assert_eq!(child["ref"], "app#12");
+    assert!(
+        child.get("parent").is_none(),
+        "a parent not listed: {child}"
+    );
 
     for (what, body) in [
         ("another team", sample_of_team("other")),

@@ -13,7 +13,7 @@ export const MOST_SHOWN = 99
 
 export const shownCount = (count: number): string => (count > MOST_SHOWN ? `${MOST_SHOWN}+` : String(count))
 
-/** The requests waiting for the viewer, as the count of the inbox. */
+/** The items waiting for the viewer, as the count of the inbox. */
 export const countOfWaiting = (waiting: Waiting): NavCount => (waiting.status === 'unknown' ? { status: 'unreadable' } : waiting)
 
 /**

@@ -1,10 +1,10 @@
-import { compareNewestFirst } from '@/i18n/instant'
-import type { RequestEntry, SignEntry } from './entries'
+import { instantOf } from '@/i18n/instant'
+import type { InboxEntry, RequestEntry, SignEntry } from './entries'
 import type { ListKind } from './kinds'
 
 export type KindFilter = 'all' | ListKind
 /** The orders the list can stand in, the one as given first. */
-export const SORTS = ['recent', 'waiting'] as const
+export const SORTS = ['recent', 'oldest', 'waiting'] as const
 export type Sort = (typeof SORTS)[number]
 
 /** Someone who raised requests, in one team: the same name in another team is another one. */
@@ -74,11 +74,20 @@ export function matchesSign(entry: SignEntry, description: string, conditions: C
   return (conditions.kind === 'all' || conditions.kind === 'sign') && isCovered(conditions, { org: entry.org }) && (needle === '' || `${description}\n${entry.org}\n${entry.orgLabel}`.toLowerCase().includes(needle))
 }
 
-const byRecent = (a: RequestEntry, b: RequestEntry): number => compareNewestFirst(a.lastAt, b.lastAt)
-
-/** The entries in the order asked: the newest post first, or the ones that stop the most members first (and the newest among them). */
-export const sortedEntries = (entries: readonly RequestEntry[], sort: Sort): RequestEntry[] =>
-  entries.toSorted(sort === 'waiting' ? (a, b) => b.waiting - a.waiting || byRecent(a, b) : byRecent)
+/** When an entry was last heard of: the last post of a request, or the arrival of a change to sign. */
+const heardAtOf = (entry: InboxEntry): string => (entry.type === 'request' ? entry.lastAt : entry.change.receivedAt)
+/** A change to sign stops no member that the node names. */
+const waitingOf = (entry: InboxEntry): number => (entry.type === 'request' ? entry.waiting : 0)
+/** Keep unparseable times last in both directions and use recency to break ties in the waiting count. */
+export function sortedEntries<Entry extends InboxEntry>(entries: readonly Entry[], sort: Sort): Entry[] {
+  return entries.toSorted((a, b) => {
+    if (sort === 'waiting' && waitingOf(a) !== waitingOf(b)) return waitingOf(b) - waitingOf(a)
+    const first = instantOf(heardAtOf(a))
+    const second = instantOf(heardAtOf(b))
+    if (first === undefined || second === undefined) return first === second ? 0 : first === undefined ? 1 : -1
+    return sort === 'oldest' ? first - second : second - first
+  })
+}
 
 /** A text cut into the parts that match the words searched and the rest, for the screen to mark. */
 export interface Piece {

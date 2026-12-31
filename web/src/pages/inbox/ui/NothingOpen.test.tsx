@@ -13,10 +13,11 @@ const LINE = 'Open a request from the list.'
 const TENTH = [100, 200, 400, 800, 1500]
 
 describe('the pane beside the inbox list', () => {
-  it('is the open request, and not the line, when the list has a request', async () => {
+  it('is not there, nor the line, while no request is picked from the list', async () => {
     renderApp({ path: '/desk' })
-    expect(await screen.findByRole('heading', { name: 'Add a second frontend agent' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /Add a second frontend agent/ })).toBeInTheDocument()
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Add a second frontend agent' })).not.toBeInTheDocument()
   })
 
   it('is blank beside an empty list, which says there is none', async () => {
@@ -29,7 +30,7 @@ describe('the pane beside the inbox list', () => {
   it('is blank while the list is read, which is the skeleton', async () => {
     renderApp({ path: '/desk' })
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
-    await screen.findByRole('heading', { name: 'Add a second frontend agent' })
+    await screen.findByRole('option', { name: /Add a second frontend agent/ })
   })
 
   it('is blank beside a list that could not be read, which says so', async () => {
@@ -39,7 +40,8 @@ describe('the pane beside the inbox list', () => {
       return node.handle(request)
     })
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: TENTH })
-    expect(await screen.findByText('Requests could not be read', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('The node could not answer just now. Try again in a moment.', { selector: '.load-failed p' }, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.queryByText(LINE)).not.toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
 })

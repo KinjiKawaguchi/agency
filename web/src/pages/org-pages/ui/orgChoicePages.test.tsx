@@ -67,7 +67,7 @@ describe('a claim link just made in a row of one org', () => {
     await screen.findAllByText('Dan (finance)')
     const own = within(await screen.findByRole('region', { name: 'Acme' }))
     await user.click(await own.findByRole('button', { name: 'Invite Dan (finance)' }))
-    await user.type(own.getByLabelText('Email address'), 'dan@example.com{Enter}')
+    await user.type(await own.findByLabelText('Their email address'), 'dan@example.com{Enter}')
     const link = await own.findByText(/claim#code=/)
     await user.click(orgFilter().getByRole('button', { name: 'Club' }))
     expect(link).toBeInTheDocument()

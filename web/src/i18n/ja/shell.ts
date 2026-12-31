@@ -4,12 +4,6 @@ import type { Messages } from '../en'
 export const app: Messages['app'] = {
   name: 'Agency',
   loading: '読み込み中…',
-  replica: {
-    staleCopy: (when, reason) => `このチームは ${when} に読んだ写しを表示しています。チームのノードに接続できません: ${reason}`,
-    neverRead: (reason) => `このチームのノードはまだ読めていません: ${reason}`,
-    staleCopyFor: (when, cause) => `このチームは ${when} に読んだ写しを表示しています。${cause}`,
-    neverReadFor: (cause) => `このチームは、まだ読めていません。${cause}`,
-  },
   reasonCodes: {
     couldNotReach: 'このノードは、チームのノードから答えを得られませんでした。',
     refused: 'チームのノードがエラーを返しました。',
@@ -19,7 +13,7 @@ export const app: Messages['app'] = {
     unknown: '理由は分かりません。',
   },
   notice: {
-    copy: (when: string) => `${when} に読んだ写し`,
+    copy: (when: string) => `${when} に読んだ内容`,
     unread: 'まだ読めていません',
     offline: 'ノードに接続できません',
   },
@@ -61,9 +55,12 @@ export const app: Messages['app'] = {
     signInAgain: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。',
     deviceNotListed: 'このブラウザの鍵は、この組織でアカウントの鍵として登録されていないため、ノードはこの鍵で署名したものを受け付けません。',
     signatureDoesNotMatch: '署名がこのブラウザの鍵と一致しないため、ノードは受け付けませんでした。',
+    rootKeyAtTerminal: '組織の鍵はターミナルでしか使えません。組織は、ターミナルで agency コマンドを使って変更してください。',
+    promptUp: '先に、組織の鍵のマシンに出ている別の確認に答えてください。',
+    promptPaused: '組織の鍵のマシンは、しばらく確認を出しません。時間をおいてやり直してください。',
   },
   writeFailure: (head: string, tail: string) => `${head}${tail}`,
-  signInExpired: { message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
+  signInExpired: { title: 'サインインできていません', signIn: 'サインイン', resume: 'サインインすると、書いた内容のまま続けられます。', message: 'サインインの有効期限が切れました。再読み込みして、もう一度サインインしてください。', reload: '再読み込み', nothingToShow: 'サインインし直すまで、表示できる内容がありません。' },
   pageLoad: {
     failed: 'このページを読み込めませんでした。',
     partFailed: 'この部分を読み込めませんでした。',
@@ -80,9 +77,8 @@ export const nav: Messages['nav'] = {
   fold: 'メニューをたたむ',
   unfold: 'メニューを開く',
   rest: (count) => `ほか ${count} 件`,
-  fewer: '少なくする',
   desk: 'インボックス',
-  org: '単位',
+  org: 'チーム',
   organization: '組織',
   settings: '設定',
   latency: 'レイテンシ',
@@ -113,7 +109,7 @@ export const person: Messages['person'] = {
 export const time: Messages['time'] = {
   justNow: 'たった今',
   fromNow: (size, written, unit, isPast) =>
-    unit === 'day' && size === 2 ? (isPast ? '一昨日' : '明後日') : `${written} ${{ minute: '分', hour: '時間', day: '日' }[unit]}${isPast ? '前' : '後'}`,
+    unit === 'day' && size === 2 ? (isPast ? '一昨日' : '明後日') : `${written}${{ minute: '分', hour: '時間', day: '日' }[unit]}${isPast ? '前' : '後'}`,
   unknown: '時刻は分かりません',
 }
 

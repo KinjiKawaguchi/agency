@@ -29,6 +29,10 @@ enum IconSheetSource {
     <title>戻る</title><desc>Back to the list or the parent</desc>
     <path d="M14.5 6l-6 6 6 6"/>
   </symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>取り消す</title><desc>Undo a change</desc>
+    <path d="M8.500 5.500 4.500 9.500l4 4M5 9.500h9a5 5 0 0 1 0 10h-3"/>
+  </symbol>
   <symbol id="i-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>開く</title><desc>Expand a folded part</desc>
     <path d="M6 9.5l6 6 6-6"/>
@@ -53,9 +57,18 @@ enum IconSheetSource {
     <title>インボックス</title><desc>Inbox entry</desc>
     <path fill="currentColor" fill-opacity="0.13" d="M3.5 13.5V18a1.5 1.5 0 001.5 1.5h14a1.5 1.5 0 001.5-1.5v-4.5h-5.2l-1 2.2h-5.6l-1-2.2z"/><path d="M3.5 13.5l2.4-8a1.5 1.5 0 011.4-1h9.4a1.5 1.5 0 011.4 1l2.4 8"/>
   </symbol>
+  <symbol id="i-one-by-one" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>1件ずつ対応する</title><desc>Go through stacked request cards one by one</desc>
+    <path d="M6.5 4.5h11m-13 3h15"/><rect fill="currentColor" fill-opacity="0.13" x="3.5" y="10.5" width="17" height="9" rx="2"/>
+    <path d="M7 15h7"/>
+  </symbol>
   <symbol id="i-org" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>組織</title><desc>Organization entry</desc>
     <rect fill="currentColor" fill-opacity="0.13" x="9" y="3.5" width="6" height="5" rx="1.4"/><rect fill="currentColor" fill-opacity="0.13" x="3" y="15.5" width="6" height="5" rx="1.4"/><rect fill="currentColor" fill-opacity="0.13" x="15" y="15.5" width="6" height="5" rx="1.4"/><path d="M12 8.5V12M6 15.5V12h12v3.5"/>
+  </symbol>
+  <symbol id="i-org-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>組織図</title><desc>Org chart, or a team in it: a box with two that hang from it</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3.5" y="4" width="8" height="4.5" rx="1.3"/><path d="M7 8.5V16a2 2 0 0 0 2 2h3.5M7 12.2h5.5"/><rect x="12.5" y="10" width="8" height="4.3" rx="1.3"/><rect x="12.5" y="16.2" width="8" height="4.3" rx="1.3"/>
   </symbol>
   <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>設定</title><desc>Settings entry</desc>
@@ -193,6 +206,14 @@ enum IconSheetSource {
     <title>レイテンシ</title><desc>Latency: a pulse between angle brackets, for the times that were measured</desc>
     <path d="M6.5 5.5L2 12l4.5 6.5M17.5 5.5L22 12l-4.5 6.5"/><path d="M7.5 12.5h2l1.7-5 2.3 9 1.5-4h1.5"/>
   </symbol>
+  <symbol id="i-quota" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>契約の枠</title><desc>Limits of the subscriptions: a gauge, for how much of each is used</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M4.2 17.5a9 9 0 1 1 15.6 0z"/><path d="M12 13.5l3.8-4.2M12 13.5v.01"/>
+  </symbol>
+  <symbol id="i-browser" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>ブラウザ</title><desc>Browser: a window with its bar, for this browser and what it did</desc>
+    <rect fill="currentColor" fill-opacity="0.13" x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M6.5 7.3h.01M9 7.3h.01"/>
+  </symbol>
   <symbol id="i-person-add" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>招待</title><desc>Invite: a person to be let in</desc>
     <circle fill="currentColor" fill-opacity="0.13" cx="10" cy="8.3" r="3.5"/><path d="M3.5 19.5c0-3.4 2.9-5.6 6.5-5.6 1.2 0 2.3.2 3.2.7M18 14v6M15 17h6"/>
@@ -261,6 +282,10 @@ enum IconSheetSource {
     <title>成果</title><desc>Results: what came of the work, as a line that climbs</desc>
     <path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>
   </symbol>
+  <symbol id="i-timeline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>タイムライン</title><desc>Timeline: an agent's plan as steps, one after another</desc>
+    <circle fill="currentColor" fill-opacity="0.13" cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M12 6h8M12 18h8"/>
+  </symbol>
   <symbol id="i-whole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>全画面</title><desc>Full screen: gives one part of a page the whole window</desc>
     <path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/>
@@ -268,6 +293,10 @@ enum IconSheetSource {
   <symbol id="i-unwhole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <title>元の大きさ</title><desc>Usual size: the opposite of i-whole; gives the window back to the page</desc>
     <path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5"/>
+  </symbol>
+  <symbol id="i-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <title>コメントモード</title><desc>Comment mode: the next press in a page chooses the part a comment is about</desc>
+    <path fill="currentColor" fill-opacity="0.13" d="M20 10V5.5H4V16h3.5v3.5l3-2.6"/><path d="M13 12.5l7.5 2.7-3.3 1.3-1.3 3.3z"/>
   </symbol>
 </svg>
 """##

@@ -13,8 +13,8 @@ export type CustodyNote =
  * gets the general note, since most teams take only hardware.
  */
 export function custodyNote(agent: ShownAgent | undefined, own: Custody | undefined): CustodyNote | undefined {
+  if (agent?.takesCustody.length === 0) return { kind: 'off' }
   if (own === undefined) return undefined
   if (agent === undefined) return own === 'hardware' ? undefined : { kind: 'generic', own }
-  if (agent.takesCustody.length === 0) return { kind: 'off' }
   return agent.takesCustody.includes(own) ? undefined : { kind: 'takes', takes: agent.takesCustody, own }
 }

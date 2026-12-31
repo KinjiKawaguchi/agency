@@ -62,7 +62,7 @@ struct LackingOrgsLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Divider()
-            Text(Ja.Devices.Lacking.title).font(.subheadline.weight(.semibold))
+            Text(Ja.Devices.Lacking.title(lacking.orgs)).font(.subheadline.weight(.semibold))
             if lacking.isAsked {
                 Text(Ja.Devices.Lacking.waiting(lacking.orgs)).font(.footnote).wrapping()
                 Text(Ja.Pairing.instruction(lacking.approval)).font(.footnote).foregroundStyle(.secondary).wrapping()
@@ -173,6 +173,7 @@ struct RequestCard: View {
                 Text(request.label).font(.subheadline.weight(.semibold)).lineLimit(2).wrapping()
                 Text(Ja.Devices.requestedAt(Ago.text(from: request.requestedAt.date, now: now))).font(.footnote).foregroundStyle(.secondary)
             }
+            Text(Ja.Devices.compareCode(request.label)).font(.footnote).wrapping()
             CodeView(code: request.pairingCode, caption: Ja.Devices.codeOf(request.label))
             Text(request.custodyClaim).font(.footnote).foregroundStyle(.secondary).wrapping()
             Text(request.viaWords).font(.footnote).foregroundStyle(.secondary).wrapping()

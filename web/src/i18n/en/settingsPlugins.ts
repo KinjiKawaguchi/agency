@@ -19,10 +19,8 @@ export const settingsPlugins = {
     unreachable: 'Could not switch it. The node cannot be reached.',
     couldNotAnswer: 'Could not switch it. The node could not answer just now.',
   },
-  /** Read by the iPhone, Mac and Android apps, whose page of a unit has a state tab. */
+  /** Read by the iPhone, Mac and Android apps, whose page of a unit has a state tab. So are the headings, the lines of units and keys, and the names of the two buttons above. */
   attachHint: 'To attach a plugin to a unit, open the unit’s State on the org screen.',
-  /** The same on the web, where a unit has its plugins with its targets. */
-  attachAtTargets: 'To attach a plugin to a unit, open the unit’s Targets on the org screen.',
 }
 
 // This file's areas of the catalog, added to the type of the whole of it where they are written: no list of areas is kept anywhere else.

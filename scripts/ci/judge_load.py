@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Judges how fast the web client draws the first request of the inbox, from many readings of one tree (docs/releasing.md, step 7).
 
-    judge_load.py plan                     the numbers of the readings, and the part of the browser tests that holds the load test, as outputs of a workflow's step
+    judge_load.py plan                     the numbers of the readings, as an output of a workflow's step
+    judge_load.py files <process>          one filter for each test file of a process of a reading (1 or 2), for `playwright test`
     judge_load.py count <folder> <tree>    fails when the readings cannot be judged at all; it names the missing ones and tells no reading
     judge_load.py judge <folder> <tree>    judges the readings: 0 when both loads pass, 1 when one does not
 
 A reading is what one run of web/e2e/load.spec.ts wrote, in `load-reading-<number>/load-reading.json` under the folder. One reading fails by chance, so one is never
 judged alone. A fast runner gives a higher percent for the same client than a slow one, and the runners a run gets differ from one hour to another: so the readings of fast
 and of slow runners are counted apart, and weighed by the shares that the two had when the rule was made. A reading that is missing counts as one over the limit.
+A test that runs beside the load test makes the load slower, and by how much depends on the test. So a reading has the same files beside it every time, whatever the cut of
+e2e.yml gives the load test there: PROCESSES_OF_A_READING. They stand for what ran beside the readings that the rule was made from, where page.spec.ts had begun about 9 seconds
+after the load test and was at work for 7 tenths of its time.
 <tree> is 1 for the first tree judged for a release, 2 for the second and so on: the more trees are tried, the more readings must be under the limits.
 """
 
@@ -23,7 +27,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUDGET = ROOT / 'web' / 'budget'
-LOAD_TEST = 'load.spec.ts'
+# The files of the two processes of a reading, in the order they run in. The first process ends with the load test; the second is still at work then. The files before the load
+# test and before page.spec.ts set when the two meet. Another list is another measurement: the limits and NEEDED do not speak for it.
+PROCESSES_OF_A_READING = (
+    ('claim.spec.ts', 'drawings-again.spec.ts', 'load.spec.ts'),
+    ('keyKept.spec.ts', 'org-convergence.spec.ts', 'page.spec.ts'),
+)
 
 # How many readings there are, and how many of them must be under a limit for the first tree, the second, and any later one. At 60 a client exactly at the limit passes 4 to 5
 # times in 100, and the higher bars keep three such trees together under that.
@@ -34,16 +43,8 @@ FAST_MS = 300
 FAST_WEIGHT = Fraction(39, 100)
 LEAST_OF_EACH = 10
 MOST_MISSING = 10
-# The browser tests run as in e2e.yml, where the limits' readings came from: this many parts, each in this many processes.
-LEGS = 4
-PROCESSES = 2
 
 Reading = dict[str, float]
-
-
-def leg_of(cut: list[list[str]], name: str = LOAD_TEST) -> int:
-    """The part of e2e.yml whose processes run the file: run-e2e-leg.sh gives part L the pieces L, L + LEGS, ... of the cut."""
-    return next(index for index, files in enumerate(cut) if name in files) % LEGS + 1
 
 
 def shards():
@@ -55,9 +56,17 @@ def shards():
 
 
 def plan() -> str:
+    return f'numbers={json.dumps(list(range(1, READINGS + 1)))}'
+
+
+def files_of(process: int) -> str:
+    """The filters of a process of a reading. A file that is not there is an error, not a reading with less beside it."""
     cutter = shards()
-    cut = cutter.plan(cutter.test_files(), json.loads(cutter.TIMINGS.read_text()), LEGS * PROCESSES)
-    return f'numbers={json.dumps(list(range(1, READINGS + 1)))}\nleg={leg_of(cut)}'
+    files = PROCESSES_OF_A_READING[process - 1]
+    absent = sorted(set(files) - set(cutter.test_files()))
+    if absent:
+        raise FileNotFoundError(f'web/e2e has no {", ".join(absent)}')
+    return '\n'.join(cutter.filter_of(name) for name in files)
 
 
 def reading_of(text: str) -> Reading | None:
@@ -158,6 +167,9 @@ def judge(readings: dict[int, Reading | None], tree: int) -> tuple[bool, str]:
 def main(argv: list[str]) -> int:
     if argv[1:] == ['plan']:
         print(plan())
+        return 0
+    if len(argv) == 3 and argv[1] == 'files' and argv[2] in ('1', '2'):
+        print(files_of(int(argv[2])))
         return 0
     if len(argv) != 4 or argv[1] not in ('count', 'judge') or re.fullmatch('[1-9][0-9]*', argv[3]) is None:
         print(__doc__)

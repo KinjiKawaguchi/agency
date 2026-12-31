@@ -1,14 +1,18 @@
+import type { DeskItem } from '@/entities/request'
+import { RequestLine } from '@/entities/request-link'
 import { useI18n } from '@/i18n'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { DetailShell, Property } from './DetailShell'
-import { StateIcon } from './icons'
+import { DetailShell, Property, type WaysOut } from './DetailShell'
+import { StateIcon, type Project, type Task } from '@/entities/task'
+import { HolderName } from './HolderName'
+import { BlockedMark } from './BlockedMark'
 import { PriorityRow } from './PriorityRow'
-import { type Project, type Task } from './taskModel'
 import { eventsOf, isNotReported, useTeamEvents } from './useTaskEvents'
 import '@/i18n/areas/unitTasks'
 
 interface DetailProps {
+  requests: readonly DeskItem[] | undefined
   org: string
   task: Task
   /** The project of the task, when it has one and it is one the unit shows. */
@@ -16,38 +20,31 @@ interface DetailProps {
   /** The name of the team that answers for the task, as the unit shows it. */
   teamName: string
   onOpenProject: (key: string) => void
-  /** What the way back is called: the tab, or the project the task was opened from. */
-  backTo: string
-  onClose: () => void
+  ways: WaysOut
 }
 
 /** What the board gives of a task: it never reads the text of the issue, which is on the board. The text says so, and what happened to the task lately. */
-export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject, onClose }: DetailProps) {
+export function TaskDetail({ requests, org, task, project, teamName, onOpenProject, ways }: DetailProps) {
   const { t } = useI18n()
   const text = t.unitTasks.detail
   const { ticket } = task
+  const related = requests?.filter((item) => item.view.org === org && item.request.issue === ticket.ref)
   return (
     <DetailShell
-      onClose={onClose}
-      backTo={backTo}
-      body={
-        <>
-          <p className="ut-ref">{ticket.ref}</p>
-          <h2>{ticket.title}</h2>
-          <p className="muted">{text.textOnBoard}</p>
-          <TaskEvents org={org} team={task.team} reference={ticket.ref} />
-        </>
-      }
+      ways={ways}
+      reference={ticket.ref}
+      title={ticket.title}
       properties={
         <>
           <Property name={text.state}>
             <StateIcon state={ticket.status} /> {t.unitTasks.states[ticket.status]}
+            <BlockedMark ticket={ticket} />
           </Property>
           <Property name={text.priority}>
             <PriorityRow org={org} team={task.team} ticket={ticket} isInProject={task.project !== undefined} />
           </Property>
           <Property name={text.assignee}>
-            <span className="ut-tag">{ticket.assignee ?? t.unitTasks.row.unassigned}</span>
+            <HolderName org={org} team={task.team} teamName={teamName} holder={ticket.assignee} />
           </Property>
           <Property name={text.project}>
             {project === undefined ? (
@@ -63,7 +60,11 @@ export function TaskDetail({ org, task, project, teamName, backTo, onOpenProject
           <Property name={text.pullRequests}>{ticket.pullRequests.length === 0 ? text.noPullRequests : <OpenPullRequests count={ticket.pullRequests.length} />}</Property>
         </>
       }
-    />
+    >
+      <p className="muted">{text.textOnBoard}</p>
+      {related?.map((item) => <RequestLine key={item.key} item={item} />)}
+      <TaskEvents org={org} team={task.team} reference={ticket.ref} />
+    </DetailShell>
   )
 }
 

@@ -14,7 +14,7 @@ use agency_proto::funding::{account_for, subscription_hash, NodeFunding};
 use agency_proto::org::Role;
 use agency_proto::org_units::lift;
 use agency_proto::{AccountKey, Id};
-use common::{alice, id, joined_bob, memory_runtime, node, Running};
+use common::{alice, amend_in_units, id, joined_bob, memory_runtime, node, Running};
 use reqwest::{Client, StatusCode};
 use serde_json::Value;
 
@@ -275,16 +275,9 @@ fn sign_readers(alice: &Running, readers: Vec<agency_proto::org_nodes::NodeFundi
     let origin = agency_proto::client::home_node_origin(&alice.node.config().url).unwrap();
     let entry = OrgNode::new(origin, "Alice's")
         .with_funding(Some(NodeFundingRules::new().with_readers(readers)));
-    orgs::amend(&alice.node, &id("acme"), |body| {
-        let lifted = if body.is_in_units() {
-            body.clone()
-        } else {
-            lift(body).map_err(Error::bad_request)?
-        };
-        *body = lifted.with_nodes(vec![entry]);
-        Ok(())
-    })
-    .unwrap();
+    amend_in_units(&alice.node, "acme", |body| {
+        *body = body.clone().with_nodes(vec![entry]);
+    });
     alice
         .node
         .update_config(|config| config.home_org = Some(id("acme")))

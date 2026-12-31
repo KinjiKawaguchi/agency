@@ -1,9 +1,27 @@
 import type { KpiInfo } from '@/api/outcomesApi'
-import { formatKpiAxis, formatKpiChange, formatKpiValue } from './format'
+import { createFormatters } from '@/i18n/format'
+import { formatGoalChange, formatGoalDeadline, formatGoalValue, formatKpiAxis, formatKpiChange, formatKpiValue, isWrittenAsZero } from './format'
 import { movementOf } from './movement'
 
 const UNITS = { minute: 'm', hour: 'h', day: 'd' }
 const kpi = (unit: KpiInfo['unit'], extra: Partial<KpiInfo> = {}): KpiInfo => ({ id: 'k', label: 'K', kind: 'business', unit, ...extra })
+
+describe('the year of a goal deadline', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    ['en', 'Dec 31', 'Jan 1, 2027', 'Dec 31, 2026', 'Jan 1'],
+    ['ja', '12月31日', '2027年1月1日', '2026年12月31日', '1月1日'],
+  ] as const)('uses the reader’s calendar year in %s', (locale, decShort, janFull, decFull, janShort) => {
+    const fmt = createFormatters(locale)
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59))
+    expect(formatGoalDeadline('2026-12-31', fmt)).toBe(decShort)
+    expect(formatGoalDeadline('2027-01-01', fmt)).toBe(janFull)
+    vi.setSystemTime(new Date(2027, 0, 1))
+    expect(formatGoalDeadline('2026-12-31', fmt)).toBe(decFull)
+    expect(formatGoalDeadline('2027-01-01', fmt)).toBe(janShort)
+  })
+})
 
 describe('a KPI’s number in its own unit', () => {
   it('writes money in its own currency with that currency’s decimals, and never converts it', () => {
@@ -37,6 +55,15 @@ describe('a KPI’s number in its own unit', () => {
     expect(formatKpiValue(1234.5, kpi('unknown'), 'en', UNITS)).toBe('1,234.5')
   })
 
+  it('writes durations and changes under a minute in seconds', () => {
+    const duration = kpi('seconds')
+    expect(formatGoalValue(1.3, duration, 'ja', UNITS)).toBe('1.3秒')
+    expect(formatGoalValue(1.2, duration, 'en', UNITS)).toBe('1.2s')
+    expect(formatGoalValue(60, duration, 'en', UNITS)).toBe('1m')
+    expect(formatGoalChange(1.4 - 1.7, duration, 'ja', UNITS)).toBe('−0.3秒')
+    expect(isWrittenAsZero(1.4 - 1.7, duration, 'ja', UNITS)).toBe(false)
+  })
+
   it('writes a change with its sign, in the unit', () => {
     expect(formatKpiChange(4, kpi('percent'), 'en', UNITS)).toBe('+4 points')
     expect(formatKpiChange(-2.5, kpi('percent'), 'ja', UNITS)).toBe('−2.5ポイント')
@@ -68,6 +95,8 @@ describe('the ticks of an axis', () => {
   it('are short where room is short, and the same as the values elsewhere', () => {
     expect(formatKpiAxis(2000000, kpi('money', { currency: 'JPY' }), 'en', UNITS)).toBe('¥2M')
     expect(formatKpiAxis(1200, kpi('count'), 'en', UNITS)).toBe('1.2K')
+    // Two ticks that are close together are not written as the same number.
+    expect([1340000, 1360000].map((tick) => formatKpiAxis(tick, kpi('money', { currency: 'JPY' }), 'en', UNITS))).toEqual(['¥1.34M', '¥1.36M'])
     expect(formatKpiAxis(50, kpi('percent'), 'en', UNITS)).toBe('50%')
     expect(formatKpiAxis(5, kpi('money', { currency: 'NOT-A-CODE' }), 'en', UNITS)).toBe('5 NOT-A-CODE')
   })

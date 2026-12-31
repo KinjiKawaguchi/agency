@@ -1,5 +1,5 @@
 //! What a node keeps on its disk: one trait per kind of record, and `Store`, which is all of them.
-use super::{ConfigStore, UnitMark};
+use super::{ConfigStore, SuspendedKey, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
 use crate::devices::DeviceRequestRecord;
@@ -30,6 +30,15 @@ pub trait PendingRootStore {
     /// Every join that waits, or an error when the folder or a file in it cannot be read.
     fn waiting_joins(&self) -> Result<Vec<crate::pending_root::WaitingJoin>>;
     fn remove_waiting_join(&self, org: &Id) -> Result<()>;
+    /// The approvals of drafts this node spent (`draft_approvals`), by their `once`. No file is none spent; one that
+    /// cannot be read or parsed is an error, so that no approval passes for one not spent.
+    fn draft_approvals(
+        &self,
+    ) -> Result<BTreeMap<String, crate::draft_approvals::SpentDraftApproval>>;
+    fn save_draft_approvals(
+        &self,
+        spent: &BTreeMap<String, crate::draft_approvals::SpentDraftApproval>,
+    ) -> Result<()>;
 }
 
 pub trait OrgStore {
@@ -53,17 +62,22 @@ pub trait OrgStore {
     /// again (it does not call `amend`). On a file system that keeps no file locks it is given without one, and
     /// `save_org` alone keeps a version once.
     fn lock_versions(&self, org: &Id, wait: bool) -> Result<Option<Box<dyn Send>>>;
-    /// The units of `org` whose keys this node, the org's root, marks no version of for now (`agency unit-key
-    /// suspend`): this node's own choice, kept apart from the definition, until the root removes the delegation.
-    /// An error when the file cannot be read: the choice is never taken for none.
-    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<Id>>;
+    /// The unit keys of `org` that this node, the org's root, marks no version of for now (`agency
+    /// unit-key-suspend`): this node's own choice, kept apart from the definition, until it is lifted. An error when
+    /// the file cannot be read: the choice is never taken for none.
+    fn suspended_unit_keys(&self, org: &Id) -> Result<Vec<SuspendedKey>>;
     /// The marks this node, the org's root, made of versions a unit's key signed, in the last day or so: what the rates
     /// of the mark path count. Empty when there is none; an error when the index is there and cannot be read.
     fn unit_marks(&self, org: &Id) -> Result<Vec<UnitMark>>;
     /// Adds `mark` to the index of `org`'s marks, and drops the ones made before `since`.
     fn add_unit_mark(&self, org: &Id, mark: &UnitMark, since: &str) -> Result<()>;
-    /// Suspends the key of `unit` of `org` here, or lets it be marked again.
-    fn set_unit_key_suspended(&self, org: &Id, unit: &Id, is_suspended: bool) -> Result<()>;
+    /// Keeps the suspension `key` of a unit's key of `org` here, or drops exactly that one.
+    fn set_unit_key_suspended(
+        &self,
+        org: &Id,
+        key: &SuspendedKey,
+        is_suspended: bool,
+    ) -> Result<()>;
     /// Moves `org`'s definition, the history of its versions, its recovery notes and its unit marks into the archive
     /// `name`, and drops its units' suspensions: the node then no longer has the org. Answers where the archive is. The
     /// definition moves last, so a failure on the way leaves the org in place, and a second run moves what is left.
@@ -488,6 +502,10 @@ pub trait PluginStore {
     /// one is kept that cannot be read, which must never be written over.
     fn kpi_sources(&self) -> Result<crate::plugins::KpiSources>;
     fn save_kpi_sources(&self, sources: &crate::plugins::KpiSources) -> Result<()>;
+    /// Since when each linked KPI's numbers are its attachment's: empty when none was ever kept, and an error when one
+    /// is kept that cannot be read, which must never be written over or read as empty.
+    fn kpi_link_starts(&self) -> Result<crate::plugins::LinkStarts>;
+    fn save_kpi_link_starts(&self, starts: &crate::plugins::LinkStarts) -> Result<()>;
 }
 
 /// The timelines of the agents of the teams this node runs (`timeline`), one record for each agent.

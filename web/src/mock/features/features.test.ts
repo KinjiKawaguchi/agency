@@ -17,9 +17,12 @@ const FEATURES = [
   { capability: 'orgChart', options: { chart: 'sample' as const }, path: '/api/orgs/acme/chart', asked: { chart: 'sample' as const }, query: [['chart', '1']], readFrom: 'chart=1', read: { chart: 'sample' } },
   { capability: 'convergence', options: { convergence: true as const }, path: '/api/orgs/acme/convergence', asked: { convergence: true }, query: [['convergence', '1']], readFrom: 'convergence=1', read: { convergence: true } },
   { capability: 'history', options: { history: 3 }, path: '/api/orgs/acme/history', asked: { history: 3 }, query: [['history', '3']], readFrom: 'history=3', read: { history: 3 } },
+  { capability: 'kpiSources', options: { kpiSources: true as const }, path: '/api/orgs/acme/kpi-sources', asked: { kpiSources: true }, query: [['kpiSources', '1']], readFrom: 'kpiSources=1', read: { kpiSources: true } },
   { capability: 'members', options: { members: true as const }, path: '/api/orgs/acme/members', asked: { members: true }, query: [['members', '1']], readFrom: 'members=1', read: { members: true } },
   { capability: 'plugins', options: { plugins: 'sample' as const }, path: '/api/plugins', asked: { plugins: 'sample' as const }, query: [['plugins', '1']], readFrom: 'plugins=1', read: { plugins: 'sample' } },
   { capability: 'tickets', options: { tickets: true as const }, path: '/api/orgs/acme/tickets', asked: { tickets: true }, query: [['tickets', '1']], readFrom: 'tickets=1', read: { tickets: true } },
+  { capability: 'unitReadings', options: { unitReadings: true as const, outcomes: true as const }, path: '/api/orgs/acme/units/app/readings', asked: { unitReadings: true }, query: [['unitReadings', '1']], readFrom: 'unitReadings=1', read: { unitReadings: true } },
+  { capability: 'timelines', options: { timelines: true as const }, path: '/api/orgs/acme/teams/app/timelines', asked: { timelines: true }, query: [['timelines', '1']], readFrom: 'timelines=1', read: { timelines: true } },
 ]
 
 /** Capabilities of features whose route the node does not serve yet: the mock says them, the node's sample of its `about` does not list them, and a line here that the sample then lists is stale. */

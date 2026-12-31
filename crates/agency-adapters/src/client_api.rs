@@ -38,6 +38,7 @@ mod aims;
 pub mod api_version;
 mod applied_decisions;
 mod chart;
+mod claim_link_status;
 mod claim_shell;
 mod claimants;
 mod claims;
@@ -45,6 +46,7 @@ mod convergence;
 mod conversations;
 mod devices;
 mod diagnostics;
+mod draft_approvals;
 mod funding;
 mod guests;
 mod held_approvals;
@@ -53,6 +55,7 @@ mod holds;
 mod kpi_changes;
 mod members;
 mod metrics;
+mod org_permissions;
 mod orgs;
 mod outcomes;
 mod owners;
@@ -183,7 +186,7 @@ const ROUTES: &[Route] = &[
 ];
 
 /// Every part's routes, this module's first: a new part of the Client API adds its table here.
-const PARTS: [&[Route]; 30] = [
+const PARTS: &[&[Route]] = &[
     ROUTES,
     account::ROUTES,
     claimants::ROUTES,
@@ -195,9 +198,11 @@ const PARTS: [&[Route]; 30] = [
     outcomes::ROUTES,
     members::ROUTES,
     chart::ROUTES,
+    org_permissions::ROUTES,
     metrics::ROUTES,
     telemetry::ROUTES,
     diagnostics::ROUTES,
+    claim_link_status::ROUTES,
     claims::ROUTES,
     tickets::ROUTES,
     convergence::ROUTES,
@@ -211,6 +216,7 @@ const PARTS: [&[Route]; 30] = [
     unit_budget_changes::ROUTES,
     talk_custody_changes::ROUTES,
     held_approvals::ROUTES,
+    draft_approvals::ROUTES,
     page_libs::ROUTES,
     kpi_changes::ROUTES,
     holds::ROUTES,
@@ -218,7 +224,7 @@ const PARTS: [&[Route]; 30] = [
 
 /// Every route behind the guard, as declared.
 pub(super) fn declared() -> impl Iterator<Item = &'static Route> {
-    PARTS.into_iter().flatten()
+    PARTS.iter().copied().flatten()
 }
 
 /// The routes a claimant may reach, by method and path, for the tests.
@@ -276,9 +282,11 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(outcomes::routes())
         .merge(members::routes())
         .merge(chart::routes())
+        .merge(org_permissions::routes())
         .merge(metrics::routes())
         .merge(telemetry::routes())
         .merge(diagnostics::routes())
+        .merge(claim_link_status::routes())
         .merge(claims::routes())
         .merge(tickets::routes())
         .merge(convergence::routes())
@@ -293,6 +301,7 @@ pub fn router(api: Arc<ClientApi>) -> Router {
         .merge(unit_budget_changes::routes())
         .merge(talk_custody_changes::routes())
         .merge(held_approvals::routes())
+        .merge(draft_approvals::routes())
         .merge(page_libs::routes())
         .merge(kpi_changes::routes())
         .merge(test_routes())

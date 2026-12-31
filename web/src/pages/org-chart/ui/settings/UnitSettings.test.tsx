@@ -6,6 +6,8 @@ import type { Custody, Me, OrgChart, RootChangeRef } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
 import { I18nProvider } from '@/i18n'
+import { renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 import UnitSettings from './UnitSettings'
 
 const chartWith = (talkCustody: Custody[] | undefined): OrgChart => ({
@@ -48,6 +50,12 @@ function show(options: { unit?: string; custody?: Custody[]; root?: boolean; cap
 
 /** Opens the settings by the gear, which has the unit's name. */
 const openSettings = async () => userEvent.click(await screen.findByRole('button', { name: /^Settings of App$|^Appの設定$/ }))
+
+it('opens the owner’s settings for a unit without a team of its own', async () => {
+  renderApp({ path: '/org/acme/product', node: createTestNode({ chart: 'sample' }), enrolled: true })
+  await userEvent.click(await screen.findByRole('button', { name: 'Settings of Product' }))
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue('Product')
+})
 
 describe('who may write to a team’s agents, in the settings of its unit', () => {
   it('shows the org’s setting and asks to let browsers write, with the caution, held for the root key', async () => {
@@ -92,6 +100,21 @@ describe('who may write to a team’s agents, in the settings of its unit', () =
     await openSettings()
     expect(await screen.findByText('組織はまだ決めていません。チームのノードの設定に従います。')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ブラウザからも書けるようにする' })).toBeInTheDocument()
+  })
+
+  it('are brought into sight as they are opened, since the gear stays while the page scrolls, and not as they are closed', async () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    try {
+      show({ custody: ['hardware'] })
+      await openSettings()
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' })
+      expect(scrollIntoView.mock.contexts[0]).toHaveClass('unit-settings')
+      await openSettings()
+      expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
   })
 
   it('shows a change already held on the owner’s desk with only its command, and the button again once it is signed', async () => {

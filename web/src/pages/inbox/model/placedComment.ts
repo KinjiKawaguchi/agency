@@ -15,6 +15,11 @@ export const textWithPlace = (text: string, place: Place | undefined): string =>
 /** What is sent and signed for a draft: no words are no words (a place alone says nothing), and words about a place carry its line. */
 export const sentTextOf = (draft: { text: string; place?: Place | undefined }): string => (draft.text.trim() === '' ? '' : textWithPlace(draft.text, draft.place))
 
+/** The quote inserted by the active section composer and what the viewer has written after it. */
+export function embeddedQuoteOf(text: string, prefix: string | undefined): { prefix: string; note: string } | undefined {
+  return prefix === undefined || !text.startsWith(prefix) ? undefined : { prefix, note: text.slice(prefix.length) }
+}
+
 /** A message of a thread read for its place: the place its first line names, and the rest; a text with no such line, or a line whose id is not of the place form, is the text as it is. */
 export function placedOf(text: string): { place: Place | undefined; body: string } {
   const line = LINE.exec(text)

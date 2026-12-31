@@ -1,9 +1,11 @@
 import { screen } from '@testing-library/react'
 import { sampleTeamView, type TeamView } from '../api/teamview'
+import { openComments } from './inboxMenus'
 import { renderApp } from './render'
 import { createTestNode } from './testDevice'
 import { withRequestFor } from './views'
 import { warmInbox } from './warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -49,8 +51,8 @@ describe('a message of the thread of a request', () => {
       ...sampleTeamView,
       requests: sampleTeamView.requests.map((request) => (request.title === proposalTitle ? { ...request, thread: [{ at: '2026-11-24T10:00:00Z', from: RAW, text: 'A note.' }] } : request)),
     }
-    renderApp({ node: createTestNode({ view }), path: '/desk', enrolled: true })
-    expect(await screen.findAllByText(/gh\?ost/)).not.toHaveLength(0)
+    renderApp({ node: createTestNode({ view }), path: PROPOSAL_OPEN, enrolled: true })
+    expect((await openComments(proposalTitle)).getAllByText(/gh\?ost/)).not.toHaveLength(0)
     expect(theDocument()).not.toContain(RLO)
   })
 })

@@ -1,18 +1,31 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { writeTail } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { MESSAGE_ANCHOR, type KeptMessage } from '@/outbox/entry'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { SignIn } from './DockNotice'
+import '@/i18n/areas/chatState'
+import '@/i18n/areas/talkRefusal'
+import { RequestMentions } from './RequestMentions'
 import { NotGone, OwnText, Said } from './Said'
 import './thread.css'
 import '@/i18n/areas/talk'
 
+/** A status by itself can be a stale write token or an unknown target. Only the matching code rules out a retry. */
+function permanentReason(t: Messages, { status, code }: KeptMessage): string | undefined {
+  if (status === 403 && code === 'messageNotAllowed') return t.talkRefusal.messageNotAllowed
+  if (status === 404 && code === 'agentGone') return t.talkRefusal.agentGone
+  if (status === 404 && code === 'teamGone') return t.talkRefusal.teamGone
+  return undefined
+}
+
 /** Why a message was not sent, as what follows the few words of its line. */
 function whyNotSent(t: Messages, entry: KeptMessage): string {
+  if (entry.isUnreachable === true) return t.chatState.homeNotReached
   const what = t.talk.keptState.failed
-  const sentence = entry.isUnreachable === true ? t.desk.tray.unreachable : t.app.writeFailure(what, writeTail(t, entry.status, entry.reason, entry.code))
+  const sentence = t.app.writeFailure(what, writeTail(t, entry.status, entry.reason, entry.code))
   return sentence.startsWith(what) ? sentence.slice(what.length) : sentence
 }
 
@@ -21,30 +34,47 @@ function whyNotSent(t: Messages, entry: KeptMessage): string {
  * conversation to hold it. It shows as written, in its place at the end, and paler until the node's copy takes its place; when the sending stopped it says so instead,
  * with the way to send it again or to discard it.
  */
-export function KeptEntry({ entry, isAfterPause }: { entry: KeptMessage; isAfterPause: boolean }) {
+export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessage; isAfterPause: boolean; isComing: boolean }) {
   const { t } = useI18n()
   const outbox = useOutbox()
   const row = useRef<HTMLLIElement>(null)
   const words = t.talk.keptState
   const isStopped = entry.phase === 'failed'
+  const permanent = permanentReason(t, entry)
+  const canWriteAgain = entry.isUnreachable === true
+  const canRetry = permanent === undefined && !canWriteAgain
+  const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
+  // Sending the same signed message again can fail afresh.
+  if (wasStopped && !isStopped) setWasStopped(false)
+  const isTaken = outbox.takenMessages.some((one) => one.id === entry.id)
+  const isPaused = outbox.isPaused && !isStopped && !isTaken
+  const sending = entry.phase === 'sending'
+    ? { state: 'sending', what: words.sending, why: words.sendingWhy } as const
+    : { state: 'sending', what: t.chatState.notSent, why: t.chatState.reconnect } as const
   // A link to a message that did not go opens its conversation at it.
   useEffect(() => {
     if (window.location.hash === `#${MESSAGE_ANCHOR}${entry.id}`) row.current?.scrollIntoView?.({ block: 'nearest' })
   }, [entry.id])
   return (
-    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}`}>
+    <li ref={row} id={`${MESSAGE_ANCHOR}${entry.id}`} className={`talk-item is-mine is-kept is-${entry.phase}${isComing ? ' is-coming' : ''}`}>
       <Said who={t.talk.youWrote} isMine at={entry.createdAt} isAfterPause={isAfterPause}>
-        <OwnText text={entry.signed.body.text} waiting={isStopped ? undefined : { state: 'sending', what: words.sending, why: `${words.sending} ${words.sendingWhy}` }} />
+        <OwnText text={entry.signed.body.text} isPaused={isPaused} waiting={isStopped || isPaused ? undefined : sending} />
+        <RequestMentions text={entry.signed.body.text} />
+        {isPaused ? (
+          <div className="talk-refusal">
+            <NotGone state="failed" what={t.chatState.signedOut}>{t.chatState.resume}</NotGone>
+            <SignIn />
+          </div>
+        ) : null}
         {isStopped ? (
           <div className="talk-refusal">
-            <NotGone state="failed" what={words.failed}>
-              {whyNotSent(t, entry)}
+            <NotGone announce={!wasStopped} state="failed" what={t.talkRefusal.notSent}>
+              {permanent ?? whyNotSent(t, entry)}
             </NotGone>
             <span className="talk-actions">
-              <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>
-                {t.desk.tray.sendAgain}
-              </PlainButton>
-              <PlainButton look="ghost" onClick={() => outbox.discard(entry.id)}>
+              {canRetry ? <PlainButton look="outline" onClick={() => outbox.sendAgain(entry.id)}>{t.chatState.sendAgain}</PlainButton> : null}
+              {canWriteAgain ? <PlainButton look="outline" onClick={() => outbox.discard(entry.id)}>{t.talkRefusal.writeAgain}</PlainButton> : null}
+              <PlainButton look={canRetry || canWriteAgain ? 'ghost' : 'outline'} onClick={() => outbox.discard(entry.id)}>
                 {t.desk.tray.discard}
               </PlainButton>
             </span>

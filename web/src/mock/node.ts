@@ -11,7 +11,9 @@ import explained from '../../../testdata/request-explanation.sample.json' with {
 import { createMockDevices, isRefusal } from './devices.ts'
 import { createMockHeldApprovals } from './heldApprovals.ts'
 import { startFeatures, type FeatureOptions } from './features/index.ts'
+import type { RequestHoldsApi } from './features/requestHolds.ts'
 import { failure, json } from './features/feature.ts'
+import { agentPartiesOf } from './features/timelines.ts'
 import { answererView, isRefusedToGuest, type MockGuest } from './guest.ts'
 import type { MeWithGuest } from '../guest/provisional.ts'
 import { withPlans } from './effort.ts'
@@ -38,6 +40,9 @@ export interface MockNode {
   pushSubscriptions: () => readonly PushSubscription[]
   /** The samples of how long a client's calls took, as the node kept them from the reports it took (`POST /api/telemetry`). */
   telemetry: () => readonly KeptSample[]
+  /** What the viewer put off, by request, and how far they marked threads as seen (`/requests/{id}/hold` and `/seen`). */
+  heldRequests: RequestHoldsApi['heldRequests']
+  seenThreads: RequestHoldsApi['seenThreads']
   /** The node comes to know how a browser's push service answered: when it last took a notice, and when it last did not. */
   recordPushDelivery: (id: string, delivery: Pick<PushSubscription, 'lastSucceededAt' | 'lastFailure'>) => void
   /** Messages to agents that were taken, oldest first. */
@@ -214,6 +219,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
           orgs: [{ id: app.org, label: ORG_DEFINITION.label, isRoot: false, teams: [{ id: app.team, label: app.label, location: 'local', viewer: options.guest.member }] }],
           funding: [],
           guest: { member: options.guest.member, org: app.org },
+          ...(options.requestHolds ? { supportsRequestGroups: true } : {}),
         }
   const viewerName = options.guest?.member ?? 'owner'
 
@@ -228,7 +234,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
   const mineOf = (view: TeamView): string[] => view.requests.filter((request) => (request.to ?? 'owner') === viewerName || options.relayedFor?.[request.id] !== undefined).map((request) => request.id)
   // And who waits on them: the people whose `waitingOn` names the viewer.
   const waitingOnViewerOf = (view: TeamView): string[] => view.people.filter((person) => person.waitingOn?.kind === 'person' && person.waitingOn.person === viewerName).map((person) => person.id)
-  const snapshotOf = (view: TeamView): TeamSnapshot => ({ view, viewer: viewerName, mine: mineOf(view), waitingOnViewer: waitingOnViewerOf(view), ...(Object.keys(relayedForOf(view)).length === 0 ? {} : { relayedFor: relayedForOf(view) }), source: sourceOf(view) })
+  const snapshotOf = (view: TeamView): TeamSnapshot => ({ view, viewer: viewerName, mine: mineOf(view), waitingOnViewer: waitingOnViewerOf(view), ...(Object.keys(relayedForOf(view)).length === 0 ? {} : { relayedFor: relayedForOf(view) }), ...(options.timelines === true ? { agentParties: agentPartiesOf(view) } : {}), source: sourceOf(view) })
 
   /** A write must carry the page's token and say it is JSON; answers the refusal, or the parsed body. */
   const readWrite = async (request: Request): Promise<Response | { body: unknown }> => {
@@ -306,10 +312,10 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     return views.get(teamKey(org, team)) ?? failure(404, 'No such team.')
   }
 
-  const handleTeam = async (request: Request, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
+  const handleTeam = async (request: Request, url: URL, [, org = '', team = '', action = '']: RegExpExecArray): Promise<Response> => {
     const view = teamView(org, team)
     if (view instanceof Response) return view
-    if (request.method === 'GET' && action === 'view') return json(snapshotOf(view))
+    if (request.method === 'GET' && action === 'view') return json(features.api.listedApart(snapshotOf(view), url))
     return request.method === 'POST' && action === 'envelopes' ? decideSigned(request, view) : failure(404, 'No such route.')
   }
 
@@ -396,7 +402,7 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     }
     if (request.method === 'GET' && url.pathname === '/api/metrics') return handleMetrics(url)
     const teamMatch = TEAM_PATH.exec(url.pathname)
-    return teamMatch ? handleTeam(request, teamMatch) : failure(404, 'No such route.')
+    return teamMatch ? handleTeam(request, url, teamMatch) : failure(404, 'No such route.')
   }
 
   return {
@@ -414,6 +420,8 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     pushTokenEntries: features.api.pushTokenEntries,
     pushSubscriptions: features.api.pushSubscriptions,
     telemetry: features.api.telemetry,
+    heldRequests: features.api.heldRequests,
+    seenThreads: features.api.seenThreads,
     recordPushDelivery: features.api.recordPushDelivery,
     addDeviceFromTerminal: devices.addFromTerminal,
     signRootChanges: () => {

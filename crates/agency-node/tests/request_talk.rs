@@ -2,7 +2,8 @@
 //! what waits for them, on either turn, with whether the team's reply is unread, until somebody picks an option.
 mod common;
 
-use agency_core::{members, teams};
+use agency_core::{members, seats, teams};
+use agency_proto::seat::Seat;
 use agency_proto::view::{RequestTurn, ThreadMessage};
 use agency_proto::{Payload, Timestamp};
 use common::claims::OWNER;
@@ -118,6 +119,39 @@ async fn a_commented_request_is_read_apart_on_either_turn_only_by_a_client_that_
     assert_eq!(apart["inTalk"], unread);
 }
 
+/// On the team's turn the view does not list the request, so whom it is for comes with the talk alone.
+#[tokio::test]
+async fn a_request_in_talk_on_the_teams_turn_says_whom_it_is_answered_for() {
+    let (alice, memory, key) = ready().await;
+    memory.lock().unwrap().people = vec![agent("backend")];
+    let dan = Seat::new(id("dan"), "Dan (tax)");
+    seats::add_seat(&alice.node, &id("acme"), dan).unwrap();
+    alice
+        .node
+        .update_config(|config| {
+            config.teams[0].people.insert("tax".into(), id("dan"));
+        })
+        .unwrap();
+    let proposal = json!({
+        "kind": "proposal",
+        "title": "File it now?",
+        "context": "Why it matters.",
+        "to": "tax",
+        "options": [{ "key": "a", "text": "File", "isRecommended": true }, { "key": "b", "text": "Wait" }],
+    });
+    assert_eq!(as_agent(&alice, "ask", proposal).await["id"], "a-1");
+
+    decide_as(&alice, &key, "a-1", comment()).await.unwrap();
+
+    let apart = read(&alice, APART).await;
+    assert_eq!(apart["inTalk"], json!({ "a-1": { "isUnread": false } }));
+    assert_eq!(
+        apart["relayedFor"],
+        json!({ "a-1": "Dan (tax)" }),
+        "{apart}"
+    );
+}
+
 #[tokio::test]
 async fn a_reply_the_person_has_seen_is_read_and_the_record_never_goes_back() {
     let (alice, _memory, key) = with_proposal().await;
@@ -192,6 +226,58 @@ async fn a_held_request_is_in_the_held_list_alone() {
     assert!(both["held"].get("a-1").is_some(), "{both}");
     assert_eq!(both.get("inTalk"), None);
     assert_eq!(both["mine"], json!(["r-1"]));
+}
+
+/// Alice has commented on `a-1`, has its reply, and has put it off; then someone else's comment puts it on the team's
+/// turn, which leaves her hold.
+async fn held_then_on_the_teams_turn() -> Running {
+    let (alice, memory, key) = with_proposal().await;
+    decide_as(&alice, &key, "a-1", comment()).await.unwrap();
+    reply(&alice).await;
+    let path = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    let until = json!({ "until": "2027-01-01T00:00:00Z" });
+    let call = post(&alice, path, &until).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    {
+        let mut state = memory.lock().unwrap();
+        let request = &mut state.asked[0];
+        request.thread.as_mut().unwrap().push(ThreadMessage {
+            from: "bob".into(),
+            text: "And the other one?".into(),
+            choice: None,
+            by: Some(id("bob")),
+            at: Timestamp::parse(AT).unwrap(),
+        });
+        request.waiting = Some(RequestTurn::Team);
+    }
+    alice
+}
+
+#[tokio::test]
+async fn a_held_request_on_the_teams_turn_is_in_talk_only_for_a_client_that_lists_no_holds() {
+    let alice = held_then_on_the_teams_turn().await;
+
+    let both = read(&alice, BOTH).await;
+    let talk = read(&alice, APART).await;
+
+    assert_eq!(both.get("inTalk"), None);
+    assert_eq!(both.get("held"), None);
+    assert_eq!(listed(&both), ["r-1"]);
+    assert!(talk["inTalk"].get("a-1").is_some(), "{talk}");
+}
+
+#[tokio::test]
+async fn a_hold_whose_time_has_passed_keeps_nothing_out_of_talk() {
+    let alice = held_then_on_the_teams_turn().await;
+    let path = alice.data_dir().join("request-holds.json");
+    let record = std::fs::read_to_string(&path).unwrap();
+    assert!(record.contains("2027-01-01T00:00:00Z"), "{record}");
+    let passed = record.replace("2027-01-01T00:00:00Z", "2000-01-01T00:00:00Z");
+    std::fs::write(&path, passed).unwrap();
+
+    let both = read(&alice, BOTH).await;
+
+    assert!(both["inTalk"].get("a-1").is_some(), "{both}");
 }
 
 /// Alice's node with carol a guest, and `a-1`, a proposal to `finance`, which is carol's to decide, with a
@@ -318,4 +404,291 @@ async fn a_node_that_cannot_read_what_was_seen_removes_no_member_and_no_team() {
     assert!(teams::remove(&alice.node, &id("acme"), &id("app")).is_err());
 
     assert_eq!(version(), before, "no version is signed");
+}
+
+async fn put_off(running: &Running, input: Value) {
+    let path = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    let call = post(running, path, &input)
+        .header("x-agency-token", TOKEN)
+        .header("x-agency-client", "linux/1.0.0");
+    let (status, answer) = body(call.send().await.unwrap()).await;
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(answer["claimedClient"], "linux 1.0.0");
+}
+
+async fn authored(running: &Running, agent: &str) -> Value {
+    let path = format!("/api/orgs/acme/teams/app/agents/{agent}/requests");
+    let call = get(running, &path).header("x-agency-token", TOKEN);
+    let (status, answer) = body(call.send().await.unwrap()).await;
+    assert_eq!(status, 200, "{answer}");
+    answer
+}
+
+#[tokio::test]
+async fn only_the_author_gets_the_time_and_nothing_else_of_a_hold() {
+    let (home, memory, _) = with_proposal().await;
+    memory.lock().unwrap().people.push(agent("frontend"));
+    let before = authored(&home, "backend").await;
+    put_off(&home, json!({})).await;
+    let mut expected = before;
+    expected["heldUntil"] = json!({"a-1": null});
+    assert_eq!(authored(&home, "backend").await, expected);
+    let until = "2027-01-01T00:00:00Z";
+    put_off(&home, json!({"until": until})).await;
+    expected["heldUntil"] = json!({"a-1": until});
+    assert_eq!(authored(&home, "backend").await, expected);
+    assert!(authored(&home, "frontend").await.get("heldUntil").is_none());
+}
+
+#[tokio::test]
+async fn changing_what_was_held_returns_it_to_the_inbox_once() {
+    let (home, memory, _) = with_proposal().await;
+    put_off(&home, json!({})).await;
+    let before = read(&home, BOTH).await;
+    assert!(before.get("changed").is_none());
+    memory.lock().unwrap().asked[0].document = Some("A new proposal.".into());
+    let after = read(&home, BOTH).await;
+    assert_eq!(after["changed"], json!(["a-1"]));
+    assert_eq!(after["mine"], json!(["r-1", "a-1"]));
+    assert!(after.get("held").is_none());
+    assert!(after.get("inTalk").is_none());
+    assert!(authored(&home, "backend").await.get("heldUntil").is_none());
+    put_off(&home, json!({})).await;
+    assert!(read(&home, BOTH).await.get("changed").is_none());
+}
+
+#[tokio::test]
+async fn a_reply_stays_in_talk_but_a_changed_option_returns_and_notifies_once() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({"token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone"});
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    notify_waiting(&home.node).await.unwrap();
+    assert!(home.notifier.0.lock().unwrap().sent.is_empty());
+    assert_eq!(read(&home, BOTH).await["mine"], json!(["r-1"]));
+    memory
+        .lock()
+        .unwrap()
+        .requests
+        .push(("r-2".into(), "Another question?".into()));
+    notify_waiting(&home.node).await.unwrap();
+    let waiting = home.notifier.0.lock().unwrap().sent.clone();
+    assert_eq!(waiting.len(), 1);
+    assert_eq!(
+        waiting[0].1.badge, 2,
+        "a reply alone leaves its request out of the badge"
+    );
+    memory.lock().unwrap().asked[0].options[0].text = "Another option".into();
+    let changed = read(&home, BOTH).await;
+    assert_eq!(changed["mine"], json!(["r-1", "r-2", "a-1"]));
+    assert!(changed.get("inTalk").is_none());
+    assert_eq!(changed["changed"], json!(["a-1"]));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    let sent = home.notifier.0.lock().unwrap().sent.clone();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[1].1.badge, 3);
+}
+
+#[tokio::test]
+async fn removing_all_options_also_changes_a_commented_proposal() {
+    let (home, memory, key) = with_proposal().await;
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    memory.lock().unwrap().asked[0].options.clear();
+    let changed = read(&home, BOTH).await;
+    assert_eq!(changed["changed"], json!(["a-1"]));
+    assert!(changed.get("inTalk").is_none());
+}
+
+#[tokio::test]
+async fn an_expired_hold_reminds_the_reader_once_after_the_revision_notice() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({"token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone"});
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    memory.lock().unwrap().asked[0].options[0].text = "Another option".into();
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    put_off(&home, json!({ "until": until })).await;
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 1);
+    home.clock.advance(agency_proto::clock::Duration::hours(1));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    assert_eq!(home.notifier.0.lock().unwrap().sent.len(), 2);
+}
+
+#[tokio::test]
+async fn a_timed_hold_reminds_the_reader_of_a_request_in_talk() {
+    use agency_core::push::notify_waiting;
+    let (home, _, key) = with_proposal().await;
+    let input = json!({"token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone"});
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    put_off(&home, json!({ "until": until })).await;
+    notify_waiting(&home.node).await.unwrap();
+    assert!(home.notifier.0.lock().unwrap().sent.is_empty());
+    home.clock.advance(agency_proto::clock::Duration::hours(1));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    let sent = &home.notifier.0.lock().unwrap().sent;
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0].1.badge, 1,
+        "only the ordinary waiting request counts"
+    );
+}
+
+#[tokio::test]
+async fn a_timed_hold_reminds_a_guest_of_their_request_in_talk() {
+    use agency_core::push::{notify_waiting, NoticeKind};
+    let (home, _) = with_finance_talk(&["carol"]).await;
+    let token = "ab12".repeat(16);
+    let input = json!({ "token": token, "environment": "sandbox", "label": "Phone" });
+    assert_eq!(
+        call(&home, Method::POST, "/api/push/tokens", CAROL, Some(input))
+            .await
+            .0,
+        200
+    );
+    reply(&home).await;
+    notify_waiting(&home.node).await.unwrap();
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::minutes(5));
+    let hold = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    assert_eq!(
+        call(
+            &home,
+            Method::POST,
+            hold,
+            CAROL,
+            Some(json!({ "until": until }))
+        )
+        .await
+        .0,
+        200
+    );
+    notify_waiting(&home.node).await.unwrap();
+    assert!(home.notifier.0.lock().unwrap().sent.is_empty());
+    home.clock
+        .advance(agency_proto::clock::Duration::minutes(5));
+    notify_waiting(&home.node).await.unwrap();
+    notify_waiting(&home.node).await.unwrap();
+    let sent = &home.notifier.0.lock().unwrap().sent;
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].0, token);
+    assert_eq!(
+        sent[0].1.badge, 1,
+        "only the guest's ordinary waiting request counts"
+    );
+    assert!(matches!(&sent[0].1.kind, NoticeKind::Request { request, .. } if request == "a-1"));
+}
+
+#[tokio::test]
+async fn an_upgrade_records_the_owners_existing_proposal_revision() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone" });
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    memory.lock().unwrap().asked[0].options[0].text = "An existing revision".into();
+    home.node
+        .store()
+        .save_notified(&["acme/app/r-1".into()])
+        .unwrap();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 0);
+    memory.lock().unwrap().asked[0].options[0].text = "A later revision".into();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+}
+
+#[tokio::test]
+async fn an_upgrade_records_the_guests_existing_proposal_revision() {
+    use agency_core::push::notify_waiting;
+    let (home, memory) = with_finance_talk(&[]).await;
+    reply(&home).await;
+    let hold = "/api/orgs/acme/teams/app/requests/a-1/hold";
+    assert_eq!(
+        call(&home, Method::POST, hold, CAROL, Some(json!({})))
+            .await
+            .0,
+        200
+    );
+    let input = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone" });
+    assert_eq!(
+        call(&home, Method::POST, "/api/push/tokens", CAROL, Some(input))
+            .await
+            .0,
+        200
+    );
+    memory.lock().unwrap().asked[0].options[0].text = "An existing revision".into();
+    let guest = agency_proto::client::GuestRef {
+        org: id("acme"),
+        member: id("carol"),
+    };
+    home.node
+        .store()
+        .save_guest_notified(&guest, &["acme/app/r-2".into()])
+        .unwrap();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 0);
+    memory.lock().unwrap().asked[0].options[0].text = "A later revision".into();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+}
+
+#[tokio::test]
+async fn a_revision_is_told_after_a_reminder_from_an_older_hold_record() {
+    use agency_core::push::notify_waiting;
+    let (home, memory, key) = with_proposal().await;
+    let input = json!({ "token": "ab12".repeat(16), "environment": "sandbox", "label": "Phone" });
+    let call = post(&home, "/api/push/tokens", &input).header("x-agency-token", TOKEN);
+    assert_eq!(call.send().await.unwrap().status(), 200);
+    notify_waiting(&home.node).await.unwrap();
+    decide_as(&home, &key, "a-1", comment()).await.unwrap();
+    reply(&home).await;
+    let until =
+        agency_proto::clock::format(home.node.now() + agency_proto::clock::Duration::hours(1));
+    put_off(&home, json!({ "until": until })).await;
+    let mut holds = home.node.store().request_holds().unwrap();
+    holds
+        .teams
+        .get_mut("alice/acme/app")
+        .unwrap()
+        .get_mut("a-1")
+        .unwrap()
+        .proposal = None;
+    home.node.store().save_request_holds(&holds).unwrap();
+    home.clock.advance(agency_proto::clock::Duration::hours(1));
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+    memory.lock().unwrap().asked[0].options[0].text = "A later revision".into();
+    assert_eq!(notify_waiting(&home.node).await.unwrap().sent, 1);
+}
+
+#[tokio::test]
+async fn only_the_hosted_member_gets_the_group_capability_with_their_account() {
+    let (home, _) = with_guest().await;
+    let (status, owner) = call(&home, Method::GET, "/api/me", OWNER, None).await;
+    assert_eq!(status, 200);
+    assert!(owner.get("supportsRequestGroups").is_none());
+    let parsed: agency_proto::client::Me = serde_json::from_value(owner).unwrap();
+    assert!(!parsed.supports_request_groups);
+    let (status, guest) = call(&home, Method::GET, "/api/me", CAROL, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(guest["supportsRequestGroups"], true);
 }

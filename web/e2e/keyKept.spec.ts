@@ -25,7 +25,7 @@ test('says whether the browser keeps the key, and asks it to when the person ask
   await expect(page.getByLabel('Pairing code of this device')).toHaveText(CODE)
   await behindInfo(page, 'About this device’s key', page.getByText(KEPT).or(page.getByText(AT_RISK)))
   await expect(page.getByText(LOST)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
   await behindInfo(page, 'About this device’s key', page.getByText(KEPT).or(page.getByText(AT_RISK)))
 })

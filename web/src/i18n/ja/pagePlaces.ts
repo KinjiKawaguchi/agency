@@ -1,17 +1,17 @@
-// ページのあるリクエスト: ページが主な場所を占め、見出しにスレッド、ページへのコメント、決めるがまとまる。
+// 開いたリクエストのコメントと、ページの箇所についての言葉。
 import type { Messages } from '../en'
 
 export const pagePlaces: Messages['pagePlaces'] = {
-  tools: 'スレッド、ページへのコメント、決める',
-  openDrawer: (messages, comments) => `スレッド（${messages}）とページへのコメント（${comments}）`,
-  drawer: 'スレッドとページへのコメント',
-  decideMenu: '決める',
-  replyMenu: '返信する',
-  pin: (number, heading) => `コメント ${number}: ${heading}`,
+  drawer: 'コメント',
+  noComments: 'まだコメントはありません',
+  pin: (count, heading) => `「${heading}」へのコメント ${count}件`,
   commentLabel: 'コメント',
+  quoteSelection: '選んだ文にコメント',
+  commentCustody: 'コメントを送れるブラウザやアプリについて',
+  commentUnavailable: 'このブラウザではコメントを送れません。',
+  commentReaches: (from) => `決めずに送ると、${from} に届き、返信を待ちます。`,
   commentAbout: (heading) => `「${heading}」について`,
   dropPlace: '箇所を外す',
-  thread: (count) => (count === 0 ? 'スレッド' : `スレッド（${count}）`),
   comments: (count) => (count === 0 ? 'ページへのコメント' : `ページへのコメント（${count}）`),
   close: '閉じる',
   placeLabel: 'ページの箇所について',

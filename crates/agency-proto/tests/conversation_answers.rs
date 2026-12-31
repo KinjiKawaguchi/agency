@@ -64,6 +64,54 @@ fn the_last_line_is_in_the_sample_and_is_left_out_never_null_when_the_node_gives
 }
 
 #[test]
+fn the_state_of_the_last_message_is_written_only_when_there_is_one() {
+    let last = serde_json::json!({ "at": "2026-11-29T12:01:30Z", "kind": "message", "text": "Hi", "state": "refused" });
+    let read: LastEntry = serde_json::from_value(last.clone()).unwrap();
+    assert_eq!(read.state, Some(MessageState::Refused));
+    assert_eq!(serde_json::to_value(&read).unwrap(), last);
+    let older = LastEntry {
+        state: None,
+        ..read
+    };
+    let written = serde_json::to_value(&older).unwrap();
+    assert!(written.get("state").is_none(), "{written}");
+}
+
+#[test]
+fn a_conversation_with_new_replies_and_an_agent_that_left_is_read_and_written_back_as_it_is() {
+    let sample = read("conversation.unread.sample.json");
+    let conversation: Conversation = serde_json::from_value(sample.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&conversation).unwrap(), sample);
+    assert_eq!(conversation.unread, Some(2));
+    let first = conversation.first_unread.as_deref().unwrap();
+    let is_there = conversation.entries.iter().any(|entry| {
+        matches!(entry, ConversationItem::Reply { id, .. } | ConversationItem::Held { id, .. } if id == first)
+    });
+    assert!(is_there, "{first} is one of the entries");
+    let codes: Vec<Option<&str>> = conversation
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            ConversationItem::Message { code, .. } => Some(code.as_deref()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(codes, [None, Some("agentGone")]);
+}
+
+#[test]
+fn an_answer_of_a_node_from_before_the_new_replies_has_none_and_never_a_zero() {
+    let sample = read("conversation.client.sample.json");
+    let conversation: Conversation = serde_json::from_value(sample).unwrap();
+    assert_eq!(
+        (conversation.unread, &conversation.first_unread),
+        (None, &None)
+    );
+    let written = serde_json::to_value(&conversation).unwrap();
+    assert!(written.get("unread").is_none() && written.get("firstUnread").is_none());
+}
+
+#[test]
 fn the_conversation_sample_is_read_and_written_back_as_it_is() {
     let sample = read("conversation.client.sample.json");
     let conversation: Conversation = serde_json::from_value(sample.clone()).unwrap();

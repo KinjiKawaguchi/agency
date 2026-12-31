@@ -9,7 +9,6 @@ export const overview = {
   blocked: (count: number) => (count === 1 ? '1 blocked item' : `${count} blocked items`),
   usage: (amount: string) => `${amount} this week, API-priced`,
   neverRead: (reason: string) => `Not read yet: ${reason}`,
-  loadFailed: (reason: string) => `Could not load this team: ${reason}`,
   funding: 'Usage limits',
 } as const
 

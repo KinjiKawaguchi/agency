@@ -101,7 +101,7 @@ describe('what the node takes of a subscription', () => {
 
 describe('the real browser’s stand-in for the worker’s messages', () => {
   it('has nothing to listen to, and does not fail, where the worker container cannot be listened to', async () => {
-    const { realBrowser } = await import('./useWebPush')
+    const { realBrowser } = await import('./pushRegistration')
     const was = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
     Object.defineProperty(navigator, 'serviceWorker', { value: { ready: new Promise(() => undefined) }, configurable: true })
     try {

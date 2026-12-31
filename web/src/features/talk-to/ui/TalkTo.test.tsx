@@ -32,11 +32,14 @@ describe('"Talk to" on the org screen', () => {
     expectOnlyTheBubble(link, 'Talk to App lead')
   })
 
-  it('is the same icon button in the head of the agent’s page', async () => {
+  it('is a button with the icon and the word in the head of the agent’s page, under the same name', async () => {
     renderApp({ path: '/org/acme/app?person=app-lead', node: chartNode(listOf([agent({ team: 'app', talkWith: 'lead', label: 'App lead', orgAgent: 'app-lead' })])), enrolled: true })
     // The head is looked up at each try: while the page's files come, its shape has a head of its own, without the button. The row in the tree has a button of the same name.
     const link = await waitFor(() => within(screen.getByRole('heading', { level: 2, name: /App lead/ }).closest('header') as HTMLElement).getByRole('link', { name: 'Talk to App lead' }))
-    expectOnlyTheBubble(link, 'Talk to App lead')
+    expect(link).toHaveAttribute('title', 'Talk to App lead')
+    expect(link).toHaveAttribute('href', '/talk/acme/app/lead')
+    expect(link.querySelector('svg use')).toHaveAttribute('href', `#${iconId(TALK_ICON)}`)
+    expect(link.textContent).toBe('Talk')
   })
 
   it('is on no row the node does not list: another agent, a person, an agent of another org, and never as a disabled button', async () => {

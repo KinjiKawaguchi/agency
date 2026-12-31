@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// The conversation's words are the web's, letter for letter: each is read from `web/src/i18n/ja/talk.ts`, so that a change on either side fails here, and a word the web
+/// The conversation's words are the web's, letter for letter: each is read from its catalog under `web/src/i18n/ja/`, so that a change on either side fails here, and a word the web
 /// adds that the app's conversation does not draw yet does not fail here: the part that draws it compares it. The app's own words (the key custody it keeps in its own sentences, the
 /// voice input's) are not compared: the web has no word for them.
 @Suite("The conversation's words are the web's")
@@ -17,7 +17,6 @@ struct TalkWordsTieTests {
             ("teamsMissing", [], W.teamsMissing),
             ("readAgain", [], W.readAgain),
             ("talkTo", [], W.talkTo),
-            ("talkToNamed", ["Lead"], W.talkToAgent("Lead")),
             ("awaitingReply", [], W.awaitingReply),
             ("noConversation", [], W.noConversation),
             ("states.working", [], W.state("working") ?? ""),
@@ -71,15 +70,24 @@ struct TalkWordsTieTests {
     @Test("each word of the conversation is the web's, read from the web's file")
     func same() throws {
         let web = try WebWords.named("talk")
-        let differences = web.mismatches(Self.pairs())
+        // The words the apps say and the web's list does not are in a file of their own.
+        let native = try WebWords.named("talkNative")
+        let isNative = { (pair: (key: String, args: [String], app: String)) in native.text(pair.key, pair.args) != nil }
+        let differences = native.mismatches(Self.pairs().filter(isNative)) + web.mismatches(Self.pairs().filter { !isNative($0) })
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+    }
+
+    @Test("the link to an agent has the web's words")
+    func talkToNamed() throws {
+        let web = try WebWords.named("orgUnits")
+        #expect(web.text("talkToNamed", "Lead") == Ja.Talk.talkToAgent("Lead"))
     }
 
     @Test("the line of when a conversation last moved is the web's: the time and 「に送信」 for a message, 「に返信」 for a reply")
     func lastMoved() throws {
         var url = URL(fileURLWithPath: #filePath)
         for _ in 0..<6 { url.deleteLastPathComponent() }
-        let source = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/talk.ts"), encoding: .utf8)
+        let source = try String(contentsOf: url.appendingPathComponent("web/src/i18n/ja/talkNative.ts"), encoding: .utf8)
         let line = try #require(source.split(separator: "\n").first { $0.hasPrefix("  last:") }, "the web has no `last` word").description
         // The web's word is a choice between two templates, which the reading of the web's words does not take: the two are read here as written.
         #expect(line.contains("`${when}に送信`") && line.contains("`${when}に返信`"), Comment(rawValue: line))

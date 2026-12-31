@@ -1,0 +1,44 @@
+.put-off-about {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  margin: 0;
+  padding: 6px var(--space-8);
+  color: var(--ink-2);
+  font-size: var(--text-note);
+}
+
+.put-off-choice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--height-normal);
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.put-off-choice:hover {
+  background: var(--hover);
+}
+
+.put-off-choice small {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: var(--text-note);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 719px) {
+  .put-off-choice {
+    min-height: 44px;
+  }
+}

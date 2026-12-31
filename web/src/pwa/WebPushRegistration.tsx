@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useApi } from '../api/context'
 import { useThisDeviceId } from '../device/useThisDeviceId'
-import { registerHeldSubscription } from './useWebPush'
+import { registerHeldSubscription } from './pushRegistration'
 import { useWebPushBrowser } from './WebPushBrowserContext'
 
 /**

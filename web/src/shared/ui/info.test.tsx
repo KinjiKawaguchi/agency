@@ -77,6 +77,9 @@ describe('where it stands', () => {
   const mark = (left: number, top: number) => new DOMRect(left, top, 24, 24)
 
   it('is under the mark', () => expect(placeOf(mark(20, 100), 200, 80, page)).toEqual({ left: 20, top: 130 }))
+  it('prefers the space above when asked to keep the content below clear', () => {
+    expect(placeOf(mark(20, 100), 200, 80, page, true)).toEqual({ left: 20, top: 14 })
+  })
   it('keeps off the right and the left edge', () => {
     expect(placeOf(mark(350, 100), 200, 80, page).left).toBe(192)
     expect(placeOf(mark(2, 100), 200, 80, page).left).toBe(8)

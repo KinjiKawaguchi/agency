@@ -1,5 +1,5 @@
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "./plain-cn"
 
 /** The box of a line that can be chosen with any number of others. The browser draws it in the ink, so it needs no library; the line's words are its label. */
 function Checkbox({ className, ...props }: Omit<React.ComponentProps<"input">, "type">) {

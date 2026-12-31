@@ -1,25 +1,78 @@
 // The decision desk.
 import type { Messages } from '../en'
-import { inbox } from './inbox'
-import { rootChanges } from './rootChanges'
 
 export const desk: Messages['desk'] = {
-  rootChanges,
   draftNotKept: '下書きをこのブラウザに残せていません。このタブを閉じると、書いた内容は消えます。',
   draftUnreadable: 'このブラウザに残した下書きを読めませんでした。新しく書くと、置き換わります。',
   recovery: {
     label: '組織の鍵の復旧',
     started: (org) => `${org} の組織の鍵の復旧が始まりました。`,
-    startedTakingEffect: (org, time) => `${org} の組織の鍵の復旧が始まりました。${time} に有効になります。`,
+    canFinishFrom: (time) => `${time}から復旧の手続きを終えられます。`,
     ifNotYou: '心当たりがないときは、組織の鍵のノードで取り消してください:',
     cancelByName: ['心当たりがないときは、組織の鍵のノードで、この組織を指定して ', ' を実行し、取り消してください。'],
     underway: (org) => `${org} の組織の鍵の復旧が進んでいます。`,
-    underwayTakingEffect: (org, time) => `${org} の組織の鍵の復旧が進んでいます。${time} に有効になります。`,
     ownerCanCancel: '取り消せるのは、その組織の鍵のノードの管理者です。',
     newRootKey: (fingerprint) => `新しい組織の鍵: ${fingerprint}`,
     replacesRecoveryKey: 'リカバリーキーも取り替えます。',
   },
-  inbox,
+  // Shared by the skeleton, the talk counter and the confirmation preview.
+  inbox: {
+    title: 'インボックス',
+    search: 'リクエストを検索',
+    searchHint: 'リクエスト、名前、チーム',
+    filter: '絞り込み',
+    kindsLabel: '種類',
+    kinds: { all: 'すべて', request: '返信が必要', sign: '署名が必要' },
+    chips: { request: '返信', sign: '署名' },
+    card: {
+      from: (name) => `${name} から`,
+      waiting: (count) => `メンバー ${count} 人が待っています`,
+      posts: (count) => `投稿 ${count} 件`,
+      newReplies: (count) => `新しい返信 ${count} 件`,
+      hit: (who) => `${who}：`,
+      hitFirst: '最初の説明：',
+      hitDocument: '文書：',
+      hitOption: '選択肢：',
+      signOnRoot: '組織の鍵のノードで署名します',
+      waits: (count) => `${count}人が待っています`,
+      waitsStop: (count) => `決まるまで、${count}人の作業が止まっています`,
+      waitsFor: (who) => `${who}さんの返信待ち`,
+      standIn: (label) => `${label}の代理`,
+      othersLine: (who) => `${who} さんの返信待ちです。読むことはできますが、答えることはできません。`,
+      othersLineUnnamed: 'ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。',
+    },
+    loading: '読み込み中です。',
+    box: {
+      options: '選択肢',
+      recommended: '起案者のおすすめ',
+      decide: '決める',
+      reply: '返信する',
+      comment: 'コメントを送る',
+    },
+    bar: {
+      label: '決める・コメント',
+      decideOrComment: '決める・コメントする',
+      comment: 'コメント',
+      sheet: '決める',
+      close: '閉じる',
+    },
+    confirm: {
+      label: '送信の確認',
+      title: 'この内容で送ります',
+      chose: (choice) => `「${choice}」を選びました。`,
+      skip: '次回から、この確認を表示しない（設定でいつでも戻せます）',
+      send: '署名して送る',
+      cancel: 'やめる',
+    },
+    thread: {
+      aboutPlace: (heading) => `「${heading}」について`,
+      you: 'あなた',
+      showOlder: (count) => `さらに古い ${count} 件を表示`,
+      foldOlder: '古い投稿をたたむ',
+      chose: (choice) => `「${choice}」を選びました`,
+      readDocument: (characters) => `文書を読む（約 ${characters} 文字）`,
+    },
+  },
   pile: {
     answerFor: (label) => `${label} の代理回答`,
     showMore: (count) => `あと ${count} 件を表示`,
@@ -66,6 +119,10 @@ export const desk: Messages['desk'] = {
     noteLabelOpen: '答え',
     needAnswer: '選択肢を選ぶか、答えを書いてください。',
     needDecision: '判断を書いてください。',
+    answerCheck: {
+      changed: 'リクエストが変わりました。確認してから送ってください。',
+      gone: 'このリクエストは、もうあなたの回答を待っていません。',
+    },
     sendFailed: '送れませんでした。',
     refused: (reason) => `チームのノードが決定を受け付けませんでした: ${reason}`,
     cannotSign: {

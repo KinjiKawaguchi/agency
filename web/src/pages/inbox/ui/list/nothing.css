@@ -10,14 +10,20 @@
   text-align: center;
 }
 
-.inbox-nothing strong {
-  color: var(--ink);
-  font-size: var(--text-title);
+.inbox-no-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-inline: var(--space-12);
+  color: var(--ink-2);
+  font-size: var(--text-support);
 }
 
+/* Nothing waits: a still picture, set a little lower than the other notices. */
 .inbox-nothing.is-done {
-  padding-block: var(--space-48);
-  animation: inbox-come var(--time-appear) var(--ease-move);
+  gap: var(--space-12);
+  padding-block: 56px var(--space-48);
 }
 
 .inbox-nothing.is-done svg {
@@ -30,28 +36,6 @@
   stroke-linejoin: round;
 }
 
-/* A notice is a thin left rule in its colour: the list that could not be read, or above the requests of the others each team that could not be, by its name. */
-.inbox-unread-teams {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  margin: var(--space-8) 0;
-}
-
-.inbox-unread-team,
-.inbox-failed {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-4) 0 var(--space-4) var(--space-12);
-  border-left: 3px solid var(--hold);
-}
-
-.inbox-failed {
-  gap: var(--space-8);
-}
-
 .inbox-nothing [data-slot='button'],
 .inbox-failed [data-slot='button'] {
   height: var(--height-normal);
@@ -62,11 +46,5 @@
   .inbox-nothing [data-slot='button'],
   .inbox-failed [data-slot='button'] {
     height: var(--height-large);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .inbox-nothing.is-done {
-    animation: none;
   }
 }

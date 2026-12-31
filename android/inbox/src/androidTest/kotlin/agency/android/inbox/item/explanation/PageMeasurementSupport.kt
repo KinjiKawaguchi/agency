@@ -6,7 +6,10 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
+import java.net.SocketException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 // What the measurements of a page's reach share: the sinks that stand for the network (a TCP one and a UDP one, on an address the test names), the test's own resolver, and what one attempt did.
@@ -200,10 +203,24 @@ internal fun udpSocketApartFrom(host: InetAddress, taken: Set<Int>, pick: (InetA
 private const val MAX_UDP_PICKS = 100
 
 /** The test's own resolver: counts the lookups of each name it is asked and answers every one with "no such name". */
-internal class Resolver : AutoCloseable {
+internal class Resolver(private val probeName: String) : AutoCloseable {
     private val seen = ConcurrentHashMap<String, AtomicInteger>()
-    private val socket = DatagramSocket(PORT)
+    private val probe = CountDownLatch(1)
+    private val socket = try {
+        DatagramSocket(PORT)
+    } catch (error: SocketException) {
+        throw IllegalStateException("the test's resolver could not bind UDP port $PORT", error)
+    }
+    @Volatile private var failure: Exception? = null
+
     fun lookups(name: String): Int = seen[name]?.get() ?: 0
+
+    fun requireProbe(timeoutSeconds: Long) {
+        val ready = probe.await(timeoutSeconds, TimeUnit.SECONDS)
+        failure?.let { throw IllegalStateException("the test's resolver stopped on UDP port $PORT", it) }
+        check(ready) { "the test's resolver on UDP port $PORT received no device DNS lookup for $probeName in ${timeoutSeconds}s: page reach was not measured" }
+    }
+
     init {
         Thread {
             try {
@@ -212,13 +229,20 @@ internal class Resolver : AutoCloseable {
                     val packet = DatagramPacket(buffer, buffer.size)
                     socket.receive(packet)
                     val question = questionEnd(buffer, packet.length) ?: continue
-                    nameOf(buffer, question)?.let { seen.getOrPut(it) { AtomicInteger() }.incrementAndGet() }
+                    val name = nameOf(buffer, question)
+                    name?.let { seen.getOrPut(it) { AtomicInteger() }.incrementAndGet() }
                     val answer = buffer.copyOf(question)
                     answer[2] = 0x81.toByte(); answer[3] = 0x83.toByte()
                     for (index in 6..11) answer[index] = 0
                     socket.send(DatagramPacket(answer, answer.size, packet.socketAddress))
+                    if (name == probeName) probe.countDown()
                 }
-            } catch (_: Exception) {}
+            } catch (error: Exception) {
+                if (!socket.isClosed) {
+                    failure = error
+                    probe.countDown()
+                }
+            }
         }.apply { isDaemon = true }.start()
     }
     /** Where the first question of a query ends (name, type, class), or null when it is not one. */

@@ -61,7 +61,7 @@ pub fn set(node: &Node, org: &Id, is_on: bool) -> Result<()> {
     })
 }
 
-const ASKS_FOR_PRESENCE: &str =
+pub(crate) const ASKS_FOR_PRESENCE: &str =
     "the root key asks for the owner's presence at each signature, so a device's approval \
      cannot stand in for it: sign at the terminal with `agency root-sign`";
 
@@ -75,7 +75,7 @@ fn asks_for_presence(node: &Node, current: &SignedOrg) -> bool {
 pub fn terms(node: &Node, org: &Id, handle: &str) -> Result<HeldApprovalTerms> {
     let current = signable_org(node, org)?;
     let held = waiting_change(node, org, handle)?;
-    let change = held.as_ref_for_desk();
+    let change = held.as_ref_in(&current.body);
     let custody = rank_needed(&current.body, &change).ok_or_else(never_approved)?;
     Ok(HeldApprovalTerms {
         org: org.clone(),
@@ -131,14 +131,15 @@ async fn approve_held(
             "this approval was used already",
         ));
     }
-    let change = held.as_ref_for_desk();
+    let change = held.as_ref_in(&current.body);
     let needed = rank_needed(&current.body, &change).ok_or_else(never_approved)?;
     let device = check_held_approval(&current, &change, signed, node.now())
         .map_err(|why| Error::new(ErrorKind::Unauthorized, why))?;
     let custody = device.custody();
     check_rank(custody, needed)?;
     let vet = |body: &OrgDefinition| -> Result<()> {
-        let needed = approval_custody_needed(&current.body, body)
+        let past = crate::org_past::past_for(node, &current, body)?;
+        let needed = approval_custody_needed(&current.body, body, &past)
             .map_err(|why| Error::new(ErrorKind::Forbidden, why.to_string()))?;
         check_rank(custody, needed)
     };
@@ -175,7 +176,7 @@ async fn approve_held(
 
 /// The org, when this node may sign its held changes on an approval: approvals are on, this node holds the root key, and
 /// the key signs without asking for presence.
-fn signable_org(node: &Node, org: &Id) -> Result<SignedOrg> {
+pub(crate) fn signable_org(node: &Node, org: &Id) -> Result<SignedOrg> {
     if !is_on(node, org) {
         return Err(Error::new(
             ErrorKind::Conflict,
@@ -213,7 +214,7 @@ fn never_approved() -> Error {
 }
 
 /// Refused unless a device of `custody` may approve what needs `needed`.
-fn check_rank(custody: Custody, needed: Custody) -> Result<()> {
+pub(crate) fn check_rank(custody: Custody, needed: Custody) -> Result<()> {
     if custody.rank() >= needed.rank() {
         return Ok(());
     }

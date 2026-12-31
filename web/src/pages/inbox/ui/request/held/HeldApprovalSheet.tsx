@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/deviceCustody'
 import '@/i18n/areas/heldApproval'
+import '@/i18n/areas/rootChanges'
 import type { ShownField } from '@/i18n/en/heldApproval'
 import { pageWordsOf } from '@/rootchange/describe'
 import type { HeldTerms, ReadChange } from '@/api/heldTerms'
@@ -28,7 +29,7 @@ export function HeldApprovalSheet({ terms, orgLabel, isSending, onConfirm, onCan
   const { t } = useI18n()
   const text = t.heldApproval
   const names = useHeldNames([terms.change])
-  const sentence = pageWordsOf(terms.change, t.desk.rootChanges, names)
+  const sentence = pageWordsOf(terms.change, t.rootChanges, names)
   return (
     <DecideSheet title={text.sheetTitle} onClose={onCancel}>
       <p>{text.sheetLead}</p>

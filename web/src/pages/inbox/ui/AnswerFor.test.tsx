@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { handled, showOthers } from '@/test/inboxMenus'
+import { handled, openDecide, showOthers } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { teamOf, withRequestFor } from '@/test/views'
+import { teamOf, withRequestFor, PROPOSAL_OPEN } from '@/test/views'
 import { toTeam } from '@/api/teams'
 import { openItems } from '@/entities/request'
 import { warmInbox } from '@/test/warmPages'
@@ -24,13 +24,16 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const row = within(await pileRow())
     expect(row.getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
     const heading = await screen.findByRole('heading', { level: 2, name: TITLE })
-    expect(within(heading.parentElement as HTMLElement).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
-    expect(screen.getAllByText(/^Answer for /)).toHaveLength(2)
+    const head = within(heading.closest('header') as HTMLElement)
+    expect(head.getByText('You answer for Erin (outside counsel)')).toBeInTheDocument()
+    expect(head.getByRole('button', { name: 'About answering for someone' })).toBeInTheDocument()
+    expect(head.getByText('Erin (outside counsel) does not answer in Agency, so this came to you, who answers for them.')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Answer for /)).toHaveLength(1)
   })
 
-  it('says it in Japanese with the glossary’s word, 代理回答', async () => {
+  it('says it in Japanese in the short words of a row, 代理', async () => {
     renderApp({ node: nodeFor('Erin'), path: '/desk', enrolled: true, locale: 'ja' })
-    expect(within(await pileRow()).getByText('Erin の代理回答')).toBeInTheDocument()
+    expect(within(await pileRow()).getByText('Erinの代理')).toBeInTheDocument()
   })
 
   it('shows the label as text: a label with markup is not markup', async () => {
@@ -51,7 +54,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const user = userEvent.setup()
     const node = nodeFor('Erin (outside counsel)')
     renderApp({ node, path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Include them/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Include them/ }))
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     // A client cannot say whom it answered for: nothing of it is in what was sent, and the node says it in the log.
@@ -65,7 +68,7 @@ describe('a request addressed to a seat or an external party the viewer answers 
     const user = userEvent.setup()
     const node = nodeFor('  ')
     renderApp({ node, path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Include them/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Include them/ }))
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect((await createApiClient((request) => node.handle(request)).decisions(10)).entries[0]).toMatchObject({ relayedFor: { label: '  ' } })
@@ -77,8 +80,8 @@ describe('a request addressed to a seat or an external party the viewer answers 
   it('has no one in the log for a decision that is the viewer’s own', async () => {
     const user = userEvent.setup()
     const node = nodeFor('Erin')
-    renderApp({ node, path: '/desk', enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+    renderApp({ node, path: PROPOSAL_OPEN, enrolled: true })
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     const log = await createApiClient((request) => node.handle(request)).decisions(10)
@@ -107,9 +110,9 @@ describe('a team on another node that does not address the viewer by a name, onl
     renderApp({ node, client: throughSeatOnly(node), path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
     expect(within(await pileRow()).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
     const heading = await screen.findByRole('heading', { level: 2, name: TITLE })
-    expect(within(heading.parentElement as HTMLElement).getByText('Answer for Erin (outside counsel)')).toBeInTheDocument()
-    // The seat's request is the only one in the viewer's group; every other request waits on someone else, with no "Answer for" line.
-    const mine = groupOf(/^Needs a reply/)
+    expect(within(heading.closest("header") as HTMLElement).getByText("You answer for Erin (outside counsel)")).toBeInTheDocument()
+    // The seat's request is the only one in the list of what waits for the viewer; every other request waits on someone else, with no "Answer for" line.
+    const mine = screen.getByRole('listbox', { name: 'Inbox' })
     expect(within(mine).getAllByRole('option')).toHaveLength(1)
     expect(within(mine).getByText(TITLE)).toBeInTheDocument()
     await showOthers()
@@ -123,7 +126,7 @@ describe('a team on another node that does not address the viewer by a name, onl
     const user = userEvent.setup()
     const node = nodeFor('Erin (outside counsel)')
     renderApp({ node, client: throughSeatOnly(node), path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
-    await user.click(await screen.findByRole('checkbox', { name: /Include them/ }))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Include them/ }))
     await user.click(screen.getByRole('button', { name: /Include them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).not.toHaveProperty('relayedFor')

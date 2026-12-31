@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import { useI18n } from '@/i18n'
 import { LinkedText } from '@/links/LinkedText'
 import { wideFlagsOf, type BackgroundModel, type ExplanationModel } from '../model/model'
@@ -7,7 +8,7 @@ import './explanation.css'
 
 function Background({ background }: { background: BackgroundModel }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   const rows = [
     { id: 'about', heading: text.about, body: background.about },
     { id: 'whyNow', heading: text.whyNow, body: background.whyNow },

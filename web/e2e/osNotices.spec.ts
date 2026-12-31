@@ -26,7 +26,7 @@ test.afterEach(() => {
 async function askToBeAdded(page: Page, label: string): Promise<void> {
   await page.goto('/settings?item=browsers')
   await page.getByRole('textbox', { name: 'Name for this device' }).fill(label)
-  await page.getByRole('button', { name: 'Add this device' }).click()
+  await page.getByRole('button', { name: 'Request registration' }).click()
   await expect(page.getByText(/Waiting for you to approve this device/)).toBeVisible()
 }
 

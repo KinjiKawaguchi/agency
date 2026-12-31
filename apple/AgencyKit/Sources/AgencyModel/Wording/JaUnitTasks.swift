@@ -84,13 +84,13 @@ extension Ja {
         public static func progressOf(_ title: String) -> String { "\(title)の完了したタスク" }
 
         public enum Empty {
-            public static let title = "この単位には、タスクがありません"
-            public static let text = "チームのボードにタスクができると、ここに並びます。"
+            public static let title = "このチームには、タスクがありません"
+            public static let text = "ボードにタスクができると、ここに並びます。"
         }
 
         public enum NoTeam {
-            public static let title = "この単位には、チームがありません"
-            public static let text = "チームができると、そのボードのタスクが、ここに並びます。"
+            public static let title = "このチームには、エージェントのチームがありません"
+            public static let text = "エージェントのチームができると、そのボードのタスクが、ここに並びます。"
         }
 
         public enum NoMatch {

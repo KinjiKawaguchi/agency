@@ -59,6 +59,18 @@ async fn get_about(State(api): Shared, Extension(admitted): Extension<Admitted>)
     json_response(StatusCode::OK, &about)
 }
 
+/// A held change as the owner's desk shows it, worded over the org's newest version. One of an org this node no longer
+/// reads keeps the words it was held with.
+fn desk_words(
+    node: &agency_core::Node,
+    held: &agency_core::pending_root::PendingRootChange,
+) -> agency_proto::root_change::RootChangeRef {
+    match node.store().load_org_shared(&held.org) {
+        Ok(Some(current)) => held.as_ref_in(&current.body),
+        _ => held.as_ref_for_desk(),
+    }
+}
+
 /// The account and what it reaches; to the node's owner, also their other home nodes, which say where
 /// else the owner works and are no one else's to know.
 async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) -> Response {
@@ -77,7 +89,7 @@ async fn get_me(State(api): Shared, Extension(admitted): Extension<Admitted>) ->
             Err(error) => return refuse_error(&error),
         };
         answer.root_changes =
-            (!held.is_empty()).then(|| held.iter().map(|one| one.as_ref_for_desk()).collect());
+            (!held.is_empty()).then(|| held.iter().map(|one| desk_words(&api.node, one)).collect());
         let approved = match agency_core::held_approvals::used(&api.node) {
             Ok(approved) => approved,
             Err(error) => return refuse_error(&error),

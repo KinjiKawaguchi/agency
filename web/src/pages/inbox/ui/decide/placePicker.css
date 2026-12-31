@@ -1,0 +1,37 @@
+/* Which place of the page the words are about: a list of them, and the button that picks one in the page. */
+.inbox-place-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.inbox-place-picker.is-focus-only:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.inbox-place-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.inbox-place-row > [data-slot='native-select-wrapper'] {
+  flex: 1 1 200px;
+}
+
+.inbox-place-row > [data-slot='button'] {
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+}
+
+@media (max-width: 719px) {
+  .inbox-place-row [data-slot='button'],
+  .inbox-place-row [data-slot='native-select'] {
+    height: var(--height-large);
+  }
+}

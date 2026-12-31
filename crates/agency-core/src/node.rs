@@ -65,8 +65,10 @@ pub struct Node {
     /// When each agent's batches of timeline changes were taken, in the last minute (`timeline::intake`): counted in
     /// memory only, since a restart losing them costs at most another minute's batches.
     timeline_batches: Mutex<HashMap<(Id, Id, String), Vec<OffsetDateTime>>>,
-    /// The presence prompts for claims on this node's screen (see `claim_presence`); in memory only.
-    screen_prompts: std::sync::Arc<Mutex<crate::claim_presence::Prompts>>,
+    /// The root key's presence prompts on this node's screen (see `screen_prompts`); in memory only.
+    screen_prompts: Arc<Mutex<crate::screen_prompts::Prompts>>,
+    /// The approved drafts the owner was asked about on this node's screen (see `draft_presence`); in memory only.
+    drafts_asked: Arc<Mutex<crate::draft_presence::DraftsAsked>>,
     /// When a catch-up of an org to a version, started by a posted version, last failed (see `orgs::receive_posted`):
     /// in memory only, so that the reposts of one version read the root's node once a `CATCH_UP_WAIT_SECONDS`.
     failed_catch_ups: Mutex<HashMap<(Id, u64), OffsetDateTime>>,
@@ -157,6 +159,7 @@ impl Node {
             approvals_asked: Mutex::default(),
             timeline_batches: Mutex::default(),
             screen_prompts: Default::default(),
+            drafts_asked: Default::default(),
             failed_catch_ups: Mutex::default(),
             is_serving: AtomicBool::new(false),
             funding_overview: Mutex::default(),
@@ -476,8 +479,12 @@ impl Node {
         self.ports.sequencer_keys.as_ref()
     }
 
-    pub(crate) fn screen_prompts(&self) -> &std::sync::Arc<Mutex<crate::claim_presence::Prompts>> {
+    pub(crate) fn screen_prompts(&self) -> &Arc<Mutex<crate::screen_prompts::Prompts>> {
         &self.screen_prompts
+    }
+
+    pub(crate) fn drafts_asked(&self) -> &Arc<Mutex<crate::draft_presence::DraftsAsked>> {
+        &self.drafts_asked
     }
 
     pub(crate) fn write_lock(&self) -> &dyn WriteLock {
@@ -529,12 +536,37 @@ impl Node {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let asked = all.entry((org.clone(), unit.clone())).or_default();
-        asked.retain(|at| (now - *at).whole_seconds() < 60 * 60);
+        asked.retain(|at| Self::counts_as_request(now, *at));
         if asked.len() >= limit {
             return false;
         }
         asked.push(now);
         true
+    }
+
+    fn counts_as_request(now: OffsetDateTime, at: OffsetDateTime) -> bool {
+        (now - at).whole_seconds() < 60 * 60
+    }
+
+    /// Inspect the same rolling hour without inserting a bucket or pruning it.
+    pub(crate) fn unit_request_available(
+        &self,
+        org: &Id,
+        unit: &Id,
+        limit: usize,
+        now: OffsetDateTime,
+    ) -> bool {
+        self.unit_requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(&(org.clone(), unit.clone()))
+            .map_or(0, |asked| {
+                asked
+                    .iter()
+                    .filter(|at| Self::counts_as_request(now, **at))
+                    .count()
+            })
+            < limit
     }
 
     /// Counts an approval the owner's devices sent for a held change of `org`, taken or not: false when `limit` came in

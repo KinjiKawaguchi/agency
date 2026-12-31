@@ -7,7 +7,7 @@ use crate::files::{io_error, temp_path, DataDir};
 use crate::strict_read::read_one_strict;
 use agency_core::error::Result;
 use agency_core::plugins::breakings::RuleBreakings;
-use agency_core::plugins::{AttachmentOf, KeptAnswer, KpiSources, PluginState};
+use agency_core::plugins::{AttachmentOf, KeptAnswer, KpiSources, LinkStarts, PluginState};
 use agency_core::ports::PluginStore;
 use std::fs;
 use std::io::Write;
@@ -22,6 +22,7 @@ const PLUGIN_ANSWERS: &str = "plugin-answers";
 const RULE_BREAKINGS: &str = "rule-breakings.json";
 /// Which plugin output each linked KPI takes its numbers from.
 const KPI_SOURCES: &str = "kpi-sources.json";
+const KPI_LINK_STARTS: &str = "kpi-link-starts.json";
 
 impl DataDir {
     fn plugin_state_path(&self) -> PathBuf {
@@ -122,6 +123,17 @@ impl PluginStore for DataDir {
         let path = self.root().join(KPI_SOURCES);
         let text =
             serde_json::to_string_pretty(sources).map_err(|error| io_error(&path, error))? + "\n";
+        write_private(self.root(), &path, &text)
+    }
+
+    fn kpi_link_starts(&self) -> Result<LinkStarts> {
+        Ok(read_one_strict(&self.root().join(KPI_LINK_STARTS))?.unwrap_or_default())
+    }
+
+    fn save_kpi_link_starts(&self, starts: &LinkStarts) -> Result<()> {
+        let path = self.root().join(KPI_LINK_STARTS);
+        let text =
+            serde_json::to_string_pretty(starts).map_err(|error| io_error(&path, error))? + "\n";
         write_private(self.root(), &path, &text)
     }
 }

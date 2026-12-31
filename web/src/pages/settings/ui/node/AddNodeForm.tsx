@@ -1,15 +1,24 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useI18n } from '@/i18n'
-import { MAX_NODE_LABEL, parseNodeAddress, type ParsedAddress } from '@/entities/home-node'
+import { MAX_NODE_LABEL, parseNodeAddress, type HomeNodes, type ListedNode, type ParsedAddress } from '@/entities/home-node'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
+import { nodeRefusalOf, type NodeRefusal } from '../../model/nodeRefusal'
 import '@/i18n/areas/settingsNode'
 
-type Problem = Extract<ParsedAddress, { ok: false }>['reason']
+type Problem = Extract<ParsedAddress, { ok: false }>['reason'] | NodeRefusal
+
+export interface AddNodeFormProps {
+  /** What the owner keeps, and the list as it is shown: some addresses cannot be added to it. */
+  nodes: HomeNodes
+  listed: readonly ListedNode[]
+  onAdd: (name: string, origin: string) => void
+  onDone: () => void
+}
 
 /** The address of one more home node, and the name it goes by in the list; without one it is its address. */
-export function AddNodeForm({ onAdd, onDone }: { onAdd: (name: string, origin: string) => void; onDone: () => void }) {
+export function AddNodeForm({ nodes, listed, onAdd, onDone }: AddNodeFormProps) {
   const text = useI18n().t.settingsNode
   const id = useId()
   const [name, setName] = useState('') /* stand-in-ok(device): a form the viewer fills in */
@@ -19,6 +28,8 @@ export function AddNodeForm({ onAdd, onDone }: { onAdd: (name: string, origin: s
     event.preventDefault()
     const parsed = parseNodeAddress(address)
     if (!parsed.ok) return setProblem(parsed.reason)
+    const refusal = nodeRefusalOf(nodes, listed, parsed.origin, window.location.origin)
+    if (refusal !== undefined) return setProblem(refusal)
     onAdd(name, parsed.origin)
     onDone()
   }

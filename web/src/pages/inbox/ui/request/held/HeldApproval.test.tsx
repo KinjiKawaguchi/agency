@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Custody } from '@/api/clientApi'
+import type { Custody, DeviceList } from '@/api/clientApi'
+import { DEVICES_KEY } from '@/api/queries'
 import { createApiClient } from '@/api/client'
-import { renderApp } from '@/test/render'
+import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
@@ -26,15 +27,27 @@ async function opened({ change = CLEAR_TARGET, rootApprovals = true, deviceCusto
   })
   renderApp({ node, client, path: '/desk', enrolled: true, locale })
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: /agency root-sign/ }))
-  await screen.findByRole('heading', { level: 2, name: locale === 'ja' ? /KPI|単位/ : /take the target|Add device/ })
+  await user.click(await screen.findByRole('option', { name: locale === 'ja' ? /組織の鍵のノードで署名します/ : /Signed on the root key’s node/ }))
+  await screen.findByRole('heading', { level: 2, name: locale === 'ja' ? /KPI|チーム/ : /take the target|Add device/ })
   return { node, user }
 }
+
+/** Presses the button that approves in the head, which opens its menu, and the one in the menu, which reads the change. */
+async function askToApprove(user: ReturnType<typeof userEvent.setup>, words = { head: 'Approve', menu: 'Approve here' }): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: words.head }))
+  await user.click(screen.getByRole('button', { name: words.menu }))
+}
+/** The command that signs on the root key's node, under the change that is open. */
+const command = (): Element | null => document.querySelector('.change-command')
+const sheetNow = (): HTMLElement | null => screen.queryByRole('dialog', { name: 'Approve this change' })
 
 describe('approving a held change from this browser', () => {
   it('reads the change from the root’s node, shows its fields, and signs it only once the owner confirms', async () => {
     const { user } = await opened()
-    await user.click(await screen.findByRole('button', { name: 'Approve here' }))
+    await screen.findByRole('button', { name: 'Approve' })
+    // Where it is approved here, the command of the root key's node is not another way beside it.
+    expect(command()).toBeNull()
+    await askToApprove(user)
     const sheet = await screen.findByRole('dialog', { name: 'Approve this change' })
     // Every field the approval names, as the node holds it: the kind in the page's words, the unit and KPI by their ids.
     const fields = sheet.querySelector('dl') as HTMLElement
@@ -44,59 +57,133 @@ describe('approving a held change from this browser', () => {
     expect(fields).toHaveTextContent('Memberalice')
     expect(within(sheet).queryByText(/take the target for/)).not.toBeInTheDocument()
     await user.click(within(sheet).getByRole('button', { name: 'Approve' }))
-    expect(await screen.findByText('The root’s node signed the change as version 3 of Acme.')).toHaveAttribute('role', 'status')
+    expect((await screen.findByText('The root’s node signed the change as version 3 of Acme.')).closest('[role="status"]')).not.toBeNull()
+    expect(command()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  })
+
+  it('withdraws an open confirmation if the device can no longer approve', async () => {
+    const { user } = await opened()
+    await askToApprove(user)
+    await screen.findByRole('dialog', { name: 'Approve this change' })
+    currentQueryClient().setQueryData<DeviceList>(DEVICES_KEY, (list) => list && ({
+      ...list,
+      orgs: list.orgs.map((org) => ({ ...org, devices: org.devices.map((device) => ({ ...device, custody: 'file' as const })) })),
+    }))
+    await waitFor(() => expect(command()).toHaveTextContent('agency root-sign'))
+    expect(sheetNow()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
   it('signs nothing when the owner cancels', async () => {
     const { user } = await opened()
-    await user.click(await screen.findByRole('button', { name: 'Approve here' }))
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await askToApprove(user)
+    await user.click(within(await screen.findByRole('dialog', { name: 'Approve this change' })).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: 'Approve here' })).toBeEnabled()
+    // The menu went with the sheet: the keyboard is on the button that opened it.
+    expect(screen.getByRole('button', { name: 'Approve' })).toHaveFocus()
     expect(screen.queryByText(/signed the change/)).not.toBeInTheDocument()
   })
 
   it('is not offered toward a node that does not take approvals: the command stays the way to sign', async () => {
     await opened({ rootApprovals: false })
-    expect(screen.getAllByText('agency root-sign').length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: 'Approve here' })).not.toBeInTheDocument()
+    expect(command()).toHaveTextContent('agency root-sign')
+    expect(screen.getByText('This change cannot be approved from this browser.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
   it('says that a change that puts a key in the org needs a device whose key the hardware keeps, and offers no button', async () => {
     await opened({ change: ADD_DEVICE })
     expect(await screen.findByText(/needs a device whose key the hardware keeps/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Approve here' })).not.toBeInTheDocument()
+    expect(command()).toHaveTextContent('agency root-sign')
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
   it('opens no sheet when the root’s node says the change needs the hardware, as for removing a phone', async () => {
     const { user } = await opened({ termsCustody: 'hardware' })
-    await user.click(await screen.findByRole('button', { name: 'Approve here' }))
+    await askToApprove(user)
     expect(await screen.findByText(/needs a device whose key the hardware keeps/)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sheetNow()).toBeNull()
   })
 
   it('is not offered from a browser whose key the org lists as a file key', async () => {
     await opened({ deviceCustody: 'file' })
     expect(await screen.findByText(/needs a device whose key the hardware keeps/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Approve here' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   })
 
   it('says the node’s refusal in its own words, and reads the change again on a retry', async () => {
     const { user } = await opened({ refuseApprovalsWith: { status: 409, message: 'Approvals are off for acme.' } })
-    await user.click(await screen.findByRole('button', { name: 'Approve here' }))
+    await askToApprove(user)
     expect(await screen.findByRole('alert')).toHaveTextContent('The root’s node did not take the approval: “Approvals are off for acme.”')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sheetNow()).toBeNull()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    // It is said once, and stays said over the change when the menu is closed.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Approve' }))
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Approvals are off for acme.')
+    // The way that is left.
+    expect(command()).toHaveTextContent('agency root-sign')
   })
 
   it('says it in Japanese, with the glossary’s words', async () => {
     const { user } = await opened({ locale: 'ja' })
-    await user.click(await screen.findByRole('button', { name: 'ここで承認する' }))
+    await askToApprove(user, { head: '承認する', menu: 'ここで承認する' })
     const sheet = await screen.findByRole('dialog', { name: 'この変更を承認する' })
-    expect(sheet).toHaveTextContent('単位「app」から、KPI「activation」の目標を外す')
+    expect(sheet).toHaveTextContent('チーム「app」から、KPI「activation」の目標を外す')
     expect(sheet).toHaveTextContent('変更目標を外す')
     await user.click(within(sheet).getByRole('button', { name: '承認する' }))
     expect(await screen.findByText('組織の鍵を持つノードが、変更を Acme のバージョン 3 として署名しました。')).toBeInTheDocument()
+  })
+})
+
+const MEMBER = { member: 'bob', device: 'd-1234' }
+/** Every kind of change the page words, with its sentence and whether a browser's own key may be offered to approve it. */
+const KINDS: readonly (readonly [kind: string, fields: object, words: string, isForBrowser: boolean])[] = [
+  ['addMember', { member: 'carol', label: 'Carol' }, '組織のメンバー Carol（carol）の追加', false],
+  ['claimSeat', { member: 'dave', label: 'iPhone' }, 'まだ参加していない人 dave を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）', false],
+  ['addDevice', { member: 'bob', label: 'iPhone' }, 'bob のブラウザやアプリ「iPhone」の登録', false],
+  ['removeDevice', MEMBER, 'bob のブラウザやアプリ d-1234 の登録解除', true],
+  ['renameDevice', { ...MEMBER, label: 'Work' }, 'bob のブラウザやアプリ d-1234 の名前を「Work」に変える', true],
+  ['setAim', { team: 't-1', epic: 'P-12', kpi: 'k-1' }, 'チーム「t-1」の方針で、プロジェクト「P-12」の狙いを KPI「k-1」にする', true],
+  ['clearAim', { team: 't-1', epic: 'P-12', kpi: 'k-1' }, 'チーム「t-1」の方針から、プロジェクト「P-12」の KPI「k-1」への狙いを外す', true],
+  ['setTarget', { unit: 'u-1', kpi: 'k-1', value: '500', by: '2026-12-31' }, 'チーム「u-1」の KPI「k-1」の目標を、2026-12-31 までに 500 にする', true],
+  ['clearTarget', { unit: 'u-1', kpi: 'k-1' }, 'チーム「u-1」から、KPI「k-1」の目標を外す', true],
+  ['setUnitBudget', { unit: 'u-1', weeklyBudgetUsd: 800 }, 'チーム「u-1」の週次予算を 800 米ドルにする', false],
+  ['clearUnitBudget', { unit: 'u-1', what: 'clear weekly budget of unit u-1' }, 'clear weekly budget of unit u-1', false],
+  ['setTalkCustody', { team: 't-1', custody: ['hardware'] }, 'チーム「t-1」のエージェントに書けるのを、鍵をハードウェアに置くブラウザやアプリだけにする', true],
+]
+
+describe('every kind of change the page words, opened', () => {
+  const open = async (kind: string, fields: object, deviceCustody: Custody): Promise<HTMLElement> => {
+    const node = createTestNode({ rootChanges: [{ id: 'held-1', org: 'acme', what: kind, receivedAt: AGO, kind, ...fields }] as never, rootApprovals: true, deviceCustody })
+    renderApp({ node, path: '/desk?item=sign%3Aheld-1', enrolled: true, locale: 'ja' })
+    return screen.findByRole('article')
+  }
+
+  it.each(KINDS)('says %s whole, and offers the approval to a key the hardware keeps', async (kind, fields, words) => {
+    const change = await open(kind, fields, 'hardware')
+    expect(await within(change).findByText(words, { selector: 'p' })).toBeInTheDocument()
+    expect(await within(change).findByRole('button', { name: '承認する' })).toBeEnabled()
+  })
+
+  it.each(KINDS)('offers the approval of %s to a browser’s key only where it is one a browser may give', async (kind, fields, _, isForBrowser) => {
+    const change = await open(kind, fields, 'browser')
+    if (isForBrowser) expect(await within(change).findByRole('button', { name: '承認する' })).toBeEnabled()
+    else expect(await within(change).findByText(/鍵をハードウェアに置くブラウザやアプリが必要です/)).toBeInTheDocument()
+    expect(within(change).queryAllByRole('button', { name: '承認する' })).toHaveLength(isForBrowser ? 1 : 0)
+  })
+
+  it.each([
+    ['addKpi', { newKpi: { label: 'Sign-ups', goodWhen: 'higher', unit: 'count' } }, '組織の KPI「Sign-ups」を足す（単位: 件、高いほどよい）'],
+    ['unitChange', { member: 'bot-1', unit: 'u-1', changes: ['add member erin (Erin)'] }, 'エージェント bot-1 がチーム「u-1」で変えた内容への署名: add member erin (Erin)'],
+  ])('says %s whole, which no device approves, with the command that signs it', async (kind, fields, words) => {
+    const change = await open(kind, fields, 'hardware')
+    expect(await within(change).findByText(words, { selector: 'p' })).toBeInTheDocument()
+    expect(command()).toHaveTextContent('agency root-sign')
+    expect(within(change).getByText('この変更は、このブラウザからは承認できません。')).toBeInTheDocument()
+    expect(within(change).queryByRole('button', { name: '承認する' })).not.toBeInTheDocument()
   })
 })
 
@@ -111,12 +198,12 @@ async function openedBehind(changes: readonly object[], between: (request: Reque
   const client = createApiClient((request) => between(request, (one) => node.handle(one)))
   renderApp({ node, client, path: '/desk', enrolled: true, locale: 'en' })
   const user = userEvent.setup()
-  const cards = await screen.findAllByRole('button', { name: /agency root-sign/ })
+  const cards = await screen.findAllByRole('option', { name: /Signed on the root key’s node/ })
   expect(cards).toHaveLength(changes.length)
   await user.click(cards.find((card) => card.textContent?.includes('made-up-kpi') !== true) as HTMLElement)
-  await screen.findByRole('button', { name: 'Approve here' })
+  await screen.findByRole('button', { name: 'Approve' })
   const openSecond = async (): Promise<void> => {
-    await user.click(screen.getAllByRole('button', { name: /agency root-sign/ }).find((card) => card.textContent?.includes('made-up-kpi') === true) as HTMLElement)
+    await user.click(screen.getAllByRole('option', { name: /Signed on the root key’s node/ }).find((card) => card.textContent?.includes('made-up-kpi') === true) as HTMLElement)
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: /made-up-kpi/ })).toBeInTheDocument())
   }
   const signedByNode = async (): Promise<number> => ((await (await node.handle(new Request('http://mock.local/api/me'))).json()) as { rootApprovals: unknown[] }).rootApprovals.length
@@ -124,9 +211,33 @@ async function openedBehind(changes: readonly object[], between: (request: Reque
 }
 
 const approve = async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
-  await user.click(screen.getByRole('button', { name: 'Approve here' }))
+  await askToApprove(user)
   await user.click(within(await screen.findByRole('dialog', { name: 'Approve this change' })).getByRole('button', { name: 'Approve' }))
 }
+
+describe('the command under a change, before it is known whether this browser may approve it', () => {
+  /** The desk with a change open, and the node's list of devices held back or failing. */
+  const openWith = (devices: () => Promise<Response>): void => {
+    const node = createTestNode({ rootChanges: [CLEAR_TARGET] as never, rootApprovals: true, deviceCustody: 'browser' })
+    const client = createApiClient((request) => (pathOf(request) === '/api/devices' ? devices() : node.handle(request)))
+    renderApp({ node, client, path: '/desk?item=sign%3Aheld-1', enrolled: true, locale: 'en' })
+  }
+
+  it('is not drawn while that is being read, so that it does not come and go', async () => {
+    openWith(() => new Promise(() => undefined))
+    await screen.findByRole('article')
+    expect(command()).toBeNull()
+    expect(screen.queryByText('This change cannot be approved from this browser.')).not.toBeInTheDocument()
+  })
+
+  it('is drawn where that could not be read: it is the way that is left', async () => {
+    openWith(() => Promise.resolve(new Response('{"error":"no"}', { status: 403, headers: { 'content-type': 'application/json' } })))
+    await waitFor(() => expect(command()).toHaveTextContent('agency root-sign'), { timeout: 6000 })
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    // What could not be read tells nothing of this browser.
+    expect(screen.queryByText('This change cannot be approved from this browser.')).not.toBeInTheDocument()
+  })
+})
 
 describe('the approval of one held change', () => {
   it('does not say of another change that it was signed', async () => {
@@ -135,7 +246,7 @@ describe('the approval of one held change', () => {
     await screen.findByText(/signed the change as version 3/)
     await openSecond()
     expect(screen.queryByText(/signed the change as version/)).not.toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Approve here' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Approve' })).toBeEnabled()
   })
 
   it('opens no sheet of one change over another', async () => {
@@ -146,13 +257,13 @@ describe('the approval of one held change', () => {
       if (pathOf(request).endsWith('/held-1/approval')) { asked += 1; await held }
       return answer(request)
     })
-    await user.click(screen.getByRole('button', { name: 'Approve here' }))
+    await askToApprove(user)
     await waitFor(() => expect(asked).toBe(1))
     await openSecond()
     release()
     // Time for the terms to arrive and a sheet to open, if one were to.
     await new Promise((resolve) => setTimeout(resolve, 500))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sheetNow()).toBeNull()
   })
 
   it.each([
@@ -176,7 +287,7 @@ describe('the approval of one held change', () => {
       if (pathOf(request).endsWith('/approval')) throw new TypeError('Failed to fetch')
       return answer(request)
     })
-    await user.click(screen.getByRole('button', { name: 'Approve here' }))
+    await askToApprove(user)
     expect(await screen.findByRole('alert', {}, { timeout: 6000 })).toHaveTextContent('The root’s node could not be asked. Nothing was approved.')
   })
 
@@ -189,8 +300,8 @@ describe('the approval of one held change', () => {
       if (!pathOf(request).endsWith('/approval')) return given
       return new Response(JSON.stringify(swap((await given.json()) as { change: object })), { headers: { 'content-type': 'application/json' } })
     })
-    await user.click(screen.getByRole('button', { name: 'Approve here' }))
+    await askToApprove(user)
     expect(await screen.findByRole('button', { name: 'Try again' }, { timeout: 6000 })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sheetNow()).toBeNull()
   })
 })

@@ -12,7 +12,7 @@ import { parentBudget } from './budgetHint'
 describe('budget change answers and inputs', () => {
   it('uses the approved change verbs and preserves the English button', () => {
     expect(jaEditor.requestBudgetChange).toBe('変更を送る')
-    expect(jaEditor.budgetDraftOver('$130', '$100')).toBe('この値だと、配った合計が $130 になり、上の単位の予算 $100 を超えます。変更は送れます。')
+    expect(jaEditor.budgetDraftOver('$130', '$100')).toBe('この値だと、配った合計が $130 になり、上のチームの予算 $100 を超えます。変更は送れます。')
     expect(enEditor.requestBudgetChange).toBe('Ask for the change')
   })
   it('requires an answered owner on the selected org’s root node', () => {

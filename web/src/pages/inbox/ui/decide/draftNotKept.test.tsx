@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { openComments } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
@@ -25,21 +27,24 @@ function storageThatFails() {
 afterEach(() => vi.restoreAllMocks())
 
 describe.each([
-  { name: 'the comment box of a request', path: undefined, field: () => screen.findByRole('textbox', { name: /^Comment/ }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
+  { name: 'the comment box of a request', path: PROPOSAL_OPEN, field: async () => (await openComments()).getByRole('textbox', { name: 'Comment' }), send: () => screen.getByRole('button', { name: 'Send a comment' }) },
   { name: 'the talk composer', path: '/talk/acme/app/lead', field: () => screen.findByRole('textbox', { name: 'Message to Lead' }), send: () => screen.getByRole('button', { name: /^Send \(/ }) },
 ])('a draft that cannot be kept, in $name', ({ path, field, send }) => {
-  const open = () => renderApp({ ...(path === undefined ? {} : { path }), node: createTestNode({ conversations: true }), enrolled: true })
+  const english = path === PROPOSAL_OPEN ? 'Browser storage is unavailable. If you close this tab, what you wrote is lost.' : NOT_KEPT_EN
+  const japanese = path === PROPOSAL_OPEN ? 'このブラウザの保存領域が使えません。このタブを閉じると、書いた内容が消えます。' : NOT_KEPT_JA
+  const open = () => renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true })
 
-  it('says so under the field while it holds text and the last write failed, and not while it is empty', async () => {
+  it('says so by the field while it holds text and the last write failed, and not while it is empty', async () => {
     const storage = storageThatFails()
     open()
     const box = await field()
-    expect(screen.queryByText(NOT_KEPT_EN)).not.toBeInTheDocument()
+    expect(screen.queryByText(english)).not.toBeInTheDocument()
     fireEvent.change(box, { target: { value: 'Start next week.' } })
-    const line = await screen.findByText(NOT_KEPT_EN)
-    expect(line).toHaveAttribute('role', 'status')
+    const line = await screen.findByText(english)
+    if (path === PROPOSAL_OPEN) expect(line.closest('[role="status"]')).toHaveClass('draft-storage-note')
+    else expect(line.closest('[role="status"]')).toHaveTextContent('Closing this tab will lose your draft')
     fireEvent.change(box, { target: { value: '' } })
-    await waitFor(() => expect(screen.queryByText(NOT_KEPT_EN)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(english)).not.toBeInTheDocument())
     storage.restore()
   })
 
@@ -48,10 +53,10 @@ describe.each([
     open()
     const box = await field()
     fireEvent.change(box, { target: { value: 'Start' } })
-    await screen.findByText(NOT_KEPT_EN)
+    await screen.findByText(english)
     storage.failing.on = false
     fireEvent.change(box, { target: { value: 'Start next week.' } })
-    await waitFor(() => expect(screen.queryByText(NOT_KEPT_EN)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(english)).not.toBeInTheDocument())
     expect(window.sessionStorage.getItem(DRAFTS_KEY)).toContain('Start next week.')
     storage.restore()
   })
@@ -61,17 +66,19 @@ describe.each([
     open()
     const box = await field()
     fireEvent.change(box, { target: { value: 'Start next week.' } })
-    await screen.findByText(NOT_KEPT_EN)
+    await screen.findByText(english)
     expect(send()).toBeEnabled()
     storage.restore()
   })
 
   it('says it in Japanese', async () => {
     const storage = storageThatFails()
-    renderApp({ ...(path === undefined ? {} : { path }), node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
-    const box = await screen.findByRole('textbox', { name: path === undefined ? /^コメント/ : /へのメッセージ$/ })
+    renderApp({ path, node: createTestNode({ conversations: true }), enrolled: true, locale: 'ja' })
+    const box = path === PROPOSAL_OPEN ? (await openComments()).getByRole('textbox', { name: 'コメント' }) : await screen.findByRole('textbox', { name: /へのメッセージ$/ })
     fireEvent.change(box, { target: { value: 'はい' } })
-    expect(await screen.findByText(NOT_KEPT_JA)).toHaveAttribute('role', 'status')
+    const line = await screen.findByText(japanese)
+    if (path === PROPOSAL_OPEN) expect(line.closest('[role="status"]')).toHaveClass('draft-storage-note')
+    else expect(line.closest('[role="status"]')).toHaveTextContent('タブを閉じると下書きが消えます')
     storage.restore()
   })
 })

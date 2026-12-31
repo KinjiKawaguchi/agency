@@ -53,6 +53,12 @@ describe('what narrows the inbox', () => {
     expect(all.filter((entry) => matchesRequest(entry, only({ kind: 'request', places: ['acme'], query: 'no such thing' })))).toHaveLength(0)
   })
 
+  it('matches requests by the team key and never by the filter tree’s branch ID alone', () => {
+    const all = entries()
+    expect(all.filter((entry) => matchesRequest(entry, only({ places: ['acme/app'] })))).toEqual(all)
+    expect(all.some((entry) => matchesRequest(entry, only({ places: [JSON.stringify(['acme', 'app'])] })))).toBe(false)
+  })
+
   describe('by more than one line of the filter lists what any of them covers', () => {
     const raised = (org: string, team: string, raisedBy: string): RequestEntry => ({ ...(entries()[0] as RequestEntry), org, team, raisedBy })
     const all = [raised('acme', 'app', 'Bob'), raised('acme', 'app', 'Carol'), raised('acme', 'kitchen', 'Bob'), raised('acme', 'kitchen', 'Carol'), raised('lab', 'app', 'Bob')]
@@ -114,6 +120,7 @@ describe('the order of the cards', () => {
   it('orders by the moment, as the menu does: a part of a second counts, and a time that cannot be read is last', () => {
     const [one] = entries()
     const times = ['x', '2026-11-25T00:00:00Z', '2026-11-25T00:00:00.5Z', '2026-11-26T00:00:00Z']
+    expect(sortedEntries(times.map((lastAt) => ({ ...(one as RequestEntry), lastAt })), 'oldest').map((entry) => entry.lastAt)).toEqual([...times.slice(1), 'x'])
     expect(sortedEntries(times.map((lastAt) => ({ ...(one as RequestEntry), lastAt })), 'recent').map((entry) => entry.lastAt)).toEqual(['2026-11-26T00:00:00Z', '2026-11-25T00:00:00.5Z', '2026-11-25T00:00:00Z', 'x'])
   })
 })
@@ -164,8 +171,9 @@ describe('what the viewer has read of a request', () => {
     expect(unreadOf(request, { [request.key]: 3 })).toBe(0)
   })
 
-  it('takes a request met for the first time as read, and the open one as read to its end, and is the same record when nothing changed', () => {
-    const met = seenAfter({}, [request], undefined)
+  it('only reads the opened request and returns the same record when nothing changed', () => {
+    expect(seenAfter({}, [request], undefined)).toEqual({})
+    const met = seenAfter({}, [request], request.key)
     expect(met).toEqual({ [request.key]: 3 })
     expect(seenAfter(met, [request], undefined)).toBe(met)
     expect(seenAfter({ [request.key]: 1 }, [request], undefined)).toEqual({ [request.key]: 1 })

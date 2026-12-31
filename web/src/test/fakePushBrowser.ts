@@ -1,4 +1,4 @@
-import type { WebPushBrowser } from '../pwa/useWebPush'
+import type { WebPushBrowser } from '../pwa/pushRegistration'
 import { keyBytes } from '../pwa/webPush'
 import { MOCK_VAPID_KEY } from '../mock/webPush'
 
@@ -71,6 +71,7 @@ export function fakePushBrowser({ permission = 'default', isOffered = true, user
           },
         } as unknown as PushManager,
       }),
+    currentRegistration: () => browser.registration(),
     onSubscriptionChanged: (listener) => (listeners.add(listener), () => void listeners.delete(listener)),
   }
   return {

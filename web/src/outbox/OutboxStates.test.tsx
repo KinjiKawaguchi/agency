@@ -2,17 +2,18 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, SIGN_IN_AGAIN } from '../api/client'
 import type { createMockNode } from '../mock/node'
-import { handledNow } from '@/test/inboxMenus'
+import { handledNow, openDecide, openFailedAnswer } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { ENVELOPE_MAX_AGE_SECONDS } from './expiry'
 import type { KeptDecision } from './entry'
 import { loadOutbox, OUTBOX_STORAGE_KEY } from './storage'
 import { warmInbox } from '../test/warmPages'
+import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
 
-// The states of a decision that is kept until the node has it, as the owner reads them in the recent decisions of the inbox. Their names are the ones the
+// The states of a decision that is kept until the node has it, as the owner reads them in the inbox. Their names are the ones the
 // iPhone and Android suites use: retrying, refused (home node), expired, sign-in paused (one row, several rows). "Refused later (team)" is the log's own row (RecentDecisions.test.tsx),
 // and "unconfirmed" and "not reached" are never drawn on the web (`unconfirmedWords.test.ts` keeps the words one).
 
@@ -42,7 +43,7 @@ function clientWith(node: ReturnType<typeof createMockNode>, answer: (attempt: n
 }
 
 async function approve(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('checkbox', { name: /Approve/ }))
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
   await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
 }
 
@@ -52,7 +53,7 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const lost = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    const first = renderApp({ node, client: lost.client, enrolled: true })
+    const first = renderApp({ path: PROPOSAL_OPEN, node, client: lost.client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
     first.unmount()
@@ -60,29 +61,24 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     const madeAt = new Date(Date.now() - (days * 86_400 + seconds) * 1000).toISOString().replace(/\.\d+Z$/, 'Z')
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ ...kept, nextAt: new Date(Date.now() - 1000).toISOString(), envelope: { ...kept.envelope, body: { ...kept.envelope.body, at: madeAt } } }]))
     const later = clientWith(node, () => undefined)
-    renderApp({ node, client: later.client, enrolled: true, locale })
+    renderApp({ path: PROPOSAL_OPEN, node, client: later.client, enrolled: true, locale })
     return { user, node, later }
   }
 
-  it('is not sent: the row says so with the discard sentence, offers only to discard it, and the node is not asked', async () => {
+  it('shows the signature age and a discard-first action without asking the node', async () => {
     const { user, later } = await keptFor(8)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
-    const row = await waitFor(() => {
-      const found = rows()[0]
-      expect(found).toBeDefined()
-      return found as HTMLElement
-    })
-    expect(row).toHaveTextContent('Could not be sent')
-    expect(row).toHaveTextContent('This decision was signed more than seven days ago. Discard it and decide again.')
-    expect(row).toHaveTextContent('Discarding it puts the request back in the list, with what you wrote.')
-    expect(row).not.toHaveTextContent(/refused/i)
+    expect(await screen.findByRole('option', { name: /Add a second frontend agent.*Could not be sent/ })).toBeInTheDocument()
+    const receipt = within(screen.getByRole('article', { name: PROPOSAL }))
+    expect(receipt.getByText('It did not arrive within seven days of signing.')).toBeInTheDocument()
+    expect(receipt.queryByText(/refused/i)).not.toBeInTheDocument()
     // No reason is kept or told: no node refused it, and the lost connection it waited with is not its end.
-    expect(row).not.toHaveTextContent('Failed to fetch')
+    expect(receipt.queryByText('Failed to fetch')).not.toBeInTheDocument()
     expect(loadOutbox()[0]?.reason).toBeUndefined()
-    expect(within(row).queryByText('Send again')).not.toBeInTheDocument()
+    expect(receipt.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
     expect(later.attempts()).toBe(0)
     expect(loadOutbox()[0]?.isExpired).toBe(true)
-    await user.click(within(row).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
+    await user.click(receipt.getByRole('button', { name: 'Decide again' }))
     expect(loadOutbox()).toHaveLength(0)
   })
 
@@ -91,12 +87,13 @@ describe('state: expired (a decision signed more than seven days ago)', () => {
     await waitFor(() => expect(later.attempts()).toBe(1))
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('failed'))
     expect(loadOutbox()[0]?.isExpired).toBeUndefined()
-    expect(rows()[0]).not.toHaveTextContent('signed more than seven days ago')
+    await screen.findByRole('button', { name: 'Decide again' })
+    expect(screen.getByRole('article', { name: PROPOSAL })).not.toHaveTextContent('It did not arrive within seven days of signing.')
   })
 
   it('says it in Japanese', async () => {
     await keptFor(8, 0, 'ja')
-    await waitFor(() => expect(handledNow('対応済み')).toHaveTextContent('署名から 7 日を過ぎています。破棄して、もう一度決めてください。'))
+    expect(await screen.findByText('署名してから7日のあいだに届きませんでした。')).toBeInTheDocument()
   })
 })
 
@@ -105,7 +102,7 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, state, attempts } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()[0]?.phase).toBe('retrying'))
     state.signedOut = true
@@ -123,14 +120,14 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, state } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    const { unmount } = renderApp({ node, client, enrolled: true })
+    const { unmount } = renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     // A second decision kept beside it: the same, made for another request.
     unmount()
     const first = keptDecision()
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([first, { ...first, id: 'second', itemKey: 'acme:app:second', itemTitle: 'A second request', envelope: { ...first.envelope, body: { ...first.envelope.body, id: 'second' } } }]))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await waitFor(() => expect(rows()).toHaveLength(2))
     state.signedOut = true
     await act(async () => {
@@ -149,22 +146,23 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client, state } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    const { unmount } = renderApp({ node, client, enrolled: true })
+    const { unmount } = renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
     unmount()
     const waiting = keptDecision()
     const stopped = { ...waiting, id: 'second', itemKey: 'acme:app:second', itemTitle: 'A second request', phase: 'failed', reason: 'The node refused it.', envelope: { ...waiting.envelope, body: { ...waiting.envelope.body, id: 'second' } } }
     window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([waiting, stopped]))
-    renderApp({ node, client, enrolled: true })
-    await waitFor(() => expect(rows()).toHaveLength(2))
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+    const stoppedRow = await openFailedAnswer('A second request')
+    await waitFor(() => expect(rows()).toHaveLength(1))
     state.signedOut = true
     await act(async () => {
       await client.me().catch(() => undefined)
     })
     await waitFor(() => expect(within(recent()).getAllByText(SIGNED_OUT)).toHaveLength(1))
     expect(within(recent()).queryByRole('status')).not.toBeInTheDocument()
-    const [waitingRow, stoppedRow] = [rows().find((row) => row.textContent?.includes(PROPOSAL)), rows().find((row) => row.textContent?.includes('A second request'))]
+    const waitingRow = rows().find((row) => row.textContent?.includes(PROPOSAL))
     expect(waitingRow).toHaveTextContent(SIGNED_OUT)
     expect(stoppedRow).not.toHaveTextContent('Sign in again')
     expect(stoppedRow).toHaveTextContent('The node refused the decision.')
@@ -174,7 +172,7 @@ describe('state: sign-in paused', () => {
     const user = userEvent.setup()
     const node = createTestNode()
     const { client } = clientWith(node, () => Promise.reject(new TypeError('Failed to fetch')))
-    renderApp({ node, client, enrolled: true })
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
     await approve(user)
     await waitFor(() => expect(rows()[0]).toHaveTextContent('Next try'))
     expect(screen.queryByText(SIGNED_OUT)).not.toBeInTheDocument()

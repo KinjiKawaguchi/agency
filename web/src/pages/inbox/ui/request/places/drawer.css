@@ -1,0 +1,138 @@
+/* The comments of the open request: a column at its right, as tall as the request and as wide as its sidebar was left; on a phone it covers the request. */
+.page-drawer {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.page-drawer-head {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 64px;
+  padding: 0 var(--space-12) 0 20px;
+}
+
+.page-drawer-head h3 {
+  margin: 0;
+  font-size: var(--text-read);
+}
+
+.page-drawer-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-height: 0;
+  padding: 0 20px var(--space-16);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* One's own words stand at the right on a ground of their own, everyone else's as plain text over the width. */
+.page-drawer .inbox-thread {
+  gap: var(--space-24);
+  padding-top: var(--space-16);
+}
+
+/* The separate page can be the entire first post. Leave its byline with the page. */
+.page-drawer .inbox-post.is-first:not(:has(> :not(.inbox-who, .inbox-explanation:empty))) {
+  display: none;
+}
+
+.page-drawer .inbox-post {
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-body);
+}
+
+.page-drawer .inbox-who {
+  gap: 0;
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+/* Who, what was chosen and when, on one line with a dot between them. */
+.page-drawer .inbox-who > :not(:last-child)::after {
+  content: ' · ';
+  white-space: pre;
+}
+
+.page-drawer .inbox-who:lang(ja) > :not(:last-child)::after {
+  content: '・';
+}
+
+.page-drawer .inbox-who b {
+  font-weight: inherit;
+}
+
+.page-drawer .inbox-post.is-mine {
+  align-items: flex-end;
+}
+
+.page-drawer .is-mine .inbox-who b {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page-drawer .is-mine .inbox-post-text {
+  max-width: 80%;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-row);
+  background: var(--accent-soft);
+  overflow-wrap: anywhere;
+}
+
+.page-drawer .is-mine .inbox-post-place {
+  align-self: flex-end;
+}
+
+.page-drawer .inbox-post.is-marked {
+  padding: var(--space-8) var(--space-12);
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.page-drawer .inbox-post.is-marked .inbox-post-text {
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+}
+
+.page-empty {
+  margin: 0;
+  padding-top: var(--space-24);
+  color: var(--ink-2);
+  font-size: var(--text-support);
+  text-align: center;
+}
+
+.page-drawer-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12) calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 719px) {
+  .inbox-fold [data-slot='button'] {
+    height: var(--height-large);
+  }
+
+  .page-drawer {
+    position: fixed;
+    inset: 0 0 var(--tabbar-h) 0;
+    z-index: 22;
+    border: 0;
+  }
+}

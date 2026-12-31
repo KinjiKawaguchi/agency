@@ -26,6 +26,17 @@ checks #1740 names, not a proof of the whole protocol:
 | The definition names as a node's proof keys one or two keys, none twice and none that stands for something else in it (agency#5153) | `a_proofs_keys_are_taken_exactly_when_they_are_one_or_two_distinct_and_unreserved` |
 | A claim link's redeem takes the device key it names only with that key's signature over the link's code, under its own kind line | `a_redeem_proves_its_key_only_with_that_keys_signature_over_its_code` |
 
+The display of permissions has a separate exhaustive unit test,
+`only_a_pass_is_shown_as_can_and_neither_result_offers_approval`. It runs
+`PermissionLevel::of` over both possible booleans for seeing and working.
+For unit changes, `every_hold_capacity_and_mark_result_has_one_display_decision`
+checks all eight combinations of the hold decision, evidence of room for
+a hold and permission to mark. A hold uses only the waiting list result,
+an uncertain place gives no answer and a mark uses only the mark result.
+These tests cover translation. The integration tests compare displayed
+scopes with actual signed handlers, including generated removal counts,
+allowances and versions that also arm.
+
 ## Properties
 
 | Harness | Symbolic inputs | Assertion |
@@ -182,7 +193,9 @@ Kani's stubs replace expensive dependencies, not the acceptance gates:
   leaked, not dropped: their drop runs loops over every list of the definition, which decide nothing. Which device
   names which key, that the lookup is asked under the root's account, and that a revoked key refuses are in the proof.
 - Which custody a draft needs (`approval_custody_needed`) is a rule over two whole bodies, held by the unit tests of
-  each row of its table, each line checked by a mutant; the node compares it with the custody of the device the check
+  each row of its table, each line checked by a mutant, and by two property tests over generated versions
+  (`root_approval/browser_properties.rs`): what a browser approves keeps what a second, plain statement of the rule says,
+  and a run of three approvals reaches nothing that one would refuse; the node compares it with the custody of the device the check
   answers.
 - The held-approval harnesses use the same replacements, and `held_approval::held_change_digest` answers `c`: the
   canonical text of a held change's fields and its SHA-256 are pinned by the unit tests of `held_approval`

@@ -78,8 +78,8 @@ pub struct ApprovalOrg {
     pub devices: Vec<String>,
 }
 
-/// Where a person approves the request, as the node's list says it: the orgs that do not list the key yet, and the command
-/// the node gave for approving on its machine, when it gave one. It tells the person what to do and decides nothing: "added"
+/// Where a person approves the request, as the node's list says it: the orgs it waits for, or each that does not list the key
+/// yet where any of several would do, and the command the node gave for approving on its machine, when it gave one. It tells the person what to do and decides nothing: "added"
 /// is decided on the keys alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Approval {
@@ -88,13 +88,16 @@ pub struct Approval {
 }
 
 impl Approval {
-    /// The orgs of `listing` that do not list `public`, with the labels of the devices each lists, and the node's command.
-    fn of(listing: &Listing, public: &PublicKey) -> Self {
+    /// The orgs of `listing` that do not list `public` and that `awaited` names, or all of them where it names none, with the
+    /// labels of the devices each lists, and the node's command.
+    fn of(listing: &Listing, public: &PublicKey, awaited: &Awaited) -> Self {
+        let named = awaited.open_orgs(listing, public);
         Self {
             orgs: listing
                 .orgs
                 .iter()
                 .filter(|org| !org.keys.contains(public))
+                .filter(|org| named.is_empty() || named.contains(&org.org))
                 .map(|org| ApprovalOrg {
                     org: org.org.clone(),
                     devices: org.labels.clone(),
@@ -150,6 +153,12 @@ impl Awaited {
         }
     }
 
+    /// Whether the app signs for `listed` while it waits.
+    fn signs_for(&self, listed: &ListedOrg) -> bool {
+        self.signing()
+            .is_some_and(|signing| listed.lists_device(signing))
+    }
+
     /// Whether `listing` lists `public` in each org it has to be listed in. An org that the listing does not have lists nothing.
     fn is_met(&self, listing: &Listing, public: &PublicKey) -> bool {
         let is_taken = match self {
@@ -159,12 +168,40 @@ impl Awaited {
                 .iter()
                 .any(|listed| listed.org == *org && listed.keys.contains(public)),
         };
-        let is_lost = |listed: &ListedOrg| {
-            self.signing()
-                .is_some_and(|signing| listed.lists_device(signing))
-                && !listed.keys.contains(public)
-        };
+        let is_lost = |listed: &ListedOrg| self.signs_for(listed) && !listed.keys.contains(public);
         is_taken && !listing.orgs.iter().any(is_lost)
+    }
+
+    /// The orgs that have still to list `public`: the one that did not take the device first, then those that list the device
+    /// that signs, in the order of `listing`. Where any org of the account would do, it is named only when there is one, since
+    /// naming several would say that each of them is needed.
+    fn open_orgs(&self, listing: &Listing, public: &PublicKey) -> Vec<Id> {
+        let is_open = |org: &Id| {
+            !listing
+                .orgs
+                .iter()
+                .any(|listed| listed.org == *org && listed.keys.contains(public))
+        };
+        let refused_by = match self {
+            Self::RefusedBy { org, .. } => Some(org),
+            Self::AnyOrg | Self::Replacing { .. } => None,
+        };
+        let signed_for = listing.orgs.iter().filter(|listed| self.signs_for(listed));
+        let named: Vec<Id> = refused_by
+            .into_iter()
+            .chain(
+                signed_for
+                    .map(|listed| &listed.org)
+                    .filter(|org| Some(*org) != refused_by),
+            )
+            .filter(|org| is_open(org))
+            .cloned()
+            .collect();
+        let is_any_enough = refused_by.is_none() && named.is_empty() && !lists(listing, public);
+        match listing.orgs.as_slice() {
+            [only] if is_any_enough => vec![only.org.clone()],
+            _ => named,
+        }
     }
 }
 
@@ -187,8 +224,6 @@ pub struct Pairing {
     public: PublicKey,
     awaited: Awaited,
     stage: PairingStage,
-    /// Where the request is approved, as the last read of the node's list said; none until a list has been read.
-    approval: Option<Approval>,
     /// The node's list as it was last read; none until one has been.
     listing: Option<Listing>,
 }
@@ -233,15 +268,11 @@ impl Pairing {
         // The list is read at once for where to approve; a list that cannot be read leaves that unsaid, and "added" is
         // decided on a later read.
         let listing = node.devices().ok();
-        let approval = listing
-            .as_ref()
-            .map(|listing| Approval::of(listing, key.public()));
         Ok(Self {
             scope: key.scope().clone(),
             public: key.public().clone(),
             awaited: Awaited::AnyOrg,
             stage: PairingStage::Waiting,
-            approval,
             listing,
         })
     }
@@ -255,8 +286,21 @@ impl Pairing {
             public,
             awaited: Awaited::AnyOrg,
             stage: PairingStage::Ended,
-            approval: None,
             listing: None,
+        }
+    }
+
+    /// A request that waits, for the pictures of hosted captures: no key is held for `public`, no node was asked, and `listing`
+    /// stands for what its last read said.
+    #[cfg(feature = "capture-fixtures")]
+    #[must_use]
+    pub fn waiting_for_captures(scope: KeyScope, public: PublicKey, listing: Listing) -> Self {
+        Self {
+            scope,
+            public,
+            awaited: Awaited::AnyOrg,
+            stage: PairingStage::Waiting,
+            listing: Some(listing),
         }
     }
 
@@ -270,9 +314,10 @@ impl Pairing {
         self.public.device_id()
     }
 
-    /// Where the request is approved, once a list has been read.
-    pub fn approval(&self) -> Option<&Approval> {
-        self.approval.as_ref()
+    /// Where the request is approved, as the node's list was last read; none until a list has been read.
+    pub fn approval(&self) -> Option<Approval> {
+        let listing = self.listing.as_ref()?;
+        Some(Approval::of(listing, &self.public, &self.awaited))
     }
 
     /// The node's list as it was last read, once one has been.
@@ -289,6 +334,18 @@ impl Pairing {
             return None;
         }
         Some((signing.clone(), self.listing.as_ref()?.orgs_with(signing)))
+    }
+
+    /// The orgs that the request still waits for, as the node's list was last read: none once it is added or ended, and none
+    /// where any of several orgs would do. An org that did not take the device is named before a list has been read.
+    pub fn awaited_orgs(&self) -> Vec<Id> {
+        match (self.stage, &self.listing) {
+            (PairingStage::Added | PairingStage::Ended, _) => Vec::new(),
+            (PairingStage::Waiting, Some(listing)) => self.awaited.open_orgs(listing, &self.public),
+            (PairingStage::Waiting, None) => {
+                self.awaited.open_orgs(&Listing::default(), &self.public)
+            }
+        }
     }
 
     pub fn stage(&self) -> PairingStage {
@@ -334,7 +391,6 @@ impl Pairing {
         };
         Ok(Self {
             stage,
-            approval: Some(Approval::of(&list, &self.public)),
             listing: Some(list),
             ..self.clone()
         })

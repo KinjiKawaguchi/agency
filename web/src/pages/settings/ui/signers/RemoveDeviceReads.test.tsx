@@ -23,7 +23,7 @@ const node = () =>
     ],
   })
 
-const removeButton = () => screen.getByRole('button', { name: 'Remove this device' })
+const removeButton = () => screen.getByRole('button', { name: 'Remove' })
 
 /** Opens the confirmation of a device; the code of its pairing is held from this click on, and the rest of the page has its codes as always. */
 async function askToRemove(user: ReturnType<typeof userEvent.setup>, label: string): Promise<void> {

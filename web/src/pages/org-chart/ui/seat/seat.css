@@ -1,0 +1,7 @@
+.seat-status { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); margin: 0; font-size: var(--text-body); }
+.seat-status time, .seat-replace { margin: 0; font-size: var(--text-support); color: var(--ink-2); }
+.seat-invitation .mb-invite { margin: 0; padding: var(--space-4) 0; }
+.seat-asks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: var(--space-4) 0; list-style: none; }
+.seat-asks li { padding: var(--space-4) var(--space-12); border-radius: 999px; background: var(--hover); font-size: var(--text-support); overflow-wrap: anywhere; }
+.seat-relays { margin: 0; padding: 0; list-style: none; }
+.seat-relay { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 32px; font-size: var(--text-body); overflow-wrap: anywhere; }

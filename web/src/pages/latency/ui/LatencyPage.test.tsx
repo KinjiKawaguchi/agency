@@ -38,18 +38,66 @@ describe('who has the page', () => {
 describe('what stands in place of the numbers', () => {
   it('says that the node does not measure, which is no alert', async () => {
     open({ metrics: 'absent' })
-    expect(await screen.findByText('This node does not measure its response time yet.')).toBeInTheDocument()
+    expect(await screen.findByText('This home node does not measure its latency.')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Period' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('alerts when the node could not answer', async () => {
     open({ metricsFailWith: 503 })
-    expect(await screen.findByRole('alert')).toHaveTextContent('The node could not give its measurements.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+  })
+
+  it('says the measurements could not be read and offers a retry instead of period choices', async () => {
+    open({ metricsFailWith: 422 })
+    const failure = await screen.findByRole('alert')
+    expect(failure).toHaveTextContent('Could not read the latency measurements.')
+    expect(within(failure).getByRole('button', { name: 'Load again' })).toBeEnabled()
+    expect(screen.queryByRole('group', { name: 'Period' })).not.toBeInTheDocument()
+  })
+
+  it('can return to a working period after another period cannot be read', async () => {
+    const node = createMockNode({ metrics: 'usual' })
+    const client = createApiClient(async (request) => {
+      const url = new URL(request.url, 'http://mock.local')
+      if (url.pathname === '/api/metrics' && url.searchParams.get('days') === '7') return Response.json({}, { status: 503 })
+      return node.handle(request)
+    })
+    renderApp({ path: '/latency', node, client, enrolled: true, retryDelays: [0, 0] })
+    await kind(READS)
+    await userEvent.click(screen.getByRole('button', { name: '7 days' }))
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', { name: '1 day' }))
+    expect((await kind(READS)).getAllByText('Limit 100 ms')[0]).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('reads again at a press: lines stand under the name of the page until the node answers', async () => {
+    const node = createMockNode({ metrics: 'usual' })
+    let isDown = true
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const client = createApiClient(async (request) => {
+      if (new URL(request.url, 'http://mock.local').pathname !== '/api/metrics') return node.handle(request)
+      if (isDown) return new Response('{}', { status: 503 })
+      await held
+      return node.handle(request)
+    })
+    renderApp({ path: '/latency', node, client, enrolled: true })
+    const again = await screen.findByRole('button', { name: 'Load again' })
+    isDown = false
+    await userEvent.click(again)
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(await title()).toBeInTheDocument()
+    expect(document.querySelector('.latency .skeleton')).not.toBeNull()
+    release()
+    await kind(READS)
   })
 
   it('says that nothing was measured, which is not 0 ms and is not within any limit', async () => {
     open({ metrics: 'empty' })
     expect(await screen.findByText('Nothing was measured in this period yet.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Period' })).toBeInTheDocument()
     expect(screen.queryByText(/0 ms|limit/i)).not.toBeInTheDocument()
   })
 
@@ -65,7 +113,7 @@ describe('the numbers against their limits', () => {
     const reads = await kind(READS)
     expect(summary()).toHaveTextContent('All within the limits')
     expect(screen.queryByRole('img', { name: 'Over the limit' })).not.toBeInTheDocument()
-    expect(reads.getByText('Limit 100 ms')).toBeInTheDocument()
+    expect(reads.getAllByText('Limit 100 ms')[0]).toBeInTheDocument()
     // The busiest first.
     expect(linesIn(reads)).toEqual(['Inbox', 'Teams'])
   })
@@ -108,7 +156,7 @@ describe('the numbers against their limits', () => {
   it('reads a line aloud with a word before each number, from the group’s steps put together', async () => {
     open({ metrics: 'usual' })
     expect(line(await kind(READS), 'Inbox')).toHaveAccessibleName('Inbox 95% 5 ms Median 2 ms 99% 5 ms Calls 4,040 Errors 0')
-    expect(line(await kind('Its other answers'), 'Usage')).toHaveAccessibleName('Usage 95% 5,000 ms Median 1,000 ms 99% over 30,000 ms Calls 102 Errors 0')
+    expect(line(await kind('Its other answers'), 'Usage')).toHaveAccessibleName('Usage 95% 5,000 ms Median 1,000 ms 99% over 30 s Calls 102 Errors 0')
     expect(line(await kind(READS), 'Teams')).toHaveAccessibleName(/Errors 4$/)
   })
 })
@@ -120,7 +168,7 @@ describe('the kinds', () => {
     expect(linesIn(web)).toEqual(['Usage', 'Inbox', 'Teams'])
     expect(line(web, 'Inbox')).toHaveAccessibleName(/95% 50 ms/)
     // A call that got no answer is an error, and slower than the last step.
-    expect(line(web, 'Usage')).toHaveAccessibleName(/^Usage Over the limit 95% over 30,000 ms .*Errors 3$/)
+    expect(line(web, 'Usage')).toHaveAccessibleName(/^Usage Over the limit 95% over 30 s .*Errors 3$/)
     expect(linesIn(await kind('What the iPhone app waited for'))).toEqual(['Teams'])
     expect(screen.getAllByRole('region').map((one) => one.querySelector('h2')?.textContent)).toEqual([READS, 'Its other answers', 'What the browser waited for', 'What the iPhone app waited for', 'Calls the home node makes', 'Goals of the operator'])
   })
