@@ -221,6 +221,48 @@ async fn a_node_that_holds_an_older_version_for_more_than_ten_minutes_is_late_un
 }
 
 #[tokio::test]
+async fn a_node_is_behind_since_the_first_version_it_missed_whatever_is_signed_after_it() {
+    let (alice, _memory) = alice().await;
+    let mut bob = bob_running_web(&alice).await;
+    let answer = convergence(&alice).await;
+    assert_eq!(entry(&answer, &bob.url()).get("behindSince"), None);
+    let held = entry(&answer, &bob.url())["version"].as_u64().unwrap();
+    let advance = |bob: &Running, by: Duration| {
+        alice.clock.advance(by);
+        bob.clock.advance(by);
+    };
+    let sign = |label: &str| {
+        agency_core::teams::set_label(&alice.node, &id("acme"), &id("app"), label.into()).unwrap()
+    };
+
+    // Two versions are signed while bob's node is down, half an hour apart.
+    bob.stop().await;
+    advance(&bob, Duration::minutes(5));
+    let missed = agency_proto::clock::format(alice.node.now());
+    sign("App 2");
+    advance(&bob, Duration::minutes(30));
+    let newest = agency_proto::clock::format(alice.node.now());
+    sign("App 3");
+    bob.start().await;
+
+    let answer = convergence(&alice).await;
+    let bob_entry = entry(&answer, &bob.url());
+    assert_eq!(bob_entry["version"], held, "{answer}");
+    assert_eq!(answer["newest"]["since"], newest);
+    assert_eq!(bob_entry["behindSince"], missed, "{answer}");
+    assert_eq!(answer["nodes"][0].get("behindSince"), None, "{answer}");
+
+    // The kept answer says the same time, and none once bob's node holds the newest.
+    assert_eq!(convergence(&alice).await, answer);
+    advance(&bob, Duration::minutes(10));
+    deliver_due(&alice.node).await.unwrap();
+    let answer = convergence(&alice).await;
+    let bob_entry = entry(&answer, &bob.url());
+    assert_eq!(bob_entry["version"], held + 2, "{answer}");
+    assert_eq!(bob_entry.get("behindSince"), None, "{answer}");
+}
+
+#[tokio::test]
 async fn a_node_that_does_not_answer_or_was_not_read_says_why_and_is_not_late() {
     let (alice, _memory) = alice().await;
     let mut bob = bob_running_web(&alice).await;

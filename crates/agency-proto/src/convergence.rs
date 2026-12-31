@@ -124,6 +124,12 @@ pub enum NodeConvergenceState {
         #[ts(optional)]
         took_at: Option<Timestamp>,
         is_late: bool,
+        /// Since when it is behind, late or not: the earliest time, not ahead of the home node's clock, that a version
+        /// newer than `version` is known to have been held, by the home node's own notes and by the `tookAt` of the
+        /// others. Left out for a node that is not behind, and when no such time is known.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        behind_since: Option<Timestamp>,
         teams: Vec<TeamConvergence>,
     },
     /// No answer that could be shown. `reason` is the home node's own words, never the other node's; `code` says it as
@@ -217,6 +223,7 @@ mod tests {
                 version: 3,
                 took_at: None,
                 is_late: true,
+                behind_since: None,
                 teams: vec![],
             },
         };
@@ -225,5 +232,18 @@ mod tests {
             json!({"node": {"origin": "https://lab.example", "label": "lab"}, "isHome": false,
                    "state": "read", "version": 3, "isLate": true, "teams": []})
         );
+    }
+
+    #[test]
+    fn an_answer_of_an_earlier_node_says_no_time_since_when_a_node_is_behind() {
+        let read = |raw: serde_json::Value| -> NodeConvergenceState {
+            serde_json::from_value(raw).unwrap()
+        };
+        let earlier = json!({"state": "read", "version": 3, "isLate": true, "teams": []});
+        let since = json!({"state": "read", "version": 3, "isLate": true,
+                           "behindSince": "2026-12-11T10:00:00Z", "teams": []});
+        for raw in [earlier, since] {
+            assert_eq!(serde_json::to_value(read(raw.clone())).unwrap(), raw);
+        }
     }
 }
