@@ -49,9 +49,10 @@ function useDraft({ org, team, talkWith }: Props) {
   useEffect(
     () =>
       onWriteAgain((again) => {
-        if (again.org !== org || again.team !== team || again.talkWith !== talkWith) return
+        if (again.org !== org || again.team !== team || again.talkWith !== talkWith) return false
         putBack(again.text)
         field.current?.focus()
+        return true
       }),
     [org, team, talkWith, putBack],
   )

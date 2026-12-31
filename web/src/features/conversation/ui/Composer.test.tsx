@@ -384,10 +384,15 @@ describe('writing to an agent', () => {
     it('puts the words in the box of their own conversation only', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'someone-else', text: 'for another agent' }))
-      act(() => writeAgain({ org: 'acme', team: 'web', talkWith: 'lead', text: 'for another team' }))
+      const isTaken = (talk: { team: string; talkWith: string; text: string }): boolean | undefined => {
+        let said: boolean | undefined
+        act(() => { said = writeAgain({ org: 'acme', ...talk }) })
+        return said
+      }
+      expect(isTaken({ team: 'app', talkWith: 'someone-else', text: 'for another agent' })).toBe(false)
+      expect(isTaken({ team: 'web', talkWith: 'lead', text: 'for another team' })).toBe(false)
       expect(await field()).toHaveValue('')
-      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'lead', text: 'for this one' }))
+      expect(isTaken({ team: 'app', talkWith: 'lead', text: 'for this one' })).toBe(true)
       expect(await field()).toHaveValue('for this one')
     })
 

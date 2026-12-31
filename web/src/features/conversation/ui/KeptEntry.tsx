@@ -49,8 +49,8 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
   // Without a box to write in, nothing would take the words.
   const hasNoBox = note?.kind === 'off' || note?.kind === 'takes'
   const takeUp = () => {
-    writeAgain({ org: entry.org, team: entry.team, talkWith: entry.talkWith, text: entry.signed.body.text })
-    outbox.discard(entry.id)
+    const isTakenUp = writeAgain({ org: entry.org, team: entry.team, talkWith: entry.talkWith, text: entry.signed.body.text })
+    if (isTakenUp) outbox.discard(entry.id)
   }
   const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
   // Sending the same signed message again can fail afresh.
