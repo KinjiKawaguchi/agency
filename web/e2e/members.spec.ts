@@ -137,7 +137,9 @@ test('keeps a space over and under the search while the list goes by under it', 
 })
 
 test('sets what went wrong with an invitation in bold, and the line beside its mark not', async ({ page, request }) => {
-  await resetNode(request, { members: true })
+  await resetNode(request, { members: true, claims: 'waiting' })
+  // A place that somebody waits for offers no invitation.
+  await page.route('**/api/claims', (route) => route.fulfill({ json: { claims: [] } }))
   await page.goto('/org?page=members&lang=en')
   await page.getByRole('button', { name: /^Invite / }).first().click()
   const form = page.locator('form.mb-invite')
