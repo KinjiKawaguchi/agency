@@ -1,5 +1,5 @@
 // How long one of the page's own calls to its home node took: a route template (never a path with an org or a team in it), the class of the answer, and the milliseconds
-// a person waited. `src/telemetry/` keeps them until the next report.
+// a person waited. `src/app/telemetry/` keeps them until the next report.
 
 export type SampleStatus = '2xx' | '3xx' | '4xx' | '5xx' | 'network'
 

@@ -1,4 +1,4 @@
-import type { Sample } from '../api/samples'
+import type { Sample } from '../../api/samples'
 import { createSampleQueue, MAX_SAMPLES_PER_REPORT } from './samples'
 
 const sample = (n: number): Sample => ({ route: 'GET /api/me', status: '2xx', ms: n })
