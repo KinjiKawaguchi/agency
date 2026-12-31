@@ -1,9 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, waitFor } from '@testing-library/react'
-import { createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
-import { createQueryClient } from '../api/queryClient'
-import { createMockNode } from '../mock/node'
+import { createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
+import { createQueryClient } from '@/api/queryClient'
+import { createMockNode } from '@/mock/node'
 import { OutboxProvider } from './OutboxProvider'
 
 /** The outbox alone over a mock node whose reads of `held` never answer, and the paths asked of it. */

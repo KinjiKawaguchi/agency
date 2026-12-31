@@ -1,5 +1,5 @@
-import type { DecisionEntry } from '../api/clientApi'
-import { answerKey, wordsKey } from '../api/teams'
+import type { DecisionEntry } from '@/api/clientApi'
+import { answerKey, wordsKey } from '@/api/teams'
 import { priorityKey, ticketKey, type OutboxEntry } from './entry'
 
 /*

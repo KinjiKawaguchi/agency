@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient, SIGN_IN_AGAIN } from '@/api/client'
 import { MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
-import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
+import { OUTBOX_STORAGE_KEY } from '@/entities/outbox'
 import sample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
 import { renderApp } from '@/test/render'
 import { writeAgain } from '../model/writeAgain'

@@ -1,4 +1,4 @@
-import { en } from '../i18n/en'
+import { en } from '@/i18n/en'
 import { nextTryIn } from './nextTry'
 
 const NOW = Date.parse('2026-12-01T12:00:00Z')
