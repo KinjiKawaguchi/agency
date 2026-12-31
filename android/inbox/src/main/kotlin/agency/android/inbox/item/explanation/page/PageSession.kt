@@ -22,7 +22,7 @@ import java.io.IOException
 /**
  * The app's side of one page: it binds the host's service, gives it the display and the window token of a surface view, the size, and the page's content through a pipe, shows the surface the
  * host sends back, and passes on the relay's words, its words about the drawn page, and the end of the page. The host takes nothing else from the app and the app takes nothing back from the page but the relay's words. A host
- * that dies ends the page; it is not started again here.
+ * that dies ends the page; it is not started again here. The session's state is the main thread's, where the connection's callbacks come too; [PageBinds] makes the bind and the release away from it.
  */
 @RequiresApi(Build.VERSION_CODES.R)
 internal class PageSession(
@@ -40,7 +40,7 @@ internal class PageSession(
         override fun handleMessage(message: Message) = receive(message)
     })
 
-    /** Binds the host and starts the page. The surface view must be in a window and have its size. */
+    /** Asks for the host and returns; the page is started when the host is connected. The surface view must be in a window and have its size. */
     fun open(target: SurfaceView, content: PageContent) {
         @Suppress("DEPRECATION") val token = target.hostToken
         val display = target.display
@@ -53,7 +53,7 @@ internal class PageSession(
             override fun onNullBinding(name: ComponentName) = end(PageUnavailable.NO_SURFACE)
         }
         connection = link
-        if (!context.bindService(Intent(context, PageHostService::class.java), link, Context.BIND_AUTO_CREATE)) end(PageUnavailable.NO_SURFACE)
+        PageBinds.bind(context, Intent(context, PageHostService::class.java), link) { end(PageUnavailable.NO_SURFACE) }
     }
 
     /** Ends the page: the host is told, and the bind is let go, which ends the host's process work for this page. */
