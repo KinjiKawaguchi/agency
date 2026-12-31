@@ -265,7 +265,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('web/src/icons/names.ts',), ('web', 'mutation', 'android'), 'the icon names, which the Android words tools read through the words of the icons'),
     (('web/src/i18n/ja/**',), ('web', 'mutation', 'repo', 'apple'), 'Japanese words that the iPhone tests and the word check read'),
     (('web/src/i18n/**',), ('web', 'mutation', 'repo'), 'words that the word check reads'),
-    (tuple(f'web/e2e/{name}.spec.ts' for name in ('claim', 'drawings-again', 'keyKept', 'load', 'org-several', 'page')), ('e2e', 'repo'),
+    (tuple(f'web/e2e/{name}.spec.ts' for name in ('claim', 'drawings-again', 'keyKept', 'load', 'org-tree', 'page')), ('e2e', 'repo'),
      'the load test and the files that run with it in a reading, whose names a test of the script that judges the readings reads'),
     (('web/budget/firstDesk*.json',), ('web', 'repo'), 'the limits of the load, which the script that judges its readings reads'),
     (('web/e2e/**', 'web/e2e-browsers/**', 'web/e2e-names/**', 'web/e2e-nodes/**', 'web/playwright*.ts'), ('e2e',), 'the end-to-end runs'),

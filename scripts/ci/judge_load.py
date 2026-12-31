@@ -31,7 +31,7 @@ BUDGET = ROOT / 'web' / 'budget'
 # test and before page.spec.ts set when the two meet. Another list is another measurement: the limits and NEEDED do not speak for it.
 PROCESSES_OF_A_READING = (
     ('claim.spec.ts', 'drawings-again.spec.ts', 'load.spec.ts'),
-    ('keyKept.spec.ts', 'org-several.spec.ts', 'page.spec.ts'),
+    ('keyKept.spec.ts', 'org-tree.spec.ts', 'page.spec.ts'),
 )
 
 # How many readings there are, and how many of them must be under a limit for the first tree, the second, and any later one. At 60 a client exactly at the limit passes 4 to 5
