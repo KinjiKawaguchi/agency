@@ -302,7 +302,7 @@ describe('writing to an agent', () => {
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
     expect(within(row).getByRole('button', { name: 'Send again' })).toBeInTheDocument()
     await user.click(within(row).getByRole('button', { name: 'Discard' }))
-    expect(await field()).toHaveValue('Please look at #12')
+    expect(row).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
   })
 
@@ -317,7 +317,23 @@ describe('writing to an agent', () => {
     expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
-  it('puts a discarded message in front of what has been written since', async () => {
+  it('says only that the message could not be signed when the browser fails to sign with its key', async () => {
+    renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
+    await userEvent.type(await field(), 'Try again')
+    const send = screen.getByRole('button', { name: /^Send \(/ })
+    await waitFor(() => expect(send).toBeEnabled())
+    const signing = vi.spyOn(crypto.subtle, 'sign').mockRejectedValue(new DOMException('no', 'OperationError'))
+    try {
+      await userEvent.click(send)
+      const alert = await within((await field()).closest('form')!).findByRole('alert')
+      expect(alert).toHaveTextContent('Could not sign the message')
+      expect(alert).not.toHaveTextContent('cannot be reached')
+    } finally {
+      signing.mockRestore()
+    }
+  })
+
+  it('drops a discarded message and leaves what has been written since as it is', async () => {
     const user = userEvent.setup()
     const node = createTestNode({ conversations: true, refuseMessagesWith: 'refused' })
     renderApp({ path: PATH, node, enrolled: true })
@@ -327,7 +343,8 @@ describe('writing to an agent', () => {
     await user.type(await field(), 'second')
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('first')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Discard' }))
-    expect(await field()).toHaveValue('first\n\nsecond')
+    expect(row).not.toBeInTheDocument()
+    expect(await field()).toHaveValue('second')
   })
 
   describe('a message the node holds as expired or refused', () => {
@@ -367,10 +384,15 @@ describe('writing to an agent', () => {
     it('puts the words in the box of their own conversation only', async () => {
       renderApp({ path: PATH, node: createTestNode({ conversations: true }), enrolled: true })
       await field()
-      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'someone-else', text: 'for another agent' }))
-      act(() => writeAgain({ org: 'acme', team: 'web', talkWith: 'lead', text: 'for another team' }))
+      const isTaken = (talk: { team: string; talkWith: string; text: string }): boolean | undefined => {
+        let said: boolean | undefined
+        act(() => { said = writeAgain({ org: 'acme', ...talk }) })
+        return said
+      }
+      expect(isTaken({ team: 'app', talkWith: 'someone-else', text: 'for another agent' })).toBe(false)
+      expect(isTaken({ team: 'web', talkWith: 'lead', text: 'for another team' })).toBe(false)
       expect(await field()).toHaveValue('')
-      act(() => writeAgain({ org: 'acme', team: 'app', talkWith: 'lead', text: 'for this one' }))
+      expect(isTaken({ team: 'app', talkWith: 'lead', text: 'for this one' })).toBe(true)
       expect(await field()).toHaveValue('for this one')
     })
 
@@ -409,12 +431,12 @@ describe('writing to an agent', () => {
       expect(within(row).getByRole('button', { name: 'Discard' })).toBeInTheDocument()
     })
 
-    it('gives the words back to the box when it is discarded there, and the message leaves the conversation', async () => {
+    it('drops the message and its words when it is discarded there', async () => {
       const user = userEvent.setup()
       const { row } = await stopped(user)
       await user.click(within(row).getByRole('button', { name: 'Discard' }))
-      expect(await field()).toHaveValue('Please look at #12')
-      expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
+      expect(await field()).toHaveValue('')
+      expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull()
       expect(row).not.toBeInTheDocument()
     })
 
@@ -508,8 +530,8 @@ describe('writing to an agent', () => {
       const signed = { body: { id, org: 'acme', team: 'app', to: 'lead', text: 'Please pause the deploy.', account: 'alice', at: createdAt }, signer: 'x', signature: 'sig' }
       window.localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify([{ kind: 'message', id, org: 'acme', team: 'app', itemKey: `message:acme:app:${id}`, itemTitle: 'Message to Lead', text: 'Please pause the deploy.', draft: { text: 'Please pause the deploy.', choice: null }, signed, talkWith: 'lead', agentLabel: 'Lead', createdAt, attempts: 5, phase: 'retrying', nextAt: new Date(Date.now() - 1000).toISOString(), reason: 'Failed to fetch' }]))
     }
-    const down = () => {
-      const node = createTestNode({ conversations: true })
+    const down = (options: Parameters<typeof createTestNode>[0] = {}) => {
+      const node = createTestNode({ conversations: true, ...options })
       return { node, client: createApiClient(async (request) => (isSend(request) ? Promise.reject(new TypeError('Failed to fetch')) : node.handle(request))) }
     }
     afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
@@ -526,6 +548,35 @@ describe('writing to an agent', () => {
       await userEvent.click(within(row).getByRole('button', { name: 'Write again' }))
       expect(screen.getByRole('textbox')).toHaveValue('Please pause the deploy.')
       expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull()
+    })
+
+    it('puts its words in front of what has been written since, and drops them when it is discarded', async () => {
+      const user = userEvent.setup()
+      const rowOf = async () => (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      keep(hours(2))
+      const again = renderApp({ path: PATH, ...down(), enrolled: true })
+      await user.type(await field(), 'second')
+      await user.click(await within(await rowOf()).findByRole('button', { name: 'Write again' }))
+      expect(await field()).toHaveValue('Please pause the deploy.\n\nsecond')
+      await user.clear(await field())
+      again.unmount()
+      keep(hours(2))
+      renderApp({ path: PATH, ...down(), enrolled: true })
+      const row = await rowOf()
+      await user.click(await within(row).findByRole('button', { name: 'Discard' }))
+      expect(row).not.toBeInTheDocument()
+      expect(await field()).toHaveValue('')
+      expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull()
+    })
+
+    it('keeps the words where they are when the team takes no message, since no box would take them', async () => {
+      keep(hours(2))
+      const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', isAwaitingReply: false, takesCustody: ['hardware'] }
+      renderApp({ path: PATH, ...down({ conversationAnswers: { list: { agents: [agent], unavailable: [] } } }), enrolled: true })
+      const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText('Please pause the deploy.')).closest('li') as HTMLElement
+      expect(await screen.findByRole('note')).toHaveTextContent('Use the iPhone or Mac app')
+      expect(await within(row).findByRole('button', { name: 'Write again' })).toBeDisabled()
+      expect(within(row).getByRole('button', { name: 'Discard' })).toBeEnabled()
     })
 
     it('says it in Japanese as the owner words it', async () => {

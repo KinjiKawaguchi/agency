@@ -8,13 +8,19 @@ export interface WriteAgain {
   text: string
 }
 
-const listeners = new Set<(again: WriteAgain) => void>()
+/** Says whether it took the words: a box takes only those of its own conversation. */
+type Listener = (again: WriteAgain) => boolean
 
-/** The row asks for its words to go back into the box of its conversation. */
-export const writeAgain = (again: WriteAgain): void => listeners.forEach((listener) => listener(again))
+const listeners = new Set<Listener>()
+
+/**
+ * The row asks for its words to go back into the box of its conversation. Whether a box took them: the box loads on demand, so there may be none yet, or none at all when its file did not
+ * come, and whoever would drop the words after this keeps them then.
+ */
+export const writeAgain = (again: WriteAgain): boolean => [...listeners].map((listener) => listener(again)).includes(true)
 
 /** The box listens for it; the returned function stops listening. */
-export function onWriteAgain(listener: (again: WriteAgain) => void): () => void {
+export function onWriteAgain(listener: Listener): () => void {
   listeners.add(listener)
   return () => void listeners.delete(listener)
 }

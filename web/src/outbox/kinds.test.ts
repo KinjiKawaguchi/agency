@@ -19,10 +19,10 @@ describe('what differs between the kinds of kept entry', () => {
     expect(Object.keys(KIND_BEHAVIORS).sort()).toEqual([...ENTRY_KINDS].sort())
   })
 
-  it('gives an answer’s words back to the desk when it is discarded, a priority’s never, and a message’s to its conversation', () => {
+  it('gives an answer’s words back to the desk when it is discarded, and a priority’s and a message’s never', () => {
     expect(behaviorOf(entry()).draftReturnsTo).toBe('desk')
     expect(behaviorOf(entry({ kind: 'priority' })).draftReturnsTo).toBe('none')
-    expect(behaviorOf(message()).draftReturnsTo).toBe('conversation')
+    expect(behaviorOf(message()).draftReturnsTo).toBe('none')
   })
 
   it('reads again what it changed once the node has taken one: the log, the team and the tickets for a decision, the conversations for a message', () => {

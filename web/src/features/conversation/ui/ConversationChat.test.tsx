@@ -239,7 +239,7 @@ describe('a conversation read as a chat', () => {
     const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: 'Waiting one', state: 'queued' }
     const away = answering(() => ({ ...sample, state: 'away', entries: [queued] }))
     const { unmount } = renderApp({ path: PATH, node: away.node, client: away.client, enrolled: true })
-    expect((await screen.findByText('Waiting one')).closest('li')).toHaveTextContent('It expires if an hour passes before it starts.')
+    expect((await screen.findByText('Waiting one')).closest('li')).toHaveTextContent('It is delivered when the agent starts. If the agent does not start within an hour, it is not delivered.')
     unmount()
     const running = answering(() => ({ ...sample, state: 'working', entries: [queued] }))
     renderApp({ path: PATH, node: running.node, client: running.client, enrolled: true })
@@ -255,6 +255,7 @@ describe('a conversation read as a chat', () => {
     renderApp({ path: PATH, node, client, enrolled: true })
     const waiting = (await screen.findByText('Waiting one')).closest('li') as HTMLElement
     expect(waiting.querySelector('.talk-own')).toHaveAttribute('data-waiting', 'queued')
+    expect(within(waiting).getByRole('dialog', { hidden: true }).querySelector('strong')).toHaveTextContent('Checking delivery')
     expect(within(waiting).getAllByRole('button').map((mark) => mark.getAttribute('aria-label'))).toEqual(['Checking delivery Details'])
     const taken = screen.getByText('Message 1').closest('li') as HTMLElement
     expect(taken.querySelector('.talk-own')).not.toHaveAttribute('data-waiting')

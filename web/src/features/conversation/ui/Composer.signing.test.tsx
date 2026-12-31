@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { SignatureFailedError } from '@/device/signingState'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
@@ -35,4 +36,19 @@ it('keeps the failed draft and lets the owner try signing again in place', async
   await user.click(form.getByRole('button', { name: 'Send again' }))
   expect(sign).toHaveBeenCalledTimes(2)
   expect(sign).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Try again' }))
+})
+
+it.each([
+  ['gives no reason when the browser itself could not sign', () => new SignatureFailedError(new Error('key')), false],
+  ['says that the node cannot be reached when what signing needs could not be read', () => new TypeError('Failed to fetch'), true],
+] as const)('%s', async (_what, failure, hasReason) => {
+  sign.mockClear().mockRejectedValueOnce(failure())
+  const user = userEvent.setup()
+  renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
+  const field = await screen.findByRole('textbox', { name: 'Message to Lead' })
+  await user.type(field, 'Try again')
+  await user.click(screen.getByRole('button', { name: /^Send \(/ }))
+  const alert = await within(field.closest('form')!).findByRole('alert')
+  expect(alert).toHaveTextContent('Could not sign the message')
+  expect(alert.textContent?.includes('cannot be reached')).toBe(hasReason)
 })
