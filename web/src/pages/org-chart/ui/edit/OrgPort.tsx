@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '@/i18n'
-import { entriesOf } from '@/rootchange/draft/change'
+import { entriesOf } from '@/rootchange/draft'
 import { TeamsBelow } from '../settings/draft/TeamsBelow'
 import { DraftBar } from './DraftBar'
 import { useDraft } from './localDraft'

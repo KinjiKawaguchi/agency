@@ -1,7 +1,7 @@
 import { ApiError, RETRIED_STATUSES } from '@/api/errors'
 import { quotableReason } from '@/api/writeFailure'
 import type { Messages } from '@/i18n/en'
-import { CannotApproveError } from '@/rootchange/approval/useHeldApproval'
+import { CannotApproveError } from '@/rootchange/approval'
 
 /**
  * What a failed approval says: the root's node's refusal in its own words, quoted (a change no longer held, an approval it does not take, approvals turned off), a limit

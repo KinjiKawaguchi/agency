@@ -1,6 +1,6 @@
 import type { Custody, Me } from '../../api/clientApi'
 import { waitsForRoot } from '../../device/custody'
-import type { HeldChange } from '../changes'
+import type { HeldChange } from '../../entities/root-change'
 
 /**
  * The least custody of a device that may approve a change of this kind, as far as the kind alone says (the root's node's table, `rank_needed`, in docs/protocol.md "An
