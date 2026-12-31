@@ -60,6 +60,8 @@ fn create_invite(
     seat: Option<Id>,
     role: Role,
 ) -> Result<String> {
+    // As a claim link is made: no invite for a seat comes between what an approval was judged by and its signature.
+    let _versions = crate::orgs::hold_versions(node, org)?;
     let current = load(node, org)?;
     if !is_root(node, &current) {
         return Err(Error::new(
@@ -105,6 +107,13 @@ pub(crate) fn is_open(node: &Node, org: &Id, record: &InviteRecord) -> bool {
         && record.used_by.is_none()
         && !record.withdrawn
         && clock::parse(&record.expires_at).is_some_and(|at| at > node.now())
+}
+
+/// The seats of `org` that an open invite names. An error when an invite cannot be read, so that none is passed over.
+pub(crate) fn awaited_seats(node: &Node, org: &Id) -> Result<Vec<Id>> {
+    let invites = node.store().invites()?.into_iter();
+    let open = invites.filter(|(_, record)| is_open(node, org, record));
+    Ok(open.filter_map(|(_, record)| record.seat).collect())
 }
 
 /// On the root key's node: checks the join request's signature, the invite, and duplicates, then signs

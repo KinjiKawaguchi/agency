@@ -11,12 +11,6 @@ export const people = {
   holding: 'Holding',
   waitingForAnswer: 'Waiting for your answer',
   unassigned: 'Unassigned',
-  blockedReasons: {
-    needsDecision: 'Needs a decision',
-    external: 'Waiting on an outside party',
-    waitingOnPrevious: 'Waiting on earlier work',
-    timeOrEquipment: 'Waiting on time or equipment',
-  },
   eta: {
     none: 'No forecast yet',
     around: (when: string) => `Expected around ${when}`,

@@ -1,3 +1,4 @@
+import '@/i18n/areas/inboxPage'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
 
@@ -8,7 +9,7 @@ export function NotLoaded({ failures, onTryAgain }: { failures: number; onTryAga
   const mayBeNewVersion = failures >= 2
   return (
     <div className="inbox-not-loaded" role="alert">
-      <span>{t.desk.inbox.filters.notLoaded}</span>
+      <span>{t.inboxPage.filters.notLoaded}</span>
       <PlainButton look="outline" onClick={mayBeNewVersion ? () => window.location.reload() : onTryAgain}>
         {mayBeNewVersion ? text.reload : text.again}
       </PlainButton>

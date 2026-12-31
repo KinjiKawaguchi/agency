@@ -5,13 +5,6 @@ import type { KnownRefusalCode } from '../../shared/refusalCode'
 export const app = {
   name: 'Agency',
   loading: 'Loading…',
-  replica: {
-    staleCopy: (when: string, reason: string) => `Showing a copy of this team from ${when}. Its node could not be reached: ${reason}`,
-    neverRead: (reason: string) => `This team’s node has not been read yet: ${reason}`,
-    // When the node gave a code for the failure, its sentence is the one of `reasonCodes`, and the node's own text is not drawn.
-    staleCopyFor: (when: string, cause: string) => `Showing a copy of this team from ${when}. ${cause}`,
-    neverReadFor: (cause: string) => `This team has not been read yet. ${cause}`,
-  },
   /** Why a node could not give what another node holds, as each code of the protocol's list says it (docs/glossary.md, "Reason code"); each stands alone after the screen's own line. */
   reasonCodes: {
     couldNotReach: 'This node could not get an answer from the team’s node.',
@@ -23,7 +16,7 @@ export const app = {
   } satisfies Record<ReasonCode, string>,
   // The line at the top of every screen: short, with no reason (the team's own notice gives that).
   notice: {
-    copy: (when: string) => `A copy from ${when}`,
+    copy: (when: string) => `As read at ${when}`,
     unread: 'Not read yet',
     offline: 'The node cannot be reached',
   },
@@ -67,9 +60,12 @@ export const app = {
     signInAgain: 'Your sign-in expired. Reload to sign in again.',
     deviceNotListed: 'This browser’s key is not listed for your account in this org, so the node does not take what it signs.',
     signatureDoesNotMatch: 'The signature does not match this browser’s key, so the node did not take it.',
+    rootKeyAtTerminal: 'The root key is asked for at a terminal only: change the org there, with the agency commands.',
+    promptUp: 'Answer the other prompt on the root key’s machine first.',
+    promptPaused: 'The root key’s machine asks for nothing for a while. Try again later.',
   } satisfies Record<KnownRefusalCode, string>,
   writeFailure: (head: string, tail: string) => `${head} ${tail}`,
-  signInExpired: { message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
+  signInExpired: { title: 'You are signed out', signIn: 'Sign in', resume: 'Sign in to continue with what you wrote.', message: 'Your sign-in expired. Reload to sign in again.', reload: 'Reload', nothingToShow: 'Nothing can be shown until you sign in again.' },
   pageLoad: {
     /** The Android app's words take this one too (android/tools/org-words.mjs, talk-words.mjs). */
     failed: 'This page could not be loaded.',
@@ -86,9 +82,8 @@ export const nav = {
   label: 'Main menu',
   fold: 'Fold the menu',
   unfold: 'Open the menu',
-  /** The last row under an entry: it brings more of what waits there, in place. */
+  /** The last row under an entry: it brings the rest of what waits there, in place. */
   rest: (count: number) => `${count} more`,
-  fewer: 'Show fewer',
   desk: 'Inbox',
   org: 'Units',
   organization: 'Organization',

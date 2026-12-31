@@ -12,24 +12,6 @@
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-/* The seal of the claim page's heading. The frame draws no mark, only the name. */
-.brand-seal {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  border: 2.5px solid var(--seal);
-  border-radius: 50%;
-  transform: rotate(-9deg);
-}
-
-.brand-seal::after {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: var(--seal);
-}
-
 /* The face stands on the icons' line, and is a little wider than they are. */
 [data-slot='sidebar-footer'] .face {
   width: 24px;
@@ -84,17 +66,6 @@
   white-space: normal;
 }
 
-.nav-row-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.nav-row-count {
-  font-variant-numeric: tabular-nums;
-}
-
 .nav-count.skeleton-count {
   color: transparent;
   background: linear-gradient(90deg, var(--hover) 25%, var(--border) 50%, var(--hover) 75%);
@@ -128,14 +99,11 @@
   display: none;
 }
 
-.page-soon {
-  padding: 48px 0;
-  color: var(--ink-3);
-}
-
 @media (max-width: 719px) {
   :root {
     --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px));
+    /* The bar is as wide as the scrollbar leaves the window: its room is kept from the start, so that the bar stands still when a page grows past the window. */
+    scrollbar-gutter: stable;
   }
 
   .shell-body {
@@ -150,7 +118,8 @@
 
 /*
  * The line that says what is shown is a copy whose refresh failed, or has not been read, or that the node cannot be reached. It is there only when there is trouble, and then it is one
- * line high and pushes the content down; empty, it takes no room. Quiet: the muted ink, the icon in it too, no border, no background. Words that do not fit are cut with an ellipsis.
+ * line high and pushes the content down (over a request that is open on a phone it stands at the foot: pages/inbox/ui/layout.css); empty, it takes no room. Quiet: the muted ink, the icon
+ * in it too, no border, no background. Words that do not fit are cut with an ellipsis.
  */
 .node-notice {
   display: flex;
@@ -203,3 +172,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Keep the route mounted while the unavailable home node is shown in its place. */
+.page[data-cold-offline] > :not(.shell-offline) { display: none; }

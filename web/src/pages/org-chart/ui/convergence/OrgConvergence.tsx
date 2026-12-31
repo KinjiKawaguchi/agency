@@ -3,24 +3,18 @@ import { useApi } from '@/api/context'
 import { convergenceQuery } from '@/api/lazyQueries/convergence'
 import { useI18n } from '@/i18n'
 import { Region } from '@/shared/Region'
-import { Loading, Skeleton } from '@/shared/Skeleton'
+import { Loading } from '@/shared/Skeleton'
+import { ConvergenceBars } from './ConvergenceShape'
 import { NodeRow } from './NodeRow'
 import './convergence.css'
 import '@/i18n/areas/convergence'
 
-/** The shape of the region while the nodes are asked: the newest's line and two rows of nodes, as bars. */
+/** The region while the nodes are asked: the bars, and in words what is waited for. */
 function ConvergenceSkeleton() {
   const { t } = useI18n()
   return (
     <Loading>
-      <p className="cv-newest">
-        <Skeleton kind="short" />
-      </p>
-      {[0, 1].map((index) => (
-        <div key={index} className="cv-node">
-          <Skeleton kind="line" />
-        </div>
-      ))}
+      <ConvergenceBars />
       <span className="sr-only">{t.convergence.loading}</span>
     </Loading>
   )

@@ -1,11 +1,10 @@
 import type { DecisionAnswer, Envelope, Signed } from '../api/clientApi'
-import { toHex } from './bytes'
 import type { DeviceKey } from './deviceKey'
-import { signDocument } from './signing'
+import { newDocumentId, signDocument } from './signing'
 import { timestampOf } from './time'
 
 /** 16 random bytes as 32 lowercase hex characters, the shape of an envelope id. */
-export const newEnvelopeId = (): string => toHex(crypto.getRandomValues(new Uint8Array(16)))
+export const newEnvelopeId = newDocumentId
 
 interface EnvelopeInput {
   answer: DecisionAnswer

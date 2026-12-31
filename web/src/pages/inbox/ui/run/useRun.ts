@@ -1,0 +1,273 @@
+import '@/i18n/areas/oneByOne'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { timestampOf } from '@/device/time'
+import type { DecisionEntry } from '@/api/clientApi'
+import type { Draft } from '@/entities/draft'
+import { blockedPeople, type DeskItem } from '@/entities/request'
+import { useI18n } from '@/i18n'
+import { useOutbox, type Outbox } from '@/outbox/OutboxProvider'
+import { printable } from '@/shared/printable'
+import { useToast } from '@/shared/Toasts'
+import type { SignEntry } from '../../model/entries'
+import { isToAnswer } from '../../model/toAnswer'
+import { sendFailureText, useSendAnswer } from '../decide/useSendAnswer'
+import { heldWords } from '../put-off/words'
+import { choiceOf, standingOf, type Choice } from './choice'
+import { nextAfter, openIn, queueOf, skipIn } from './queue'
+import { forgetHeld, keepHeld } from './unsent'
+import { AnswerCheckError } from '../decide/useCheckAnswer'
+import { unsentWords } from './UnsentNotice'
+import { HELD_MS, useHeldBack, type NotSent, type Sent } from './useHeldBack'
+
+/** What came of a request that was gone through, and how many can go on for it. */
+export interface Settled {
+  is: 'decided' | 'putOff' | 'inTalk'
+  freed: number
+  /** The answer’s receipt, absent for actions that do not use the outbox. */
+  answerId?: string | null
+}
+
+export interface RunResult {
+  is: Settled['is'] | 'waiting' | 'failed'
+  freed: number
+}
+
+type Outcomes = ReadonlyMap<string, DecisionEntry['state']['kind']>
+
+function useAnswerOutcomes(settled: ReadonlyMap<string, Settled>, outbox: Outbox): Outcomes {
+  const [remembered, setRemembered] = useState<Outcomes>(() => new Map())
+  const running = new Set([...settled.values()].map((entry) => entry.answerId))
+  const observed = outbox.decisions.filter(({ id, state }) => running.has(id) && state.kind !== 'queued' && remembered.get(id) !== state.kind)
+  if (observed.length === 0) return remembered
+  // The log shows its newest decisions. Keep a resolved outcome for the rest of this run.
+  const next = new Map([...remembered, ...observed.map(({ id, state }) => [id, state.kind] as const)])
+  setRemembered(next)
+  return next
+}
+
+function resultOf(settled: Settled, outbox: Outbox, outcomes: Outcomes): RunResult {
+  const { answerId } = settled
+  if (answerId === undefined) return settled
+  const logged = answerId === null ? undefined : outcomes.get(answerId)
+  const kept = outbox.entries.find((one) => one.id === answerId)
+  if (logged === 'applied' || logged === 'delivered') return settled
+  return { is: logged === 'refused' || kept?.phase === 'failed' ? 'failed' : 'waiting', freed: 0 }
+}
+
+/** What was just done, said for a while; `undo` is there where it can be taken back. */
+export interface Said {
+  id: number
+  words: string
+  undo?: () => void
+}
+
+/** How long it is said what was done, where it cannot be taken back, in ms. */
+const SAID_MS = 2500
+
+export interface RunInput {
+  /** The keys of what is gone through, in the order the list showed them as it was started. */
+  keys: readonly string[]
+  /** Every open request, and every change that waits for a signature, as they are now. */
+  items: readonly DeskItem[]
+  signs: readonly SignEntry[]
+  draftOf: (key: string) => Draft
+  onDraft: (key: string, change: Partial<Draft>) => void
+  /** Told of a request whose answer was signed: its draft is no longer needed. */
+  onSent: (key: string, draft: Draft) => void
+}
+
+export interface Run {
+  /** The key of the one that is open; none once nothing waits. */
+  open: string | undefined
+  total: number
+  settled: ReadonlyMap<string, Settled>
+  results: readonly RunResult[]
+  /** The newest answer that can still be taken back. */
+  held: Choice | undefined
+  said: Said | undefined
+  failed: ({ choice: Choice } & NotSent) | undefined
+  /** Nothing waits, and nothing that was done is still on its way or can be taken back. */
+  isOver: boolean
+  answer: (item: DeskItem, draft: Draft) => void
+  comment: (item: DeskItem, shownText?: string) => void
+  putOff: (item: DeskItem, until: Date | undefined, takeBack: () => void) => void
+  approved: (entry: SignEntry) => void
+  /** Leaves the open one for last; none where no other waits. */
+  skip: (() => void) | undefined
+  undo: () => void
+  cancelPending: () => readonly string[]
+  again: () => void
+}
+
+/** What was done, kept for as long as it is said. */
+function useSaid(): [Said | undefined, (words: string, undo?: () => void) => void, () => void] {
+  const [said, setSaid] = useState<Said>()
+  useEffect(() => {
+    if (said === undefined) return undefined
+    const timer = setTimeout(() => setSaid(undefined), said.undo === undefined ? SAID_MS : HELD_MS)
+    return () => clearTimeout(timer)
+  }, [said])
+  const count = useRef(0)
+  const say = useCallback((words: string, undo?: () => void) => {
+    count.current += 1
+    setSaid({ id: count.current, words, ...(undo === undefined ? {} : { undo }) })
+  }, [])
+  return [said, say, useCallback(() => setSaid(undefined), [])]
+}
+
+/** Which one is open, and what became of the others. */
+function useOrder({ keys, items, signs }: Pick<RunInput, 'keys' | 'items' | 'signs'>) {
+  const [queue, setQueue] = useState(() => queueOf(keys))
+  const [settled, setSettled] = useState<ReadonlyMap<string, Settled>>(() => new Map())
+  // One that was taken back is opened again as soon as it waits: at once, or once the node has said so.
+  const [wanted, setWanted] = useState<string>()
+  const waiting = useMemo(() => new Set([...items.filter(isToAnswer).map((item) => item.key), ...signs.map((entry) => entry.key)].filter((key) => !settled.has(key))), [items, signs, settled])
+  const isWaiting = (key: string): boolean => waiting.has(key)
+  if (wanted !== undefined && isWaiting(wanted)) {
+    setWanted(undefined)
+    setQueue({ ...queue, at: wanted })
+  }
+  const open = openIn(queue, isWaiting)
+  // The one that is read stays open while it waits, whichever comes back before it.
+  if (open !== undefined && open !== queue.at && wanted === undefined) setQueue({ ...queue, at: open })
+  return {
+    open,
+    settled,
+    total: queue.order.filter((key) => settled.has(key) || isWaiting(key)).length,
+    settle: (key: string, how: Settled): void => setSettled((now) => new Map([...now, [key, how]])),
+    unsettle: (key: string): void => setSettled((now) => new Map([...now].filter(([one]) => one !== key))),
+    reopen: setWanted,
+    skip: nextAfter(queue.order, open, isWaiting) === undefined ? undefined : (): void => setQueue(skipIn(queue, isWaiting)),
+  }
+}
+
+type Order = ReturnType<typeof useOrder>
+type SendAnswer = ReturnType<typeof useSendAnswer>
+
+/** Only after five seconds can an answer be signed. Check the request again against the current inbox. */
+function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
+  const { t } = useI18n()
+  const words = t.oneByOne
+  const toast = useToast()
+
+  const send = async (choice: Choice): Promise<Sent> => {
+    const standing = standingOf(choice, items)
+    if (standing !== 'same') {
+      forgetHeld(titleOf(choice))
+      unsettle(choice.key)
+      return { isSent: false, why: words[standing], canSendAgain: false }
+    }
+    try {
+      const kept = await sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer)
+      settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: kept.id })
+      forgetHeld(titleOf(choice))
+      onSent(choice.key, choice.draft)
+      return { isSent: true }
+    } catch (failure) {
+      // It was not signed: the request is open still, and comes back to be answered.
+      forgetHeld(titleOf(choice))
+      unsettle(choice.key)
+      return { isSent: false, why: sendFailureText(t, failure), canSendAgain: !(failure instanceof AnswerCheckError) }
+    }
+  }
+  const onLeft = (unsent: readonly Choice[]): void => {
+    for (const choice of unsent) forgetHeld(titleOf(choice))
+    toast(unsentWords(words, unsent.map(titleOf)))
+  }
+  const back = useHeldBack<Choice>({
+    send,
+    onLeft,
+    onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
+  })
+  const { held, sending } = back
+  useLayoutEffect(() => keepHeld([...held, ...sending].map(titleOf)), [held, sending])
+  return back
+}
+
+/** A comment starts a discussion immediately. */
+function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, say: (words: string) => void, sendAnswer: SendAnswer) {
+  const { t } = useI18n()
+  const toast = useToast()
+  const commenting = useRef(new Set<string>())
+  return async (item: DeskItem, shownText?: string): Promise<void> => {
+    if (commenting.current.has(item.key)) return
+    commenting.current.add(item.key)
+    const saved = draftOf(item.key)
+    const kept = shownText === undefined ? saved : { ...saved, text: shownText }
+    if (shownText !== undefined) onDraft(item.key, { text: shownText })
+    try {
+      const answer = await sendAnswer(item, { ...kept, choice: null }, kept)
+      onSent(item.key, kept)
+      settle(item.key, { is: 'inTalk', freed: 0, answerId: answer.id })
+      say(t.oneByOne.commented(item.drafter?.label ?? printable(item.request.from)))
+    } catch (failure) {
+      toast(sendFailureText(t, failure), 'error')
+    } finally {
+      commenting.current.delete(item.key)
+    }
+  }
+}
+
+const freedBy = (item: DeskItem): number => blockedPeople(item).length
+
+function undoLast(said: Said | undefined, back: ReturnType<typeof useAnswers>, order: Order) {
+  if (said?.undo !== undefined) return said.undo()
+  const taken = back.undo()
+  if (taken === undefined) return
+  order.unsettle(taken.key)
+  order.reopen(taken.key)
+}
+
+/** The queue advances immediately. Leaving cancels every answer still within its five seconds. */
+export function useRun(input: RunInput): Run {
+  const { t, fmt } = useI18n()
+  const outbox = useOutbox()
+  const order = useOrder(input)
+  const { open, settled, total, settle, unsettle, reopen, skip } = order
+  const [said, say, sayNothing] = useSaid()
+  const sendAnswer = useSendAnswer()
+  const back = useAnswers(input, order, sendAnswer)
+  const { held } = back
+  const comment = useComment(input, order, say, sendAnswer)
+  const outcomes = useAnswerOutcomes(settled, outbox)
+  const results = [...settled.values()].map((result) => resultOf(result, outbox, outcomes))
+  return {
+    open,
+    settled,
+    results,
+    total,
+    held: held.at(-1),
+    said,
+    failed: back.failed,
+    isOver: open === undefined && said === undefined && held.length === 0 && back.sending.length === 0 && back.failed === undefined && results.every(({ is }) => is !== 'waiting' && is !== 'failed'),
+    answer: (item, draft) => {
+      sayNothing()
+      input.onDraft(item.key, { choice: draft.choice })
+      settle(item.key, { is: 'decided', freed: freedBy(item), answerId: null })
+      back.hold(choiceOf(item, draft))
+    },
+    comment: (item, shownText) => void comment(item, shownText),
+    putOff: (item, until, takeBack) => {
+      settle(item.key, { is: 'putOff', freed: 0 })
+      say(heldWords(t, fmt, until === undefined ? {} : { until: timestampOf(until) }, new Date()), () => {
+        sayNothing()
+        unsettle(item.key)
+        reopen(item.key)
+        takeBack()
+      })
+    },
+    approved: (entry) => {
+      settle(entry.key, { is: 'decided', freed: 0 })
+      say(t.oneByOne.approved)
+    },
+    skip,
+    undo: () => undoLast(said, back, order),
+    cancelPending: back.cancelPending,
+    again: () => {
+      const choice = back.again()
+      if (choice !== undefined) settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: null })
+    },
+  }
+}
+
+const titleOf = ({ item }: Choice): string => item.request.title

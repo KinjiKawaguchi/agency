@@ -13,40 +13,35 @@ import { useMediaQuery } from '../shared/useMediaQuery'
 import { useTheme } from '../theme/useTheme'
 import type { Messages } from '../i18n/en'
 import { AccountEntry } from './AccountEntry'
-import { approvalsToSay, useCountsOfEntries } from './EntryCounts'
+import { approvalsToSay, useCountsOfEntries, type EntryCounts } from './EntryCounts'
 import { EntryLink } from './EntryLink'
-import { keepLines, keptLines, linesOf } from './entryRoom'
+import { keptLines } from './entryRoom'
 import { NavBadge } from './NavBadge'
 import { entryName, type NavCount } from '../shared/lib/navCount'
 import type { Group, PagePath } from './navGroups'
-import type { EntryCounts } from './useEntryCounts'
-import { useEntryRows, type EntryRow } from './useEntryRows'
 import { useMainMenu } from './useMainMenu'
+import { askAgain } from '../shared/lib/loading'
 import '../shared/ui/frame.css'
 import './shell.css'
 
-/** Loaded once something waits, with the looks of the rows, so that the first load does not carry them. The menu works without them: when they cannot be fetched, the entries and their counts stand alone. */
-const EntryRows = lazy(() => import('./EntryRows').catch(() => ({ default: () => null })))
+// A phone has only counts. On larger screens the entries work while their rows load.
+const DesktopRows = lazy(() => askAgain(() => import('./useEntryRows')).catch(() => ({ default: () => null })))
 
 /** The width below which the entries are a bar at the foot of the screen; from it they are a menu at the side. Width only, no device check. */
 export const PHONE = '(max-width: 719px)'
 
-/** The count an entry carries, if it has one: the inbox's requests, talk's new replies and the settings' approvals. */
+/** The count an entry carries, if it has one: the inbox's requests, talk's new replies, those who wait to join the organization and the settings' approvals. */
 function countOf(group: Group, counts: EntryCounts): NavCount | undefined {
   if (group.key === 'desk') return counts.inbox
   if (group.key === 'talk') return counts.talk
+  if (group.key === 'organization') return counts.joins
   return group.key === 'settings' ? counts.approvals : undefined
-}
-
-/** What waits under an entry, if it is one that has rows; undefined while it is read. */
-function rowsOf(group: Group, rows: ReturnType<typeof useEntryRows>): readonly EntryRow[] | undefined {
-  if (group.key === 'desk') return rows.inbox
-  return group.key === 'talk' ? rows.talk : []
 }
 
 function saysOf(group: Group, t: Messages): { known: (count: number) => string; unreadable: string; join?: string } {
   if (group.key === 'desk') return { known: t.notices.requestsMark, unreadable: t.notices.requestsUnread }
   if (group.key === 'talk') return { known: t.desk.inbox.card.newReplies, unreadable: t.notices.newRepliesUnread, join: t.notices.newRepliesJoin }
+  if (group.key === 'organization') return { known: t.notices.joinsMark, unreadable: t.notices.joinsUnread }
   return { known: t.notices.devicesMark, unreadable: t.notices.devicesUnread }
 }
 
@@ -88,69 +83,60 @@ interface EntryProps {
   to: PagePath
   isCurrent: boolean
   counts: EntryCounts
-  /** What waits under it; undefined while it is read. */
-  rows: readonly EntryRow[] | undefined
+  isOffline: boolean
+  showsSubmenu: boolean
 }
 
-/** What waits under an entry. While it is read, the room it took the last time is held, so that the entries below stay where they are when it comes. */
-function Waiting({ entry, label, rows, isKnown }: { entry: string; label: string; rows: readonly EntryRow[] | undefined; /** Every part of it was read, so its number is worth keeping. */ isKnown: boolean }) {
-  const [held, setHeld] = useState(() => keptLines(entry))
-  const lines = rows === undefined ? held : linesOf(rows.length)
-  // Once there is nothing under the entry, what comes later grows into its place.
-  if (rows?.length === 0 && held > 0) setHeld(0)
-  useEffect(() => {
-    if (rows !== undefined && isKnown) keepLines(entry, lines)
-  }, [entry, rows === undefined, isKnown, lines])
-  const room = held > 0 ? <SidebarMenuSubRoom lines={lines} /> : null
-  if (rows === undefined) return room
-  return rows.length === 0 ? null : (
-    <Suspense fallback={room}>
-      <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
+/** Reserve the last known height even before the code that reads the rows arrives. */
+function Waiting({ entry, label, status, onNamed }: { entry: 'desk' | 'talk'; label: string; status: NavCount['status'] | undefined; onNamed: (named: boolean) => void }) {
+  const [held] = useState(() => keptLines(entry))
+  return (
+    <Suspense fallback={held > 0 ? <SidebarMenuSubRoom lines={held} /> : null}>
+      <DesktopRows entry={entry} label={label} status={status} onNamed={onNamed} initialLines={held} />
     </Suspense>
   )
 }
 
 /** One entry: its link, its count, and at the side what stands under it. */
-function Entry({ group, to, isCurrent, counts, rows }: EntryProps) {
+function Entry({ group, to, isCurrent, counts, isOffline, showsSubmenu }: EntryProps) {
   const { t } = useI18n()
-  const isPhone = useMediaQuery(PHONE)
   const isOpen = useSidebar().state === 'expanded'
   // Whether one of the pages under it names the page on screen.
   const [isNamed, setNamed] = useState(false)
   const label = group.label(t)
   const count = countOf(group, counts)
+  const showsBadge = count !== undefined && (!isOffline || count.status === 'known')
   const name = nameOf(group, count, t)
   // The open page is named once: by its row where that is shown, and otherwise by its entry.
-  const current = isOpen && (isNamed || rows?.some((row) => row.isOpen) === true) ? 'true' : 'page'
+  const current = isOpen && isNamed ? 'true' : 'page'
   return (
     <SidebarMenuItem>
       <SidebarMenuButton render={<EntryLink to={to} aria-current={isCurrent ? current : undefined} />} isActive={isCurrent} aria-label={name} title={label}>
         <Icon name={group.icon} />
         <SidebarMenuWord>{label}</SidebarMenuWord>
       </SidebarMenuButton>
-      {count === undefined ? null : <NavBadge count={count} />}
+      {showsBadge ? <NavBadge count={count} /> : null}
       <Suspense fallback={null}>
-        {isCurrent && !isPhone ? <PagesOf group={group} label={label} onNamed={setNamed} /> : null}
+        {isCurrent && showsSubmenu ? <PagesOf group={group} label={label} onNamed={setNamed} /> : null}
       </Suspense>
-      {isPhone || (group.key !== 'desk' && group.key !== 'talk') ? null : <Waiting entry={group.key} label={name ?? label} rows={rows} isKnown={count?.status === 'known'} />}
+      {showsSubmenu && (group.key === 'desk' || group.key === 'talk') ? <Waiting entry={group.key} label={name ?? label} onNamed={setNamed} status={count?.status} /> : null}
     </SidebarMenuItem>
   )
 }
 
 /**
  * The four entries of the main menu: at the side from 720 px wide, where the person folds it to its icons, and a bar at the foot of the screen below it. An entry has its icon and its
- * word and, for the three that have one, a badge that lies over the entry, so that a count coming or going moves nothing. At the side, what waits in the inbox and in talk stands under its entry,
+ * word and, for those that have one, a badge that lies over the entry, so that a count coming or going moves nothing. At the side, what waits in the inbox and in talk stands under its entry,
  * and so do the pages of the organization and of the settings while that entry is open.
  */
-export function MainNav() {
+export function MainNav({ isOffline }: { isOffline: boolean }) {
   const { t } = useI18n()
   // The one place that applies the choice of color to the page; the settings change it.
   useTheme()
   const waiting = useWaiting()
   const counts = useCountsOfEntries()
-  const rows = useEntryRows()
-  const { groups, current, pagesOf } = useMainMenu()
   const isPhone = useMediaQuery(PHONE)
+  const { groups, linksOnly, current, pagesOf } = useMainMenu(isOffline)
 
   useEffect(() => {
     document.title = waiting.status === 'known' && waiting.count > 0 ? `(${waiting.count}) ${t.app.name}` : t.app.name
@@ -169,7 +155,7 @@ export function MainNav() {
         <nav aria-label={t.nav.label}>
           <SidebarMenu>
             {groups.map((group) => (
-              <Entry key={group.key} group={group} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} isCurrent={group === current} counts={counts} rows={isPhone ? [] : rowsOf(group, rows)} />
+              <Entry key={group.key} group={group} to={pagesOf(group)[0]?.to /* shown-ok(route): a path */ ?? '/desk'} isCurrent={group === current} counts={counts} isOffline={isOffline} showsSubmenu={!isPhone && !linksOnly} />
             ))}
           </SidebarMenu>
         </nav>

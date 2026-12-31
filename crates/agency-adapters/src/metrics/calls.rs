@@ -23,6 +23,7 @@ use agency_proto::metrics::SeriesKind;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::participant_metrics::ParticipantMetrics;
 use agency_proto::prioritize::PriorityChoice;
+use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::tickets::Tickets;
@@ -189,6 +190,16 @@ impl<P: Peers> Peers for TimedPeers<P> {
     ) -> Result<agency_proto::conversation::ConversationFeed, PeerError> {
         let read = self.inner.get_conversations(node, path, auth);
         self.call("peer get_conversations", node, read).await
+    }
+
+    async fn get_requests_in_talk(
+        &self,
+        node: &str,
+        path: &str,
+        auth: &ReadAuth,
+    ) -> Result<RequestsInTalk, PeerError> {
+        let read = self.inner.get_requests_in_talk(node, path, auth);
+        self.call("peer get_requests_in_talk", node, read).await
     }
 
     async fn get_evaluation(

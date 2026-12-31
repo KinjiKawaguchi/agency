@@ -17,6 +17,7 @@ use agency_core::invites::accept_join;
 use agency_core::orgs::{definition_code, read_definition, read_versions, receive_posted};
 use agency_core::pending_root::join_answer;
 use agency_core::read_auth::ReadAuth;
+use agency_core::request_talk::hosted_talk;
 use agency_core::routes;
 use agency_core::tickets::hosted_tickets;
 use agency_core::timeline::serve::hosted_timelines;
@@ -402,6 +403,21 @@ async fn get_usage(
     respond(&fed, &method, &uri, result.await)
 }
 
+/// The requests of a team on this node that the reader is in talk about, on the team's turn, for a signed read.
+async fn get_requests_in_talk(
+    State(fed): Shared,
+    method: Method,
+    uri: Uri,
+    Path((org, team)): Path<(String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    let result = async {
+        let (org, team) = (parse_id(&org)?, parse_id(&team)?);
+        hosted_talk(&fed.node, &org, &team, &read_auth(&headers), uri.path()).await
+    };
+    respond(&fed, &method, &uri, result.await)
+}
+
 /// The activity of a team on this node, for a signed read by a member of its org. The signature covers
 /// the path with its `since` and `limit` query.
 async fn get_activity(
@@ -671,6 +687,10 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
         .route("/fed/v1/orgs/{org}/joins/{pending}", get(get_held_join))
         .route("/fed/v1/orgs/{org}/devices", post(post_device_change))
         .route("/fed/v1/teams/{org}/{team}/view", get(get_view))
+        .route(
+            "/fed/v1/teams/{org}/{team}/requests-in-talk",
+            get(get_requests_in_talk),
+        )
         .route("/fed/v1/teams/{org}/{team}/usage", get(get_usage))
         .route("/fed/v1/teams/{org}/{team}/activity", get(get_activity))
         .route("/fed/v1/teams/{org}/{team}/evaluation", get(get_evaluation))

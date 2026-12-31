@@ -1,0 +1,21 @@
+/* The card on a name (CardBody.tsx). */
+.who-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); line-height: var(--leading-row); }
+.who-card p { margin: 0; color: var(--ink-2); font-size: var(--text-support); }
+.who-card > header { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
+.who-card > header > span:last-child { min-width: 0; }
+.who-card > header b { display: block; overflow: hidden; font-size: var(--text-title); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.who-card > header em { color: var(--ink-2); font-size: var(--text-note); font-style: normal; }
+.who-card > header em[data-state='working'] { color: var(--flow); }
+
+.who-card section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.who-card h3 { display: flex; justify-content: space-between; margin: 0; color: var(--ink-2); font-size: var(--text-note); font-weight: var(--weight-strong); }
+.who-card-count { color: var(--ink-3); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
+
+.who-card .load-failed { padding: 0; }
+/* On a card taller than the window the ways on stay in sight. */
+.who-card > footer { position: sticky; bottom: calc(var(--space-16) * -1); display: flex; gap: var(--space-8); margin: calc(var(--space-4) * -1) calc(var(--space-16) * -1) calc(var(--space-16) * -1); padding: var(--space-8) var(--space-16) var(--space-16); background: var(--bg); }
+/* Three lines while something of it is on its way. */
+.who-card-waits { display: grid; gap: var(--space-12); padding: var(--space-4) 0; }
+.who-card-waits i { width: 62%; }
+.who-card-waits i:nth-child(2) { width: 78%; }
+.who-card-waits i:nth-child(3) { width: 48%; }

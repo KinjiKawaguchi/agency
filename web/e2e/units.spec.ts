@@ -13,6 +13,28 @@ const DEEP = {
   members: [],
 }
 
+test('rounds the corners of the chart placeholders while its read is pending', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  let release: () => void = () => undefined
+  const chart = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/orgs/acme/chart', async (route) => {
+    await chart
+    await route.continue()
+  })
+  const faces = page.locator('.units-wait > .skeleton.box')
+  try {
+    await page.goto('/org/acme')
+    await expect(faces).toHaveCount(7)
+    await expect(faces.first()).toHaveCSS('width', '28px')
+    await expect(faces.first()).toHaveCSS('height', '28px')
+    await expect(faces.first()).toHaveCSS('border-radius', '28%')
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('group', { name: 'Tree of units' })).toBeVisible()
+  await expect(faces).toHaveCount(0)
+})
+
 async function openDeepTree(page: Page, request: Parameters<typeof resetNode>[0]): Promise<void> {
   await resetNode(request, { chart: 'sample' })
   await page.route(/\/api\/orgs\/[^/]+\/chart$/, (route) => route.fulfill({ json: DEEP }))
@@ -78,6 +100,48 @@ for (const [name, width] of [['wide', 1280], ['narrow', 390]] as const) {
     expect(await pageScrollsSideways(page)).toBe(false)
   })
 }
+
+test('draws the vacant seat icon and a state only on an agent identified by the team', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', timelines: true })
+  await page.goto('/org/acme')
+  const glyph = page.locator('.unit-seat > .seat-circle .icon').first()
+  await expect(glyph).toBeVisible()
+  await expect(glyph).toHaveCSS('width', '18px')
+  await expect(glyph.locator('use')).toHaveAttribute('href', '#i-person')
+  await expect(page.locator('[data-person="app-lead"] .unit-face .state-mark')).toBeVisible()
+  await expect(page.locator('.unit-seat .state-mark')).toHaveCount(0)
+})
+
+test.describe('the tree’s chat link', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('draws the chat link while the conversation words are held back', async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', isAwaitingReply: false, orgAgent: 'app-lead' }
+    await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents: [agent], unavailable: [] } }))
+    const bundle = /\/assets\/talk-[\w-]+\.js$/
+    // The conversation API has a file with the same prefix. Only the catalogue defines these words.
+    const isWords = (script: string) => /\bkeptState\s*:/.test(script)
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(bundle, async (route) => {
+      const response = await route.fetch()
+      if (isWords(await response.text())) await held
+      await route.fulfill({ response })
+    })
+    try {
+      await page.goto('/org/acme?lang=en', { waitUntil: 'commit' })
+      const link = page.getByRole('link', { name: 'Talk to App lead' })
+      await expect(link).toBeVisible()
+      const words = page.waitForResponse(async (response) => bundle.test(response.url()) && response.ok() && isWords(await response.text()))
+      await Promise.all([words, link.focus().then(release)])
+      await expect(link).toBeFocused()
+      await expect(link).toHaveAttribute('href', /\/talk\/acme\/app\/lead/)
+    } finally {
+      release()
+    }
+  })
+})
 
 test('the tree takes the whole window and gives it back at Escape, and keeps its place while the page has it', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample' })
@@ -188,7 +252,21 @@ const placeLine = (page: Page) =>
     marks: [...line.querySelectorAll('.place-mark')].filter((mark) => mark.getBoundingClientRect().width > 0).length,
   }))
 
-for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+for (const [what, path] of [['a unit', '/org/acme/app'], ['a seat', '/org/acme/app?seat=frank']] as const) {
+  test(`on a phone the line under the name of ${what} is cut where the bar has no room, and names the whole way when it is pressed`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample' })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(path)
+    await expect(page.locator('.unit-head .place-line')).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.locator('.unit-head .place-end').evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true)
+    expect(await pageScrollsSideways(page)).toBe(false)
+    await page.locator('.unit-head .place-line').click()
+    await expect(page.getByRole('dialog', { name: /^Where / }).getByRole('listitem').first()).toHaveText('Acme')
+  })
+}
+
+for (const size of [{ width: 1280, height: 800 }]) {
   for (const [what, path] of [['a unit', '/org/acme/app'], ['a seat', '/org/acme/app?seat=frank']] as const) {
     test(`the line under the name of ${what} has the units above it in full, with the marks between them, at ${size.width} px`, async ({ page, request }) => {
       await resetNode(request, { chart: 'sample' })

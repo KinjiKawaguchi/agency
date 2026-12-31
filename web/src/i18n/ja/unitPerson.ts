@@ -1,14 +1,13 @@
 import type { Messages } from '../en'
 
 export const unitPerson: Messages['unitPerson'] = {
-  back: (unit) => `‹ ${unit}`,
   notFound: { title: 'このメンバーはいません', text: '組織にこのメンバーがいません。' },
-  kinds: { agent: 'エージェント', person: '人' },
   now: {
     title: 'いまやっていること',
     titleYou: 'いまやっていること',
     live: 'ライブ',
     unreadable: 'チームは、状態を知らせていません。',
+    // The native apps show this sentence for members without a reported state.
     human: 'メンバーの状態は、チームのランタイムが返すときだけ出ます。',
     teamFailed: 'チームを読めませんでした。状態は分かりません。',
     waiting: {
@@ -22,11 +21,12 @@ export const unitPerson: Messages['unitPerson'] = {
       teamsUnread: (teams) => `${teams.join('、')} は、まだ読めません。そこで待っているリクエストは分かりません。`,
     },
   },
-  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属の単位の下に、動きを知らせるチームがありません。',
+  recent: { title: '最近の動き', empty: '直近 6 時間の動きは、ありません。', noTeam: '所属するチームの下に、動きを知らせるエージェントのチームがありません。',
     unread: (teams) => `${teams.join('、')} を読めませんでした。最近の動きは分かりません。`,
   },
   held: {
     title: '抱えているタスク',
+    assignedTitle: '担当タスク',
     empty: '作業中、リリース待ち、次にやるタスクは、ありません。',
     noProject: 'プロジェクトなし',
     backlog: (count, team) => `${team} のバックログで ${count} 件を見る`,
@@ -47,5 +47,6 @@ export const unitPerson: Messages['unitPerson'] = {
     rootKeyHere: '組織の鍵（このノード）',
     line: (label, value) => `${label}: ${value}`,
   },
-  where: { title: '所属', main: '主務', also: '兼務', head: '責任者' },
+  where: { title: '所属' },
+  head: { alsoOne: (unit) => `${unit}を兼務`, alsoMany: (count) => `ほか${count}つを兼務` },
 }

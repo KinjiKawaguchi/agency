@@ -108,7 +108,7 @@ fn filled(pattern: &str) -> String {
 }
 
 #[tokio::test]
-async fn every_route_outside_the_guest_table_answers_a_guest_403_and_the_owner_something_real() {
+async fn every_route_outside_the_guest_table_refuses_a_guest_and_answers_the_owner() {
     let (alice, _) = with_guest().await;
     let guest_routes = agency_adapters::client_api::guest_routes();
     let owners: Vec<(&str, &str)> = agency_adapters::client_api::routes_behind_the_guard()
@@ -121,7 +121,11 @@ async fn every_route_outside_the_guest_table_answers_a_guest_403_and_the_owner_s
         let path = filled(pattern);
         let body = (method != Method::GET).then(|| json!({}));
         let (status, answer) = call(&alice, method.clone(), &path, CAROL, body.clone()).await;
-        assert_eq!(status, 403, "a guest: {method} {path}: {answer}");
+        assert_eq!(
+            status,
+            common::claims::refused_status(method.as_str(), pattern),
+            "a guest: {method} {path}: {answer}"
+        );
         let (mut status, mut answer): (u16, Value) =
             call(&alice, method.clone(), &path, "alice@example.com", body).await;
         // A route of the node's own machine only (`/metrics`) is reached by a local read instead.

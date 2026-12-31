@@ -1,0 +1,3 @@
+.ut-blocked { flex: none; color: var(--hold); font-size: var(--text-note); font-weight: var(--weight-strong); white-space: nowrap; }
+.ut-card-top:has(.ut-blocked) { flex-wrap: wrap; }
+.ut-row:has(.ut-blocked) { flex-wrap: wrap; }

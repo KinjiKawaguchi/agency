@@ -161,31 +161,30 @@ pub(crate) fn refuse_new_reserved_ids(node: &Node, body: &OrgDefinition) -> Resu
     }
 }
 
+/// What this node refuses to sign in `body`, the next version of the org it keeps, whoever wrote it: a definition that
+/// does not validate or is too large to be read from here, a new hidden character, reserved id or team off the public
+/// internet, and the removal of a member a node's proof names.
+pub(crate) fn refuse_to_sign(node: &Node, body: &OrgDefinition) -> Result<()> {
+    body.validate().map_err(Error::bad_request)?;
+    refuse_too_large(body)?;
+    refuse_new_hidden_labels(node, body)?;
+    refuse_new_reserved_ids(node, body)?;
+    let previous = node.store().load_org(&body.org)?;
+    let previous = previous.as_ref().map(|doc| &doc.body);
+    super::refuse_new_local_origins(node, previous, body, false)?;
+    previous.map_or(Ok(()), |previous| refuse_departed_proof_key(previous, body))
+}
+
 /// Signs a version with `sign`, a root signer the caller holds (one signature, or a run of them after one
 /// presence prompt: `RootKeys::with_signer`).
 pub(crate) fn sign_by(node: &Node, body: OrgDefinition, sign: &RootSigner) -> Result<SignedOrg> {
     // A version the root signs never carries a waiting recovery, so signing any version cancels it.
     let mut body = body;
     body.root.pending = None;
-    body.validate().map_err(Error::bad_request)?;
-    refuse_too_large(&body)?;
-    refuse_new_hidden_labels(node, &body)?;
-    refuse_new_reserved_ids(node, &body)?;
-    super::refuse_new_local_origins(
-        node,
-        node.store()
-            .load_org(&body.org)?
-            .as_ref()
-            .map(|doc| &doc.body),
-        &body,
-        false,
-    )?;
+    refuse_to_sign(node, &body)?;
     let org = body.org.clone();
     // Before anything is signed: the links of every seat this version takes out or brings back end (`seat_links`).
     let previous = node.store().load_org(&org)?;
-    if let Some(previous) = &previous {
-        refuse_departed_proof_key(&previous.body, &body)?;
-    }
     crate::seat_links::end_for_changed_seats(node, previous.as_ref().map(|doc| &doc.body), &body)?;
     let signed = Signed::sign_with(Kind::Org, body, node.account(), sign)
         .map_err(|error| Error::internal(error.to_string()))?;

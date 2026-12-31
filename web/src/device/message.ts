@@ -1,11 +1,10 @@
 import type { Message, Signed } from '../api/clientApi'
-import { newEnvelopeId } from './envelope'
 import type { DeviceKey } from './deviceKey'
-import { signDocument } from './signing'
+import { newDocumentId, signDocument } from './signing'
 import { timestampOf } from './time'
 
 /** A message's id is made as an envelope's is: 16 random bytes as 32 lowercase hex characters. */
-export const newMessageId = newEnvelopeId
+export const newMessageId = newDocumentId
 
 interface MessageInput {
   org: string

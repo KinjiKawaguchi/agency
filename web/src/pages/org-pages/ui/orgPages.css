@@ -1,24 +1,42 @@
-/* The name of the open page of the organization, which opens the other pages where the main menu does not show them. */
-.org-page > .open-page { max-width: 800px; }
-.org-head { margin: -8px 0 12px; }
+/* A page of the organization: one column in the middle of what the menu leaves. What stands there while the page is read is in the column too, so that nothing goes sideways when it comes. */
+.org-page { max-width: 720px; margin: -16px auto 0; }
+.org-page > .open-page { gap: var(--space-12); }
+.org-page > .open-page > header { align-items: center; min-height: 36px; margin: 0; }
+.org-page > .open-page > header > h2 { align-items: center; gap: 10px; }
+.org-page > .open-page > header :is(h2 > .icon, [data-slot='info']) { margin-top: 0; }
+/* The room of the scrollbar is kept from the start: a page that grows past the window would move by half of it. */
+:root:has(.org-page) { scrollbar-gutter: stable; }
+
+/* The name of the open page, which opens the other pages where the main menu does not show them. */
 .org-page-name { margin: -8px; }
 .org-head > .org-page-name { margin-block: 0; }
-.org-page-word { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.org-page-word { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .org-page-word > .icon { flex: none; width: 24px; height: 24px; }
-.org-page-name > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); transition: transform var(--time-change) var(--ease-move); }
+.org-page-name > .icon { flex: none; width: 16px; height: 16px; color: var(--ink-2); transition: transform var(--time-change) var(--ease-move); }
 .org-page-name[aria-expanded='true'] > .icon { transform: rotate(180deg); }
 
-/* Its place on the page is given by the name's: the browser draws it over everything, from the page's own corner. */
-.org-pages-list { position: absolute; inset: auto; width: max-content; min-width: 200px; transform-origin: top left; }
-.org-pages-list ul { margin: 0; padding: 0; list-style: none; }
-.org-pages-list a { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); color: var(--ink); font-size: var(--text-support); text-decoration: none; }
-.org-pages-list a:hover { background: color-mix(in oklch, var(--hover) 60%, transparent); }
-.org-pages-list a[aria-current] { background: var(--accent-soft); }
-.org-pages-list a > .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+/* The parts of a page, one under the other. */
+.org-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-32); padding-top: var(--space-12); }
 
-@media (pointer: coarse) {
-  .org-pages-list a { min-height: 44px; }
+/* A page that is one list: its search and its rows reach 12 px beside the column, so that what stands in a row begins where the page's name does. */
+.org-list { display: flex; flex-direction: column; gap: var(--space-12); margin-inline: calc(-1 * var(--space-12)); }
+.org-list .empty { margin-inline: var(--space-12); }
+
+/* Its place on the page is given by the name's: the browser draws it over everything, from the page's own corner. */
+.org-pages-list { position: absolute; inset: auto; width: 232px; max-width: calc(100vw - 32px); transform-origin: top left; }
+.org-pages-list ul { margin: 0; padding: 0; list-style: none; }
+.org-pages-list a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--ink); font-size: var(--text-body); text-decoration: none; }
+.org-pages-list a:hover { background: color-mix(in oklab, var(--hover) 60%, transparent); }
+.org-pages-list a[aria-current] { background: var(--accent-soft); font-weight: var(--weight-strong); }
+.org-pages-list a > .icon { flex: none; width: 20px; height: 20px; color: var(--ink-2); }
+
+@media (max-width: 719px) {
+  .org-page { margin-top: -24px; }
+  .org-page > .open-page > header { min-height: 44px; }
 }
+
+/* Under a notice the page begins where its room ends. */
+.org-page:not(:first-child) { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .org-page-name > .icon { transition: none; }

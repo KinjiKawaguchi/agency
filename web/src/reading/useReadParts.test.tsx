@@ -43,6 +43,30 @@ describe('the reading of each part of a read', () => {
     expect(result.current[1]?.failure).toBeUndefined()
   })
 
+  it('keeps a failure while the part is asked again, until a reset starts it over', async () => {
+    const client = quiet()
+    let asked = 0
+    const down = { queryKey: ['part', 'down'], queryFn: () => ((asked += 1) === 1 ? Promise.reject(new Error('down')) : new Promise<string>(() => undefined)) }
+    const { result } = renderHook(() => useReadParts([down]), { wrapper: wrapper(client) })
+    await waitFor(() => expect(result.current[0]?.reading.status).toBe('unreadable'))
+    const { answeredAt } = result.current[0] as { answeredAt: number }
+    act(() => void client.refetchQueries({ queryKey: down.queryKey }))
+    await waitFor(() => expect(client.getQueryState(down.queryKey)?.status).toBe('pending'))
+    expect(result.current[0]).toMatchObject({ reading: { status: 'unreadable' }, failure: new Error('down'), answeredAt })
+    act(() => void client.resetQueries({ queryKey: down.queryKey }))
+    await waitFor(() => expect(result.current[0]?.reading.status).toBe('loading'))
+    expect(result.current[0]?.failure).toBeUndefined()
+  })
+
+  it('does not give one part the failure of another', async () => {
+    const queries = { current: [part('a', () => Promise.reject(new Error('down')))] }
+    const { result, rerender } = renderHook(() => useReadParts(queries.current), { wrapper: wrapper(quiet()) })
+    await waitFor(() => expect(result.current[0]?.reading.status).toBe('unreadable'))
+    queries.current = [part('e', () => new Promise<string>(() => undefined))]
+    rerender()
+    expect(result.current[0]?.reading.status).toBe('loading')
+  })
+
   it('follows a list that changes in number', async () => {
     const queries = { current: [part('a', () => Promise.resolve('A'))] }
     const { result, rerender } = renderHook(() => useReadParts(queries.current), { wrapper: wrapper(quiet()) })

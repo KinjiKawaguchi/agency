@@ -9,17 +9,19 @@
   min-width: 0;
 }
 
-/* The list's heading: its icon and name, the buttons that narrow and order the list, and the one that folds it. */
+/* The list's heading: its icon and name, and the buttons that narrow and order the list. */
 .inbox-head {
   display: flex;
-  gap: var(--space-2);
+  gap: 0;
   align-items: center;
+  /* As tall as with its buttons while it is only a heading, so that the rows under it do not move when the buttons come. */
+  min-height: var(--height-normal);
 }
 
 .inbox-head h1 {
   display: flex;
   flex: 1;
-  gap: var(--space-8);
+  gap: 10px;
   align-items: center;
   min-width: 0;
   margin: 0;
@@ -51,8 +53,8 @@
 
 .inbox-search .icon {
   z-index: 1;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   margin-left: var(--space-12);
   color: var(--ink-3);
   pointer-events: none;
@@ -72,14 +74,25 @@
 
 /* The words of the search start after its icon. */
 .inbox-search > :is(input, .inbox-search-shape) {
-  padding-left: calc(var(--space-32) + var(--space-4));
+  padding-left: 38px;
+}
+
+.inbox-tools {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.inbox-tools > .inbox-kinds {
+  flex: 1;
 }
 
 /* The kinds stand on one line at any width: where they do not fit, the line scrolls sideways. */
 .inbox .inbox-kinds {
   display: flex;
   flex-wrap: nowrap;
-  gap: var(--space-4);
+  gap: 6px;
   width: auto;
   min-width: 0;
   padding: var(--space-2);
@@ -92,6 +105,7 @@
   flex: none;
   color: var(--ink-2);
   font-size: var(--text-support);
+  font-weight: var(--weight-medium);
 }
 
 .inbox-kinds .icon {
@@ -115,7 +129,7 @@
   padding: 0 var(--space-12);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
-  font-weight: var(--weight-strong);
+  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
@@ -131,40 +145,130 @@
     display: contents;
   }
 
-  .inbox-head {
-    box-sizing: border-box;
-    height: var(--space-48);
-    padding: 0 var(--space-8) 0 var(--space-12);
+  .inbox {
+    padding-block-end: var(--space-24);
   }
 
-  .inbox > :not(.inbox-head, .inbox-top, section),
+  .inbox-head {
+    box-sizing: border-box;
+    padding: var(--space-16) var(--space-24) 0;
+  }
+
+  .inbox > :not(.inbox-head, .inbox-top),
   .inbox-top > * {
     margin-inline: var(--space-12);
   }
 
   .inbox-top > .inbox-search {
     position: sticky;
-    top: var(--space-48);
+    top: calc(var(--space-16) + var(--height-normal));
     z-index: 2;
     margin-inline: 0;
-    padding: 0 var(--space-12) var(--space-4);
+    padding: 0 var(--space-12);
     background: var(--bg);
+  }
+
+  .inbox-top > .inbox-tools {
+    margin-block-end: calc(-1 * var(--space-2));
+    padding-inline: var(--space-12);
   }
 }
 
 @media (max-width: 719px) {
-  .inbox-search > :is(input, .inbox-search-shape),
+  main.page:has(.desk[data-screen='list']) {
+    padding-top: var(--space-8);
+  }
+
+  .inbox-search {
+    margin-inline: calc(-1 * var(--space-12));
+  }
+
+  .inbox .inbox-kinds {
+    padding-inline: 0;
+  }
+
+  .inbox-search > :is(input, .inbox-search-shape) {
+    height: var(--height-normal);
+  }
+
   .inbox-kinds > :is(button, span) {
     height: var(--height-large);
+    min-height: var(--height-large);
   }
 
   .inbox-search-shape {
     font-size: var(--text-title);
   }
+
+  .inbox-tools {
+    display: grid;
+    gap: var(--space-4);
+    align-items: stretch;
+  }
+
+  /* Keep room below the kinds while the run control is loading. */
+  .inbox-tools[data-reserve-run] {
+    grid-template-rows: auto var(--height-large);
+  }
 }
 
-/* The list folded: its heading is the one button. */
-.inbox.is-folded .inbox-head {
-  justify-content: center;
-  padding: 0;
+.inbox .inbox-head > button {
+  min-width: var(--height-normal);
+  width: var(--height-normal);
+  height: var(--height-normal);
+  min-height: var(--height-normal);
+}
+
+.inbox-head .narrow-button.is-on { color: var(--ink); }
+.inbox-head .narrow-button.is-on::after {
+  width: 7px;
+  height: 7px;
+  top: 7px;
+  right: 7px;
+}
+
+.desk-pile {
+  min-width: 0;
+}
+
+/* Empty states and hints are also used outside the inbox. */
+.empty {
+  padding: var(--space-24) 0;
+  color: var(--ink-3);
+}
+
+.hint {
+  color: var(--ink-3);
+  font-size: var(--text-note);
+}
+
+/* The open item's skeleton uses the same spacing as the request and decision. */
+.inbox-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  padding: var(--space-24);
+}
+
+.inbox-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+}
+
+/* The box to decide is a hairline above and space, no frame. */
+.inbox-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) 0 0;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 719px) {
+  .inbox-item {
+    padding: var(--space-16) var(--space-16) var(--space-24);
+  }
 }

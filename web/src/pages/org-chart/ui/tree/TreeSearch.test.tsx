@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { OrgChart } from '@/api/clientApi'
 import { I18nProvider } from '@/i18n'
-import { MOST_HITS } from './unitSearch'
+import { PAGE } from '../../model/unitModel'
 import { UnitTree } from './UnitTree'
 
 vi.mock('@/features/talk-to', () => ({ TalkToOrgAgent: () => null }))
@@ -17,99 +17,79 @@ const chart: OrgChart = {
   label: 'Acme',
   version: 1,
   shape: 2,
-  units: [{ ...unit('a'), head: 'carol' }, unit('b', 'a'), unit('c', 'b'), ...Array.from({ length: 40 }, (_, index) => unit(`k${index}`, 'c'))],
-  members: [person('alice', 'Alice', 'c'), person('bob', 'Bob'), { ...person('carol', 'Carol', 'c'), heads: ['a'] }],
+  units: [unit('a'), unit('b', 'a'), unit('c', 'b'), ...Array.from({ length: 40 }, (_, index) => unit(`k${index}`, 'c'))],
+  members: [person('alice', 'Alice', 'c'), person('dan', 'Dan', 'b'), person('bob', 'Bob')],
 }
 
 function show() {
   window.localStorage.clear()
   const onSelect = vi.fn()
   const onOpenPerson = vi.fn()
-  const drawn = (of: OrgChart) => (
+  render(
     <I18nProvider initial="en">
-      <UnitTree org="acme" chart={of} selected={undefined} onSelect={onSelect} onOpenPerson={onOpenPerson} onOpenSeat={() => undefined} agentStates={{ states: new Map(), isLoading: false }} />
-    </I18nProvider>
+      <UnitTree org="acme" chart={chart} selected={undefined} onSelect={onSelect} onOpenPerson={onOpenPerson} onOpenSeat={() => undefined} agentStates={{ states: new Map(), isLoading: false }} />
+    </I18nProvider>,
   )
-  const { rerender } = render(drawn(chart))
-  return { onSelect, onOpenPerson, user: userEvent.setup(), showChart: (of: OrgChart) => rerender(drawn(of)) }
+  return { onSelect, onOpenPerson, user: userEvent.setup() }
 }
 const field = () => screen.getByRole('searchbox', { name: 'Search units and participants' })
-const results = () => within(screen.getByRole('list', { name: 'Search results' }))
 const tree = () => within(screen.getByRole('group', { name: 'Tree of units' }))
+const unitRows = () => tree().queryAllByRole('button', { name: /^Unit / }).map((row) => row.textContent)
 
 describe('the search over the tree', () => {
-  it('shows the matches with the units above them in place of the tree, and the tree as it was once the words are gone', async () => {
+  it('leaves in the tree what was found and the units above it, open, and the tree as it was once the words are gone', async () => {
     const { user } = show()
     await user.click(tree().getByRole('button', { name: 'Fold Unit b' }))
     await user.type(field(), 'alice')
-    expect(screen.queryByRole('group', { name: 'Tree of units' })).toBeNull()
-    expect(results().getByRole('button')).toHaveTextContent('Unit a › Unit b › Unit c')
-    expect(screen.getByRole('status')).toHaveTextContent('1 result')
-    await user.clear(field())
-    expect(tree().getByRole('button', { name: 'Open Unit b' })).toBeInTheDocument()
-    expect(screen.queryByRole('list', { name: 'Search results' })).toBeNull()
+    expect(unitRows()).toEqual(['Unit a', 'Unit b', 'Unit c'])
+    expect(tree().getByRole('button', { name: 'Alice' })).toBeInTheDocument()
+    expect(tree().queryByRole('button', { name: 'Dan' })).toBeNull()
+    expect(tree().getByRole('button', { name: 'Fold Unit b' })).toBeDisabled()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    await user.clear(field())
+    expect(tree().getByRole('button', { name: 'Open Unit b' })).toBeEnabled()
+    // Folded as it was: what is under the unit is away again.
+    expect(tree().queryByRole('button', { name: 'Dan' })).toBeNull()
   })
 
-  it('opens a unit that was folded away and past the first page: its row is in the tree and has the focus', async () => {
+  it('shows all that a unit found by its name holds', () => {
+    show()
+    fireEvent.change(field(), { target: { value: 'unit b' } })
+    expect(tree().getByRole('button', { name: 'Dan' })).toBeInTheDocument()
+    expect(tree().getByRole('button', { name: 'Alice' })).toBeInTheDocument()
+  })
+
+})
+
+describe('opening a search result', () => {
+  it('keeps in the tree what was opened from it while narrowed: the units above open, and past the first page', async () => {
     const { user, onSelect } = show()
     await user.click(tree().getByRole('button', { name: 'Fold Unit a' }))
+    await user.click(tree().getByRole('button', { name: 'Fold Acme' }))
     await user.type(field(), 'k39')
-    await user.click(results().getByRole('button', { name: /Unit k39/ }))
+    await user.click(tree().getByRole('button', { name: 'Unit k39' }))
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('k39')
-    expect(field()).toHaveValue('')
-    expect(tree().getByRole('button', { name: 'Unit k39' })).toHaveFocus()
+    await user.clear(field())
+    expect(tree().getByRole('button', { name: 'Unit k39' })).toBeInTheDocument()
+    expect(unitRows().length).toBeGreaterThan(PAGE + 3)
   })
 
   it.each([
     ['in a unit', 'alice', 'Alice', 'c'],
     ['in no unit', 'bob', 'Bob', undefined],
-  ])('opens a member %s, and puts the focus on their row', async (_where, id, name, place) => {
+  ])('opens a member %s that the words found', async (_where, id, name, place) => {
     const { user, onOpenPerson, onSelect } = show()
     await user.type(field(), id)
-    await user.click(results().getByRole('button'))
+    await user.click(tree().getByRole('button', { name }))
     expect(onOpenPerson).toHaveBeenCalledExactlyOnceWith(id, place)
     expect(onSelect).not.toHaveBeenCalled()
-    expect(tree().getByRole('button', { name })).toHaveFocus()
+    expect(field()).toHaveValue(id)
   })
 
-  it('puts the focus on a head of another unit where they sit, not where they are drawn as its head', async () => {
-    const { user } = show()
-    await user.type(field(), 'carol')
-    await user.click(results().getByRole('button'))
-    expect(tree().getAllByRole('button', { name: 'Carol' })).toHaveLength(2)
-    expect(document.activeElement?.closest('[data-row]')).toHaveAttribute('data-unit', 'c')
-  })
-
-  it('opens a unit that holds a member on the unit’s own row, and the same match again after the focus left it', async () => {
-    const { user } = show()
-    for (let turn = 0; turn < 2; turn += 1) {
-      await user.type(field(), 'unit c')
-      await user.click(results().getByRole('button', { name: /^Unit c/ }))
-      expect(tree().getByRole('button', { name: 'Unit c' })).toHaveFocus()
-    }
-  })
-
-  it('leaves the focus where it went after a match was opened, when the chart is read again', async () => {
-    const { user, showChart } = show()
-    await user.type(field(), 'alice')
-    await user.click(results().getByRole('button'))
-    await user.click(field())
-    showChart({ ...chart, version: 2 })
-    expect(field()).toHaveFocus()
-  })
-
-  it('lists so many and counts the rest', () => {
-    show()
-    fireEvent.change(field(), { target: { value: 'unit' } })
-    expect(results().getAllByRole('button')).toHaveLength(MOST_HITS)
-    expect(screen.getByRole('status')).toHaveTextContent(`${chart.units.length} results`)
-    expect(screen.getByText(`${chart.units.length - MOST_HITS} more. Add a word to narrow them.`)).toBeInTheDocument()
-  })
-
-  it('says what to do when nothing is found', async () => {
+  it('says that nothing was found', async () => {
     const { user } = show()
     await user.type(field(), 'zzz')
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing found. Change the words, or clear them.')
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing found')
+    expect(unitRows()).toEqual([])
   })
 })

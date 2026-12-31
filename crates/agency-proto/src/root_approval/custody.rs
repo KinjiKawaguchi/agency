@@ -4,16 +4,18 @@
 //! - Never approved: a draft that changes the root's account, key, recovery key, pending recovery or sequencer key.
 //!   Those are the root's own, signed at its terminal (`agency root-sign`, a recovery, a rotation).
 //! - `Browser` or better: a draft whose only changes are a team's aims, a unit's targets, a unit's own weekly budget
-//!   made lower, and taking browsers out of who may write to a team's agents.
+//!   made lower, taking browsers out of who may write to a team's agents, and, in an org written in units, the changes
+//!   of units, teams, agents and seats that `browser_rows` lists, when none of `exceptions` holds.
 //! - Removing or renaming a device: at least the custody of the device it removes or renames (the device change's own
 //!   rule, `custody_needs_presence`), so a browser never removes or renames the owner's phone.
 //! - `Hardware`, for everything else: a person, a device added, a weekly budget raised, given where the unit had none,
-//!   or taken away, a delegation made or changed, a team placed or moved,
-//!   letting browsers write, an agent, a label, and any field a later release adds, until this table lists it. Ending
-//!   a delegation needs no more than `Browser`.
+//!   or taken away, a delegation made or changed, a team on a node that runs none of the org's,
+//!   letting browsers write, the text and settings agents work by, and any field a later release adds, until this table
+//!   lists it. Ending a delegation needs no more than `Browser`.
 //!
 //! The browser row is an allow-list over the bodies' JSON: whatever it does not erase must be equal, so a field no row
 //! names needs the hardware.
+use super::{browser_rows::with_rows, exceptions, past::OrgPast};
 use crate::org::{Custody, Device, OrgDefinition, Person};
 use crate::team_talk::{talk_custody_needs_presence, DEFAULT_TALK_CUSTODY};
 use serde_json::Value;
@@ -32,10 +34,11 @@ pub enum NeverApproved {
     Unreadable,
 }
 
-/// The least custody of the device that may approve `draft` as the version after `newest`.
+/// The least custody of the device that may approve `draft` as the version after `newest`, in an org with this `past`.
 pub fn approval_custody_needed(
     newest: &OrgDefinition,
     draft: &OrgDefinition,
+    past: &OrgPast,
 ) -> Result<Custody, NeverApproved> {
     if root_keys(newest) != root_keys(draft) {
         return Err(NeverApproved::RootKeys);
@@ -49,7 +52,8 @@ pub fn approval_custody_needed(
         || lets_browsers_write(newest, draft)
         || is_any_budget_raised(newest, draft)
         || devices.is_none()
-        || !is_browser_row(newest, draft)?;
+        || exceptions::is_any(newest, draft, past)
+        || !is_browser_row(newest, draft, past)?;
     if is_armed {
         return Ok(Custody::Hardware);
     }
@@ -165,10 +169,18 @@ fn best(one: Custody, other: Custody) -> Custody {
     }
 }
 
-/// Whether the two bodies are equal once the browser row's fields, the chain's own fields, and what the other rules
+/// Whether the two bodies are equal once the browser's changes of units, teams, agents and seats are taken (`with_rows`)
+/// and the browser row's fields, the chain's own fields, and what the other rules
 /// judge (delegations, who may write, devices and revoked keys) are erased from both.
-fn is_browser_row(newest: &OrgDefinition, draft: &OrgDefinition) -> Result<bool, NeverApproved> {
-    Ok(erased(newest)? == erased(draft)?)
+fn is_browser_row(
+    newest: &OrgDefinition,
+    draft: &OrgDefinition,
+    past: &OrgPast,
+) -> Result<bool, NeverApproved> {
+    match with_rows(newest, draft, past) {
+        Some((moved, kept)) => Ok(erased(&moved)? == erased(&kept)?),
+        None => Ok(false),
+    }
 }
 
 fn erased(body: &OrgDefinition) -> Result<Value, NeverApproved> {

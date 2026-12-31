@@ -3,3 +3,7 @@
 .load-failed p { margin: 0; line-height: var(--leading-row); overflow-wrap: anywhere; }
 .load-failed-mark { width: 96px; height: 48px; color: var(--ink-2); stroke-width: 1; }
 .load-failed-soft { fill: var(--hover); }
+/* The two come apart as it appears. */
+.load-failed-mark > g { animation: apart var(--time-tell) var(--ease-move); }
+.load-failed-mark > g + g { --apart: -3.5px; }
+@keyframes apart { from { transform: translateX(var(--apart, 3.5px)); } }

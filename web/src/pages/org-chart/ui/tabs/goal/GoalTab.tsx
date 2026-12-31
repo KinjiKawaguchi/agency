@@ -8,23 +8,26 @@ import { isNotTheOwner } from './useOutcomesAccess'
 import { useResultsAccess } from './useResultsAccess'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
-import { PlainButton } from '@/shared/ui/plain-button'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { errorOf, type Reading } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
 import { teamsOfUnit, treeOf } from '../../../model/unitModel'
 import { goalsOf } from './goalModel'
-import { GoalCard, type CardEdit, type Numbers } from './GoalCard'
+import { GoalCard, type CardEdit, type CardUnit, type Numbers } from './GoalCard'
 import type { Goal } from './goalModel'
 import type { SheetMode } from './TargetSheet'
 import { heldLineId, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
 import { OrgNumbers } from './OrgNumbers'
+import { AddGoal } from './AddGoal'
+import { useIsRuleless } from './useIsRuleless'
 import { TargetsBelow } from './TargetsBelow'
+import { useUnitFigures, type UnitStanding } from './useUnitFigures'
+import { toldBy } from './figureModel'
 import { rulesToKeep } from '../../plugins/panelRules'
-import { RulesToKeep } from '../../plugins/RulesToKeep'
-import { useUnitPlugins } from '../../plugins/useUnitPlugins'
+import { attachableSpecs, isAttachedTo } from '../../plugins/attachable'
+import { usePluginSpecs, useUnitPlugins } from '../../plugins/useUnitPlugins'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitResults'
 import '@/i18n/areas/unitTargetEditor'
@@ -33,7 +36,9 @@ import './goal.css'
 import './kpiNumbers.css'
 
 const OrgProgress = lazy(() => import('./progress/OrgProgress').then((module) => ({ default: module.OrgProgress })))
-const TargetSheet = lazy(() => import('./TargetSheet'))
+// The forms of a target are fetched when one is drawn.
+const TargetSheet = lazy(() => import('./GoalForms').then((module) => ({ default: module.TargetSheet })))
+const GoalStart = lazy(() => import('./GoalForms').then((module) => ({ default: module.GoalStart })))
 // The plugins' panels are the owner's and draw what a plugin answers, which most viewers of the tab have no use for.
 const PluginsPart = lazy(() => import('../../plugins/PluginsPart').then((module) => ({ default: module.PluginsPart })))
 
@@ -74,36 +79,51 @@ export default function GoalTab(props: TabProps) {
   const outcomes = useResultsAccess(props)
   const goals = goalsOf(chart, unit)
   const plugins = useUnitPlugins(org, unit)
+  const specsRead = usePluginSpecs()
+  const specs = specsRead.status === 'available' ? specsRead.value : []
+  const attachable = attachableSpecs(specs)
   // The rules of the unit's plugins, as far as the node has said them: a unit whose plugins are not read (not asked, not the owner's, not answered yet) has none to draw.
-  const rules = plugins.status === 'available' ? rulesToKeep(plugins.value.panels, unit) : []
+  const rules = plugins.status === 'available' ? rulesToKeep(plugins.value.panels) : []
   const numbers = numbersOf(read)
+  // Where each unit stands by numbers of its own, asked once the node has answered this viewer with the org's numbers.
+  const standing = useUnitFigures({ org, unit, version: chart.version }, numbers.state === 'ready')
+  const cardUnit: CardUnit = { unit, standing, teamLabels: new Map(chart.units.map((one) => [one.id, one.label])) }
   // How the org is doing is on its top unit: with several top units, none of them is the org.
   const roots = treeOf(chart).roots
   const isTop = roots.length === 1 && roots[0] === unit
-  // A unit with no target that has rules keeps to those: the page opens on them, and the targets' own words wait for a target to be set.
+  // A unit with no target that has rules keeps to those: the targets' own words wait for a target to be set.
   const isKeptByRules = goals.length === 0 && rules.length > 0
-  // Drawn as a list with keys, so that the plugins keep what is open in them when a rule is broken and they come first.
-  const plugged = [
-    rules.length === 0 ? null : <RulesToKeep key="rules" rules={rules} units={chart.units} hasTargets={goals.length > 0} />,
-    <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} units={chart.units} /></Suspense>,
-  ]
+  const catalog = goals.length === 0 && plugins.status === 'available' && plugins.value.panels.length === 0
+    ? attachable.filter((plugin) => !isAttachedTo(plugin, org, unit)) : []
+  // It has a key, as each of the targets' parts has, so that the plugins keep what is open in them when a rule is broken and they come first.
+  const plugged = <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} chart={chart} read={plugins} specs={specs} canAdd={attachable.length > 0} catalog={catalog} hasTargets={goals.length > 0} /></Suspense>
+  // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
+  const [addingTo, setAddingTo] = useState<string>()
+  // A dialog that has left the screen (another unit is shown, or no number is left to choose) is closed, so that it does not open by itself later.
+  if (addingTo !== undefined && (addingTo !== unit || changes.choices.length === 0)) setAddingTo(undefined)
+  // A unit with nothing to show of targets, but numbers to set one for, begins with the way to the first one. A unit that keeps to rules has no such start.
+  const isRuleless = useIsRuleless(unit, plugins.status, rules.length)
+  const isStart = goals.length === 0 && isRuleless && changes.choices.length > 0 && addingTo !== unit
   const targets = [
-    isKeptByRules && changes.choices.length === 0 ? null : (
-      <Part key="targets" title={t.unitGoal.title} icon="target" end={changes.choices.length === 0 ? null : <PlainButton look="outlineLarge" onClick={() => setSheet({ choices: changes.choices })}>{t.unitTargetEditor.setTarget}</PlainButton>}>
-        {isKeptByRules ? null : <p className="muted unit-goal-scope">{t.unitGoal.scope}</p>}
+    isStart ? (
+      <Suspense key="targets" fallback={<Loading><Skeleton /></Loading>}>
+        <GoalStart key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} />
+      </Suspense>
+    ) : (isKeptByRules || catalog.length > 0) && changes.choices.length === 0 ? null : (
+      <Part key="targets" title={t.unitGoal.title} icon="target" about={isKeptByRules ? undefined : <>{t.unitGoal.scope}{goals.some((goal) => goal.above !== undefined) ? <> <span>{t.unitGoal.aboutAbove}</span></> : null}</>} end={changes.choices.length === 0 ? null : <AddGoal key={unit} org={org} unit={unit} kpis={changes.choices} numbers={numbers} onComplete={changes.completed} isOpen={addingTo === unit} onOpen={() => setAddingTo(unit)} onClose={() => setAddingTo(undefined)} />}>
         {goals.length === 0 && rules.length === 0 && plugins.status !== 'loading' ? <NoTargets /> : null}
-        {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} editOf={editOf} />}
+        {goals.length === 0 ? null : <Goals org={org} goals={goals} numbers={numbers} of={cardUnit} isWholeOrg={isTop} editOf={editOf} />}
       </Part>
     ),
-    <TargetsBelow key="below" org={org} chart={chart} unit={unit} />,
+    <TargetsBelow key="below" org={org} chart={chart} unit={unit} standing={standing} today={numbers.state === 'ready' ? numbers.outcomes.until : undefined} />,
     outcomes === 'available' ? <OrgNumbers key="numbers" org={org} drawnAbove={new Set(goals.map((goal) => goal.kpi.id))} /> : null,
     isTop ? <Suspense key="progress" fallback={null}><OrgProgress org={org} chart={chart} unit={unit} /></Suspense> : null,
-    outcomes === 'available' ? <UnitReadings key="readings" org={org} chart={chart} unit={unit} numbers={numbers} /> : null,
+    outcomes === 'available' ? <UnitReadings key="readings" org={org} chart={chart} unit={unit} numbers={numbers} goals={goals} standing={standing} /> : null,
   ]
   return (
     <div className="unit-goal">
       <TargetNotices held={changes.held} chart={chart} unit={unit} findKpi={changes.findKpi} />
-      {rules.some((one) => one.standing === 'broken') ? [...plugged, ...targets] : [...targets, ...plugged]}
+      {catalog.length > 0 || rules.some((one) => one.standing === 'broken') ? [plugged, ...targets] : [...targets, plugged]}
       {openSheet === undefined ? null : (
         <Suspense fallback={<Loading><Skeleton kind="short" /></Loading>}>
           <TargetSheet org={org} unit={unit} unitLabel={openSheet.unitLabel} mode={openSheet.mode} onClose={() => setSheet(undefined)} onComplete={(answer, request) => { changes.completed(answer, request); setSheet(undefined) }} />
@@ -125,23 +145,22 @@ function NoTargets() {
 }
 
 /** The cards of the unit's KPIs, and what is said once for all of them: whose the numbers are, or that they could not be read. */
-function Goals({ org, goals, numbers, editOf }: { org: string; goals: readonly Goal[]; numbers: Numbers; editOf: (goal: Goal) => CardEdit | undefined }) {
+function Goals({ org, goals, numbers, of, isWholeOrg, editOf }: { org: string; goals: readonly Goal[]; numbers: Numbers; of: CardUnit; isWholeOrg: boolean; editOf: (goal: Goal) => CardEdit | undefined }) {
   const { t } = useI18n()
   return (
     <>
-      {numbers.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
-      {numbers.state === 'ready' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
-      <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} edit={editOf(goal)} />)}</div>
-      {goals.some((goal) => goal.above !== undefined) ? <p className="muted unit-goal-scope">{t.unitGoal.aboutAbove}</p> : null}
+      {numbers.state === 'failed' || of.standing.state === 'failed' ? <p className="muted" role="status">{t.unitGoal.numbersUnread}</p> : null}
+      {numbers.state === 'ready' && of.standing.state === 'none' ? <p className="muted unit-goal-scope">{t.unitResults.scope}</p> : null}
+      <div className="unit-goal-list">{goals.map((goal) => <GoalCard key={goal.kpi.id} org={org} goal={goal} numbers={numbers} of={of} isWholeOrg={isWholeOrg} edit={editOf(goal)} />)}</div>
     </>
   )
 }
 
 /**
- * The readings of the aims of the unit's teams (its own and those of the units under it), for the owner: how each KPI stood before and after the work
- * shipped. Like the numbers, they are the owner's: it is drawn once the viewer is known to have the numbers, and a viewer refused the readings has nothing drawn or said.
+ * The org's readings of the unit's teams, less the work its cards already say: its numbers, or the day they will be known. What is left is the work aimed at a KPI the
+ * unit has no target for, work not finished, and why a reading cannot be made. Under cards that say all of it, there is no section.
  */
-function UnitReadings({ org, chart, unit, numbers }: Pick<TabProps, 'org' | 'chart' | 'unit'> & { numbers: Numbers }) {
+function UnitReadings({ org, chart, unit, numbers, goals, standing }: Pick<TabProps, 'org' | 'chart' | 'unit'> & { numbers: Numbers; goals: readonly Goal[]; standing: UnitStanding }) {
   const api = useApi()
   const { t } = useI18n()
   const read = useRead(readingsQuery(api, org))
@@ -149,8 +168,14 @@ function UnitReadings({ org, chart, unit, numbers }: Pick<TabProps, 'org' | 'cha
   if (read.status === 'unreadable') return isNotTheOwner(errorOf(read.failures)) ? null : <p className="muted" role="status">{t.unitGoal.readingsUnread}</p>
   const teams = new Set(teamsOfUnit(treeOf(chart), unit))
   const labels = new Map(chart.units.map((one) => [one.id, one.label]))
-  const readings = read.status === 'complete' ? { ...read.value, readings: read.value.readings.filter((one) => teams.has(one.team)) } : undefined
+  const hasCards = goals.length > 0
+  // Under cards, which rows there are is not known until the unit's own figures have answered.
+  const isWaiting = hasCards && (numbers.state === 'loading' || standing.state === 'loading')
+  const readings = read.status === 'complete' && !isWaiting ? { ...read.value, readings: read.value.readings.filter((one) => teams.has(one.team)) } : undefined
+  const figures = standing.state === 'ready' ? goals.filter((goal) => goal.own !== undefined).map((goal) => standing.of(unit, goal.kpi.id)) : []
+  const isTold = toldBy(figures.filter((one) => one !== undefined))
+  if (hasCards && standing.state === 'ready' && readings?.readings.every(isTold) === true) return null
   // Stryker disable next-line ArrayDeclaration: without the numbers no aim has a KPI to find, and a list holding no KPI finds none, as the empty one does
   const kpis = numbers.state === 'ready' ? numbers.outcomes.series.map((one) => one.kpi) : []
-  return <ReadingsSection readings={readings} kpis={kpis} teamLabels={labels} none={t.unitGoal.readingsNone} />
+  return <ReadingsSection readings={readings} kpis={kpis} teamLabels={labels} none={t.unitGoal.readingsNone} isTold={isTold} />
 }

@@ -50,7 +50,9 @@ class DisconnectInteractionTest {
         compose.setContent { InboxTheme { HostScreen(model) } }
         try {
             compose.runOnIdle { model.connect(f.scope.origin) }
-            compose.onNodeWithText("ホームノードを変更").performClick()
+            compose.onNodeWithText("設定").performClick()
+            compose.onNodeWithText("ホームノード").performClick()
+            compose.onNodeWithText("ホームノードを変更").performScrollTo().performClick()
             compose.onNodeWithText("ホームノードを変更しますか？").assertIsDisplayed()
             compose.onNodeWithText("ホームノードが受け取ったことを確認できていない決定が 1 件あります。ホームノードを変更すると、このアプリに残した決定を破棄し、これ以上送りません。ホームノードがすでに受け取った決定は、取り消せません。").assertIsDisplayed()
             compose.onNodeWithText("決定を破棄してホームノードを変更").assertIsDisplayed()

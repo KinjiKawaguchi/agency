@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useApi } from '../api/context'
 import { useI18n } from '../i18n'
 import { forgetKeptFiles } from './forgetKeptFiles'
+import { DeferredFramedNotice } from './ui/deferred-framed-notice'
 
 const ExpiredContext = createContext(false)
 
@@ -30,12 +31,7 @@ export function SignInExpiredProvider({ children }: { children: ReactNode }) {
 export function SignInExpiredBanner() {
   const { t } = useI18n()
   if (!useSignInExpired()) return null
-  return (
-    <div className="signin-notice" role="alert">
-      <p>{t.app.signInExpired.message}</p>
-      <button className="btn" type="button" onClick={() => window.location.reload()}>
-        {t.app.signInExpired.reload}
-      </button>
-    </div>
-  )
+  const words = t.app.signInExpired
+  const action = <button className="btn" type="button" onClick={() => window.location.reload()}>{words.signIn}</button>
+  return <DeferredFramedNotice className="signin-notice" title={words.title} reason={<><p>{words.resume}</p><p>{words.message}</p></>} actions={action} />
 }

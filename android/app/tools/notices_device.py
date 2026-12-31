@@ -18,6 +18,8 @@ PIN_PAD = "com.android.systemui:id/key"
 JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
 JOB_WORKER = "agency.android.app.notices.NoticeWorker"
 JOB_TRIES = 3
+SCREEN_TREE = "/data/local/tmp/ui.xml"
+DUMP_TIMED_OUT = "Screen dump reached its device timeout"
 # Past the 15 minutes of the periodic job: WorkManager does not run one before its time, whoever asks it to.
 PERIOD_SECONDS = 16 * 60
 
@@ -53,10 +55,28 @@ def shown_by_app(value: str) -> Callable[[Node], bool]:
     return lambda node: node.get("package") == PACKAGE and value in node.get("text", "")
 
 
+def focused_window(windows: str) -> str:
+    """The window receiving input. The focused activity can be drawn behind the lock screen."""
+    return next((line for line in windows.splitlines() if "mCurrentFocus=" in line), "")
+
+
+def unlocked(windows: str) -> bool:
+    focus = focused_window(windows)
+    return "isKeyguardShowing=false" in windows and "Window{" in focus and "NotificationShade" not in focus
+
+
+def is_lock_clock(node: Node) -> bool:
+    return node.get("package") == "com.android.systemui" and node.get("resource-id") == "com.android.systemui:id/lockscreen_clock_view_large"
+
+
 class Device:
     def __init__(self, adb: list[str], output: Path) -> None:
         self.adb = adb
         self.output = output
+        self.last_tree = ""
+        self.dump_failures = 0
+        self.dump_timeouts = 0
+        self.last_dump_error = ""
 
     def run(self, *arguments: str, timeout: int = 90) -> str:
         done = subprocess.run([*self.adb, *arguments], capture_output=True, text=True, timeout=timeout)
@@ -70,9 +90,28 @@ class Device:
         """The nodes on the screen; none while the screen changes too fast to be dumped."""
         try:
             # Not on the shared storage, which is closed until the first unlock after a restart, when the lock screen has to be read.
-            self.shell("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml")
-            return [node.attrib for node in ElementTree.fromstring(self.run("exec-out", "cat", "/data/local/tmp/ui.xml")).iter("node")]
-        except (Failed, ElementTree.ParseError):
+            # Some uiautomator failures only write to stderr and still exit successfully.
+            # The dump may finish writing before the timeout sends TERM or KILL.
+            result = self.shell(
+                f"rm -f {SCREEN_TREE} && "
+                f"{{ timeout -k 2s 15s uiautomator dump {SCREEN_TREE} 2>&1; dump_status=$?; "
+                f"case $dump_status in 124|137) printf '\\n%s\\n' '{DUMP_TIMED_OUT}' ;; "
+                '*) exit "$dump_status" ;; esac; }'
+            )
+            if DUMP_TIMED_OUT in result.splitlines():
+                self.dump_timeouts += 1
+                print(f"{DUMP_TIMED_OUT} ({self.dump_timeouts} so far)", flush=True)
+            else:
+                expect("error:" not in result.lower(), result.strip())
+            tree = self.run("exec-out", "cat", SCREEN_TREE)
+            root = ElementTree.fromstring(tree)
+            self.last_tree = tree
+            return [node.attrib for node in root.iter("node")]
+        except (Failed, ElementTree.ParseError, subprocess.TimeoutExpired) as failure:
+            self.dump_failures += 1
+            self.last_dump_error = str(failure)
+            if isinstance(failure, subprocess.TimeoutExpired):
+                raise
             return []
 
     def find(self, wanted: Callable[[Node], bool]) -> Node | None:
@@ -117,9 +156,29 @@ class Device:
     def connect(self) -> None:
         """Starts an app that keeps no home and gives it the node's address; it signs in with what it has kept."""
         self.start_afresh()
-        self.press("the address field", text("Home node address"))
+        self.focus_address()
         self.shell(f"input text '{notices_node.ADDRESS}'")
         self.press("the connect button", text("Connect"))
+
+    def focus_address(self) -> None:
+        tapped = False
+
+        def ready() -> bool:
+            nonlocal tapped
+            nodes = [node for node in self.screen() if node.get("package") == PACKAGE and node.get("enabled") == "true"]
+            windows = self.shell("dumpsys window")
+            if not unlocked(windows) or f" {PACKAGE}/" not in focused_window(windows):
+                return False
+            # The setup screen has one editor. Its label may be a separate node.
+            if tapped:
+                return any(node.get("class") == "android.widget.EditText" and node.get("focused") == "true" for node in nodes)
+            label = next((node for node in nodes if node.get("text") == "Home node address"), None)
+            if label is not None:
+                self.tap(label)
+                tapped = True
+            return False
+
+        wait("the address field to take input in the app", ready)
 
     def start_afresh(self) -> None:
         self.shell(f"am force-stop {PACKAGE}")
@@ -131,7 +190,8 @@ class Device:
         self.connected()
 
     def connected(self) -> None:
-        self.wait_for("the connected screen", text("Change home node"))
+        # The menu's last entry: it stands on every screen of a connected app and on none before.
+        self.wait_for("the connected screen", text("Settings"))
 
     def close(self) -> None:
         """Ends the app's process as the system does for memory, which keeps its scheduled job."""
@@ -242,7 +302,27 @@ class Device:
         return True
 
     def unlock(self) -> None:
-        wait("the PIN pad", self.tap_the_pin)
+        entered = False
+        relocked = False
+
+        def ready() -> bool:
+            nonlocal entered, relocked
+            if not entered:
+                entered = self.tap_the_pin()
+                return False
+            windows = self.shell("dumpsys window")
+            if unlocked(windows):
+                return True
+            # Even a verified PIN can leave the lock clock above the app. Give this
+            # specific stuck transition one fresh sleep/wake cycle within the same wait.
+            if not relocked and "isKeyguardShowing=true" in windows and "NotificationShade" in focused_window(windows):
+                if self.find(is_lock_clock) is not None:
+                    self.lock()
+                    relocked = True
+                    entered = False
+            return False
+
+        wait("the lock screen to release input after the PIN", ready)
 
     def unlock_after_a_restart(self) -> None:
         """The PIN is entered until the user's storage is open, since the lock screen may not be up at first: the app starts only once it is."""

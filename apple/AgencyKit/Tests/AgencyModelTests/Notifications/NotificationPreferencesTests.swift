@@ -96,7 +96,7 @@ struct NotificationPreferencesTests {
         #expect(PushKind.offered(by: About(capabilities: ["unitNotices"])) == [.request, .device, .decision, .unit])
         #expect(About.Capability.unitNotices.rawValue == "unitNotices")
         #expect(PushKind.unit.rawValue == "unit", "the node's name for the kind")
-        #expect(Ja.NotificationSettings.title(of: PushKind.unit) == "エージェントが委任された単位を変えたとき")
+        #expect(Ja.NotificationSettings.title(of: PushKind.unit) == "エージェントが委任されたチームを変えたとき")
     }
 
     @Test("it is written as names, and what is read back is the same")

@@ -8,7 +8,6 @@ export const settingsLook: Messages['settingsLook'] = {
   inbox: 'インボックス',
   theme: 'カラー',
   themes: { auto: 'デバイスに同期', light: 'ライト', dark: 'ダーク' },
-  consent: { title: '音声をブラウザの提供元に送る', about: '文字にするために使われます。' },
   confirm: {
     label: '送信前に確認する',
     about: '送信前の確認とは',

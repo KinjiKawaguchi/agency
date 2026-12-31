@@ -1,0 +1,47 @@
+.chart-tools { display:flex; align-items:center; min-width:0; }
+.chart-tools > .unit-row, .chart-tools > .org-fold { flex:1; min-width:0; }
+.chart-tools > .icon-button { flex:none; width:36px; min-width:36px; min-height:36px; height:36px; color:var(--ink-2); }
+.chart-tools .icon, .chart-menu .icon { width:18px; height:18px; flex:none; }
+.chart-tools[data-over] { background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent); border-radius:10px; }
+.chart-grip { flex:none; display:grid; place-items:center; width:24px; height:36px; color:var(--ink-3); cursor:grab; border-radius:8px; }
+.chart-grip:hover { background:var(--hover); color:var(--ink); }
+.chart-grip:active { cursor:grabbing; }
+.grip-dots { width:12px; height:18px; background:radial-gradient(circle,currentColor 1.3px,transparent 1.6px) 0 0 / 6px 6px; }
+.chart-tools[data-gone] .unit-person, .chart-tools:has(> .chart-mark[data-gone]) .unit-node { opacity:.55; }
+.chart-tools[data-gone] .unit-name, .chart-tools:has(> .chart-mark[data-gone]) .unit-name { text-decoration:line-through; }
+.chart-future { display:flex; flex:1; align-items:center; min-width:0; gap:8px; min-height:40px; padding-left:min(calc(var(--d)*var(--ind) + 6px),var(--cap)); font-size:var(--text-body); }
+.chart-future > .icon { box-sizing:content-box; padding:4px; border:1px dashed var(--hold); border-radius:50%; color:var(--hold); }
+.chart-future b, .chart-mark { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.chart-mark, .chart-future small { flex:none; max-width:30%; color:var(--hold); font-size:var(--text-note); font-weight:600; }
+.chart-hardware { display:inline-flex; color:var(--hold); vertical-align:middle; }
+.chart-menu { overflow:auto; overscroll-behavior:contain; color:var(--ink); }
+.chart-menu > button { justify-content:flex-start; font-weight:600; }
+.chart-menu > button > span { overflow-wrap:anywhere; }
+.chart-menu small, .chart-menu dd { display:block; font-weight:400; color:var(--ink-2); font-size:var(--text-note); }
+.chart-menu form { display:grid; gap:8px; padding:8px; }
+.chart-menu p, .chart-menu dl { margin:0; font-size:var(--text-support); color:var(--ink-2); }
+.chart-menu dl > div { display:flex; justify-content:space-between; padding:6px 0; }
+.chart-required::after { content:'＊' / ''; margin-left:2px; color:var(--destructive-text); }
+.chart-menu label { display:grid; gap:4px; font-size:var(--text-support); font-weight:600; }
+.chart-menu input { width:100%; font-weight:400; }
+.chart-menu button[type='submit'] { justify-self:end; }
+.chart-menu button:disabled { opacity:.5; }
+.chart-menu [role='alert'], .chart-issue { color:var(--destructive-text); }
+.chart-issue { font-size:var(--text-support); margin:0 0 8px; }
+body:has(.tw-frame:is(.is-closed, .tw-sheet.is-minimized)) .units-page { --org-draft-clearance: calc(var(--height-large) + var(--space-24)); }
+.units-of-org:has(> .chart-draft) { padding-bottom: var(--org-draft-clearance, 0px); }
+.chart-draft { z-index:2; position:sticky; bottom:calc(var(--space-12) + var(--org-draft-clearance, 0px)); margin:16px 0 0 auto; width:max-content; max-width:100%; background:var(--bg); box-shadow:var(--shadow-float), 0 0 0 1px var(--border); border-radius:999px; font-size:var(--text-body); }
+.chart-draft > div { display:flex; align-items:center; justify-content:space-between; padding:8px; gap:8px; }
+.chart-draft > div { padding-left:20px; gap:12px; font-weight:600; }
+.chart-draft > div button { border-radius:999px; }
+@media (max-width:719px) {
+  .units-of-org:has(.chart-draft) .unit-tree { max-height:calc(100dvh - 236px); }
+  .chart-draft { bottom:calc(var(--tabbar-h) + var(--space-12) + var(--org-draft-clearance, 0px)); }
+  .chart-tools > .icon-button { width:40px; height:44px; }
+  .chart-grip { width:32px; height:44px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .chart-future, .chart-grip { animation:chart-come var(--time-change) var(--ease-move); }
+  @keyframes chart-come { from { opacity:0; transform:translateY(4px); } }
+}
+.chart-confirm { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }

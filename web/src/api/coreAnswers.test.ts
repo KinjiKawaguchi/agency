@@ -43,6 +43,21 @@ describe('what the node says of the account and of itself', () => {
     expect(readMe(raw)).toBe(raw)
   })
 
+  it('reads a guest from an older node without assuming support for request groups', () => {
+    const guest = { member: 'guest', org: 'acme' }
+    const viewer = readMe({ ...fixture('client/me-member.json'), guest })
+    expect(viewer.guest).toEqual(guest)
+    expect(viewer.supportsRequestGroups).toBeUndefined()
+  })
+
+  it('reads the optional request groups flag only as a boolean', () => {
+    const reads = (value: unknown) => !isRefused(readMe, changed('client/me.json', (me) => (me.supportsRequestGroups = value)))
+    expect(reads(true)).toBe(true)
+    expect(reads(false)).toBe(true)
+    expect(reads('true')).toBe(false)
+    expect(reads(null)).toBe(false)
+  })
+
   it('refuses a me without what the shell starts from, and one that has it as another type', () => {
     expect(isRefused(readMe, changed('client/me.json', (me) => delete me.orgs))).toBe(true)
     expect(isRefused(readMe, changed('client/me.json', (me) => delete me.account))).toBe(true)
@@ -89,7 +104,7 @@ describe('what the node says of the account and of itself', () => {
 })
 
 describe('a team’s snapshot', () => {
-  it.each(['client/team-snapshot-local.json', 'client/team-snapshot-replica.json'])('takes the fixture %s', (file) => {
+  it.each(['client/team-snapshot-local.json', 'client/team-snapshot-replica.json', 'request-groups.json'])('takes the fixture %s', (file) => {
     expect(isRefused(readTeamSnapshot, fixture(file))).toBe(false)
   })
 
@@ -109,6 +124,13 @@ describe('a team’s snapshot', () => {
 
   it('refuses a replica that does not say when it tried', () => {
     expect(isRefused(readTeamSnapshot, changed('client/team-snapshot-replica.json', (snapshot) => delete snapshot.source.triedAt))).toBe(true)
+  })
+
+  it('reads the ids of changed requests and refuses any other shape', () => {
+    const reads = (ids: unknown) => !isRefused(readTeamSnapshot, changed('client/team-snapshot-local.json', (snapshot) => (snapshot.changed = ids)))
+    expect(reads(['r-1'])).toBe(true)
+    expect(reads([1])).toBe(false)
+    expect(reads({})).toBe(false)
   })
 
   it('takes a snapshot with or without held requests, and refuses a hold in another form', () => {
@@ -295,20 +317,25 @@ describe('the org’s definition', () => {
   it('takes the fixtures, with or without plans and KPIs, and a field it does not read', () => {
     for (const file of ['client/org.json', 'client/org-in-units.json']) expect(isRefused(readOrgDefinition, fixture(file))).toBe(false)
     expect(isRefused(readOrgDefinition, changed('client/org.json', (copy) => { delete copy.kpis; copy.later = { anything: true } }))).toBe(false)
-    expect(isRefused(readOrgDefinition, { teams: [{ id: 'app' }] })).toBe(false)
+    expect(isRefused(readOrgDefinition, { people: [], teams: [{ id: 'app' }] })).toBe(false)
   })
 
-  it('refuses what the screens would index into: teams, a team without its id, a plan without what it holds, aims and KPIs that are not lists', () => {
+  it('refuses what the screens would index into: people, a person without an id or an account, teams, a team without its id, a plan without what it holds, aims and KPIs that are not lists', () => {
     const plan = { allocation: { build: 100 }, weeklyBudgetUsd: 100 }
-    expect(isRefused(readOrgDefinition, {})).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: {} })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [{ plan }] })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [{ id: 'app', plan: { allocation: {} } }] })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [{ id: 'app', plan: { ...plan, aims: 'none' } }] })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [{ id: 'app', plan: { ...plan, aims: [{ epic: 'e' }] } }] })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [], kpis: {} })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [], kpis: [{ label: 'no id' }] })).toBe(true)
-    expect(isRefused(readOrgDefinition, { teams: [{ id: 'app', plan: null }] })).toBe(true)
+    const refused = (definition: object): boolean => isRefused(readOrgDefinition, { people: [], ...definition })
+    expect(isRefused(readOrgDefinition, { teams: [] })).toBe(true)
+    expect(refused({ teams: [], people: {} })).toBe(true)
+    expect(refused({ teams: [], people: [{ id: 'owner' }] })).toBe(true)
+    expect(refused({ teams: [], people: [{ account: 'alice' }] })).toBe(true)
+    expect(refused({})).toBe(true)
+    expect(refused({ teams: {} })).toBe(true)
+    expect(refused({ teams: [{ plan }] })).toBe(true)
+    expect(refused({ teams: [{ id: 'app', plan: { allocation: {} } }] })).toBe(true)
+    expect(refused({ teams: [{ id: 'app', plan: { ...plan, aims: 'none' } }] })).toBe(true)
+    expect(refused({ teams: [{ id: 'app', plan: { ...plan, aims: [{ epic: 'e' }] } }] })).toBe(true)
+    expect(refused({ teams: [], kpis: {} })).toBe(true)
+    expect(refused({ teams: [], kpis: [{ label: 'no id' }] })).toBe(true)
+    expect(refused({ teams: [{ id: 'app', plan: null }] })).toBe(true)
   })
 })
 

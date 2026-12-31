@@ -17,7 +17,7 @@ function draw(conditions: Partial<Conditions> = {}, me: Me = meOf(orgOf('acme', 
   const changed: Conditions[] = []
   render(
     <I18nProvider initial="en">
-      <InboxTop SearchAndKinds={SearchAndKinds} failures={0} onTryAgain={() => undefined} me={me} raisers={raisers} conditions={{ ...NO_CONDITIONS, ...conditions }} onChange={(next) => void changed.push(next)} shownCount={1} allCount={3} />
+      <InboxTop SearchAndKinds={SearchAndKinds} failures={0} onTryAgain={() => undefined} onStart={undefined} me={me} raisers={raisers} conditions={{ ...NO_CONDITIONS, ...conditions }} onChange={(next) => void changed.push(next)} shownCount={1} allCount={3} />
     </I18nProvider>,
   )
   return changed
@@ -27,10 +27,11 @@ describe('the kinds above the list', () => {
   it('have an icon each but the one for all, mark the kind that is on, and ask for the one pressed', () => {
     const changed = draw({ kind: 'request' })
     const kinds = within(screen.getByRole('group', { name: 'Kind' })).getAllByRole('button')
-    expect(kinds.map((kind) => [kind.textContent, kind.querySelector('svg') !== null, kind.getAttribute('aria-pressed')])).toEqual([
-      ['All', false, 'false'],
-      ['Needs a reply', true, 'true'],
-      ['Needs a signature', true, 'false'],
+    // Each shows its kind in a word and is named by the whole kind, apart from the button that replies.
+    expect(kinds.map((kind) => [kind.textContent, kind.getAttribute('aria-label'), kind.querySelector('svg') !== null, kind.getAttribute('aria-pressed')])).toEqual([
+      ['All', null, false, 'false'],
+      ['Reply', 'Needs a reply', true, 'true'],
+      ['Sign', 'Needs a signature', true, 'false'],
     ])
     fireEvent.click(kinds[2] as HTMLElement)
     expect(changed).toEqual([{ ...NO_CONDITIONS, kind: 'sign' }])

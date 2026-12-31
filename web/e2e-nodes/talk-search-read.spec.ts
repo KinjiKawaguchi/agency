@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { askToBeAdded, askWithoutStatingCustody, expectThisDeviceAdded, startTalkingNode, type TestNode } from './harness'
+import { teamMissingFromList } from './talkUnavailable'
 
 // The talk list against a real node (#1804): the node lists `conversationSearch` and `conversationUnread`, searches what it keeps and answers the
 // agent with the line around the match, and takes the read mark of an entry it holds.
@@ -31,6 +32,7 @@ async function writeToLead(page: Page): Promise<void> {
   expect(await node.approveDevice()).toContain(code)
   await page.reload()
   await expectThisDeviceAdded(page)
+  await teamMissingFromList(page)
   await page.goto(`${node.url}/talk/acme/app/lead`)
   await page.getByRole('textbox', { name: 'Message to Lead' }).fill(QUESTION)
   await page.getByRole('button', { name: 'Send' }).click()
@@ -48,13 +50,15 @@ test('the node’s search lists the agent with the line that matched, and an emp
     })
     await other.goto(`${node.url}/talk`)
     await expect(rowOfLead(other)).toBeVisible()
-    await other.getByRole('button', { name: 'Search' }).click()
     const field = other.getByRole('searchbox')
-    await expect(field).toHaveAttribute('placeholder', 'Names, teams and messages')
+    await expect(field).toHaveAttribute('placeholder', 'Names, teams, messages')
 
+    const search = other.waitForResponse((response) => response.url().endsWith('/api/conversations/search'))
     await field.fill('BILLING export')
+    expect(await (await search).json()).toMatchObject({ agents: [{ talkWith: 'lead', last: { kind: 'message', state: 'refused' } }] })
     await expect(rowOfLead(other).locator('.talk-hit')).toHaveText(QUESTION)
-    await expect(rowOfLead(other).locator('.talk-last')).toHaveText(/^You wrote /)
+    await expect(rowOfLead(other).getByRole('img', { name: 'A message was not delivered' })).toBeVisible()
+    await expect(rowOfLead(other).locator('.talk-ago')).toHaveCount(0)
     expect(searches.map((body) => JSON.parse(body) as unknown)).toContainEqual({ q: 'BILLING export' })
     expect(other.url()).not.toContain('BILLING')
 
@@ -64,7 +68,7 @@ test('the node’s search lists the agent with the line that matched, and an emp
     await expect(rowOfLead(other).locator('.talk-hit')).toHaveCount(0)
 
     await field.fill('nothing anyone wrote')
-    await expect(other.getByText('No agent matches.')).toBeVisible()
+    await expect(other.getByText('Nothing found')).toBeVisible()
 
     await field.fill('')
     await expect(rowOfLead(other)).toBeVisible()

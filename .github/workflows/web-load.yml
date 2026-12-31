@@ -28,16 +28,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       numbers: ${{ steps.plan.outputs.numbers }}
-      leg: ${{ steps.plan.outputs.leg }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: plan
-        name: Number the readings, and find the part of the browser tests that holds the load test
+        name: Number the readings
         run: python3 -I -B scripts/ci/judge_load.py plan >> "$GITHUB_OUTPUT"
 
-  # The part of the browser tests that holds the load test, run as e2e.yml runs it: the test beside it in the other process is part of what a reading is.
+  # The load test, and in another process the same tests beside it every time, like those the limits were set beside: what runs there is part of what a reading is.
   # At most 15 at a time, so that the checks of the pull requests keep runners.
   reading:
     needs: plan
@@ -74,11 +73,10 @@ jobs:
         continue-on-error: true
         working-directory: web
         env:
-          LEG: ${{ needs.plan.outputs.leg }}
           LOAD_READING: ${{ runner.temp }}/load-reading.json
           FLAKY_REPORT: ${{ runner.temp }}/flaky-e2e.txt
           E2E_SCREENSHOTS: '0'
-        run: ../scripts/ci/run-e2e-leg.sh "$LEG" 4 2
+        run: ../scripts/ci/run-load-reading.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: load-reading-${{ matrix.number }}

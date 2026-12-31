@@ -28,8 +28,8 @@ pub enum ErrorKind {
 pub struct Error {
     pub kind: ErrorKind,
     pub message: String,
-    /// Why a 400 or a 409 refuses, from the protocol's closed list; none for the refusals that have no reason of
-    /// their own there (the adapter sends the list's generic code for them).
+    /// Why it refuses, from the protocol's closed list; none for the refusals that have no reason of their own there (the
+    /// adapter sends the list's generic code for a 400 and a 409 of them).
     pub code: Option<RefusalCode>,
     /// Why the request was really refused, when `message` hides it (see `unseen`). For the node's own
     /// log; never sent to the caller.

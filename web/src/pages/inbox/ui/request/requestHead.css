@@ -1,0 +1,271 @@
+/* The head of the open request: its title and who raised it on one bar, the buttons at the right, and under the bar what has to be known before it is decided. */
+.request-head {
+  position: relative;
+  z-index: 6;
+  flex: none;
+}
+
+.request-head-row {
+  position: relative;
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 64px;
+  padding: 0 var(--space-16) 0 var(--space-24);
+  border-bottom: 1px solid var(--border);
+}
+
+.request-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.request-head-text h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-title);
+  line-height: var(--leading-row);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request-meta {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-note);
+  line-height: var(--leading-body);
+}
+
+/* A long name gives way, never the time. */
+.request-meta > * {
+  flex: none;
+}
+
+.request-from,
+.request-team {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request-from {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.request-team {
+  color: inherit;
+  font: inherit;
+}
+
+.request-team:hover {
+  color: var(--ink);
+}
+
+.request-team[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.request-head-act {
+  display: flex;
+  flex: none;
+  gap: var(--space-8);
+  align-items: center;
+}
+
+/* What has to be known before the request is decided, over what its author wrote. */
+.request-lines {
+  display: grid;
+  gap: var(--space-12);
+  box-sizing: border-box;
+  max-width: 880px;
+  margin-inline: auto;
+  padding: 20px var(--space-24) var(--space-2);
+}
+
+.request-lines:empty {
+  display: none;
+}
+
+.request-lines > * {
+  margin: 0;
+}
+
+.request-line {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-support);
+}
+
+.request-line > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* A round button of one icon: its name is its label and its title. */
+.icon-button.request-icon {
+  position: relative;
+  flex: none;
+  place-items: center;
+  width: var(--height-normal);
+  height: var(--height-normal);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.icon-button.request-icon:hover {
+  background: var(--hover);
+}
+
+.icon-button.request-icon[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.icon-button.request-icon.is-comment-mode[aria-pressed='true'] {
+  border-color: var(--flow);
+  background: var(--flow);
+  color: var(--on-accent);
+}
+
+.icon-button.request-icon.is-main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-button.request-icon.is-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.icon-button.request-icon.is-quiet .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.icon-button.request-icon:focus-visible {
+  outline: 2px solid var(--flow);
+  outline-offset: 2px;
+}
+
+/* Why this device cannot sign, as one line where there is room for it. */
+.request-cannot-sign {
+  flex: none;
+  padding: var(--space-12) var(--space-24) 0;
+  font-size: var(--text-support);
+}
+
+.request-comments {
+  position: relative;
+}
+
+/* What the comment mode waits for. */
+.request-pointing {
+  margin: var(--space-12) var(--space-24) 0;
+  color: var(--accent);
+  font-size: var(--text-support);
+}
+
+/* How many comments there are, on the button that opens them; the button's name says it too. */
+.request-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: var(--text-note);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (max-width: 719px) {
+  .request-head-row {
+    gap: var(--space-4);
+    padding: var(--space-8) var(--space-12) var(--space-8) var(--space-4);
+  }
+
+  .request-head-act {
+    gap: var(--space-4);
+  }
+
+  .request-meta [data-slot='hover-card-trigger'] > .request-from {
+    display: block;
+  }
+
+  .request-meta [data-slot='hover-card-trigger'],
+  .request-meta > .request-from {
+    flex: none;
+    max-inline-size: min(10ch, 70%);
+  }
+
+  .request-meta > .request-team {
+    flex: 1 1 0;
+    max-inline-size: max-content;
+  }
+
+  .request-meta > .request-when {
+    flex-shrink: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The warning below has the full wording. Leave room beside the time for the icon. */
+  .request-meta > .inbox-via.is-revoked {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0;
+  }
+
+  /* A phone has room for two lines of a title, and none beside it. */
+  .request-head-text h2 {
+    display: -webkit-box;
+    font-size: var(--text-read);
+    line-height: var(--leading-heading);
+    white-space: normal;
+    word-break: auto-phrase;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .request-lines {
+    padding: var(--space-16) var(--space-16) var(--space-4);
+  }
+
+  .request-cannot-sign {
+    padding-inline: var(--space-16);
+  }
+
+  .request-pointing {
+    margin-inline: var(--space-16);
+  }
+
+  .icon-button.request-icon {
+    width: var(--height-large);
+    height: var(--height-large);
+  }
+}

@@ -1,7 +1,7 @@
 /*
- * How the list and the open request sit, by the width of the window (the owner's mock v3): below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox
- * fills the window beside the main menu, edge to edge: the list, as wide as it was left (296px at first) and folded to a column of numbers, and the open request, each scrolling by itself. From 1400px the box to decide of a
- * request read as posts stands in a column of its own beside the posts (a request with a page keeps it in its header instead). The bar that keeps deciding in reach is for the narrower two.
+ * How the list and the open request sit, by the width of the window: below 720px one screen at a time (the list, or the open request with a way back); from 720px the inbox fills the window
+ * beside the main menu, edge to edge. With nothing open the list has the page; beside an open request it is as wide as it was left (296px at first), and each
+ * of the two scrolls by itself. An open request is decided from its head at every width; from 1400px what was decided of a past one stands in a column of its own beside its posts.
  */
 .desk {
   display: grid;
@@ -30,44 +30,28 @@
   font-weight: 600;
 }
 
-/* On a phone the page itself scrolls, and the bar can go no lower than the open request's own bottom edge, so the page's space beneath that is taken away while a request is open: the bar ends flush with the screen, with nothing under it. */
+/* An open request is the whole screen of a phone, above the bar of the entries. */
 @media (max-width: 719px) {
-  main.page:has(.desk[data-screen='detail']) {
-    padding-bottom: 0;
-  }
-
-  /* A request with a page is the whole screen above the bar of the entries. */
-  main.page:has(.desk[data-screen='detail'] > .inbox-item.is-page) {
+  main.page:has(.desk[data-screen='detail'] > .inbox-item.is-request) {
     padding: 0;
   }
-}
 
-/* The bar: docked to the bottom of what is read, joined to its edges. */
-.inbox-bar {
-  position: sticky;
-  bottom: var(--tabbar-h);
-  z-index: 3;
-  display: flex;
-  gap: 8px;
-  margin: auto -16px -24px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-}
+  main.page:has(.desk[data-screen='detail'] > .inbox-item.is-request) > .signin-notice {
+    margin-inline: var(--space-16);
+  }
 
-.inbox-bar .btn {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  /* The line about the node would push down what is being read, which scrolls inside the request: it stands at the foot, over the bar. */
+  .shell-body:has(.desk[data-screen='detail'] > .inbox-item.is-request) > .node-notice {
+    position: fixed;
+    z-index: 2;
+    inset: auto 0 var(--tabbar-h);
+    background: var(--bg);
+  }
 
-/* The box in a sheet over what is read. */
-.inbox-sheet .inbox-box {
-  border: none;
-  padding: 0;
+  /* The request ends above it, so that its last words can be read: a page fills the screen to the foot. */
+  .shell-body:has(> .node-notice:not(:empty)) .inbox-item.is-request > .request-mid {
+    padding-bottom: 24px;
+  }
 }
 
 @media (min-width: 720px) {
@@ -89,22 +73,54 @@
   }
 
   /* What is said above the inbox (a device to add, a recovery) keeps its room from the edges. */
-  main.page:has(.desk) > :not(.desk) {
+  main.page:has(.desk) > :not(.desk, .run, .run-missing) {
     margin: 12px 16px 0;
   }
 
   .desk {
+    display: flex;
     flex: 1;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    /* What comes in from the right starts past the window's edge: it is cut there, so that the page does not scroll sideways for that moment. */
+    overflow-x: clip;
     gap: 0;
     align-items: stretch;
     min-height: 0;
   }
 
-  /* The list folded: a column of the requests' numbers. Shown, it is as wide as it was left (the shared sidebar). */
-  .desk[data-list='hidden'] > .desk-pile {
-    width: 52px;
+  /* What stands beside the list takes the rest, and comes in from the right as it is opened. */
+  .desk > :not(.sidebar, .desk-pile) {
+    flex: 1 1 0;
+    min-width: 0;
+    animation: inbox-enter var(--time-appear) var(--ease-move);
+  }
+
+  /* What the address named as the page opened, its shape and then itself, stands still. */
+  .desk[data-still] > :not(.sidebar, .desk-pile) {
+    animation: none;
+  }
+
+  /* With nothing open the list has the page, its content no wider than a column of reading; it moves over as a request is opened. A drag of its edge follows the pointer at once. */
+  .desk > .sidebar:not(:has(.sidebar-edge:active)) {
+    transition: width var(--time-appear) var(--ease-move);
+  }
+
+  .desk[data-screen='alone'] > :is(.sidebar, .desk-pile) {
+    width: 100%;
+  }
+
+  .desk[data-screen='alone'] .sidebar-edge {
+    display: none;
+  }
+
+  .desk[data-screen='alone'] .desk-pile {
+    border-right: 0;
+  }
+
+  /* The column of reading holds at any width of the list, so that the words move with its edge as a request is opened and do not jump first. */
+  .desk .inbox {
+    width: 100%;
+    max-width: 768px;
+    margin-inline: auto;
   }
 
   .desk-pile,
@@ -129,49 +145,11 @@
   .inbox-back {
     display: none;
   }
-
-  /* A sticky edge is measured from the content box of the scrolling item, so the bar sits as far below it as the item's padding to meet the bottom of the item. */
-  .inbox-bar {
-    bottom: -28px;
-    margin: auto -28px -28px;
-    padding-inline: 28px;
-  }
 }
 
-@media (min-width: 1400px) {
-  .desk > .inbox-item:not(.is-page) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 390px;
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'head act'
-      'feed act';
-    column-gap: 28px;
-    row-gap: 16px;
-    align-content: start;
-  }
-
-  .inbox-item-head {
-    grid-area: head;
-  }
-
-  .inbox-feed {
-    grid-area: feed;
-    min-width: 0;
-  }
-
-  .inbox-act,
-  .desk > .inbox-item:not(.is-page) > .inbox-others {
-    grid-area: act;
-    position: sticky;
-    top: 0;
-    align-self: start;
-    max-height: calc(100dvh - 16px - 16px - 56px);
-    overflow-y: auto;
-  }
-
-  .inbox-bar {
-    display: none;
+@keyframes inbox-enter {
+  from {
+    opacity: 0;
+    translate: 24px 0;
   }
 }
-

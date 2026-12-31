@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react'
+import { askAgain } from '@/shared/lib/loading'
 import type { Signer } from './ApprovingPicture'
 
 interface Signers {
@@ -8,7 +9,7 @@ interface Signers {
 
 /** The picture is loaded when a request is on the screen: it is no part of the settings' weight. The words beside it say the same, so one that cannot be loaded is left out. */
 const ApprovingPicture = lazy<ComponentType<Signers>>(() =>
-  import('./ApprovingPicture').then(
+  askAgain(() => import('./ApprovingPicture')).then(
     (one) => ({ default: one.ApprovingPicture }),
     () => ({ default: () => null }),
   ),

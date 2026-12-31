@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openDecide } from '@/test/inboxMenus'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { withRequestFor } from '@/test/views'
@@ -30,7 +31,7 @@ describe('what is sent back with a decision is what the node gave, not what was 
     renderApp({ node, path: `/desk?item=acme:app:${REQUEST}`, enrolled: true })
     const heading = await screen.findByRole('heading', { level: 2, name: 'Export ?archived? projects?' })
     expect(heading).toBeInTheDocument()
-    const choice = await screen.findByRole('checkbox', { name: /Include\? them/ })
+    const choice = (await openDecide()).getByRole('checkbox', { name: /Include\? them/ })
     await user.click(choice)
     await user.click(within(document.body).getByRole('button', { name: /Include\? them/ }))
     await waitFor(() => expect(node.decisions()).toHaveLength(1))

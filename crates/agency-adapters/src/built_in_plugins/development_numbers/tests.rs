@@ -212,7 +212,7 @@ async fn a_unit_with_no_team_says_so_and_a_unit_the_node_does_not_know_fails() {
     assert_eq!(answer["parts"][0]["text"], "No team in this unit.");
     assert_eq!(
         answer["translations"]["ja"][0]["text"],
-        "この単位にチームはありません。"
+        "このチームに、エージェントのチームはありません。"
     );
     let plugin = DevelopmentNumbersPlugin::new(Arc::new(Source {
         teams: Err(UnitUnknown),

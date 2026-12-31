@@ -1,0 +1,14 @@
+.failed-answer-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.failed-answer-rows summary:hover,
+.failed-answer-rows details[open] > summary {
+  background: var(--accent-soft);
+}
+
+.failed-answer-details {
+  padding: 0 var(--space-12) var(--space-12);
+}

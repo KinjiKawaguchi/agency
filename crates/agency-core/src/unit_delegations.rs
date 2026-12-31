@@ -3,6 +3,7 @@
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{amend, is_root, load};
+use crate::ports::SuspendedKey;
 use agency_proto::agent_unit_keys::{delegation_of, AgentDelegation};
 use agency_proto::org::{OrgDefinition, SignedOrg};
 use agency_proto::unit_keys::{subtree, Delegation};
@@ -128,6 +129,16 @@ pub fn remove_delegation(node: &Node, org: &Id, unit: &Id) -> Result<SignedOrg> 
 
 /// `delegations` without the one of `unit` and every one handed on from it, below it and below those.
 fn without_chain(delegations: &[AgentDelegation], unit: &Id) -> Vec<AgentDelegation> {
+    let gone = chain(delegations, unit);
+    delegations
+        .iter()
+        .filter(|one| !gone.contains(&&one.unit))
+        .cloned()
+        .collect()
+}
+
+/// The units a removal affects, starting with the unit whose delegation ends.
+pub(crate) fn chain<'a>(delegations: &'a [AgentDelegation], unit: &'a Id) -> Vec<&'a Id> {
     let mut gone: Vec<&Id> = vec![unit];
     loop {
         let more: Vec<&Id> = delegations
@@ -145,11 +156,7 @@ fn without_chain(delegations: &[AgentDelegation], unit: &Id) -> Vec<AgentDelegat
         }
         gone.extend(more);
     }
-    delegations
-        .iter()
-        .filter(|one| !gone.contains(&&one.unit))
-        .cloned()
-        .collect()
+    gone
 }
 
 /// The ids of every unit below `unit` and every agent in it and below, each in a fixed order: a listed reach as wide as
@@ -169,25 +176,52 @@ pub fn whole_unit(definition: &OrgDefinition, unit: &Id) -> (Vec<Id>, Vec<Id>) {
     (units, agents)
 }
 
-/// Stops (or starts again) marking what the key of `unit` signs, on this node only and with no version: for a key
-/// the owner fears is lost, until the delegation is removed or set anew.
+/// The key `definition` gives `unit`, a person's or an agent's.
+fn key_of<'a>(definition: &'a OrgDefinition, unit: &Id) -> Option<&'a PublicKey> {
+    let persons = definition.root.delegations.iter();
+    persons
+        .filter(|one| &one.unit == unit)
+        .map(|one| &one.public_key)
+        .next()
+        .or_else(|| delegation_of(definition, unit).map(|one| &one.public_key))
+}
+
+/// The unit whose suspended key keeps this node from marking what the key of `unit` signs, if one does: `unit` itself,
+/// or a unit its delegation is handed on from, since a delegation is valid only while every one above it is.
+pub fn suspended_by(node: &Node, definition: &OrgDefinition, unit: &Id) -> Result<Option<Id>> {
+    let suspended = node.store().suspended_unit_keys(&definition.org)?;
+    let above = |one: &&Id| delegation_of(definition, one).and_then(|held| held.under.as_ref());
+    // A definition's chains have no loop (`validate`); the count of its delegations bounds the walk all the same.
+    let most = definition.root.agent_delegations.len() + 1;
+    let mut chain = std::iter::successors(Some(unit), above).take(most);
+    let is_suspended = |one: &&Id| {
+        key_of(definition, one).is_some_and(|key| suspended.iter().any(|kept| kept.is_of(one, key)))
+    };
+    Ok(chain.find(is_suspended).cloned())
+}
+
+/// Stops (or starts again) marking what the key of `unit` signs, on this node only and with no version, for a key the
+/// owner fears is lost. The suspension is the key's: a new key of the unit is marked, and the same key stays suspended
+/// where it is named again. Starting again is for the key the unit has now, or, for a unit with none, for every key.
 pub fn suspend(node: &Node, org: &Id, unit: &Id, is_suspended: bool) -> Result<()> {
     let current = root_only(node, org)?;
-    if is_suspended
-        && current
-            .body
-            .root
-            .delegations
-            .iter()
-            .all(|one| &one.unit != unit)
-        && delegation_of(&current.body, unit).is_none()
-    {
-        return Err(Error::new(
+    let key = key_of(&current.body, unit);
+    let store = node.store();
+    if !is_suspended {
+        for kept in store.suspended_unit_keys(org)? {
+            if &kept.unit == unit && key.is_none_or(|key| kept.is_of(unit, key)) {
+                store.set_unit_key_suspended(org, &kept, false)?;
+            }
+        }
+        return Ok(());
+    }
+    let key = key.ok_or_else(|| {
+        Error::new(
             ErrorKind::NotFound,
             format!("unit {unit} of org {org} has no key of its own"),
-        ));
-    }
-    node.store().set_unit_key_suspended(org, unit, is_suspended)
+        )
+    })?;
+    store.set_unit_key_suspended(org, &SuspendedKey::new(unit.clone(), key.clone()), true)
 }
 
 /// What became of an agent-held delegation whose key is the one a grant revoked.
@@ -215,8 +249,9 @@ pub fn suspend_delegations_of_key(node: &Node, key: &PublicKey) -> Result<Vec<He
         {
             let is_suspended = is_root(node, &doc);
             if is_suspended {
+                let suspension = SuspendedKey::new(delegation.unit.clone(), key.clone());
                 node.store()
-                    .set_unit_key_suspended(&doc.body.org, &delegation.unit, true)?;
+                    .set_unit_key_suspended(&doc.body.org, &suspension, true)?;
             }
             held.push(HeldKey {
                 org: doc.body.org.clone(),

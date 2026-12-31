@@ -2,15 +2,15 @@
 // `seal`, `comment`, `resend` and `discard` are in the file and are not adopted: the controls they would stand for stay word buttons.
 
 export const ICON_NAMES = [
-  'search', 'filter', 'sort', 'add', 'close', 'back', 'open', 'more', 'send', 'mic', 'chat', 'inbox', 'org', 'settings',
+  'search', 'filter', 'sort', 'add', 'close', 'back', 'undo', 'open', 'more', 'send', 'mic', 'chat', 'inbox', 'one-by-one', 'org', 'org-chart', 'settings',
   'edit', 'remove', 'refresh', 'copy', 'link', 'bell', 'check', 'lock', 'person', 'agent', 'clock', 'plug', 'key', 'key-revoked',
   'dock', 'float', 'minimize', 'up',
-  'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency',
+  'display', 'devices', 'home', 'people', 'history', 'shield', 'info', 'leave', 'code', 'latency', 'quota', 'browser',
   'person-add', 'person-check', 'joined', 'mail', 'not-joined', 'outside',
   'reply', 'sign', 'stand-in', 'handled', 'newest',
   'head',
-  'activity', 'tasks', 'target', 'budget', 'results',
-  'whole', 'unwhole',
+  'activity', 'tasks', 'target', 'budget', 'results', 'timeline',
+  'whole', 'unwhole', 'point',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
 

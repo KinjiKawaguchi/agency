@@ -78,7 +78,10 @@ const custodyLine = (language, line) => {
 const lookup = (root, path) => path.split('.').reduce((value, key) => value[key], root)
 for (const language of ['en', 'ja']) {
   const { settingsScreen } = await import(new URL(`../../web/src/i18n/${language}/settingsScreen.ts`, import.meta.url))
-  const { talk } = await import(new URL(`../../web/src/i18n/${language}/talk.ts`, import.meta.url))
+  const { talk: webTalk } = await import(new URL(`../../web/src/i18n/${language}/talk.ts`, import.meta.url))
+  const { orgUnits } = await import(new URL(`../../web/src/i18n/${language}/orgUnits.ts`, import.meta.url))
+  const { talkNative } = await import(new URL(`../../web/src/i18n/${language}/talkNative.ts`, import.meta.url))
+  const talk = { ...webTalk, ...talkNative, head: { ...webTalk.head, ...talkNative.head } }
   const { talkRefusal: refusal } = await import(new URL(`../../web/src/i18n/${language}/talkRefusal.ts`, import.meta.url))
   const deskSource = await readFile(new URL(`../../web/src/i18n/${language}/desk.ts`, import.meta.url), 'utf8')
   const tray = Object.fromEntries(['sendAgain', 'discard', 'unreachable'].map(key => {
@@ -135,7 +138,7 @@ for (const language of ['en', 'ja']) {
     ...Object.fromEntries(['conversationWith', 'awayTitle', 'waitingFor', 'team'].map(key => [key, talk[key]('{label}')])),
     earlier: talk.earlier('{count}'), toFirst: talk.toFirst,
     // The icon beside an agent of the organization screens that opens its conversation, named for that agent.
-    talkToNamed: talk.talkToNamed('{label}'),
+    talkToNamed: orgUnits.talkToNamed('{label}'),
     readFailed: app.pageLoad.failed, retry: inbox.failed.retry,
     open: talk.open('{label}'), missing: talk.missing('{org}', '{team}'),
     'last.message': talk.last('message', '{when}'), 'last.reply': talk.last('reply', '{when}'),

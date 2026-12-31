@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '@/api/client'
 import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
@@ -8,23 +8,25 @@ import type { KpiInfo } from '@/api/outcomesApi'
 import { numberHistoryQuery } from '@/api/lazyQueries/outcomes'
 import { useI18n } from '@/i18n'
 import { Input } from '@/shared/ui/input'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainPopover } from '@/shared/ui/plain-popover'
 import { IconButton } from '@/icons/IconButton'
 import { errorOf } from '@/reading/reading'
 import { useRead } from '@/reading/useRead'
-import { formatKpiValue } from './format'
+import { formatGoalValue } from './format'
 import { checkNumber, replacedIn, type Problem } from '@/outcomes/numberInput'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { useToast } from '@/shared/Toasts'
 import '@/i18n/areas/outcomes'
 import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitTargetEditor'
+import '@/i18n/areas/unitGoal'
 import { outcomesCalls } from '@/api/calls/outcomes'
 
 /**
- * The line where the owner enters a number of a KPI for a day: the number, the day (the node's today unless changed), close, and save. The write is the owner's
- * session write of `POST …/outcomes/observations`, not a decision a device signs, so save is an icon. The node decides; the check here only says a mistake before it is sent.
+ * The form where the owner enters a number of a KPI for a day, using the node's today unless changed. The node decides whether the owner's session write can be saved.
  */
-export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiInfo; today: string; onClose: () => void }) {
+export function EnterLine({ org, kpi, today, anchor, onClose }: { org: string; kpi: KpiInfo; today: string; anchor: HTMLButtonElement; onClose: () => void }) {
   const { t, locale } = useI18n()
   const text = t.outcomes.enter
   const api = useApi()
@@ -35,7 +37,7 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
   const save = useMutation({
     mutationFn: (input: Parameters<ReturnType<typeof outcomesCalls>['enterNumber']>[1]) => api.calls(outcomesCalls).enterNumber(org, input),
     onSuccess: (entry) => {
-      toast(text.saved(formatKpiValue(entry.value, kpi, locale, t.durationUnits), entry.date))
+      toast(text.saved(formatGoalValue(entry.value, kpi, locale, t.durationUnits), entry.date))
       setForm((now) => ({ ...now, value: '' }))
       void queryClient.invalidateQueries({ queryKey: ['outcomes', org] })
       void queryClient.invalidateQueries({ queryKey: ['readings', org] })
@@ -47,26 +49,56 @@ export function EnterLine({ org, kpi, today, onClose }: { org: string; kpi: KpiI
   const isDuration = kpi.unit === 'seconds'
   const problemText = problem === undefined ? undefined : problem === 'value' && isDuration ? t.unitTargetEditor.valueDuration : text.problems[problem]
   return (
-    <form
-      className="unit-goal-enter"
-      aria-label={`${text.open}: ${kpi.label}`}
-      onSubmit={(event) => {
-        event.preventDefault()
-        const checked = checkNumber(form, kpi.id, today, isDuration ? t.durationUnits : undefined)
-        setProblem(checked.ok ? undefined : checked.problem)
-        if (checked.ok) save.mutate(checked.input)
-      }}
-    >
-      <div className="unit-goal-enter-line">
-        <Input type="text" inputMode={isDuration ? 'text' : 'decimal'} placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} aria-label={text.value} value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} aria-invalid={problem === 'value'} />
-        <Input type="date" aria-label={text.day} value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} aria-invalid={problem === 'date'} />
-        <IconButton icon="close" label={text.close} onClick={onClose} />
-        <IconButton icon="check" type="submit" label={save.isPending ? text.saving : text.save} disabled={save.isPending} />
-      </div>
-      {problemText === undefined ? null : <p role="alert" className="unit-goal-problem">{problemText}</p>}
-      {failure === undefined ? null : <p role="alert" className="unit-goal-problem">{failure}</p>}
-    </form>
+    <NumberPopover anchor={anchor} label={t.unitGoal.recordNumber(kpi.label)} onClose={onClose}>
+      <form
+        className="unit-goal-enter"
+        aria-label={`${text.open}: ${kpi.label}`}
+        onSubmit={(event) => {
+          event.preventDefault()
+          const checked = checkNumber(form, kpi.id, today, isDuration ? t.durationUnits : undefined)
+          setProblem(checked.ok ? undefined : checked.problem)
+          if (checked.ok) save.mutate(checked.input)
+        }}
+      >
+        <label>{t.unitGoal.number}
+          <Input type="text" inputMode={isDuration ? 'text' : 'decimal'} placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} aria-invalid={problem === 'value'} />
+        </label>
+        <label>{text.day}
+          <Input type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })} aria-invalid={problem === 'date'} />
+        </label>
+        {problemText === undefined ? null : <p role="alert" className="unit-goal-problem">{problemText}</p>}
+        {failure === undefined ? null : <p role="alert" className="unit-goal-problem">{failure}</p>}
+        <PlainButton look="primary" type="submit" disabled={save.isPending}>{save.isPending ? text.saving : text.save}</PlainButton>
+      </form>
+    </NumberPopover>
   )
+}
+
+function NumberPopover({ anchor, label, onClose, children }: { anchor: HTMLButtonElement; label: string; onClose: () => void; children: ReactNode }) {
+  const { t } = useI18n()
+  const panel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const box = panel.current
+    if (box === null) return
+    box.showPopover()
+    const position = () => {
+      const at = anchor.getBoundingClientRect()
+      const { clientWidth, clientHeight } = document.documentElement
+      const below = at.bottom + 8
+      const top = below + box.offsetHeight <= clientHeight - 8 ? below : at.top - box.offsetHeight - 8
+      box.style.left = `${Math.max(8, Math.min(at.right - box.offsetWidth, clientWidth - box.offsetWidth - 8))}px`
+      box.style.top = `${Math.max(8, top)}px`
+    }
+    position()
+    box.querySelector('input')?.focus({ preventScroll: true })
+    window.addEventListener('resize', position)
+    return () => window.removeEventListener('resize', position)
+  }, [anchor])
+  return <PlainPopover ref={panel} className="unit-goal-number-popover" aria-label={label}
+    onToggle={(event) => { if (event.newState === 'closed') onClose() }}>
+    <header><h5>{label}</h5><IconButton icon="close" label={t.outcomes.enter.close} onClick={() => { anchor.focus(); onClose() }} /></header>
+    {children}
+  </PlainPopover>
 }
 
 type EnterWords = ReturnType<typeof useI18n>['t']['outcomes']['enter']
@@ -90,13 +122,18 @@ export function History({ org, kpi }: { org: string; kpi: KpiInfo }) {
   if (entries.length === 0) return <p className="muted">{text.empty}</p>
   const replaced = replacedIn(entries)
   return (
-    <ol className="unit-goal-history" aria-label={`${text.title}: ${kpi.label}`}>
-      {entries.map((entry, index) => (
-        <li key={`${entry.enteredAt}/${entry.date}/${index}`} className={replaced[index] === true ? 'is-replaced' : undefined}>
-          <span className="muted">{fmt.shortDate(entry.date)}</span> {formatKpiValue(entry.value, kpi, locale, t.durationUnits)}
-          {replaced[index] === true ? <i className="muted"> {text.replaced}</i> : null}
-        </li>
-      ))}
-    </ol>
+    <table className="unit-goal-history" aria-label={`${text.title}: ${kpi.label}`}>
+      <thead><tr><th scope="col">{t.outcomes.enter.day}</th><th scope="col">{t.unitGoal.number}</th></tr></thead>
+      <tbody>
+        {entries.map((entry, index) => (
+          <tr key={`${entry.enteredAt}/${entry.date}/${index}`} className={replaced[index] === true ? 'is-replaced' : undefined}>
+            <th scope="row"><time dateTime={entry.date}>{fmt.shortDate(entry.date)}</time></th>
+            <td>{formatGoalValue(entry.value, kpi, locale, t.durationUnits)}
+              {replaced[index] === true ? <i className="muted"> {text.replaced}</i> : null}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

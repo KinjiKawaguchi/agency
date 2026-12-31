@@ -372,12 +372,7 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
         .map(|p| &p.id)
         .chain(definition.agents.iter().map(|a| &a.id))
         .collect();
-    let heads = definition
-        .units
-        .iter()
-        .filter_map(|unit| unit.head.as_ref())
-        .chain(definition.head.as_ref());
-    for head in heads {
+    for head in required_parties(definition) {
         if !may_head.contains(head) {
             return Err(format!(
                 "{head} heads a unit or the org, and is not a person or an agent of it"
@@ -385,6 +380,16 @@ pub(crate) fn validate(definition: &crate::org::OrgDefinition) -> Result<(), Str
         }
     }
     Ok(())
+}
+
+/// These parties must still be present while a unit or the org names them as head.
+/// Naming one confers no authority.
+pub fn required_parties(definition: &crate::org::OrgDefinition) -> impl Iterator<Item = &Id> {
+    definition
+        .units
+        .iter()
+        .filter_map(|unit| unit.head.as_ref())
+        .chain(definition.head.as_ref())
 }
 
 /// The definition written in units that says what `definition`, written with departments and teams, says: its
@@ -438,7 +443,7 @@ pub fn lift(definition: &crate::org::OrgDefinition) -> Result<crate::org::OrgDef
 /// version that moves it to units, which is exactly its lift with the next version, link and time. Only the root
 /// key signs it: a version the recovery key signs must equal what a recovery may change (`succession`), which
 /// keeps the shape, so a move signed so is refused there, before this.
-pub(crate) fn check_shape_change(
+pub fn check_shape_change(
     now: &crate::org::OrgDefinition,
     next: &crate::org::OrgDefinition,
 ) -> Result<(), String> {

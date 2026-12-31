@@ -14,7 +14,6 @@ struct UnitPageWordsTieTests {
             ("page.head", ["Alice"], W.head("Alice")),
             ("page.notFound.title", [], W.notFoundTitle),
             ("page.notFound.text", [], W.notFoundText),
-            ("page.choose", [], W.choose),
             ("page.tabs.state", [], UnitTab.state.title),
             ("page.tabs.tasks", [], UnitTab.tasks.title),
             ("page.tabs.budget", [], UnitTab.budget.title),
@@ -28,6 +27,11 @@ struct UnitPageWordsTieTests {
         let web = try WebWords.named("orgUnits")
         let differences = web.mismatches(Self.pairs())
         #expect(differences.isEmpty, Comment(rawValue: differences.joined(separator: "\n")))
+    }
+
+    @Test("the wide page prompts the viewer to choose a team")
+    func choose() {
+        #expect(Ja.OrgUnits.Page.choose == "チームを選んでください。")
     }
 
     @Test("the tabs are named in the order the page draws them")

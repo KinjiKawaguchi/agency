@@ -4,7 +4,7 @@ import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { Button } from '@/shared/ui/button'
 import { Toggle } from '@/shared/ui/toggle'
-import { priorityWord } from './priorityWord'
+import { priorityWord } from '@/entities/task'
 import { filterCount, NO_FILTERS, PRIORITY_CHOICES, type Filters, type PriorityFilter } from './taskModel'
 import '@/i18n/areas/unitTasks'
 

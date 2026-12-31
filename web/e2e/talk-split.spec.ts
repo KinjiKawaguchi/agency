@@ -49,7 +49,7 @@ for (const theme of ['light', 'dark'] as const) {
       if (isWide) {
         await expect(page.getByRole('list', { name: 'Agents' })).toBeVisible()
         // It has moved to the side of the open one.
-        await expect.poll(async () => (await box(page, '.talk-list-pane'))?.width).toBe(340)
+        await expect.poll(async () => (await box(page, '.talk-list-pane'))?.width).toBe(296)
         await expect(page.getByRole('link', { name: 'Open the conversation with Lead' })).toHaveAttribute('aria-current', 'page')
       } else {
         await expect(page.getByRole('list', { name: 'Agents' })).toBeHidden()
@@ -120,7 +120,7 @@ test('scrolls the list and the open conversation each by itself on a wide screen
         detailMax: detail.scrollHeight - detail.clientHeight,
         detailBottom: detail.getBoundingClientRect().bottom,
         pageMax: page.scrollHeight - page.clientHeight,
-        bar: edge('.talk-bar').top,
+        bar: edge('.talk-seek').top,
         dock: edge('.talk-dock').bottom,
       }
     })

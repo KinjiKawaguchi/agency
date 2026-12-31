@@ -1,5 +1,6 @@
 import type { TeamRequest } from '@/api/teamview'
 import { ExplanationView, modelOf } from '@/entities/explanation'
+import { Paragraphs } from './Paragraphs'
 
 interface RichBodyProps {
   request: TeamRequest
@@ -13,6 +14,6 @@ interface RichBodyProps {
  */
 export default function RichBody({ request, author, isPageApart }: RichBodyProps) {
   const model = modelOf(request.explanation)
-  if (model === undefined) return request.context === '' ? null : <p className="inbox-post-text">{request.context}</p>
+  if (model === undefined) return request.context === '' ? null : <Paragraphs text={request.context} />
   return <ExplanationView model={model} author={author} isPageApart={isPageApart} />
 }

@@ -4,7 +4,6 @@
 //! Only titles and labels leave the node, and none when `push.hideTitles` is set.
 use crate::error::{Error, Result};
 use crate::guests::Caller;
-use crate::holds::Listing;
 use crate::node::Node;
 pub use crate::notice::{Notice, NoticeKind};
 use crate::push_devices::check_device;
@@ -16,15 +15,13 @@ use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
 use crate::push_rules::{rule_candidates, told_rule_candidates};
 use crate::push_team_nodes::team_node_candidates;
 use crate::push_units::unit_candidates;
-use crate::views::{mine, runtime_view, Reader, Replica};
 use crate::web_push::{failure_at, record_sends, Sent};
 use agency_proto::client::{
     default_push_events, GuestRef, PushEvent, PushToken, PushTokenInput, PushTokenList,
 };
 use agency_proto::clock;
 use agency_proto::digest::sha256_hex;
-use agency_proto::view::Request;
-use agency_proto::{Id, OrgDefinition, Timestamp};
+use agency_proto::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// The most tokens kept; the oldest is dropped first.
@@ -213,110 +210,11 @@ pub struct Candidate {
     pub notice: Notice,
 }
 
-/// The team's label as the org's signed definition gives it (`TeamPlace.label`: 1 to 80 characters, no control
-/// character), or `<org>/<team>` when it names no such team. Never the label of a runtime's view, which for a team on
-/// another node is that node's word, only length-checked, and a notice reaches a lock screen.
-fn team_label(definition: &OrgDefinition, team: &Id) -> String {
-    definition
-        .team(team)
-        .map_or_else(|| format!("{}/{team}", definition.org), |place| place.label)
-}
-
-fn waiting(org: &Id, team: &Id, label: &str, request: &Request, is_hidden: bool) -> Candidate {
-    let shown = |text: &str| (!is_hidden).then(|| text.to_owned());
-    Candidate {
-        key: format!("{org}/{team}/{}", request.id),
-        notice: Notice {
-            kind: NoticeKind::Request {
-                org: org.clone(),
-                team: team.clone(),
-                request: request.id.clone(),
-                team_label: shown(label),
-                title: shown(&request.title),
-            },
-            badge: 0,
-        },
-    }
-}
-
-/// Requests that are the owner's to decide in one team, by the same rule as `TeamSnapshot.mine`.
-async fn waiting_in(
-    node: &Node,
-    definition: &OrgDefinition,
-    team: &Id,
-    is_hidden: bool,
-) -> Result<Vec<Candidate>> {
-    let org = &definition.org;
-    let Some(person) = definition.member(&node.account()) else {
-        return Ok(vec![]);
-    };
-    if let Some(hosted) = node.hosted(org, team) {
-        return Ok(waiting_in_hosted(node, definition, &hosted, &person.id, is_hidden).await);
-    }
-    let (view, mine) = {
-        let replica = node.store().load_replica(org, team)?.unwrap_or_default();
-        let Replica {
-            view,
-            viewer,
-            answers_for,
-            is_not_found,
-            ..
-        } = replica;
-        let Some(view) = view else {
-            return Ok(vec![]);
-        };
-        let reader = Reader::remote(viewer.as_deref(), &answers_for, is_not_found);
-        let mine = mine(&view, &reader);
-        (view, mine)
-    };
-    let label = team_label(definition, team);
-    let requests = view.requests.iter();
-    let waiting = requests
-        .filter(|request| mine.contains(&request.id))
-        .map(|request| waiting(org, team, &label, request, is_hidden))
-        .collect();
-    let listing = Listing::Elsewhere(&view.requests);
-    Ok(crate::holds::on_push(node, &person.id, org, team, listing, waiting).await)
-}
-
-/// Requests that are `person`'s to decide in a team on this node, by the same rule as `TeamSnapshot.mine`.
-pub(crate) async fn waiting_in_hosted(
-    node: &Node,
-    definition: &OrgDefinition,
-    hosted: &crate::config::HostedTeam,
-    person: &Id,
-    is_hidden: bool,
-) -> Vec<Candidate> {
-    let Ok(view) = runtime_view(node, hosted).await else {
-        return vec![];
-    };
-    let reader = Reader::Hosted {
-        hosted,
-        person,
-        definition,
-    };
-    let mine = mine(&view, &reader);
-    let label = team_label(definition, &hosted.team);
-    let (org, team) = (&definition.org, &hosted.team);
-    let waiting = view
-        .requests
-        .iter()
-        .filter(|request| mine.contains(&request.id))
-        .map(|request| waiting(org, team, &label, request, is_hidden))
-        .collect();
-    let listing = Listing::Here(hosted);
-    crate::holds::on_push(node, person, org, team, listing, waiting).await
-}
-
-async fn waiting_for_owner(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
-    let mut all = vec![];
-    for doc in node.store().read_orgs()? {
-        for place in doc.body.teams() {
-            all.extend(waiting_in(node, &doc.body, &place.id, is_hidden).await?);
-        }
-    }
-    Ok(all)
-}
+mod requests;
+mod revisions;
+use requests::waiting_for_owner;
+pub(crate) use requests::{waiting_in_hosted, WaitingRequests};
+pub(crate) use revisions::{record_changed_baseline, CHANGED_MARKER};
 
 /// What one pass sent, and the failures to report.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -570,7 +468,7 @@ pub(crate) fn is_hiding_titles(node: &Node) -> bool {
 /// The kind a notified key belongs to, which decides how many of them are kept.
 fn kind_of_key(key: &str) -> u8 {
     match key {
-        KINDS_MARKER | REPLY_MARKER | UNIT_MARKER => 3,
+        KINDS_MARKER | REPLY_MARKER | UNIT_MARKER | CHANGED_MARKER => 3,
         _ if key.starts_with("reply/") => 4,
         _ if key.starts_with("device/") => 1,
         _ if key.starts_with("decision/") => 2,
@@ -666,8 +564,9 @@ pub async fn notify_waiting(node: &Node) -> Result<Pass> {
 /// so nothing old is sent.
 async fn notify_owner(node: &Node) -> Result<Pass> {
     let is_hidden = is_hiding_titles(node);
-    let requests = waiting_for_owner(node, is_hidden).await?;
-    let badge = u32::try_from(requests.len()).unwrap_or(u32::MAX);
+    let waiting_requests = waiting_for_owner(node, is_hidden).await?;
+    let badge = waiting_requests.badge();
+    let requests = waiting_requests.candidates;
     let mut waiting: Vec<String> = requests.iter().map(|one| one.key.clone()).collect();
     waiting.sort();
     let mut others = device_candidates(node, is_hidden);
@@ -687,6 +586,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
         keys.push(KINDS_MARKER.to_owned());
         keys.push(REPLY_MARKER.to_owned());
         keys.push(UNIT_MARKER.to_owned());
+        keys.push(CHANGED_MARKER.to_owned());
         node.store().save_desk_refresh(&DeskRefresh {
             waiting,
             at: clock::format(node.now()),
@@ -709,6 +609,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     };
     // Read before anything is sent: a pass that fails after it sent would send the same notices again at the next.
     let earlier = node.store().push_retries()?;
+    record_changed_baseline(&requests, &mut notified);
     let is_upgrade = !notified.iter().any(|key| key == KINDS_MARKER);
     let mut pass = Pass::default();
     let mut candidates = requests;
@@ -834,7 +735,7 @@ mod tests {
 
     #[test]
     fn a_burst_of_requests_never_pushes_out_the_markers() {
-        let markers = [KINDS_MARKER, REPLY_MARKER, UNIT_MARKER].map(str::to_owned);
+        let markers = [KINDS_MARKER, REPLY_MARKER, UNIT_MARKER, CHANGED_MARKER].map(str::to_owned);
         let mut keys = markers.to_vec();
         keys.extend((0..NOTIFIED_KEPT + 5).map(|n| format!("acme/app/r-{n}")));
         let kept = trimmed(keys);

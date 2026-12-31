@@ -129,6 +129,79 @@ async fn a_mark_counts_only_the_replies_after_its_entry_and_answers_the_new_coun
     assert_eq!(unread(&alice).await, 0);
 }
 
+/// The `unread` and `firstUnread` of the open conversation.
+async fn opened(alice: &Running) -> (Value, Value) {
+    let path = "/api/orgs/acme/teams/app/conversations/lead";
+    let request = get(alice, path).header("x-agency-token", TOKEN);
+    let (status, answer) = body(request.send().await.unwrap()).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    (answer["unread"].clone(), answer["firstUnread"].clone())
+}
+
+#[tokio::test]
+async fn an_open_conversation_names_the_first_new_reply_and_counts_them_as_the_list_does() {
+    let (alice, _, _) = ready().await;
+    keep(
+        &alice,
+        vec![reply("r-1"), message(), held("r-2"), reply("r-3")],
+    );
+    assert_eq!(opened(&alice).await, (json!(3), json!("r-1")));
+    mark(&alice, "r-1").await;
+    assert_eq!(opened(&alice).await, (json!(2), json!("r-2")), "held too");
+    assert_eq!(unread(&alice).await, 2);
+    mark(&alice, "r-3").await;
+    assert_eq!(opened(&alice).await, (json!(0), Value::Null));
+}
+
+#[tokio::test]
+async fn a_reply_whose_time_cannot_be_read_is_in_no_answer_and_is_not_counted() {
+    let (alice, _, _) = ready().await;
+    let broken = ConversationRecord {
+        at: "yesterday".into(),
+        ..record("2026-11-24T12:00:01Z", reply("r-1"))
+    };
+    let whole = record("2026-11-24T12:00:02Z", reply("r-2"));
+    store(&alice.node, &id("acme"), &id("app"), vec![broken, whole]).unwrap();
+    assert_eq!(opened(&alice).await, (json!(1), json!("r-2")));
+    assert_eq!(unread(&alice).await, 1);
+}
+
+#[tokio::test]
+async fn a_conversation_is_read_without_its_new_replies_when_the_marks_cannot_be() {
+    let (alice, _, _) = ready().await;
+    keep(&alice, vec![reply("r-1")]);
+    std::fs::write(alice.data_dir().join("conversation-reads.json"), "{ no").unwrap();
+    assert_eq!(opened(&alice).await, (Value::Null, Value::Null));
+}
+
+#[tokio::test]
+async fn a_row_says_where_the_last_message_is_and_nothing_of_a_reply() {
+    let (alice, _, _) = ready().await;
+    for (state, said) in [
+        (MessageState::Queued, "queued"),
+        (MessageState::Delivered, "delivered"),
+        (MessageState::Expired, "expired"),
+        (MessageState::Refused, "refused"),
+    ] {
+        let last = RecordEntry::Message {
+            id: EnvelopeId::from_bytes([9; 16]),
+            text: "Where are we?".into(),
+            state,
+            reason: None,
+        };
+        keep(&alice, vec![reply("r-1"), last]);
+        assert_eq!(last_state(&alice).await, json!(said));
+    }
+    keep(&alice, vec![message(), reply("r-1")]);
+    assert_eq!(last_state(&alice).await, Value::Null);
+}
+
+async fn last_state(alice: &Running) -> Value {
+    let request = get(alice, "/api/conversations").header("x-agency-token", TOKEN);
+    let (_, list) = body(request.send().await.unwrap()).await;
+    list["agents"][0]["last"]["state"].clone()
+}
+
 #[tokio::test]
 async fn a_mark_only_moves_forward() {
     let (alice, _, _) = ready().await;
@@ -333,11 +406,15 @@ async fn a_mark_is_kept_for_the_org_the_team_and_the_target() {
 }
 
 #[tokio::test]
-async fn a_reply_whose_time_cannot_be_read_counts_as_new() {
+async fn a_reply_whose_intake_time_cannot_be_read_counts_as_new() {
     let (alice, _, _) = ready().await;
-    let odd = record("not a time", reply("r-1"));
+    let odd = ConversationRecord {
+        taken_at: "not a time".into(),
+        ..record("2026-11-24T12:00:01Z", reply("r-1"))
+    };
     store(&alice.node, &id("acme"), &id("app"), vec![odd]).unwrap();
     assert_eq!(unread(&alice).await, 1);
+    assert_eq!(opened(&alice).await, (json!(1), json!("r-1")));
 }
 
 /// A data directory with a key and a configuration, and `contents` as its read marks.

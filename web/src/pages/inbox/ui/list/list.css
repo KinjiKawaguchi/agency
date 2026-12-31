@@ -1,9 +1,24 @@
-/* What only the list itself draws, never its skeleton: what is in force, files that did not come, and the numbers of the folded list. It comes with the list, so it does not weigh on every page. */
+.inbox-group-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inbox-group-body { animation: inbox-unfold var(--time-change) var(--ease-move); }
+  .inbox-group-body[inert] { animation-name: inbox-fold; animation-fill-mode: forwards; }
+  .inbox-group-body > div { min-height: 0; overflow: clip; }
+}
+
+@keyframes inbox-unfold { from { grid-template-rows: 0fr; } }
+@keyframes inbox-fold { to { grid-template-rows: 0fr; } }
+
+/* What only the list itself draws, never its skeleton: what is in force and files that did not come. */
 /* The files of the search, or of a menu, did not come: said where they would be. */
 .inbox-not-loaded {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
+  gap: 6px;
   align-items: center;
   justify-content: space-between;
   min-height: var(--height-normal);
@@ -13,25 +28,50 @@
 
 .inbox-applied {
   display: flex;
-  flex-wrap: wrap;
+  white-space: nowrap;
   align-items: center;
-  gap: var(--space-4) var(--space-8);
+  gap: 6px;
+  padding-inline: var(--space-12);
 }
+
+.inbox-applied-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inbox-applied-chips:empty { display: none; }
+
+.inbox-applied-chips > * {
+  flex: none;
+}
+
+.inbox-applied-chips > [data-query] { flex-shrink: 1; min-width: 48px; }
 
 .inbox-achip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-4);
   max-width: 100%;
-  min-height: var(--height-small);
-  padding: 0 var(--space-8) 0 var(--space-12);
+  min-height: 28px;
+  padding: 0 var(--space-8) 0 10px;
   border: none;
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--flow) 14%, transparent);
   color: var(--ink);
   font: inherit;
   font-size: var(--text-note);
-  animation: inbox-come var(--time-change) var(--ease-move);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .inbox-achip { animation: inbox-rise var(--time-change) var(--ease-move); }
+}
+
+@keyframes inbox-rise {
+  from { opacity: 0; translate: 0 6px; }
 }
 
 .inbox-achip:hover {
@@ -39,6 +79,7 @@
 }
 
 .inbox-achip .icon {
+  flex: none;
   width: 16px;
   height: 16px;
 }
@@ -50,7 +91,7 @@
 }
 
 .inbox-results {
-  flex-basis: 100%;
+  flex: none;
   color: var(--ink-2);
   font-size: var(--text-support);
 }
@@ -62,45 +103,72 @@
 }
 
 @media (max-width: 719px) {
+  .inbox-applied {
+    padding-inline: 0;
+  }
+
   .inbox-achip {
     min-height: var(--height-normal);
   }
 }
 
-/* The list folded: a column of numbers, the open one filled. */
-.inbox-numbers {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-8);
-  margin: var(--space-4) 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-number {
+.inbox-request-row {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--height-normal);
-  height: var(--height-normal);
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--text-support);
-  font-weight: var(--weight-heading);
 }
 
-.inbox-number[aria-current='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.inbox-number .inbox-new-dot {
+.inbox-request-row > .put-off-row {
   position: absolute;
-  top: -2px;
-  right: -2px;
+  top: 8px;
+  right: 8px;
+  color: var(--ink-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--time-touch);
+}
+
+.inbox-request-row > .put-off-row .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.inbox-request-row > .put-off-row:is(:focus-visible, [aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.inbox-request-row:has(.put-off-row:is(:focus-visible, [aria-expanded='true'])) .inbox-when {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .inbox-request-row:hover > .put-off-row {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .inbox-request-row:has(.put-off-row):hover .inbox-when {
+    visibility: hidden;
+  }
+}
+
+.inbox-replied {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.inbox-replied::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flow);
+}
+
+.failed-answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--seal);
 }

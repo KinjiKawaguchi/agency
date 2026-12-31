@@ -2,12 +2,19 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { renderApp } from '@/test/render'
 import type { OnDemand } from '@/shared/lib/loading'
 import { fetchInbox } from './index'
+import { PROPOSAL_OPEN } from '@/test/views'
+
+// How often files are asked for again by themselves is in askAgain.test.ts: here each load is one try.
+vi.mock('@/shared/lib/loading/askAgain', () => ({ askAgain: (load: () => Promise<unknown>) => load() }))
 
 // The files of the controls over the list (the search, the kinds, the filter and the order) come, or do not, when the test says so, and so does the browser's idle time.
 type Parts = typeof import('./ui/list/controls/InboxControls')
 const held = vi.hoisted(() => ({ source: undefined as unknown, loads: [] as Array<{ arrive: () => void; fail: () => void }>, idle: new Map<number, () => void>() }))
 const source = () => held.source as OnDemand<Parts>
 vi.mock('./ui/list/controls/controls', () => ({ controls: { now: () => source().now(), load: () => source().load() } }))
+
+// The files of an open request are fetched ahead in idle time too, which is in useRequestAhead.test.tsx: here only those of the controls wait for it.
+vi.mock('./ui/request/useRequestAhead', () => ({ useRequestAhead: () => undefined }))
 
 let parts: Parts
 beforeAll(async () => {
@@ -108,7 +115,7 @@ describe('the controls, when they come', () => {
     act(() => chosen.focus())
     const pile = chosen.closest('.desk-pile') as HTMLElement
     pile.scrollTop = 40
-    await idle()
+    expect(held.loads).toHaveLength(1)
     await end(0, 'arrive')
     expect(search()).toBeInTheDocument()
     expect(await row(QUESTION)).toBe(chosen)
@@ -118,16 +125,16 @@ describe('the controls, when they come', () => {
     expect(pile.scrollTop).toBe(40)
   })
 
-  it('stand in the order the keyboard goes through: the filter, the order, the button that hides the list, the search, the kinds, what is in force, the list', async () => {
+  it('stand in the order the keyboard goes through: the filter, the order, the search, the kinds, what is in force, the list', async () => {
     keepLab()
-    renderApp({ path: '/desk', moreOrgs: true })
+    renderApp({ path: PROPOSAL_OPEN, moreOrgs: true })
     await row(OF_LAB)
     await idle()
     await end(0, 'arrive')
     const stops = [...inbox().querySelectorAll<HTMLElement>('button, input')].filter((one) => one.closest('[popover]') === null)
     const names = stops.map((one) => one.getAttribute('aria-label') ?? one.textContent)
-    expect(names.slice(0, 8)).toEqual([expect.stringMatching(/^Filter/), 'Sort', 'Hide the list', 'Search requests', 'All', 'Needs a reply', 'Needs a signature', 'Remove Lab'])
-    expect(stops.findIndex((one) => one.getAttribute('role') === 'option')).toBeGreaterThan(7)
+    expect(names.slice(0, 7)).toEqual([expect.stringMatching(/^Filter/), 'Sort', 'Search requests', 'All', 'Needs a reply', 'Needs a signature', 'Remove Lab'])
+    expect(stops.findIndex((one) => one.getAttribute('role') === 'option')).toBeGreaterThan(6)
   })
 
   it('are there from the first draw where their files already are', async () => {
@@ -152,10 +159,10 @@ describe('the files of the controls', () => {
   })
 
   it('are asked for at once when the focus comes to their place', async () => {
-    renderApp({ path: '/desk' })
-    await row(QUESTION)
+    renderApp({ path: PROPOSAL_OPEN })
+    const request = await row(QUESTION)
     expect(held.loads).toHaveLength(0)
-    act(() => screen.getByRole('button', { name: 'Hide the list' }).focus())
+    act(() => request.focus())
     expect(held.loads).toHaveLength(1)
   })
 

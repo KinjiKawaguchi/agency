@@ -27,7 +27,12 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto(`/org?page=history&theme=${theme}`)
       await expect(page.getByRole('article').getByRole('heading', { level: 2, name: 'History' }).first()).toBeVisible()
       await expect(page.getByText('No record of #2')).toBeVisible()
-      await expect(page.getByText('add member bob (Bob)')).toBeVisible()
+      await expect(page.locator('.hs-change').first()).toHaveText('Bob addedMember')
+      // The node's own sentences are a press away, in the window.
+      await page.getByRole('button', { name: 'What the node recorded' }).first().click()
+      await expect(page.getByText('add member bob (Bob)')).toBeInViewport()
+      await page.keyboard.press('Escape')
+      await expect(page.getByText('add member bob (Bob)')).toBeHidden()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/history-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })
@@ -51,4 +56,21 @@ test('has no row in the menu, and opens the chart, on a node that does not repor
   await page.goto('/org?page=history')
   await expect(page.getByRole('link', { name: 'Org chart' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('link', { name: 'History' })).toHaveCount(0)
+})
+
+test('finds a change by its localized category when the row names the holder', async ({ page, request }) => {
+  await resetNode(request, { history: 3 })
+  await page.goto('/org?page=history&lang=ja')
+  const device = page.locator('.hs-change').filter({ hasText: 'Laptop' })
+  await expect(device).toBeVisible()
+  await page.getByRole('searchbox').fill('ブラウザやアプリ')
+  await expect(device).toBeVisible()
+})
+
+test('a history gap says which record is missing and which versions were compared', async ({ page, request }) => {
+  await resetNode(request, { history: 3 })
+  await page.goto('/org?page=history&lang=en')
+  await page.getByRole('button', { name: 'No record of #2', exact: true }).click()
+  const explanation = page.getByRole('dialog', { name: 'Why: No record of #2' })
+  await expect(explanation).toHaveText('This node does not keep this record. Record #3 compares versions #1 and #3.')
 })

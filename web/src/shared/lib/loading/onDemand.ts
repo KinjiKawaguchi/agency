@@ -1,11 +1,12 @@
 import { startTransition, useCallback, useRef, useState } from 'react'
 import { loadOnce } from '../loadOnce'
+import { askAgain } from './askAgain'
 
 /** A part of the page whose files come only when they are asked for. */
 export interface OnDemand<Part> {
   /** The part, once its files are here. */
   now: () => Part | undefined
-  /** Asks for the files, once however many ask. After a load that failed the next one asks again. */
+  /** Asks for the files, once however many ask, and again by itself where they do not come (`askAgain`). After a load that failed for good the next one asks anew. */
   load: () => Promise<unknown>
 }
 
@@ -14,14 +15,14 @@ export function onDemand<Part>(fetchPart: () => Promise<Part>): OnDemand<Part> {
   return {
     now: () => here,
     load: loadOnce(async () => {
-      here = await fetchPart()
+      here = await askAgain(fetchPart)
     }),
   }
 }
 
 interface Standing<Part> {
   part: Part | undefined
-  /** How many loads in a row failed; none while one is on its way. */
+  /** How many loads in a row failed for good; none while one is on its way. */
   failures: number
 }
 

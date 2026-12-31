@@ -1,5 +1,6 @@
-//! The page whose request ended, for hosted captures (`capture_ended`).
+//! The page whose request ended or waits, for hosted captures (`capture_ended`, `capture_waiting`).
 use super::{Backend, PairView, Signers};
+use desktop_decide::Awaited;
 use desktop_pairing::Screen;
 use gpui::Context;
 
@@ -30,6 +31,21 @@ impl PairView {
         self.stepped(ended, None, cx);
         if is_why_open {
             self.press_why(cx);
+        }
+    }
+
+    /// The page while its request waits for the orgs of `awaited`, with the explanation of how it is approved open or closed.
+    pub(crate) fn show_waiting(
+        &mut self,
+        waiting: Screen,
+        awaited: Awaited,
+        is_how_open: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.awaited = awaited;
+        self.stepped(waiting, None, cx);
+        if is_how_open {
+            self.press_how(cx);
         }
     }
 }

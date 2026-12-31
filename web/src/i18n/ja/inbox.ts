@@ -1,14 +1,15 @@
 // インボックス: あなた宛てのリクエストを 1 つの一覧に並べた画面と、開いた 1 件。言葉はオーナーの言葉の表（docs/glossary.md の「リクエストと決定」）に従う。
-// Apple のアプリの文字列は、このファイルと `en/inbox.ts` に合わせる。
+// Apple のアプリは、このファイルと desk.ts、requestText.ts、nativeInbox.ts の言葉を照合する。
 import type { Messages } from '../en'
+import { nativeInbox } from './nativeInbox.ts'
+import { requestText } from './requestText.ts'
+import { desk } from './desk.ts'
 
-export const inbox: Messages['desk']['inbox'] = {
-  title: 'インボックス',
-  search: 'リクエストを検索',
-  filter: '絞り込み',
-  kindsLabel: '種類',
-  kinds: { all: 'すべて', request: '返信が必要', sign: '署名が必要' },
+const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
+  yesterday: '昨日',
   others: 'ほかのメンバーの返信待ち',
+  failedReply: '送れませんでした',
+  newReply: '返信があります',
   filters: {
     places: '組織・チーム（いくつでも）',
     withCount: (word, count) => `${word}（${count}）`,
@@ -16,11 +17,13 @@ export const inbox: Messages['desk']['inbox'] = {
     froms: '起案したエージェント',
     sort: '並び順',
     sortRecent: '新しい投稿が上',
+    sortNewest: '新しい順',
+    sortOldest: '古い順',
     sortWaiting: '待っている人が多い順',
     withChoice: (word, choice) => `${word}：${choice}`,
     tree: 'チームと起案者',
     withOthers: 'ほかのメンバーの返信待ちも表示',
-    seek: '名前、チームで検索',
+    seek: '名前、チーム',
     nothingFound: '見つかりません',
     notLoaded: 'この部分を読み込めませんでした。',
   },
@@ -33,28 +36,16 @@ export const inbox: Messages['desk']['inbox'] = {
     none: '条件に合うリクエストはありません。',
     matching: (shown) => `条件に合うリクエスト ${shown} 件`,
   },
-  card: {
-    from: (name) => `${name} から`,
-    waiting: (count) => `メンバー ${count} 人が待っています`,
-    posts: (count) => `投稿 ${count} 件`,
-    newReplies: (count) => `新しい返信 ${count} 件`,
-    hit: (who) => `${who}：`,
-    hitFirst: '最初の説明：',
-    hitDocument: '文書：',
-    hitOption: '選択肢：',
-    signOnRoot: '組織の鍵のノードで署名します',
-    othersLine: (who) => `${who} さんの返信待ちです。読むことはできますが、答えることはできません。`,
-    othersLineUnnamed: 'ほかのメンバーの返信待ちです。読むことはできますが、答えることはできません。',
-  },
   via: {
     agentKey: 'エージェントの鍵',
     revokedAgentKey: 'エージェントの鍵（取り消し済み）',
     agentKeyTitle: 'エージェントが自分の鍵で、ノードとは別のマシンから起案したリクエストです。',
     revokedAgentKeyTitle: 'あとから取り消されたエージェントの鍵で起案したリクエストです。まだ答えていません。',
+    senderUnverified: '送った人を確認できません',
+    checkBeforeDeciding: '決める前に、チームに確かめてください。',
   },
-  loading: '読み込み中です。',
   empty: { title: 'リクエストはありません', text: 'チームから届くと、ここに表示されます。', line: '返信が必要なリクエストはありません' },
-  noMatch: { title: '条件に合うリクエストはありません', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
+  noMatch: { title: '条件に合うリクエストはありません', line: '見つかりませんでした', text: '言葉や絞り込みを変えるか、解除してください。', clear: '条件をすべて外す' },
   failed: {
     title: 'リクエストを読み込めませんでした',
     retry: 'もう一度読み込む',
@@ -63,6 +54,10 @@ export const inbox: Messages['desk']['inbox'] = {
     other: 'ノードがいま、リクエストを返せませんでした。少し待って、もう一度試してください。',
   },
   detail: {
+    gone: 'このリクエストはありません',
+    goneWhy: 'ほかの場所で決めたか、送った人が取り下げたか、あなたの返信を待たなくなった可能性があります。',
+    notFound: 'このリクエストは見つかりません',
+    backToList: '一覧に戻る',
     back: 'インボックス',
     from: (name, when) => `${name} から · ${when}`,
     blocked: (count) => `メンバー ${count} 人が、これが決まるまで先に進めません`,
@@ -73,56 +68,6 @@ export const inbox: Messages['desk']['inbox'] = {
     signHere: 'まとめて署名するには、組織の鍵のノードで次を実行してください:',
     copy: 'コピー',
     copied: 'コピーしました。',
-  },
-  box: {
-    options: '選択肢',
-    recommended: '起案者のおすすめ',
-    replyLabel: '返信（選ばずに書いてもよい）',
-    commentLabel: (from) => `コメント（任意）。質問も、ここに書きます。決めずに送ると、${from} に届き、返信を待ちます。決めるときに書くと、補足になります。`,
-    decide: '決める',
-    reply: '返信する',
-    decideWith: (option) => `「${option}」で決める`,
-    replyWith: (option) => `「${option}」で返信する`,
-    comment: 'コメントを送る',
-    needOption: '決めるには、選択肢を選んでください。',
-    noteWithDecision: 'コメント（任意）。決定と一緒に送ります',
-    wordsCustody: '書いた言葉はチームのエージェントに届くため、チームがエージェントに書けるとしたブラウザやアプリからだけ受け取られます。選ぶだけなら、どのブラウザやアプリからでも受け取られます。',
-    overLimit: (most: string, over: string) => `コメントは ${most} 文字までです。${over} 文字超えています。`,
-    keys: (key: string) => `数字キーで選択肢を選び、${key} + Enter で送ります。`,
-    withSendKey: (action: string, key: string) => `${action}（${key} Enter）`,
-  },
-  bar: {
-    label: '決める・コメント',
-    decideOrComment: '決める・コメントする',
-    comment: 'コメント',
-    sheet: '決める',
-    close: '閉じる',
-  },
-  thread: {
-    aboutPlace: (heading) => `「${heading}」について`,
-    label: '説明と返信、新しいものが上',
-    you: 'あなた',
-    writing: '返信を書いています…',
-    jumpToFirst: '最初の説明へ ↓',
-    showOlder: (count) => `さらに古い ${count} 件を表示`,
-    foldOlder: '古い投稿をたたむ',
-    chose: (choice) => `「${choice}」を選びました`,
-    readDocument: (characters) => `文書を読む（約 ${characters} 文字）`,
-  },
-  sidebar: {
-    hide: '一覧を隠す',
-    show: '一覧を表示',
-  },
-  confirm: {
-    label: '送信の確認',
-    title: 'この内容で送ります',
-    commentOnly: 'コメントだけを送ります。',
-    chose: (choice) => `「${choice}」を選びました。`,
-    note: (text) => `補足: ${text}`,
-    hint: 'このブラウザで署名してから、チームのノードへ送ります。署名のあとは取り消せません。この確認は、下で表示しないことを選ぶまで、決めるたびに出ます。',
-    skip: '次回から、この確認を表示しない（設定でいつでも戻せます）',
-    send: '署名して送る',
-    cancel: 'やめる',
   },
   decided: {
     title: '対応済み',
@@ -149,42 +94,20 @@ export const inbox: Messages['desk']['inbox'] = {
     unreadable: (reason) => `この決定を読み込めませんでした: ${reason}`,
     missing: 'この決定はもうログにありません。ノードが残すのは最新の 500 件です。',
   },
-  settings: {
-    title: '決める前の確認',
-    on: '表示する',
-    off: '表示しない',
-    label: '決める前に、確認の画面を出す',
-    onNote: '「決める」を押すと、確認の画面が出ます。',
-    offNote: '「決める」を押した瞬間に、署名して送ります。ただし、書き直された説明を読んだあとは、この設定にかかわらず確認が出ます。',
-    hint: '署名のあとは取り消せません。インボックスで確認の画面の「次回から、この確認を表示しない（設定でいつでも戻せます）」を入れると、ここがオフになります。',
-  },
-  explanation: {
-    background: 'この判断の背景',
-    about: '何の話',
-    whyNow: 'なぜ今',
-    ifNobodyDecides: '決めないと',
-    terms: '言葉',
-    caution: (author) => `${author} の注意`,
-    mock: (author) => `${author} のモック`,
-    mockDrawing: 'モックを表示しています…',
-    mockNotDrawn: 'ここではモックを表示できませんでした。内容は次のとおりです。',
-    page: (author) => `${author} のページ`,
-    pageNotApp: 'アプリの画面ではありません',
-    pageDrawing: 'ページを表示しています…',
-    pageNotDrawn: 'ここではページを表示できませんでした。内容は次のとおりです。',
-    pageEnded: 'ページが応答しなくなったため、閉じました。内容は次のとおりです。',
-    pageMoved: 'ページが表示枠を動かそうとしたため、閉じました。内容は次のとおりです。',
-    pageSlow: 'ページの表示が間に合わなかったため、閉じました。内容は次のとおりです。',
-    pageLoadAgain: 'もう一度読み込む',
-    pageLoadAgainIn: (seconds) => `あと ${seconds} 秒でもう一度読み込めます`,
-    source: '出典',
-    recommended: '起案者のおすすめ',
-    effectBetter: '起案者は、良い変化としています。',
-    effectWorse: '起案者は、悪い変化としています。',
-    deltaTo: 'から',
-    done: '（済み）',
-    todo: '（これから）',
-    changed: '説明が書き換えられました。もう一度読んでから、決めてください。',
-    changedRead: '読みました',
-  },
 }
+
+export const inboxPage: Messages['inboxPage'] = { ...desk.inbox, ...inboxDetails }
+
+// ネイティブアプリには、開いたリクエストの説明を含むすべての言葉を渡す。
+function nativeWords() {
+  return {
+    ...inboxPage,
+    ...requestText,
+    ...nativeInbox,
+    confirm: { ...desk.inbox.confirm, ...nativeInbox.confirm },
+    thread: { ...desk.inbox.thread, ...nativeInbox.thread },
+    box: { ...desk.inbox.box, ...requestText.box, ...nativeInbox.box },
+  }
+}
+
+export const inbox = /* @__PURE__ */ nativeWords()

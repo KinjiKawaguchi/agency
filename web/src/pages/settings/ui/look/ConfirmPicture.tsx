@@ -64,32 +64,29 @@ function Asked() {
   )
 }
 
-/** The same press with the setting on and off, side by side: on, the confirmation comes first; off, the decision is sent at once. Below it, when it is asked although it is off. */
+/** The same press with the setting on and off, side by side: on, the confirmation comes first; off, the decision is sent at once. */
 export function ConfirmPicture() {
   const { t } = useI18n()
   const text = t.settingsLook.confirm
   return (
-    <>
-      <span className="cp" role="img" aria-label={text.picture}>
-        <span className="cp-side" data-on="">
-          <span className="cp-name">{text.on}</span>
-          <span className="cp-screen">
-            <Request />
-            <Asked />
-            <Sent />
-            <Pointer />
-          </span>
-        </span>
-        <span className="cp-side">
-          <span className="cp-name">{text.off}</span>
-          <span className="cp-screen">
-            <Request />
-            <Sent />
-            <Pointer />
-          </span>
+    <span className="cp" role="img" aria-label={text.picture}>
+      <span className="cp-side" data-on="">
+        <span className="cp-name">{text.on}</span>
+        <span className="cp-screen">
+          <Request />
+          <Asked />
+          <Sent />
+          <Pointer />
         </span>
       </span>
-      <span className="cp-except">{text.except}</span>
-    </>
+      <span className="cp-side">
+        <span className="cp-name">{text.off}</span>
+        <span className="cp-screen">
+          <Request />
+          <Sent />
+          <Pointer />
+        </span>
+      </span>
+    </span>
   )
 }

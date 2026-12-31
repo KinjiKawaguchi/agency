@@ -1,7 +1,8 @@
 import { Suspense } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
-import { DeskPage } from '@/pages/inbox'
+import { DeskPage, RequestSide } from '@/pages/inbox'
 import { ConversationPage, TalkPage } from '@/pages/talk'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
 import { isGuestPage, useStanding } from '../guest/useStanding'
@@ -13,16 +14,20 @@ import { SignInExpiredBanner } from '../shared/SignInExpired'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { TalkWindowProvider } from '@/widgets/talk-window'
 import { SidebarProvider } from '../shared/ui/sidebar'
+import { ReadFailed } from '../shared/ui/read-failed'
+import { useSaysHere } from '../shared/saidByPage'
 import { useI18n } from '../i18n'
 import { useMediaQuery } from '../shared/useMediaQuery'
 import { AccountFace } from './AccountEntry'
 import { approvalsToSay, EntryCountsProvider, useCountsOfEntries } from './EntryCounts'
 import { MainNav, PHONE } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
+import { useNodeNotice } from './nodeNotice'
 import { PageFailed } from './PageFailed'
 import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
+import { NativeBadge } from '../native/NativeBadge'
 import { useMenuFold } from './useMenuFold'
 import { UnitsPage as OrgPage } from '@/pages/org-chart'
 
@@ -43,39 +48,58 @@ function AppShell({ path }: { path: string }) {
   const [isMenuOpen, openMenu] = useMenuFold()
   // The page on screen can still be the one left while the location is already the new one, so it is asked for itself.
   const shown = useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname })
+  // Read the same match as the outlet. During navigation the address can already name another page.
+  const request = useRouterState({ select: (state) => state.matches.at(-1)?.search.request })
   // A page of the owner's would be refused to a guest, so it is not opened: they have the desk and their devices.
   if (standing.status === 'guest' && !isGuestPage(path)) return <Navigate to="/desk" replace />
   // The desk and the devices are the guest's own, so they open at once; the owner's pages wait to learn who is asking.
   const isWaiting = (standing.status === 'loading' || standing.status === 'guest') && !isGuestPage(shown)
+  const noViewer = standing.status === 'loading' || standing.status === 'unknown'
+  const canShowOfflinePage = noViewer && shown !== '/desk' && shown !== '/desk/'
   return (
     <TalkWindowProvider>
+      <NativeBadge />
       <EntryCountsProvider>
         <SidebarProvider open={isMenuOpen} onOpenChange={openMenu}>
-          <MainNav />
-          <div className="shell-body">
-            <NodeNoticeLine />
-            <ShellTop />
-            <Notices />
-            <main className="page">
-              <SignInExpiredBanner />
-              <AddDeviceNotice />
-              {isWaiting ? (
-                <Loading>
-                  <Skeleton kind="title" />
-                  <Skeleton />
-                </Loading>
-              ) : (
-                <Outlet />
-              )}
-            </main>
-          </div>
+          <ShellPage isWaiting={isWaiting} canShowOfflinePage={canShowOfflinePage} />
+          {isWaiting || shown === '/desk' || shown === '/desk/' || typeof request !== 'string' || request === '' ? null : <RequestSide key={request} selected={request} />}
         </SidebarProvider>
       </EntryCountsProvider>
     </TalkWindowProvider>
   )
 }
 
-const rootRoute = createRootRoute({ component: Shell })
+function ShellPage({ isWaiting, canShowOfflinePage }: { isWaiting: boolean; canShowOfflinePage: boolean }) {
+  const notice = useNodeNotice()
+  const queryClient = useQueryClient()
+  const showsOfflinePage = canShowOfflinePage && notice?.kind === 'offline'
+  useSaysHere('node', showsOfflinePage)
+  return (
+    <>
+      <MainNav isOffline={notice?.kind === 'offline'} />
+      <div className="shell-body">
+        <NodeNoticeLine notice={notice} />
+        <ShellTop />
+        <Notices />
+        <main className="page" data-cold-offline={showsOfflinePage || undefined}>
+          <SignInExpiredBanner />
+          <AddDeviceNotice />
+          {isWaiting ? (
+            <Loading>
+              <Skeleton kind="title" />
+              <Skeleton />
+            </Loading>
+          ) : (
+            <Outlet />
+          )}
+          {showsOfflinePage ? <ReadFailed className="shell-offline" onRetry={() => void queryClient.refetchQueries({ type: 'active' })} /> : null}
+        </main>
+      </div>
+    </>
+  )
+}
+
+const rootRoute = createRootRoute({ component: Shell, validateSearch: (search): { request?: unknown } => search })
 
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -117,17 +141,14 @@ const orgRoute = createRoute({
     const { tab, person, seat, assignee, task, heldBy, via, page, org: orgOfPage } = orgRoute.useSearch()
     const { org, unit } = orgRoute.useParams()
     // On a phone a unit, a person or a seat is a screen of its own, with its own way back.
-    const isAlone = useMediaQuery(PHONE) && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined)
-    const chart = (
-      <>
-        {isAlone ? null : (
-          <Suspense fallback={null}>
-            <OrgHead />
-          </Suspense>
-        )}
-        <OrgPage org={org} unit={unit} tab={tab} person={person} seat={seat} assignee={assignee} task={task} heldBy={heldBy} via={via} />
-      </>
+    const isPhone = useMediaQuery(PHONE)
+    const isAlone = isPhone && (unit !== undefined || nonEmpty(person) !== undefined || nonEmpty(seat) !== undefined)
+    const head = isAlone ? null : (
+      <Suspense fallback={null}>
+        <OrgHead account={isPhone ? <AccountFace /> : null} />
+      </Suspense>
     )
+    const chart = <OrgPage head={head} org={org} unit={unit} tab={tab} person={person} seat={seat} assignee={assignee} task={task} heldBy={heldBy} via={via} />
     if (!isOrgPage(page)) return chart
     return (
       <OrgPages page={page} org={nonEmpty(orgOfPage) ?? org}>
@@ -137,7 +158,7 @@ const orgRoute = createRoute({
   },
 })
 
-const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: TalkPage })
+const talkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/talk', component: () => <TalkPage account={<AccountFace />} /> })
 /** The list alone: what stands beside it is chosen by the conversation route below, so the list keeps what was typed in its search as a conversation is opened. */
 const talkIndexRoute = createRoute({ getParentRoute: () => talkRoute, path: '/' })
 

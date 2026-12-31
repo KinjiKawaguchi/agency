@@ -1,0 +1,26 @@
+/* The button beside words chosen in the request's text. */
+.request-body {
+  position: relative;
+}
+
+.chosen-words[data-slot='button'] {
+  position: absolute;
+  z-index: 3;
+  height: var(--height-normal);
+  padding-inline: var(--space-16);
+  user-select: none;
+  animation: chosen-words-in var(--time-change) var(--ease-move);
+}
+
+@keyframes chosen-words-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-4)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chosen-words[data-slot='button'] {
+    animation: none;
+  }
+}

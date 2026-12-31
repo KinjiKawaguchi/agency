@@ -11,7 +11,7 @@ export const unitState: Messages['unitState'] = {
   },
   flow: {
     title: '流れ',
-    empty: 'この単位の出来事は、まだありません。',
+    empty: 'このチームの出来事は、まだありません。',
     unread: (teams) => `${teams.join('、')}の出来事は、まだ読めません。`,
     from: (from, to) => `${from} → ${to}`,
     messageTo: 'にメッセージ',

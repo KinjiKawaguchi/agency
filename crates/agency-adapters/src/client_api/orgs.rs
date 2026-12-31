@@ -13,6 +13,7 @@ use agency_core::timeline::serve::team_timelines;
 use agency_core::usage::team_usage;
 use agency_core::{Error, ErrorKind};
 use agency_proto::client::{DecisionOutcome, SignedDecisionInput};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::Timestamp;
 use axum::body::Bytes;
 use axum::extract::{Extension, Path, Query, State};
@@ -37,7 +38,9 @@ pub(super) const ROUTES: &[Route] = &[
     Route::post("/api/orgs/{org}/teams/{team}/envelopes")
         .for_guests()
         .reported(),
-    Route::post("/api/orgs/{org}/teams/{team}/messages").reported(),
+    Route::post("/api/orgs/{org}/teams/{team}/messages")
+        .reported()
+        .refused_with(RefusalCode::MessageNotAllowed),
     Route::get("/api/orgs/{org}/teams/{team}/timelines").reported(),
 ];
 
@@ -100,7 +103,7 @@ async fn get_team(
             false => snapshot,
         };
         match is_talk_apart {
-            true => request_talk::apart(&api.node, &caller, &org, &team, snapshot).await,
+            true => request_talk::apart(&api.node, &caller, &org, &team, snapshot, is_apart).await,
             false => Ok(snapshot),
         }
     };

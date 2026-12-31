@@ -1,0 +1,52 @@
+/* What a change to the organization holds, on one card: whom it is about, and a line for each of its fields. */
+.change-card {
+  display: grid;
+  gap: var(--space-16);
+  padding: 20px;
+  border-radius: var(--radius-panel);
+  outline: 1px solid var(--border);
+  background: var(--panel);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.change-who {
+  display: flex;
+  gap: var(--space-16);
+  align-items: center;
+}
+
+.change-who > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.change-who small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-note);
+}
+
+.change-card dl {
+  display: grid;
+  gap: var(--space-16);
+  margin: 0;
+}
+
+.change-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: baseline;
+}
+
+.change-card dt {
+  color: var(--ink-2);
+  font-size: var(--text-note);
+}
+
+.change-card dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}

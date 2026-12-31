@@ -146,7 +146,7 @@ describe('the inbox, narrowed by the filters', () => {
     renderApp({ path: '/desk' })
     await ready()
     const orders = openMenu('Sort')
-    expect(orders.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Newest post first', 'Most participants waiting first'])
+    expect(orders.getAllByRole('radio').map((one) => one.closest('label')?.textContent)).toEqual(['Newest first', 'Oldest first', 'Most participants waiting first'])
     expect(screen.getByRole('button', { name: 'Sort' })).not.toHaveClass('is-on')
     await user.click(orders.getByRole('radio', { name: 'Most participants waiting first' }))
     // The button says the order, and no chip does: the order takes nothing out of the list.
@@ -157,16 +157,12 @@ describe('the inbox, narrowed by the filters', () => {
 })
 
 describe('the groups of the inbox', () => {
-  it('fold, keep their count, and open while words are searched', async () => {
+  it('have none of a kind: what waits is one list, which the words narrow', async () => {
     const user = userEvent.setup()
     renderApp({ path: '/desk' })
     await ready()
-    const head = within(screen.getByRole('heading', { level: 2, name: /Needs a reply/ })).getByRole('button')
-    expect(head).toHaveAttribute('aria-expanded', 'true')
-    await user.click(head)
-    expect(head).toHaveAttribute('aria-expanded', 'false')
-    expect(head).toHaveTextContent('Needs a reply3')
-    expect(cardTitles()).toEqual([])
+    expect(screen.queryByRole('heading', { level: 2, name: /Needs a/ })).not.toBeInTheDocument()
+    expect(cardTitles().toSorted()).toEqual([PENDING, PROPOSAL, QUESTION].toSorted())
     await user.type(screen.getByRole('searchbox', { name: 'Search requests' }), 'frontend')
     expect(cardTitles()).toEqual([PROPOSAL])
   })
@@ -194,7 +190,7 @@ describe('the groups of the inbox', () => {
     renderApp({ path: '/desk' })
     await ready()
     const kinds = screen.getByRole('group', { name: 'Kind' })
-    expect(within(kinds).getAllByRole('button').map((button) => button.textContent)).toEqual(['All', 'Needs a reply', 'Needs a signature'])
+    expect(within(kinds).getAllByRole('button').map((button) => button.textContent)).toEqual(['All', 'Reply', 'Sign'])
     await user.click(within(kinds).getByRole('button', { name: 'Needs a reply' }))
     expect(cardTitles().toSorted()).toEqual([PENDING, PROPOSAL, QUESTION].toSorted())
     await user.click(within(kinds).getByRole('button', { name: 'Needs a signature' }))
@@ -206,34 +202,35 @@ describe('a new reply', () => {
   const view = { ...withRequestFor('owner'), requests: withRequestFor('owner').requests.map((request) => (request.title === QUESTION ? { ...request, thread: [{ from: 'lead', text: 'First', at: '2026-11-24T12:00:00Z' }, { from: 'lead', text: 'Second', at: '2026-11-24T12:30:00Z' }] } : request)) }
   const KEY = 'acme:app:r-20261124-110000-a1b2'
 
-  it('is marked on the card, with how many there are, until the request is opened', async () => {
+  it('marks a new reply in blue until the request is opened', async () => {
     window.localStorage.setItem('agency.inbox.seen', JSON.stringify({ [KEY]: 1 }))
     const user = userEvent.setup()
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
-    expect(card.querySelector('.inbox-new-dot')).not.toBeNull()
-    expect(card).toHaveTextContent('1 new reply')
+    expect(card.querySelector('.inbox-new-dot')).toBeNull()
+    expect(card.querySelector('.inbox-replied')).toHaveTextContent('New reply')
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(1)
     // Opened, it is read to its end.
     await user.click(card)
-    await waitFor(() => expect(screen.getByRole('option', { name: /Which database/ }).querySelector('.inbox-new-dot')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('option', { name: /Which database/ }).querySelector('.inbox-replied')).toBeNull())
     expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2)
   })
 
-  it('is not told of a request that is met for the first time, and is told of the replies after it', async () => {
+  it('marks a new request without counting the existing thread as new replies', async () => {
     window.localStorage.removeItem('agency.inbox.seen')
     renderApp({ path: '/desk', node: createTestNode({ view }) })
     const card = await screen.findByRole('option', { name: /Which database/ })
-    expect(card.querySelector('.inbox-new-dot')).toBeNull()
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem('agency.inbox.seen') ?? '{}')[KEY]).toBe(2))
+    expect(card.querySelector('.inbox-new-dot')).toBeInTheDocument()
+    expect(card.querySelector('.inbox-replied')).toBeNull()
+    expect(window.localStorage.getItem('agency.inbox.seen')).toBeNull()
   })
 })
 
 describe('a read that fails', () => {
   it('says so, and offers to read again', async () => {
     renderApp({ path: '/desk', failWith: 500 })
-    expect(await screen.findByText('Requests could not be read')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+    expect(await screen.findByText('The node could not answer just now. Try again in a moment.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Load again' })).toBeInTheDocument()
     expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

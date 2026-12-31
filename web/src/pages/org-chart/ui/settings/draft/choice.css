@@ -1,0 +1,6 @@
+.team-picker-tree, .team-picker-tree ul { margin: 0; padding: 0; list-style: none; }
+.team-picker-tree ul { margin-inline-start: var(--space-12); padding-inline-start: var(--space-8); border-inline-start: 1px solid var(--border); }
+.team-picker-branch { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; padding-inline: var(--space-8); color: var(--ink-2); }
+.team-picker-branch .icon { flex: none; width: 16px; height: 16px; }
+.team-picker-tree .team-value { display: inline-flex; align-items: center; gap: var(--space-8); overflow-wrap: anywhere; }
+.team-picker-tree button[aria-current] { justify-content: space-between; }

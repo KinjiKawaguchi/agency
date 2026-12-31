@@ -47,7 +47,7 @@
         (org === undefined ? '組織の鍵の復旧が始まりました' : org + ' の組織の鍵の復旧が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + 'インボックスで確認してください。',
       teamNode: (name, teams, isBack) => 'チーム ' + name + ' のノード' + (teams > 1 ? '（計 ' + teams + ' チーム）' : '') + (isBack ? 'がまた応答しています' : 'が 24 時間応答していません'),
       root: (org, n) => (org === undefined ? '' : org + ' の') + '変更' + (n > 1 ? ' ' + n + ' 件が' : 'が') + '、組織の鍵の署名を待っています。インボックスで確認してください。',
-      rule: (label) => (label === undefined ? '決まりを守れていない単位があります' : label + ' が決まりを守れていません'),
+      rule: (label) => (label === undefined ? '決まりを守れていないチームがあります' : label + ' が決まりを守れていません'),
     },
   }
 

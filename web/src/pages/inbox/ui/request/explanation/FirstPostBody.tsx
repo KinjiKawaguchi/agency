@@ -1,9 +1,11 @@
 import { Suspense, lazy } from 'react'
 import type { TeamRequest } from '@/api/teamview'
+import { askAgain } from '@/shared/lib/loading'
+import { Paragraphs } from './Paragraphs'
 import { useRichRequests } from './useRichRequests'
 
 /** The reading and drawing of an explanation is loaded when a request that has one is opened. */
-const RichBody = lazy(() => import('./RichBody'))
+const RichBody = lazy(() => askAgain(() => import('./RichBody')))
 
 interface FirstPostBodyProps {
   request: TeamRequest
@@ -20,7 +22,7 @@ interface FirstPostBodyProps {
  */
 export function FirstPostBody({ request, author, isPageApart }: FirstPostBodyProps) {
   const isRich = useRichRequests(request.explanation !== undefined)
-  const plain = request.context === '' ? null : <p className="inbox-post-text">{request.context}</p>
+  const plain = request.context === '' ? null : <Paragraphs text={request.context} />
   if (!isRich || request.explanation === undefined) return plain
   return (
     <Suspense fallback={plain}>

@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { Face } from '@/people/Face'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { PriorityIcon, StateIcon } from './icons'
+import { PriorityIcon, shortTitle, StateIcon, type Project, type Task } from '@/entities/task'
 import { sourceOf } from './order'
-import { pageOf, PAGE, progressOf, shortTitle } from './taskModel'
-import type { Project, Task } from './taskModel'
-import type { Root } from './treeModel'
+import { BlockedMark } from './BlockedMark'
+import { pageOf, PAGE, progressOf } from './taskModel'
+import type { Branches, BranchTask, Root } from './treeModel'
 import '@/i18n/areas/unitTasks'
 
 interface TreeProps {
@@ -27,7 +27,7 @@ export function TaskTree({ roots, selected, onOpenTask, onOpenProject }: TreePro
             {root.kind === 'task' ? (
               <TaskNode task={root.task} isSelected={selected === root.key} onOpen={onOpenTask} />
             ) : (
-              <Branch project={root.project} tasks={root.tasks} selected={selected} onOpenTask={onOpenTask} onOpenProject={onOpenProject} />
+              <Branch project={root.project} branches={root.branches} selected={selected} onOpenTask={onOpenTask} onOpenProject={onOpenProject} />
             )}
           </li>
         ))}
@@ -37,25 +37,42 @@ export function TaskTree({ roots, selected, onOpenTask, onOpenProject }: TreePro
   )
 }
 
-function Branch({ project, tasks, selected, onOpenTask, onOpenProject }: { project: Project; tasks: readonly Task[] } & Pick<TreeProps, 'selected' | 'onOpenTask' | 'onOpenProject'>) {
+type UnderProps = Pick<TreeProps, 'selected' | 'onOpenTask'> & { branches: Branches }
+
+function Branch({ project, onOpenProject, ...under }: { project: Project } & UnderProps & Pick<TreeProps, 'onOpenProject'>) {
   const { t, fmt } = useI18n()
-  const paged = usePaged(tasks)
   const { epic } = project
   const { done, total } = progressOf(epic)
   const title = shortTitle(epic.title)
   return (
     <>
-      <PlainButton look="bare" className="ut-node ut-parent" aria-current={selected === project.key ? 'true' : undefined} onClick={() => onOpenProject(project.key)}>
+      <PlainButton look="bare" className="ut-node ut-parent" aria-current={under.selected === project.key ? 'true' : undefined} onClick={() => onOpenProject(project.key)}>
         <StateIcon state={epic.status} />
         <span className="ut-node-title">{title}</span>
+        <BlockedMark ticket={epic} />
         <span className="ut-node-progress" title={t.unitTasks.progressOf(title)}>{t.unitTasks.progress(fmt.integer(done), fmt.integer(total))}</span>
         <PriorityIcon priority={epic.effectivePriority} />
         <Holder name={epic.assignee} />
       </PlainButton>
+      <TaskBranches {...under} parent={project.key} />
+    </>
+  )
+}
+
+export function TaskBranches({ parent, ...props }: UnderProps & { parent: string }) {
+  const tasks = props.branches.get(parent)
+  return tasks === undefined ? null : <Children tasks={tasks} {...props} />
+}
+
+function Children({ tasks, ...props }: UnderProps & { tasks: readonly BranchTask[] }) {
+  const paged = usePaged(tasks)
+  return (
+    <>
       <ul className="ut-under">
         {paged.shown.map((task) => (
           <li key={task.key}>
-            <TaskNode task={task} isSelected={selected === task.key} onOpen={onOpenTask} />
+            <TaskNode task={task} isContext={task.isContext} isSelected={props.selected === task.key} onOpen={props.onOpenTask} />
+            <TaskBranches {...props} parent={task.key} />
           </li>
         ))}
       </ul>
@@ -64,16 +81,17 @@ function Branch({ project, tasks, selected, onOpenTask, onOpenProject }: { proje
   )
 }
 
-function TaskNode({ task, isSelected, onOpen }: { task: Task; isSelected: boolean; onOpen: (key: string) => void }) {
+function TaskNode({ task, isContext, isSelected, onOpen }: { task: Task; isContext?: boolean; isSelected: boolean; onOpen: (key: string) => void }) {
   const { ticket } = task
   return (
-    <PlainButton look="bare" className="ut-node" disabled={task.isProvisional === true} aria-current={isSelected ? 'true' : undefined} onClick={() => onOpen(task.key)}>
+    <PlainButton look="bare" className={isContext ? 'ut-node ut-parent' : 'ut-node'} disabled={task.isProvisional === true} aria-current={isSelected ? 'true' : undefined} onClick={() => onOpen(task.key)}>
       <StateIcon state={ticket.status} />
       <span className="ut-node-title">
         {isSelected ? <span className="ut-ref">{ticket.ref}</span> : null}
         {ticket.title}
       </span>
       <PriorityIcon priority={ticket.effectivePriority} isFromParent={sourceOf(ticket) === 'epic'} />
+      <BlockedMark ticket={ticket} />
       <Holder name={ticket.assignee} />
     </PlainButton>
   )

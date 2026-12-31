@@ -1,3 +1,4 @@
+import '@/i18n/areas/requestText'
 import { useI18n } from '@/i18n'
 import { LinkedText } from '@/links/LinkedText'
 import { MockFrame } from './MockFrame'
@@ -17,7 +18,7 @@ const Title = ({ title }: { title: string | undefined }) =>
 
 function DeltaRow({ row }: { row: DeltaRowModel }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   return (
     <>
       <dt>{row.label}</dt>
@@ -70,7 +71,7 @@ function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
             {part.columns.map((column, index) => (
               <th key={index} scope="col" className={index === part.recommended ? 'is-claim' : undefined}>
                 <LinkedText text={column} />
-                {index === part.recommended ? <span className="inbox-exp-claim">{t.desk.inbox.explanation.recommended}</span> : null}
+                {index === part.recommended ? <span className="inbox-exp-claim">{t.requestText.explanation.recommended}</span> : null}
               </th>
             ))}
           </tr>
@@ -100,7 +101,7 @@ function Table({ part }: { part: Extract<PartModel, { kind: 'table' }> }) {
 /** One part of the explanation. */
 export function PartView({ part, author, isAlone }: { part: PartModel; author: string; isAlone: boolean }) {
   const { t } = useI18n()
-  const text = t.desk.inbox.explanation
+  const text = t.requestText.explanation
   switch (part.kind) {
     case 'text':
       return (
