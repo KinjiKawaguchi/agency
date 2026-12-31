@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-11-24T12:00:00Z",
+  "org": "acme",
+  "teams": [
+    {
+      "createWith": "app",
+      "epics": [
+        {
+          "assignee": "lead",
+          "children": [
+            {
+              "assignee": "alice",
+              "effectivePriority": "high",
+              "milestone": "acme/app/1",
+              "parent": "app#10",
+              "points": 3,
+              "prioritizeWith": "app#12",
+              "pullRequests": [],
+              "ref": "app#12",
+              "status": "done",
+              "team": "App",
+              "title": "Store the passkey's public key"
+            },
+            {
+              "assignee": "bob",
+              "effectivePriority": "high",
+              "iteration": "acme/3/it-12",
+              "milestone": "acme/app/1",
+              "parent": "app#10",
+              "points": 5,
+              "prioritizeWith": "app#13",
+              "pullRequests": [
+                {
+                  "number": 41,
+                  "repo": "acme/app",
+                  "title": "feat(web): ask for a passkey on the sign-in page"
+                }
+              ],
+              "ref": "app#13",
+              "status": "inProgress",
+              "team": "App",
+              "title": "Ask for a passkey on the sign-in page"
+            },
+            {
+              "blocked": {
+                "reason": "waitingOnPrevious",
+                "since": "2026-11-20"
+              },
+              "effectivePriority": "low",
+              "iteration": "acme/3/it-13",
+              "parent": "app#13",
+              "points": 1,
+              "priority": "low",
+              "pullRequests": [],
+              "ref": "site#7",
+              "status": "backlog",
+              "team": "Site",
+              "title": "Explain passkeys on the help page"
+            }
+          ],
+          "createWith": "app#10",
+          "effectivePriority": "high",
+          "milestone": "acme/app/1",
+          "prioritizeWith": "app#10",
+          "priority": "high",
+          "pullRequests": [],
+          "ref": "app#10",
+          "status": "inProgress",
+          "team": "App",
+          "title": "Sign in with a passkey"
+        }
+      ],
+      "generatedAt": "2026-11-24T12:00:00Z",
+      "iterations": [
+        {
+          "end": "2026-11-29",
+          "id": "acme/3/it-12",
+          "start": "2026-11-16",
+          "tasks": {
+            "done": 4,
+            "total": 9
+          },
+          "title": "Iteration 12"
+        },
+        {
+          "end": "2026-12-13",
+          "id": "acme/3/it-13",
+          "start": "2026-11-30",
+          "title": "Iteration 13"
+        }
+      ],
+      "milestones": [
+        {
+          "due": "2027-01-15",
+          "id": "acme/app/1",
+          "tasks": {
+            "done": 6,
+            "total": 11
+          },
+          "title": "Version 1.0"
+        },
+        {
+          "id": "acme/app/2",
+          "title": "Someday"
+        }
+      ],
+      "org": "acme",
+      "team": "app",
+      "tracker": "github",
+      "withoutEpic": [
+        {
+          "iteration": "acme/3/it-12",
+          "points": 1,
+          "prioritizeWith": "app#20",
+          "pullRequests": [],
+          "ref": "app#20",
+          "status": "next",
+          "team": "App",
+          "title": "Fix the date on the invoice page"
+        },
+        {
+          "effectivePriority": "deferred",
+          "milestone": "acme/app/2",
+          "prioritizeWith": "app#21",
+          "priority": "deferred",
+          "pullRequests": [],
+          "ref": "app#21",
+          "status": "backlog",
+          "team": "App",
+          "title": "Try a dark theme"
+        }
+      ]
+    }
+  ],
+  "unavailable": []
+}

@@ -1,4 +1,4 @@
-import type { OrgStates } from '@/teams/useTeams'
+import type { OrgStates } from '@/entities/team'
 import { sampleTeamView } from '@/api/teamview'
 import { teamOf } from '@/test/views'
 import { waitingInOrg, waitingInOrgOf } from './waiting'

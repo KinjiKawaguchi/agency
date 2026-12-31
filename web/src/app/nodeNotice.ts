@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SnapshotSource } from '../api/clientApi'
 import { ApiError } from '../api/errors'
-import { useTeams } from '../teams/useTeams'
+import { useTeams } from '@/entities/team'
 import { SignInExpiredError } from '../api/session'
 
 /** What the line at the top of the pane says, when it says anything. */

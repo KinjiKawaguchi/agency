@@ -11,7 +11,7 @@ import { useAgentPlan, type AgentPlanReading } from '@/entities/timeline/@x/part
 import { awaitedBy, membershipsOf, namesOfAgent, namesOfPerson, placesOf, readAgents, readPersons, type AgentNames } from '@/entities/presence/@x/participant'
 import { completeOf, readAgain, useCapability, useReadDetail, type ReadDetail } from '@/shared/reading'
 import { isNotTheOwner } from '@/entities/viewer/@x/participant'
-import { useTeamStates, type OrgStates } from '@/teams/useTeams'
+import { useTeamStates, type OrgStates } from '@/entities/team/@x/participant'
 import { memberOf, participantOf, type Named } from './named'
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map()

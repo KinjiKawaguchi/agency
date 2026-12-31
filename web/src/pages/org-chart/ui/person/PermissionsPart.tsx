@@ -8,7 +8,7 @@ import { Skeleton } from '@/shared/Skeleton'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
-import { useTeamStates } from '@/teams/useTeams'
+import { useTeamStates } from '@/entities/team'
 import { permissionItems, type PermissionItem } from './permissions'
 import '@/i18n/areas/unitPerson'
 
