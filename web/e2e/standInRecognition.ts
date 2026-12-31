@@ -2,14 +2,17 @@ import type { Page } from '@playwright/test'
 
 /**
  * A stand-in for the browser's speech recognition: a headless Chromium has one, and asking it whether it is `available` ends the page. The page starts it and the test makes it hear. It says it
- * recognizes on the device, so the page asks nothing before it listens; with `isOnDevice` false it sends the audio away, and the page asks.
+ * recognizes on the device, so the page asks nothing before it listens; with `isOnDevice` false it sends the audio away, and the page asks. `answersAfterMs` is how long it takes to say so.
  */
-export async function withStandInRecognition(page: Page, isOnDevice = true): Promise<void> {
-  await page.addInitScript((isHere) => {
+export async function withStandInRecognition(page: Page, isOnDevice = true, answersAfterMs = 0): Promise<void> {
+  await page.addInitScript(([isHere, waitMs]) => {
     type Result = { isFinal: boolean; 0: { transcript: string } }
     const control: { current: { onresult: ((event: unknown) => void) | null; onend: (() => void) | null } | null; started: number } = { current: null, started: 0 }
     class StandIn {
-      static available = async () => (isHere ? 'available' : 'unavailable')
+      static available = async () => {
+        if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs))
+        return isHere ? 'available' : 'unavailable'
+      }
       onresult: ((event: unknown) => void) | null = null
       onerror: ((event: unknown) => void) | null = null
       onend: (() => void) | null = null
@@ -31,7 +34,7 @@ export async function withStandInRecognition(page: Page, isOnDevice = true): Pro
       control.current?.onresult?.({ resultIndex, results: Object.assign([...session], { length: session.length }) })
     }
     Object.assign(window, { SpeechRecognition: StandIn, __speech: { say, control } })
-  }, isOnDevice)
+  }, [isOnDevice, answersAfterMs] as const)
 }
 
 /** Has the stand-in hear `text`: finished, or still guessed at. */

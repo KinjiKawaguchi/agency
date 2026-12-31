@@ -19,8 +19,18 @@ describe('the microphone of a field', () => {
     expect(document.querySelector('.voice-bars')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('takes no press while the browser is still starting', () => {
-    render(<MicButton state="starting" label="Voice input" onPress={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Voice input' })).toBeDisabled()
+  it('takes no press while the browser is still starting, says so, and keeps the focus', () => {
+    const onPress = vi.fn()
+    const { rerender } = render(<MicButton state="idle" label="Voice input" onPress={onPress} />)
+    const button = screen.getByRole('button', { name: 'Voice input' })
+    expect(button).toHaveAttribute('aria-disabled', 'false')
+    button.focus()
+    rerender(<MicButton state="starting" label="Voice input" onPress={onPress} />)
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    // A browser takes the focus off a button that is `disabled`, at its next drawing.
+    expect(button).toBeEnabled()
+    expect(button).toHaveFocus()
+    fireEvent.click(button)
+    expect(onPress).not.toHaveBeenCalled()
   })
 })
