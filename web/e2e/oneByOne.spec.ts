@@ -47,6 +47,26 @@ test('the field shows the page through it and only a ready reply looks active', 
   await expect(reply).toHaveCSS('opacity', '1')
 })
 
+test('who takes a comment is read with the keyboard, and Escape closes that note, then the comments', async ({ page }) => {
+  await start(page)
+  await run(page).locator('.request-comments > button').click()
+  const comments = page.getByRole('complementary', { name: 'Comments' })
+  const mark = comments.getByRole('button', { name: 'Which devices can send comments' })
+  const note = page.getByRole('dialog', { name: 'Which devices can send comments' })
+  await mark.focus()
+  await page.keyboard.press('Enter')
+  await expect(note).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(note).toBeHidden()
+  await expect(comments).toBeVisible()
+  await expect(mark).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(comments.getByRole('button', { name: 'Close' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(comments).toBeHidden()
+  await expect(run(page)).toBeVisible()
+})
+
 for (const [name, size] of [['a wide window', { width: 1280, height: 800 }], ['a phone', { width: 390, height: 780 }]] as const) {
   test(`keeps what can be done in sight in ${name}, and goes on at a press`, async ({ page, request }) => {
     await page.setViewportSize(size)

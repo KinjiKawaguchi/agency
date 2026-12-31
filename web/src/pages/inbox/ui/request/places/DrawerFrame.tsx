@@ -14,6 +14,8 @@ interface DrawerFrameProps {
   /** A comment was asked for, which the list shows instead of the newest. */
   hasMarked?: boolean
   onClose: () => void
+  /** Beside the heading: what is to be known of the comments, behind a mark. */
+  about?: ReactNode
   /** The comments. */
   children: ReactNode
   /** Where one more is written. */
@@ -21,7 +23,7 @@ interface DrawerFrameProps {
 }
 
 /** The comments beside what is open: their name, the button that closes them, and the list, which opens at the newest. */
-export function DrawerFrame({ id, count, isNewestMine = false, hasMarked = false, onClose, children, foot }: DrawerFrameProps) {
+export function DrawerFrame({ id, count, isNewestMine = false, hasMarked = false, onClose, about, children, foot }: DrawerFrameProps) {
   const { t } = useI18n()
   const words = t.pagePlaces
   const { list, onScroll } = useNewestInView(count, isNewestMine, hasMarked)
@@ -29,6 +31,7 @@ export function DrawerFrame({ id, count, isNewestMine = false, hasMarked = false
     <aside id={id} className="page-drawer" aria-label={words.drawer}>
       <div className="page-drawer-head">
         <h3>{words.drawer}</h3>
+        {about}
         <IconButton icon="close" className="request-icon is-quiet" label={words.close} onClick={onClose} />
       </div>
       <div className="page-drawer-body" ref={list} onScroll={onScroll}>
