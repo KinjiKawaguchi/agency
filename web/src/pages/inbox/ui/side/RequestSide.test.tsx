@@ -124,7 +124,8 @@ describe('one request beside a page', () => {
   })
 
   it.each(['button', 'shortcut'] as const)('sends the displayed dictation beside a page with the %s', async (send) => {
-    const uninstall = installRecognition({ onDevice: 'available' })
+    // Late, as a browser's answer is: the page is drawn anew before the voice has started.
+    const uninstall = installRecognition({ onDevice: 'available', answersAfterMs: 50 })
     try {
       const user = userEvent.setup()
       const { node } = renderApp({ path: address(proposal), confirmBefore: false })
