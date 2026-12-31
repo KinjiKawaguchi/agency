@@ -1,5 +1,5 @@
 import type { TeamState } from '@/api/queries'
-import type { OrgStates } from '@/teams/useTeams'
+import type { OrgStates } from '@/entities/team'
 import type { Team } from '@/api/teams'
 import { sampleTeamView, type WorkItem } from '@/api/teamview'
 import type { UnitTeam } from '../../model/subtree'
