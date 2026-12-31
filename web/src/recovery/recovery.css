@@ -39,15 +39,3 @@
   background: var(--accent-soft);
   font-size: 13px;
 }
-
-/* Keep the alert mounted while the skeleton yields to the list. The heading stays above it. */
-.inbox-stage { display: contents; }
-.inbox-stage:has(> .recovery-notice) {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  max-width: 768px;
-  margin-inline: auto;
-}
-.inbox-stage > .recovery-notice + .inbox { display: contents; }
-.inbox-stage > .recovery-notice + .inbox > .inbox-head { order: -1; }
