@@ -24,14 +24,6 @@ function CardShape({ title, by }: { title: string; by: string }) {
 // The controls of the list in the room they take, without the common parts: those come after the list, and these are in the first script. They stand while the page is fetched, and over the
 // list until its controls are here.
 
-/** The buttons that narrow and order the list, before they can be pressed. */
-export const NarrowShape = () => (
-  <>
-    <IconButton icon="filter" disabled />
-    <IconButton icon="sort" disabled />
-  </>
-)
-
 export function SearchShape() {
   const text = useI18n().t.desk.inbox
   return (
@@ -42,11 +34,12 @@ export function SearchShape() {
   )
 }
 
-export function KindsShape({ reserveRun = true }: { reserveRun?: boolean }) {
+/** The kinds, all of them chosen, and the buttons that filter and sort the list, before they can be pressed. */
+export function ToolsShape() {
   const text = useI18n().t.desk.inbox
   return (
-    <div className="inbox-tools" aria-hidden="true" data-reserve-run={reserveRun ? '' : undefined}>
-      <div className="inbox-kinds">
+    <div className="inbox-tools">
+      <div className="inbox-kinds" aria-hidden="true">
         <span>{text.kinds.all}</span>
         <span>
           <Icon name="reply" />
@@ -57,6 +50,8 @@ export function KindsShape({ reserveRun = true }: { reserveRun?: boolean }) {
           {text.chips.sign}
         </span>
       </div>
+      <IconButton icon="filter" disabled />
+      <IconButton icon="sort" disabled />
     </div>
   )
 }
@@ -66,7 +61,7 @@ const TITLE_WIDTHS = ['62%', '48%', '56%', '40%']
 
 /**
  * What stands where the inbox's list will be while the teams are read: the words the page knows stay, and each row the node has not given is a face and two bars.
- * The controls (the buttons of the heading, the search, the kinds) keep the room of the real ones, so that nothing moves when the list takes its place, and no
+ * The controls (the search, the kinds, the buttons to filter and to sort) keep the room of the real ones, so that nothing moves when the list takes its place, and no
  * count is drawn that was not given. It also stands while the page itself is fetched, so it is in the first script. It is silent where the open request's shape
  * beside it says that the requests are read.
  */
@@ -82,11 +77,10 @@ export function InboxSkeleton({ isSilent = false }: { isSilent?: boolean }) {
             <Icon name="inbox" />
             {text.title}
           </h1>
-          <NarrowShape />
         </header>
         <div className="inbox-top">
           <SearchShape />
-          <KindsShape />
+          <ToolsShape />
         </div>
         <section>
           <div className="inbox-rows">
