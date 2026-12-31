@@ -40,10 +40,12 @@ function deviceChange({ org, kind, member, device, label }: RootChangeRef, { mem
   if (person === undefined) return undefined
   const said = (around: Around) => <>{around[0]}<b>{nameIn(members, person.id)}</b>{around[1]}</>
   if (kind === 'addDevice') return label === undefined ? undefined : said(words.add(printable(label)))
-  if (device === undefined || !person.devices.some((one) => one.id === device)) return undefined
-  const name = nameIn(person.devices, device)
-  if (kind === 'removeDevice') return said(words.remove(name))
-  return kind === 'renameDevice' && label !== undefined ? said(words.rename(name, printable(label))) : undefined
+  const listed = person.devices.find((one) => one.id === device)
+  if (listed === undefined) return undefined
+  const name = printable(listed.label)
+  const idBeside = person.devices.filter((one) => one.label === listed.label).length === 1 ? undefined : listed.id
+  if (kind === 'removeDevice') return said(words.remove(name, idBeside))
+  return kind === 'renameDevice' && label !== undefined ? said(words.rename(name, printable(label), idBeside)) : undefined
 }
 
 /**

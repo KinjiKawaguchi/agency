@@ -41,7 +41,7 @@ describe('the owner’s members, on a page of the organization', () => {
     expect(outside.getByText('Outside')).toBeInTheDocument()
     expect(outside.getByText('Erin (outside counsel) is not a member of the org: ALICE asks them and answers.')).toBeInTheDocument()
     const waits = within(await screen.findByRole('list', { name: 'Waiting for the root key' }))
-    await waitFor(() => expect(waits.getByRole('listitem')).toHaveTextContent('Remove Carol’s Laptop'))
+    await waitFor(() => expect(waits.getByRole('listitem')).toHaveTextContent('Remove Carol’s “Laptop”'))
     expect(waits.getByText(/^It takes effect in Acme once it is approved there\. Received: .+ ago\.$/)).toBeInTheDocument()
   })
 
@@ -305,8 +305,8 @@ describe('the owner’s members, on a page of the organization', () => {
     it('is said by name, with the id where two have the same name and by the id alone where the page has none', async () => {
       openWith({ members: [ALICE], held: [removal('h1', 'alice', 'd-3'), removal('h2', 'alice', 'd-2'), removal('h3', 'alice', 'd-9'), removal('h4', 'zoe', 'd-3'), joiner] }, [{ id: 'owner', account: 'alice' }])
       await waitFor(async () => expect(await lines()).toEqual([
-        'Remove Alice’s Phone',
-        'Remove Alice’s Laptop (d-2)',
+        'Remove Alice’s “Phone”',
+        'Remove Alice’s “Laptop” (d-2)',
         'Remove device d-9 of Alice',
         'Remove device d-3 of zoe',
         'Add member Someone new (owner)',
@@ -314,10 +314,17 @@ describe('the owner’s members, on a page of the organization', () => {
       expect(marks()).toEqual(['removed', 'removed', 'removed', 'removed', 'added'])
     })
 
+    it('shows a hidden character in the name of a device, listed or new, as a question mark', async () => {
+      const alice = member('owner', 'Alice', devicesOf(['d-3', 'Pho\u202Ene']))
+      const renamed = { id: 'h1', org: 'acme', kind: 'renameDevice', member: 'alice', device: 'd-3', label: 'Wo\u200Brk', what: 'rename', receivedAt: at }
+      openWith({ members: [alice], held: [renamed] }, [{ id: 'owner', account: 'alice' }])
+      await waitFor(async () => expect(await lines()).toEqual(['Rename Alice’s “Pho?ne” to “Wo?rk”']))
+    })
+
     it('is never somebody else, whose id reads like the account', async () => {
       const other = member('alice', 'Alina', devicesOf(['d-3', 'Tablet']))
       openWith({ members: [other, ALICE], held: [removal('h1', 'alice', 'd-3')] }, [{ id: 'alice', account: 'alina' }, { id: 'owner', account: 'alice' }])
-      await waitFor(async () => expect(await lines()).toEqual(['Remove Alice’s Phone']))
+      await waitFor(async () => expect(await lines()).toEqual(['Remove Alice’s “Phone”']))
     })
 
     it('stays as the node sent it where the org’s definition cannot be read', async () => {
@@ -328,13 +335,13 @@ describe('the owner’s members, on a page of the organization', () => {
     })
 
     it.each([
-      ['en', ['Add Alice’s “Tablet”', 'Remove Alice’s Phone', 'Rename Alice’s Phone to “Work”']],
-      ['ja', ['Aliceの「Tablet」を追加', 'AliceのPhoneを削除', 'AliceのPhoneの名前を「Work」に変更']],
+      ['en', ['Add Alice’s browser or app “Tablet”', 'Remove Alice’s “Phone”', 'Rename Alice’s “Phone” to “Work”', 'Rename Alice’s “Laptop” (d-2) to “Work”']],
+      ['ja', ['Aliceのブラウザやアプリ「Tablet」を追加', 'Aliceの「Phone」を削除', 'Aliceの「Phone」の名前を「Work」に変更', 'Aliceの「Laptop」（d-2）の名前を「Work」に変更']],
     ] as const)('names the device of a person, whose name stands in bold, for each change of one in %s', async (locale, said) => {
       const change = (id: string, kind: string, more: object) => ({ id, org: 'acme', kind, member: 'alice', what: kind, receivedAt: at, ...more })
-      openWith({ members: [ALICE], held: [change('h1', 'addDevice', { device: 'd-7', label: 'Tablet' }), removal('h2', 'alice', 'd-3'), change('h3', 'renameDevice', { device: 'd-3', label: 'Work' })] }, [{ id: 'owner', account: 'alice' }], locale)
+      openWith({ members: [ALICE], held: [change('h1', 'addDevice', { device: 'd-7', label: 'Tablet' }), removal('h2', 'alice', 'd-3'), change('h3', 'renameDevice', { device: 'd-3', label: 'Work' }), change('h4', 'renameDevice', { device: 'd-2', label: 'Work' })] }, [{ id: 'owner', account: 'alice' }], locale)
       await waitFor(async () => expect(await lines()).toEqual(said))
-      expect([...document.querySelectorAll('.mb-change > b')].map((name) => name.textContent)).toEqual(['Alice', 'Alice', 'Alice'])
+      expect([...document.querySelectorAll('.mb-change > b')].map((name) => name.textContent)).toEqual(['Alice', 'Alice', 'Alice', 'Alice'])
     })
 
     it('names a seat among the seats, whoever has the same id, and marks an aim that moves as a change', async () => {
