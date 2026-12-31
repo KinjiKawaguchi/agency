@@ -7,7 +7,7 @@ import { useApi } from '../api/context'
 import { FAILING_FROM, meQuery, TEAM_FAILING_KEY, teamQuery, type TeamResult, type TeamState } from '../api/queries'
 import { withMoves, type Move } from '../api/moves'
 import { named, withoutDecided, type Team } from '../api/teams'
-import { useOutbox } from '../outbox/OutboxProvider'
+import { useOutbox } from '@/entities/outbox'
 
 /** A team whose read ended in a failure: which team, and why and when it gave up. */
 export interface UnreadTeam {

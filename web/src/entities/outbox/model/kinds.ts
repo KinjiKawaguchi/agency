@@ -1,6 +1,6 @@
 // What differs between the kinds of kept entry, in one place: a new kind is one more row here and not another test in each file that draws or sends entries.
-import type { ApiClient } from '../api/client'
-import { CONVERSATIONS_KEY, DECISIONS_KEY, TEAM_KEY, TICKETS_KEY } from '../api/queries'
+import type { ApiClient } from '@/api/client'
+import { CONVERSATIONS_KEY, DECISIONS_KEY, TEAM_KEY, TICKETS_KEY } from '@/api/queries'
 import type { EntryKind, KeptDecision, KeptMessage, OutboxEntry } from './entry'
 import { refusalOf, type Refusal } from './priorityRefusal'
 import { ticketRefusalOf } from './ticketRefusal'

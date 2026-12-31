@@ -1,5 +1,4 @@
-import { keptKey } from '@/outbox/hiddenKeys'
-import type { OutboxEntry } from '@/outbox/entry'
+import { keptKey, type OutboxEntry } from '@/entities/outbox/@x/request'
 import type { Teams } from '@/teams/useTeams'
 import { isFailedAnswer, type FailedAnswer } from './failedAnswer'
 import { openItems, type DeskItem } from './items'

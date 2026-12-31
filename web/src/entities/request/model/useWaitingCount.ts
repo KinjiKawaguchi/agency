@@ -1,6 +1,6 @@
 import type { Waiting } from '@/shared/lib/navCount'
 import { rootChangesOf } from '@/rootchange/changes'
-import { useOutbox } from '@/outbox/OutboxProvider'
+import { useOutbox } from '@/entities/outbox/@x/request'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
 import { useTeams } from '@/teams/useTeams'
 import { openItems, waitingForViewer } from './items'

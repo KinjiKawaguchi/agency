@@ -1,5 +1,4 @@
-import { useOutbox } from '@/outbox/OutboxProvider'
-import { keptKey } from '@/outbox/hiddenKeys'
+import { keptKey, useOutbox } from '@/entities/outbox'
 import { useDecision } from './decide/useDecision'
 import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'

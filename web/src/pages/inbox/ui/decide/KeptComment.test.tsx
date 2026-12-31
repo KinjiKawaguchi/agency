@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { loadOutbox } from '@/outbox/storage'
+import { loadOutbox } from '@/entities/outbox'
 import { openComments, openDecide, openFailedAnswer } from '@/test/inboxMenus'
 import { pile } from '@/test/pile'
 import { renderApp } from '@/test/render'

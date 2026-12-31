@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
+import { OUTBOX_STORAGE_KEY } from '@/entities/outbox'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { FIRST, serializeState, type WindowState } from '../model/windowState'

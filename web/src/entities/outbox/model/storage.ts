@@ -1,6 +1,6 @@
 // The decisions that are kept in the browser until the node has taken them, so that a reload or a closed tab loses none. What is read
 // back is checked: an entry that is not one is left out, never repaired.
-import type { Envelope, Message, Signed } from '../api/clientApi'
+import type { Envelope, Message, Signed } from '@/api/clientApi'
 import { kindOfEnvelope, type EntryKind, type KeptDecision, type OutboxEntry, type Phase } from './entry'
 
 export const OUTBOX_STORAGE_KEY = 'agency.outbox'

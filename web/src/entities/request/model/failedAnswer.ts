@@ -1,4 +1,4 @@
-import type { KeptDecision, OutboxEntry } from '@/outbox/entry'
+import type { KeptDecision, OutboxEntry } from '@/entities/outbox/@x/request'
 
 export type FailedAnswer = KeptDecision & { kind: 'answer'; phase: 'failed' }
 

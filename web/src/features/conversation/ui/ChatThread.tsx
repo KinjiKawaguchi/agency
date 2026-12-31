@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
 import { useTalkCapabilities } from '@/entities/conversation'
-import type { KeptMessage } from '@/outbox/entry'
+import type { KeptMessage } from '@/entities/outbox'
 import { useOnScreen } from '../model/useOnScreen'
 import { useReadMark } from '../model/useReadMark'
 import { Thread, type Opening } from './Thread'
