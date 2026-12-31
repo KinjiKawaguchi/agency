@@ -55,15 +55,21 @@ test('brings a button that is out of view there first, and sends with the next p
   await decisionsTaken(page, request, 1)
 })
 
-test('sends right after the question about the voice is answered with yes', async ({ page, request }) => {
+test('sends nothing from the question about the voice, and right after it is answered with yes', async ({ page, request }) => {
   await resetNode(request)
   await withStandInRecognition(page, false, 50)
   await enrolBrowser(page, request)
   const side = await writtenBesideTheTalk(page)
   const mic = side.getByRole('button', { name: 'Voice input' })
   await mic.click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Agree and turn on' }).click()
+  const asked = page.getByRole('alertdialog')
+  await asked.focus()
+  await expect(asked).toBeFocused()
   await page.keyboard.press(SEND)
+  await expect(asked).toBeVisible()
+  await asked.getByRole('button', { name: 'Agree and turn on' }).click()
+  await page.keyboard.press(SEND)
+  // One decision in all: the press on the question, which came first, sent none.
   await decisionsTaken(page, request, 1)
   expect(JSON.stringify(await (await request.get('/__mock/envelopes')).json())).toContain('Start next week.')
 })

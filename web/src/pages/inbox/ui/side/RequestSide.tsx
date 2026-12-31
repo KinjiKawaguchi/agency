@@ -50,10 +50,11 @@ function isInView(button: HTMLElement): boolean {
 
 /**
  * The key that sends, from anywhere in the open request; the page beside it keeps its keyboard. It presses the button that sends, so it does what that does and nothing while that cannot be
- * pressed. From outside the box, a button that is out of view is first brought there: the next press sends what the viewer then sees.
+ * pressed. From outside the box, a button that is out of view is first brought there: the next press sends what the viewer then sees. What the request opens
+ * elsewhere on the page, such as a question, keeps its keys: React would hand them on to here.
  */
 function pressSend(event: KeyboardEvent<HTMLElement>): void {
-  if (event.defaultPrevented || !isSendKey(event.nativeEvent)) return
+  if (event.defaultPrevented || !isSendKey(event.nativeEvent) || !event.currentTarget.contains(event.target as Node)) return
   const button = sendButtonOf(event.currentTarget)
   if (button === null) return
   event.preventDefault()
