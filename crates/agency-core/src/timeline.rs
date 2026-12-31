@@ -2,6 +2,7 @@
 //! gives a reader. Time comes from the caller.
 mod fold;
 pub mod intake;
+pub(crate) mod last_view;
 mod limits;
 mod link;
 mod read;
@@ -53,6 +54,11 @@ impl TimelineRecord {
         since: OffsetDateTime,
     ) -> AgentTimeline {
         read::timeline(self, name, millis(now), millis(since))
+    }
+
+    /// Whether the node keeps something of the agent's session `session`.
+    pub(crate) fn has_session(&self, session: &str) -> bool {
+        self.sessions.contains_key(session)
     }
 
     pub fn is_empty(&self) -> bool {

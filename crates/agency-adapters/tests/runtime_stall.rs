@@ -173,6 +173,7 @@ async fn what_is_not_found_is_told_as_one_that_may_still_be_taken_never_as_not_t
         .await
         .unwrap_err();
     assert!(error.is_stall(), "{error:?}");
+    assert!(error.is_unanswered(), "{error:?}");
     for said in [
         "did not answer within 3 seconds",
         "the request was not in what the team has 0.5 seconds later",

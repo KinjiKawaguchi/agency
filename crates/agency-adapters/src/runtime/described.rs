@@ -5,7 +5,7 @@
 //! come meanwhile use what is kept: a runtime that truly lacks an op is described at most once in each `lacking_after`,
 //! however often the op is asked for, and whether or not the describe answers. Before any description of a team is
 //! kept, there is nothing to use, so each call describes until one answers.
-use super::{call, request, unavailable, Inner, RUNTIME_VERSION};
+use super::{call, request, unavailable, untaken, Inner, RUNTIME_VERSION};
 use agency_core::config::HostedTeam;
 use agency_proto::runtime::{Describe, RuntimeError};
 use agency_proto::Id;
@@ -196,9 +196,7 @@ impl Inner {
         }
         if !description.speaks(RUNTIME_VERSION) {
             self.described.forget(&key).ok_or_else(poisoned)?;
-            return Err(unavailable(format!(
-                "the team runtime does not speak {RUNTIME_VERSION}"
-            )));
+            return Err(untaken(format!("does not speak {RUNTIME_VERSION}")));
         }
         self.described
             .keep(key, description.clone(), asked_at)

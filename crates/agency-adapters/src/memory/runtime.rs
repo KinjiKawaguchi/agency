@@ -115,6 +115,10 @@ pub struct MemoryRuntimeState {
     pub views_stalled: Vec<agency_proto::Id>,
     /// Whether every view fails, as with a harness that cannot be run.
     pub views_fail: bool,
+    /// What every view is answered with instead, when set: the harness's own word, such as that it has no such team.
+    pub refuses_view: Option<RuntimeError>,
+    /// When the view says it was made; a day long past when not set.
+    pub view_made_at: Option<Timestamp>,
     /// Whether the view with the team's turn alone fails, as with a harness that cannot be run at that moment.
     pub team_turn_fails: bool,
     /// A gate the next `view` waits at before it answers, as a slow harness does; that view takes it.
@@ -333,6 +337,9 @@ impl MemoryRuntime {
                 message: "no view".into(),
             });
         }
+        if let Some(refusal) = &state.refuses_view {
+            return Err(refusal.clone());
+        }
         let at = Timestamp::parse("2026-01-01T00:00:00Z").map_err(|error| RuntimeError {
             status: 503,
             message: error.to_string(),
@@ -355,7 +362,7 @@ impl MemoryRuntime {
             org: team.org.clone(),
             team: team.team.clone(),
             label: state.label.clone().unwrap_or_else(|| team.team.to_string()),
-            generated_at: at,
+            generated_at: state.view_made_at.clone().unwrap_or(at),
             people: state.people.clone(),
             requests,
             work: vec![],

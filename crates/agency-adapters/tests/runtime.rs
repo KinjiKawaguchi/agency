@@ -3,7 +3,7 @@
 mod common;
 
 use agency_adapters::runtime::CommandRuntime;
-use agency_core::config::RuntimeCommand;
+use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::ports::TeamRuntime;
 use common::*;
 
@@ -334,4 +334,34 @@ async fn members_is_asked_only_when_listed_and_read_each_time() {
         malformed.status, 503,
         "a running that is not a boolean is no answer"
     );
+}
+
+/// What a node may go on without from what it read before is a runtime that said nothing, never one whose word it was.
+#[tokio::test]
+async fn a_view_that_did_not_come_is_told_from_an_answer_that_is_no_view_of_the_team() {
+    const REFUSAL: &str = r#"{"error":{"status":404,"message":"no such team"}}"#;
+    const CANNOT: &str = r#"{"error":{"status":503,"message":"the board is locked"}}"#;
+    let no_view = r#"{"result":{"org":"acme","team":"app"}}"#;
+    let other = r#"{"result":{"runtimes":["agency-runtime/2"],"ops":["view"],"label":"App"}}"#;
+    for (case, op, answer, exit, is_unanswered) in [
+        ("it cannot act now", "view", CANNOT, 1, true),
+        ("it writes nothing", "view", "", 1, true),
+        ("it writes no response", "view", "not json", 1, true),
+        ("it refuses", "view", REFUSAL, 1, false),
+        ("its result is no view", "view", no_view, 0, false),
+        ("it speaks another version", "describe", other, 0, false),
+    ] {
+        let fake = Fake::new();
+        fake.answer(op, answer, exit);
+        let read = CommandRuntime::default().view(&fake.team("app")).await;
+        let error = read.unwrap_err();
+        assert_eq!(error.is_unanswered(), is_unanswered, "{case}: {error:?}");
+    }
+    let (fake, runtimes) = (Fake::new(), CommandRuntime::default());
+    let of_another_team = runtimes.view(&fake.team("other")).await.unwrap_err();
+    assert!(!of_another_team.is_unanswered(), "{of_another_team:?}");
+    let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
+    let gone = HostedTeam::new(id("acme"), id("app"), id("alice"), command);
+    let cannot_start = runtimes.view(&gone).await.unwrap_err();
+    assert!(cannot_start.is_unanswered(), "{cannot_start:?}");
 }

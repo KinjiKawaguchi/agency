@@ -12,4 +12,10 @@ export type Timelines = { org: Id, team: Id, generatedAt: Timestamp,
  * `generated_at`, or later when a day of them is longer than an answer holds, so that a screen does not show
  * what was left out as a time with nothing in it.
  */
-since: Timestamp, agents: Array<AgentTimeline>, };
+since: Timestamp, 
+/**
+ * Of which time the team's view is that says who the agents are, when the team's runtime did not answer and the
+ * node went by the view it read last: at most `VIEW_AGE_SECONDS` before `generated_at`. Absent when the view was
+ * read for this answer.
+ */
+viewAt?: Timestamp, agents: Array<AgentTimeline>, };
