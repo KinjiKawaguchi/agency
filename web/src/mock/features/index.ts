@@ -4,7 +4,6 @@
 import { activityFeature } from './activity.ts'
 import { budgetFeature } from './budget.ts'
 import { chartFeature } from './chart.ts'
-import { convergenceFeature } from './convergence.ts'
 import { conversationsFeature } from './conversations.ts'
 import { evaluationFeature } from './evaluation.ts'
 import type { FeatureContext, MockFeature, ResolvedSettings } from './feature.ts'
@@ -48,7 +47,7 @@ const conversationUnreadFeature = listedFeature('conversationUnread', 'conversat
 const requestTalkFeature = listedFeature('requestTalk', 'requestHolds')
 
 /** The features, each with what it says of itself. */
-const FEATURES = [activityFeature, budgetFeature, chartFeature, convergenceFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, requestHoldsFeature, requestTalkFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, unitReadingsFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
+const FEATURES = [activityFeature, budgetFeature, chartFeature, conversationsFeature, conversationSearchFeature, conversationUnreadFeature, createTicketFeature, deviceRenameFeature, evaluationFeature, historyFeature, kpiSourcesFeature, membersFeature, outcomesFeature, pluginsFeature, prioritizeFeature, progressFeature, projectDoneWindowsFeature, projectProgressFeature, pushDeviceFeature, pushTokensFeature, requestHoldsFeature, requestTalkFeature, richRequestsFeature, teamNodeNoticesFeature, telemetryFeature, ticketsFeature, timelinesFeature, unitNoticesFeature, unitReadingsFeature, ruleActionsFeature, usageFeature, webPushFeature] as const
 
 /** The options of every feature, as one object type (each module declares its own). */
 type UnionToIntersection<U> = (U extends unknown ? (value: U) => void : never) extends (value: infer I) => void ? I : never

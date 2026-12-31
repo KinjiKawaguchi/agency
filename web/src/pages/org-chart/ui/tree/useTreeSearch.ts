@@ -1,27 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useMemo } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import type { Narrowed, UnitTree } from '../../model/unitModel'
-import { narrowTree, searchTree } from './unitSearch'
+import { everythingIn, isFoundByName, narrowTree, searchTree } from './unitSearch'
 
-export interface TreeSearching {
-  query: string
-  setQuery: (query: string) => void
-  /** What the words leave of the tree; nothing while there are none, and the tree is whole. */
-  narrowed: Narrowed | undefined
+/** What the words of a search leave of an organization's tree; nothing while there are none, and the tree is whole. Among several (`hasName`) an organization's own name finds all of it. */
+export function narrowedBy(chart: OrgChart, tree: UnitTree, query: string, hasName: boolean): Narrowed | undefined {
+  if (query.trim() === '') return undefined
+  return hasName && isFoundByName(chart.label, query) ? everythingIn(chart) : narrowTree(tree, searchTree(chart, tree, query))
 }
 
-/** The words of the search over a tree, and what they leave of it. The whole tree comes back scrolled as it was before the first word. */
-export function useTreeSearch(chart: OrgChart, tree: UnitTree, scroller: RefObject<HTMLElement | null>): TreeSearching {
-  const [query, setTyped] = useState('') // stand-in-ok(device): what the viewer has typed so far
-  const narrowed = useMemo(() => (query.trim() === '' ? undefined : narrowTree(tree, searchTree(chart, tree, query))), [chart, tree, query])
-  const scrolled = useRef(0)
-  const setQuery = (next: string): void => {
-    if (query.trim() === '' && next.trim() !== '' && scroller.current !== null) scrolled.current = scroller.current.scrollTop
-    setTyped(next)
-  }
-  const isWhole = narrowed === undefined
-  useLayoutEffect(() => {
-    if (isWhole && scroller.current !== null) scroller.current.scrollTop = scrolled.current
-  }, [isWhole, scroller])
-  return { query, setQuery, narrowed }
-}
+/** `narrowedBy`, kept while neither the chart nor the words change. */
+export const useNarrowed = (chart: OrgChart, tree: UnitTree, query: string, hasName: boolean): Narrowed | undefined =>
+  useMemo(() => narrowedBy(chart, tree, query, hasName), [chart, tree, query, hasName])

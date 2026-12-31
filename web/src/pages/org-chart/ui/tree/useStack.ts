@@ -46,9 +46,10 @@ function useScrollFrame(scroller: RefObject<HTMLDivElement | null>, rows: readon
 
 /**
  * The reading of a deep tree: as the list scrolls into a branch the tree slides left, so that the row being read stays near the left edge, and the units above it
- * that slid out of sight stay on top, a few of them, with a count of the levels they hide.
+ * that slid out of sight stay on top, a few of them, with a count of the levels they hide. Where trees stand one under the other in the list (`isAmongOthers`), only the one
+ * at the top of it does so.
  */
-export function useStack(tree: UnitTree, root: string | undefined, rows: readonly Row[], scroller: RefObject<HTMLDivElement | null>) {
+export function useStack(tree: UnitTree, root: string | undefined, rows: readonly Row[], scroller: RefObject<HTMLDivElement | null>, isAmongOthers: boolean) {
   const canvas = useRef<HTMLDivElement>(null)
   const stackBox = useRef<HTMLDivElement>(null)
   // The row at the top of the list: its unit, and whether the unit is the row's own way (a "show more" row stands in its parent, whose way includes it).
@@ -59,6 +60,12 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
     const slider = canvas.current
     if (view === null || slider === null) return
     const top = view.getBoundingClientRect().top
+    const box = slider.getBoundingClientRect()
+    if (isAmongOthers && (box.top > top || box.bottom <= top)) {
+      slider.style.setProperty('--shift', '0px')
+      setReading(undefined)
+      return
+    }
     const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
     // stand-in-ok(routing): a row that names no unit (none does) stacks nothing; this reads the DOM of the tree, not a value of the node.
     const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, root, node.dataset.unit ?? '', isOnItsUnitsWay(node))
@@ -76,7 +83,7 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
     const unit = first.dataset.unit ?? ''
     const isParent = isOnItsUnitsWay(first)
     setReading((now) => (now?.unit === unit && now.isParent === isParent ? now : { unit, isParent }))
-  }, [tree, root, scroller])
+  }, [tree, root, scroller, isAmongOthers])
 
   useScrollFrame(scroller, rows, update)
 

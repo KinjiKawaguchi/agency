@@ -29,15 +29,15 @@
 [data-whole-moves] #units-list { view-transition-name: units-list; }
 [data-whole-moves] .units-main { view-transition-name: units-detail; }
 
-.units-of-org > .chart-edit { margin:0 0 8px auto; display:flex; }
+.units-of-org .chart-edit { margin:0 0 8px auto; display:flex; }
 .chart-edit > .icon { width:18px; height:18px; }
-.units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { position:absolute; top:var(--space-16); right:calc(var(--chart-edge) + 44px); z-index:2; }
+.units-list:has(> .org-head) > .units-of-org .chart-edit { position:absolute; top:var(--space-16); right:calc(var(--chart-edge) + 44px); z-index:2; }
 .chart-short, .units-split[data-open] .chart-edit > span { display:none; }
-[data-whole='list'] .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { position:static; margin-right:44px; }
-.units-page:not(:first-child) .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:2px; }
+[data-whole='list'] .units-list:has(> .org-head) > .units-of-org .chart-edit { position:static; margin-right:44px; }
+.units-page:not(:first-child) .units-list:has(> .org-head) > .units-of-org .chart-edit { top:2px; }
 @media (max-width:719px) {
   .chart-edit:has(.chart-short) > span:first-of-type { display:none; }
   .chart-edit > .chart-short { display:inline; }
-  .units-list:has(> .org-head) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { top:calc(4px + var(--chart-head-shift, 0px)); right:8px; }
-  .units-list:has(> .org-head > .account-face) > .units-of-org:only-of-type:not(:has(.units-org-name)) > .chart-edit { right:52px; }
+  .units-list:has(> .org-head) > .units-of-org .chart-edit { top:calc(4px + var(--chart-head-shift, 0px)); right:8px; }
+  .units-list:has(> .org-head > .account-face) > .units-of-org .chart-edit { right:52px; }
 }

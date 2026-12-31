@@ -64,60 +64,20 @@ describe('the addresses of the org screen', () => {
     expect(within(await screen.findByRole('group', { name: 'Tree of units' })).getByRole('button', { current: true })).toHaveTextContent('Development')
   })
 
-  it('has no chips and no org name for an account with one org', async () => {
+  it('names no region after the org of an account with one', async () => {
     open('/org/acme')
     await screen.findByRole('group', { name: 'Tree of units' })
-    expect(screen.queryByRole('group', { name: 'Org' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: 'Acme' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Acme' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show only Acme' })).not.toBeInTheDocument()
   })
 })
 
 describe('the org screen of an account that belongs to more than one org', () => {
   const open = (path: string) => renderApp({ path, node: createTestNode({ chart: 'sample', moreOrgs: true }), enrolled: true })
-  const chips = () => within(screen.getByRole('group', { name: 'Org' }))
-  const orgNames = () => screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent).filter((name) => ['Acme', 'Lab', 'Club'].includes(name ?? ''))
   const treeOf = async (org: string) => within(await screen.findByRole('region', { name: org }))
   const rowOf = async (org: string, name: RegExp) => (await treeOf(org)).findByRole('button', { name })
 
   beforeEach(() => window.localStorage.clear())
-
-  it('draws one tree for each org by default, each under its org’s name, with no chip pressed and no total across orgs', async () => {
-    open('/org')
-    expect(await rowOf('Lab', /^Research/)).toBeInTheDocument()
-    expect(await rowOf('Club', /^Garden/)).toBeInTheDocument()
-    expect(await rowOf('Acme', /^Development$/)).toBeInTheDocument()
-    expect(orgNames()).toEqual(['Acme', 'Lab', 'Club'])
-    expect(screen.getAllByRole('group', { name: 'Tree of units' })).toHaveLength(3)
-    expect(chips().getAllByRole('button').every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true)
-  })
-
-  it('narrows the trees to the orgs chosen in the chips, keeps the choice, and draws every org again in one step', async () => {
-    const user = userEvent.setup()
-    const first = open('/org')
-    await rowOf('Club', /^Garden/)
-    await user.click(chips().getByRole('button', { name: 'Lab' }))
-    await waitFor(() => expect(orgNames()).toEqual(['Lab']))
-    await user.click(chips().getByRole('button', { name: 'Club' }))
-    await waitFor(() => expect(orgNames()).toEqual(['Lab', 'Club']))
-    first.unmount()
-
-    open('/org')
-    await rowOf('Lab', /^Research/)
-    expect(orgNames()).toEqual(['Lab', 'Club'])
-    expect(chips().getByRole('button', { name: 'Lab' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(chips().getByRole('button', { name: 'Lab' }))
-    await user.click(chips().getByRole('button', { name: 'Club' }))
-    await waitFor(() => expect(orgNames()).toEqual(['Acme', 'Lab', 'Club']))
-  })
-
-  it('keeps its choice for this screen: an org chosen on another screen narrows nothing here', async () => {
-    window.localStorage.setItem('agency.orgs.chosen.alice.inbox', '["lab"]')
-    window.localStorage.setItem('agency.orgs.chosen.alice.talk', '["lab"]')
-    open('/org')
-    await rowOf('Club', /^Garden/)
-    expect(orgNames()).toEqual(['Acme', 'Lab', 'Club'])
-    expect(Object.keys(window.localStorage).filter((key) => key.endsWith('.org'))).toEqual([])
-  })
 
   it('opens the page of a unit of the org it is under, and marks only that row in its tree', async () => {
     const user = userEvent.setup()
@@ -127,7 +87,6 @@ describe('the org screen of an account that belongs to more than one org', () =>
     expect(await screen.findByRole('heading', { level: 2, name: 'Research' })).toBeInTheDocument()
     expect((await treeOf('Lab')).getByRole('button', { current: true })).toHaveTextContent('Research')
     expect(screen.getAllByRole('button', { current: true })).toHaveLength(1)
-    expect(orgNames()).toEqual(['Acme', 'Lab', 'Club'])
   })
 
   it('marks the open unit, and the open person, only in the tree of the org the address names, though another org has a unit and a member of the same id', async () => {
@@ -148,19 +107,13 @@ describe('the org screen of an account that belongs to more than one org', () =>
     expect(within(screen.getByRole('region', { name: 'Acme' })).queryByRole('button', { current: true })).not.toBeInTheDocument()
   })
 
-  it('keeps the tree of the org whose unit is open though the choice leaves it out', async () => {
-    window.localStorage.setItem('agency.orgs.chosen.alice.org', '["club"]')
-    open('/org/lab/research')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Research' })).toBeInTheDocument()
-    expect(orgNames()).toEqual(['Lab', 'Club'])
-    expect((await treeOf('Lab')).getByRole('button', { current: true })).toHaveTextContent('Research')
-  })
-
   it('shows the failure of an org whose chart is refused where its tree would be, and the trees of the others', async () => {
     const node = createTestNode({ chart: 'sample', moreOrgs: true })
     const client = createApiClient(async (request) => (new URL(request.url, 'http://mock.local').pathname === '/api/orgs/lab/chart' ? new Response(JSON.stringify({ error: 'Not for this account.' }), { status: 403, headers: { 'content-type': 'application/json' } }) : node.handle(request)))
     renderApp({ path: '/org', node, client, enrolled: true })
-    expect(await within(await screen.findByRole('region', { name: 'Lab' })).findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    const lab = within(await screen.findByRole('region', { name: 'Lab' }))
+    expect(await lab.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(lab.getByRole('alert')).toHaveTextContent('Lab')
     expect(await rowOf('Club', /^Garden/)).toBeInTheDocument()
     expect(await rowOf('Acme', /^Development$/)).toBeInTheDocument()
   })
