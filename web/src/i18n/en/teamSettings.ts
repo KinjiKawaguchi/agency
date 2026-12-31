@@ -15,7 +15,7 @@ export const teamSettings = {
   appRequired: 'Changes require approval in the app.',
   apps: 'Apps only', both: 'Apps and browsers', local: 'Set by the team’s node', unset: 'Not set',
   delegates: 'Who can change the organization',
-  delegatesAbout: 'These members and agents can change the organization within this team.',
+  delegatesAbout: 'These members and agents can change the organization within this team. “Permissions” on the page of each shows what needs approval.',
   end: (name: string) => `End the delegation to ${name}`,
   delegated: (units: number, agents: number) => `Up to ${units} teams and ${agents} agents`,
   limits: (budget: string, until?: string) => `Up to ${budget} a week${until ? ` · until ${until}` : ''}`,
