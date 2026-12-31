@@ -17,4 +17,14 @@
 @media (max-width: 719px) {
   .write-field { font-size: 16px; }
   [data-slot='write-box'] .icon-button { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+
+  /*
+   * Each button is drawn 36 px and takes a press on 44 px. The two areas meet in the middle of the 4 px between the drawings. The button that sends takes the 6 px at its right,
+   * up to the frame, and the microphone 2 px of the 4 px that the field keeps free at the right of its words.
+   */
+  [data-slot='write-box'] .icon-button { position: relative; }
+  [data-slot='write-box'] .icon-button::after { content: ''; position: absolute; inset: -4px -2px -4px -6px; }
+  [data-slot='write-box'] .write-send::after { inset: -4px -6px -4px -2px; }
+  /* A disabled one is drawn smaller, with all that is in it: its area is made larger by as much. */
+  [data-slot='write-box'] .write-send:disabled::after { inset: calc(18px - 22px / 0.86) calc(18px - 24px / 0.86) calc(18px - 22px / 0.86) calc(18px - 20px / 0.86); }
 }
