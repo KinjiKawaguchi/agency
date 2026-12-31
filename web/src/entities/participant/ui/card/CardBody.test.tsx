@@ -21,8 +21,8 @@ const TICKETS = '/api/orgs/acme/tickets'
 const VIEW = '/api/orgs/acme/teams/app/view'
 const PLAN = '/api/orgs/acme/teams/app/timelines'
 const step = (id: string, state: string) => ({ id, title: `Step ${id}`, state, isWithheld: false, changedAt: '2026-11-24T11:00:00Z', isUnchanged: false, spans: state === 'todo' ? [] : [{ state: 'doing', from: '2026-11-24T10:00:00Z', ...(state === 'done' ? { to: '2026-11-24T10:05:00Z' } : {}) }], steps: [] })
-const planOf = (steps: readonly object[], requests: readonly object[] = []) => () =>
-  json({ org: 'acme', team: 'app', generatedAt: '2026-11-24T12:00:00Z', since: '2026-11-23T12:00:00Z', agents: [{ name: 'lead', steps, runs: [], requests, isUnreadable: false }] })
+const planOf = (steps: readonly object[], requests: readonly object[] = [], runs: readonly object[] = []) => () =>
+  json({ org: 'acme', team: 'app', generatedAt: '2026-11-24T12:00:00Z', since: '2026-11-23T12:00:00Z', agents: [{ name: 'lead', steps, runs, requests, isUnreadable: false }] })
 /** The team calls the agent `lead`, and the node says which member of the org that is. The tasks are given to that name. */
 const agents = listSample.agents.map((agent) => (agent.talkWith === 'lead' ? { ...agent, orgAgent: 'app-lead' } : agent))
 const tickets = {
@@ -119,6 +119,17 @@ describe('the card of an agent', () => {
     await waitFor(() => expect(card.queryByRole('status')).not.toBeInTheDocument())
     expect(card.queryByText('No steps')).not.toBeInTheDocument()
     expect(card.queryByRole('heading', { name: /Timeline/ })).not.toBeInTheDocument()
+  })
+
+  it('lists the background run under way, and folds those that are over; opening them leaves the card open', async () => {
+    const runs = [{ id: 'r1', text: 'types', from: '2026-11-24T10:00:00Z', to: '2026-11-24T10:05:00Z' }, { id: 'r2', text: 'tests', from: '2026-11-24T11:50:00Z' }]
+    show('/talk', { [PLAN]: planOf([], [], runs) })
+    await restOnLead()
+    const card = await cardOf('Lead')
+    expect(await card.findByRole('button', { name: /^In progress\s*tests\s*10 min$/ })).toBeInTheDocument()
+    const row = card.getByRole('button', { name: /1 ended background run$/ })
+    await userEvent.click(row)
+    expect(row).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('has no way to the conversation that is open', async () => {

@@ -24,7 +24,7 @@ export function useLasted(): (ms: number) => string {
   return (ms) => t.timeline.lasted(Math.floor(ms / MINUTE))
 }
 
-export function RunLine({ run }: { run: ShownRun }) {
+function RunLine({ run }: { run: ShownRun }) {
   const { t } = useI18n()
   const lasted = useLasted()
   const say = run.isRunning ? t.timeline.running : t.timeline.ran
@@ -34,7 +34,7 @@ export function RunLine({ run }: { run: ShownRun }) {
 const isUnderWay = (kind: ShownKind): boolean => kind !== 'todo' && kind !== 'done' && kind !== 'dropped'
 
 /** Whether a row is open: as the member left it, until the row's state changes. */
-function useOpen(state: string, isOpenAtFirst: boolean): [boolean, () => void] {
+export function useOpen(state: string, isOpenAtFirst: boolean): [boolean, () => void] {
   const [choice, setChoice] = useState<{ state: string; isOpen: boolean }>()
   const isOpen = choice?.state === state ? choice.isOpen : isOpenAtFirst
   return [isOpen, () => setChoice({ state, isOpen: !isOpen })]
@@ -47,7 +47,7 @@ interface HeadProps {
 }
 
 /** The line of a row: a button when there is something to open, and plain text when there is not. */
-function RowHead({ isOpen, onToggle, children }: HeadProps) {
+export function RowHead({ isOpen, onToggle, children }: HeadProps) {
   if (onToggle === undefined) return <div className="tl-head">{children}</div>
   return (
     <button type="button" className="tl-head" aria-expanded={isOpen} onClick={onToggle}>

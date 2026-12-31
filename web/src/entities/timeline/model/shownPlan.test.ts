@@ -93,11 +93,74 @@ describe('what of a plan is on the screen', () => {
     const inner = (plan.rows[0] as ShownStep).steps[0] as ShownStep
     expect(inner.runs).toEqual([{ id: 'r1', text: 'tests', isRunning: true, ms: 10 * MINUTE }, { id: 'r2', isRunning: false, ms: 3 * MINUTE }])
     expect(inner.requests).toEqual(['r-9'])
-    expect(plan.runs).toEqual([])
+    expect([plan.underWay, plan.ended]).toEqual([[], []])
   })
 
   it('keeps a run of no step on the screen apart', () => {
     const plan = shownPlan(agent({ steps: [step('a', 'dropped')], runs: [{ id: 'r1', from: at('11:59') }, { id: 'r2', step: 'a', from: at('11:58') }] }), NOW)
-    expect(plan.runs.map((run) => run.id)).toEqual(['r1', 'r2'])
+    expect(plan.underWay.map((row) => row.id)).toEqual(['r1', 'r2'])
+  })
+
+  it('parts the runs of no step that go on from those that are over, each the newest first', () => {
+    const runs = [
+      { id: 'long', from: at('08:00'), to: at('11:30') },
+      { id: 'on-1', from: at('09:00') },
+      { id: 'short', from: at('10:00'), to: at('10:05') },
+      { id: 'on-2', from: at('11:00') },
+    ]
+    const plan = shownPlan(agent({ runs }), NOW)
+    expect(plan.underWay.map((row) => row.id)).toEqual(['on-2', 'on-1'])
+    expect(plan.ended.map((row) => row.id)).toEqual(['long', 'short'])
+  })
+
+  it('takes runs that ended together, as those of a session do, the last begun first, and those begun together as the node gave them last', () => {
+    const runs = [
+      { id: 'late', from: at('10:30'), to: at('11:00') },
+      { id: 'a', from: at('10:00'), to: at('11:00') },
+      { id: 'b', from: at('10:00'), to: at('11:00') },
+    ]
+    expect(shownPlan(agent({ runs }), NOW).ended.map((row) => row.id)).toEqual(['late', 'b', 'a'])
+  })
+
+  it('leaves a run that is over on its step', () => {
+    const plan = shownPlan(agent({ steps: [step('a', 'doing')], runs: [{ id: 'r1', step: 'a', from: at('11:00'), to: at('11:03') }] }), NOW)
+    expect((plan.rows[0] as ShownStep).runs.map((run) => run.id)).toEqual(['r1'])
+    expect(plan.ended).toEqual([])
+  })
+})
+
+describe('runs of no step with the same title', () => {
+  const over = (id: string, text: string | undefined, from: string, to: string) => ({ id, ...(text === undefined ? {} : { text }), from: at(from), to: at(to) })
+
+  it('are one row when they follow one another, with the time of the newest and the row’s name from the oldest', () => {
+    const plan = shownPlan(agent({ runs: [over('r1', 'tests', '10:00', '10:05'), over('r2', 'tests', '10:10', '10:12'), over('r3', 'tests', '10:20', '10:21')] }), NOW)
+    expect(plan.ended).toEqual([
+      {
+        id: 'r1',
+        title: 'tests',
+        ms: MINUTE,
+        runs: [
+          { id: 'r3', begunAt: at('10:20'), endedAt: at('10:21') },
+          { id: 'r2', begunAt: at('10:10'), endedAt: at('10:12') },
+          { id: 'r1', begunAt: at('10:00'), endedAt: at('10:05') },
+        ],
+      },
+    ])
+  })
+
+  it('are rows of their own with another between them', () => {
+    const plan = shownPlan(agent({ runs: [over('r1', 'tests', '10:00', '10:05'), over('r2', 'build', '10:10', '10:12'), over('r3', 'tests', '10:20', '10:21')] }), NOW)
+    expect(plan.ended.map((row) => row.id)).toEqual(['r3', 'r2', 'r1'])
+  })
+
+  it('are not joined with those that are over while they go on, and are joined with one another', () => {
+    const plan = shownPlan(agent({ runs: [over('r1', 'tests', '10:00', '10:05'), { id: 'r2', text: 'tests', from: at('11:00') }, { id: 'r3', text: 'tests', from: at('11:30') }] }), NOW)
+    expect(plan.underWay.map(({ id, ms, runs }) => [id, ms, runs.length])).toEqual([['r2', 30 * MINUTE, 2]])
+    expect(plan.ended.map(({ id, runs }) => [id, runs.length])).toEqual([['r1', 1]])
+  })
+
+  it('are never one row where the answer gives no title', () => {
+    const plan = shownPlan(agent({ runs: [over('r1', undefined, '10:00', '10:05'), over('r2', undefined, '10:10', '10:12')] }), NOW)
+    expect(plan.ended.map(({ id, title }) => [id, title])).toEqual([['r2', undefined], ['r1', undefined]])
   })
 })
