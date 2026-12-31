@@ -1,4 +1,4 @@
-import type { Envelope, Signed } from '../api/clientApi'
+import type { Envelope, Signed } from '@/api/clientApi'
 import { afterFailure, backoffMs, classify, dueEntries, kindOfEnvelope, MESSAGE_TRIED_FOR_MS, nextDueAt, priorityKey, sendAgain, ticketKey, type KeptDecision, type KeptMessage } from './entry'
 
 const envelope = { body: { id: 'e-1' }, signer: 'alice', signature: 'sig' } as unknown as Signed<Envelope>

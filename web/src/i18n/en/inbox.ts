@@ -94,7 +94,7 @@ const inboxDetails = {
     refusedLead: 'The node refused the decision.',
     discardNote: 'Discarding it puts the request back in the list, with what you wrote.',
     discardWordsNote: 'Discarding it gives back what you wrote.',
-    /** A decision signed more than seven days ago: the receiver refuses it after that, so it is not sent (`outbox/expiry.ts`). */
+    /** A decision signed more than seven days ago: the receiver refuses it after that, so it is not sent (`entities/outbox/model/expiry.ts`). */
     expired: 'This decision was signed more than seven days ago. Discard it and decide again.',
     /** The result of sending could not be confirmed. Only the Android app draws it: such a decision may have reached the team, so it is not sent again by itself, and the web never draws this. The Android app's generated copy is tied to it by a test (`unconfirmedWords.test.ts`). */
     unconfirmed: 'The result of sending could not be confirmed. It may have reached the team. If it did, deciding again is refused.',

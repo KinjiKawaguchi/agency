@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { useSignDecision } from '@/device/useDecide'
-import { ticketKey } from '@/outbox/entry'
-import { useOutbox } from '@/outbox/OutboxProvider'
+import { ticketKey, useOutbox } from '@/entities/outbox'
 import { createTicketAnswer, type NewTicketPriority } from './createTicket'
 import type { TicketScope } from './priorityDecision'
 

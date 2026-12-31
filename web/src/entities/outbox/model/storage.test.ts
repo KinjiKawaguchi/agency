@@ -1,4 +1,4 @@
-import type { Envelope, Message, Signed } from '../api/clientApi'
+import type { Envelope, Message, Signed } from '@/api/clientApi'
 import type { KeptDecision, KeptMessage } from './entry'
 import { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './storage'
 

@@ -135,7 +135,7 @@ MODEL_CODE: dict[str, tuple[str, ...]] = {
     'key-move': ('apple/AgencyKit/Sources/AgencyModel/Key/KeyMover.swift',),
     'desktop-deciding': ('desktop/crates/desktop-decide/src/deciding.rs',),
     'desktop-sending': ('desktop/crates/desktop-talk/src/send.rs',),
-    'answer-order': ('web/src/outbox/entry.ts', 'apple/AgencyKit/Sources/AgencyModel/Desk/Outbox/KeptOutbox.swift', ANDROID_APP + 'decisions/DecisionOutbox.kt'),
+    'answer-order': ('web/src/entities/outbox/model/entry.ts', 'apple/AgencyKit/Sources/AgencyModel/Desk/Outbox/KeptOutbox.swift', ANDROID_APP + 'decisions/DecisionOutbox.kt'),
     'android-organization-reads': (ANDROID_APP + 'admission/**',),
     'android-talk-admission': (ANDROID_APP + 'admission/**',),
     'android-signing': (ANDROID_APP + 'signing/**', ANDROID_APP + 'talk/signing/**'),
