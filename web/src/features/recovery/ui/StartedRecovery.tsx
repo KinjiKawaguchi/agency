@@ -1,9 +1,9 @@
-import { useI18n } from '../i18n'
-import { AlertMark } from '../shared/ui/alert-mark'
-import { Command } from '../shared/ui/command'
-import { Info } from '../shared/ui/info'
-import { cancelCommandOf, type Recovery } from './recoveries'
-import '../i18n/areas/recoveryPage'
+import { useI18n } from '@/i18n'
+import { AlertMark } from '@/shared/ui/alert-mark'
+import { Command } from '@/shared/ui/command'
+import { Info } from '@/shared/ui/info'
+import { cancelCommandOf, type Recovery } from '../model/recoveries'
+import '@/i18n/areas/recoveryPage'
 
 /** What a recovery is, as far as the node says: a new root key moves the org, and a new recovery key alone changes the words. */
 const kindOf = (recovery: Recovery): 'moving' | 'replacing' | 'other' => (recovery.newRootKey !== undefined ? 'moving' : recovery.replacesRecoveryKey ? 'replacing' : 'other')

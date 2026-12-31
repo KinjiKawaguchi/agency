@@ -31,11 +31,11 @@ export const sharedParts: readonly SharedPart[] = [
       'entities/root-change-wording/model/describe.ts',
       'entities/root-change-wording/model/names.ts',
       'entities/root-change-wording/model/useHeldNames.ts',
-      'recovery/index.ts',
-      'recovery/recoveries.ts',
-      'recovery/recoveryKeys.ts',
-      'recovery/useRecoveryKeys.ts',
-      'recovery/RecoveryNotice.tsx',
+      'features/recovery/index.ts',
+      'features/recovery/model/recoveries.ts',
+      'features/recovery/model/recoveryKeys.ts',
+      'features/recovery/model/useRecoveryKeys.ts',
+      'features/recovery/ui/RecoveryNotice.tsx',
     ],
   },
   // Every page that writes: what is refused, and what a text and an id may be.
@@ -43,6 +43,6 @@ export const sharedParts: readonly SharedPart[] = [
   // The pages with a list for each organization, and a part that opens to the whole page. Its stylesheet takes the few rules of the notice of a recovery along.
   {
     name: 'whole',
-    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'recovery/recovery.css'],
+    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'features/recovery/ui/recovery.css'],
   },
 ]

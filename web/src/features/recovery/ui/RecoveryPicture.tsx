@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
-import { useI18n } from '../i18n'
-import { Icon } from '../icons/Icon'
-import '../i18n/areas/recoveryPage'
+import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import '@/i18n/areas/recoveryPage'
 import './recoveryPicture.css'
 
 /** Made up, and the same for everybody: the words of a key never come to a client. */

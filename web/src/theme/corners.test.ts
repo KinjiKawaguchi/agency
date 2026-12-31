@@ -39,7 +39,7 @@ describe('corners', () => {
     ['shared/ui/write-box.css', "[data-slot='write-box']", 'panel'],
     ['pages/inbox/ui/request/item.css', ".inbox-note[data-slot='textarea']", 'panel'],
     ['device/device.css', '.device-card', 'panel'],
-    ['recovery/recovery.css', '.recovery-notice', 'panel'],
+    ['features/recovery/ui/recovery.css', '.recovery-notice', 'panel'],
     ['pages/inbox/ui/inbox.css', '.inbox-card', 'row'],
   ] as const)('%s %s has the %s corner', (file, selector, token) => {
     expect(radiusOf(file, selector)).toBe(`var(--radius-${token})`)
