@@ -34,5 +34,5 @@ export function useCountsOfEntries(): EntryCounts {
 
 /** What waits to be approved, for the page of the settings it waits on: nothing while the count is not known, since the entry says that already. */
 export function approvalsToSay({ approvals }: EntryCounts, t: Messages): { count: number; label: string } | undefined {
-  return approvals.status === 'known' && approvals.count > 0 ? { count: approvals.count, label: t.notices.devicesMark(approvals.count) } : undefined
+  return approvals.status === 'known' && approvals.count > 0 ? { count: approvals.count, label: t.menuCounts.devicesMark(approvals.count) } : undefined
 }

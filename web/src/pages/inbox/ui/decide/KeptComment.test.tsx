@@ -55,10 +55,14 @@ describe('what the browser keeps of a request until the node has it', () => {
 
   it('lists the request again where the node took the decision and still says that it waits, once that is read', async () => {
     const user = userEvent.setup()
-    renderKeeping(async () => Response.json({}))
+    // The answer is held back until the request was seen to be off the pile: with one given at once, it is off for too short a time to be seen each time.
+    let answer = (_: Response): void => undefined
+    renderKeeping(() => new Promise((resolve) => (answer = resolve)))
     await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
     await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
     await waitFor(() => expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument())
+    expect(loadOutbox()).toHaveLength(1)
+    answer(Response.json({}))
     await waitFor(() => expect(loadOutbox()).toEqual([]))
     expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
   })

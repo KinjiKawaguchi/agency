@@ -2,7 +2,7 @@ import type { Waiting } from '@/shared/lib/navCount'
 import { rootChangesOf } from '@/entities/root-change/@x/request'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
-import { useTeams } from '@/teams/useTeams'
+import { useTeams } from '@/entities/team/@x/request'
 import { openItems, waitingForViewer } from './items'
 import { stoppedRequestsOf } from './stoppedRequests'
 

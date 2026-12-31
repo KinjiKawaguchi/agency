@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useTeamStates } from '@/teams/useTeams'
+import { useTeamStates } from '@/entities/team'
 import { useI18n } from '@/i18n'
 import { Nothing } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'

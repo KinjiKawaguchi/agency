@@ -15,7 +15,7 @@ import { printable } from '../shared/printable'
 import { useCapability } from '@/shared/reading'
 import { useTalkAccess } from '@/entities/conversation'
 import { hasUndelivered } from '@/entities/message-delivery'
-import { useTeams } from '../teams/useTeams'
+import { useTeams } from '@/entities/team'
 import type { ShownAgent } from '@/api/conversationAnswers'
 
 /** One thing that waits under an entry of the main menu, and the link that opens it. */

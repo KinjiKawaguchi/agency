@@ -1,4 +1,4 @@
-import type { OrgStates } from '@/teams/useTeams'
+import type { OrgStates } from '@/entities/team/@x/presence'
 import { teamKey, type Team } from '@/api/teams'
 import type { PersonState, PersonStatus, TeamRequest } from '@/api/teamview'
 import { presenceOf, type Presence } from '@/entities/person/@x/presence'

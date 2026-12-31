@@ -34,14 +34,6 @@ export const notices: Messages['notices'] = {
     decisionRefused: '決定が断られました',
     reply: 'エージェントが返信しました',
   },
-  devicesMark: (count) => `承認待ち ${count} 件`,
-  devicesUnread: '承認待ちのブラウザとアプリは、まだ読めません。',
-  joinsMark: (count) => `参加の承認待ち ${count} 件`,
-  joinsUnread: '参加の承認待ちは、まだ読めません。',
-  requestsMark: (count) => `対応待ち ${count} 件`,
-  requestsUnread: 'インボックスの件数は、まだ読めません。',
-  newRepliesUnread: '新しい返信の数は、まだ読めません。',
-  newRepliesJoin: '、',
 }
 
 // Android reads these labels from the source. The web renders its own settingsNotices.

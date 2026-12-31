@@ -7,6 +7,7 @@ import type { StateKind } from '@/icons/registry'
 import { LoadNotice } from '@/shared/lib/loading'
 import { AlertMark } from '@/shared/ui/alert-mark'
 import { Info } from '@/shared/ui/info'
+import { NotThere } from '@/shared/ui/not-there'
 import { PlainButton } from '@/shared/ui/plain-button'
 import './states.css'
 import '@/i18n/areas/chatState'
@@ -50,17 +51,13 @@ export function Nothing({ name, state }: { name: string; state: StateKind | unde
 }
 
 /** A chat that is not there, with the way back to the list where the page has no other. */
-export function NotThere({ isInWindow, code }: { isInWindow: boolean; code?: string | undefined }) {
+export function ChatNotThere({ isInWindow, code }: { isInWindow: boolean; code?: string | undefined }) {
   const { t } = useI18n()
   const why = code === 'agentGone' ? t.talkRefusal.agentGone : code === 'teamGone' ? t.talkRefusal.teamGone : t.chatState.notFoundWhy
   return (
-    <div className="talk-gone" role="alert">
-      <p>
-        <strong>{t.chatState.notFound}</strong>
-        <Info label={t.talk.more(t.chatState.notFound)}>{why}</Info>
-      </p>
-      {isInWindow ? null : <Link to="/talk" className="talk-to-list">{t.chatState.toList}</Link>}
-    </div>
+    <NotThere line={t.chatState.notFound} about={<Info label={t.talk.more(t.chatState.notFound)}>{why}</Info>}>
+      {isInWindow ? null : <Link to="/talk">{t.chatState.toList}</Link>}
+    </NotThere>
   )
 }
 
