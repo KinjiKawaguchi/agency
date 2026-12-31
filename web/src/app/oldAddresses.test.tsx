@@ -1,18 +1,33 @@
 import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test/render'
 import { createTestNode } from '../test/testDevice'
 import { warmInbox } from '../test/warmPages'
 
-beforeAll(() => warmInbox())
+beforeAll(() => Promise.all([warmInbox(), import('./UnknownAddress')]))
 
 const node = () => createTestNode({ chart: 'sample', tickets: true, outcomes: true, members: true, history: 3, moreOrgs: true })
 
 describe('an address that names no screen', () => {
   it.each(['/units/dev', '/overview', '/people', '/live', '/tickets', '/outcomes', '/costs', '/evaluation', '/members', '/history'])('%s opens none, and leads to none', async (path) => {
     const { history } = renderApp({ path, node: node(), enrolled: true })
-    expect(await screen.findByText('Not Found')).toBeInTheDocument()
+    expect(await screen.findByText('This page was not found')).toBeInTheDocument()
     expect(history.location.pathname).toBe(path)
     expect(screen.getByRole('navigation', { name: 'Main menu' })).toBeInTheDocument()
+  })
+})
+
+describe('an address that no page answers', () => {
+  it.each([
+    ['en', 'This page was not found', 'To the inbox', 'Inbox'],
+    ['ja', 'このページは見つかりません', 'インボックスへ', 'インボックス'],
+  ] as const)('is said in the language of the reader, with the way to the inbox (%s)', async (locale, line, way, inbox) => {
+    const { history } = renderApp({ path: '/no/such/page', node: node(), enrolled: true, locale })
+    expect(await screen.findByRole('alert')).toHaveTextContent(`${line}${way}`)
+    expect(screen.queryByText('Not Found')).toBeNull()
+    await userEvent.click(screen.getByRole('link', { name: way }))
+    expect(await screen.findByRole('heading', { level: 1, name: inbox })).toBeInTheDocument()
+    expect(history.location.pathname).toBe('/desk')
   })
 })
 
