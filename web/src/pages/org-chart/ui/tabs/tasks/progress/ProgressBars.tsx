@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReadProjectsProgress } from './projectsProgressAnswers'
-import { formatDuration } from '@/trends/formatDuration'
+import { formatDuration } from '../../../../model/trends/formatDuration'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'

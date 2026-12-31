@@ -1,6 +1,6 @@
 import type { NumberEntry, NumberInput } from '@/api/outcomesApi'
-import { durationSeconds } from '@/trends/durationText'
-import type { DurationUnits } from '@/trends/formatDuration'
+import { durationSeconds } from '../../../../model/trends/durationText'
+import type { DurationUnits } from '../../../../model/trends/formatDuration'
 
 export type Problem = 'date' | 'value' | 'note'
 

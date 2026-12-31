@@ -101,8 +101,10 @@ it.each([
   ['ja', '「組織変更が可能なメンバー」について', '何に承認が必要かは、その人やエージェントのページの「権限」で見られます。'],
 ] as const)('says where to see what the members with a delegation need approval for (%s)', async (locale, about, where) => {
   open('app', [], locale)
-  fireEvent.click(await screen.findByRole('button', { name: about }))
-  expect(await screen.findByRole('dialog', { name: about })).toHaveTextContent(where)
+  // The mark that opens the words takes the place of the first one when its file is here, and the words come with it.
+  await screen.findByText((words) => words.endsWith(where))
+  fireEvent.click(button(about))
+  expect(screen.getByRole('dialog', { name: about })).toHaveTextContent(where)
 })
 
 it('adds and undoes a subteam, and can delete an empty team and undo the deletion', () => {

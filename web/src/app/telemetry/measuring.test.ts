@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { ApiError, createApiClient } from '../api/client'
-import { SignInExpiredError } from '../api/session'
-import type { Sample } from '../api/samples'
-import { outcomesCalls } from '../api/calls/outcomes'
-import { activityCalls } from '../api/calls/activity'
+import { ApiError, createApiClient } from '../../api/client'
+import { SignInExpiredError } from '../../api/session'
+import type { Sample } from '../../api/samples'
+import { outcomesCalls } from '../../api/calls/outcomes'
+import { activityCalls } from '../../api/calls/activity'
 
 const json = (status: number, body: unknown = {}): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 

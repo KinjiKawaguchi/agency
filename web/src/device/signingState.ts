@@ -16,6 +16,14 @@ export class CannotSignError extends Error {
   }
 }
 
+/** The browser could not make the signature with the key it holds. No node was asked, so nothing is known of a connection. */
+export class SignatureFailedError extends Error {
+  constructor(cause: unknown) {
+    super('This browser could not sign with its key.', { cause })
+    this.name = 'SignatureFailedError'
+  }
+}
+
 /**
  * Whether this device can sign for `org`, as far as is known: `checking` while the key or the node's list is still coming, and `unknown` once the list could not be read,
  * which says nothing of whether the key is added.

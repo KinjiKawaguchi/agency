@@ -16,7 +16,7 @@ import './thread.css'
 import '@/i18n/areas/talk'
 
 /** The Markdown renderer is large and only needed once a reply is shown. */
-const Markdown = lazy(() => askAgain(() => import('@/markdown/Markdown')).then((module) => ({ default: module.Markdown })))
+const Markdown = lazy(() => askAgain(() => import('@/shared/ui/Markdown')).then((module) => ({ default: module.Markdown })))
 
 /** After this long a delivered message with no reply says so, in words and never as a failure. */
 const NO_REPLY_AFTER_MS = 24 * 60 * 60 * 1000

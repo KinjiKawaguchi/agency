@@ -5,7 +5,7 @@ import type { Message, Signed } from '../api/clientApi'
 import { devicesQuery, meQuery } from '../api/queries'
 import { deviceIdIn } from './enrollment'
 import { buildMessage, newMessageId, signMessage } from './message'
-import { CannotSignError } from './signingState'
+import { CannotSignError, SignatureFailedError } from './signingState'
 import { useSettledDeviceKey } from './useDeviceKey'
 
 /** How long a list of devices is trusted before a message asks the node again. */
@@ -39,7 +39,9 @@ export function useSignMessage(): (message: MessageToSign) => Promise<Signed<Mes
       if (deviceId === undefined) throw new CannotSignError('not-added')
       const me = await queryClient.fetchQuery({ ...meQuery(api), staleTime: DEVICES_FRESH_MS })
       const message = buildMessage({ org, team, to, text, ...(inReplyTo === undefined ? {} : { inReplyTo }), account: me.account.id, id: newMessageId(), at: new Date() })
-      return signMessage(held.key, deviceId, message)
+      return signMessage(held.key, deviceId, message).catch((cause: unknown) => {
+        throw new SignatureFailedError(cause)
+      })
     },
     [api, queryClient, settledKey],
   )

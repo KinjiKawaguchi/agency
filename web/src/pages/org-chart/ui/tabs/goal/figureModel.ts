@@ -1,6 +1,6 @@
 import type { Target } from '../../../../../../../bindings/Target'
 import type { KpiInfo, NumberOnDay, Reading, TargetFigure } from '@/api/outcomesApi'
-import { DAY_SECONDS } from '@/trends/time'
+import { DAY_SECONDS } from '../../../model/trends/time'
 import type { UnitTargets } from './goalModel'
 
 const DAY_MS = DAY_SECONDS * 1000
