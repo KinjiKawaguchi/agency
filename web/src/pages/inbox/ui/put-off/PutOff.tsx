@@ -7,7 +7,8 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainPopover } from '@/shared/ui/plain-popover'
-import { useHold } from './useHold'
+import { useFollowFocus } from './useFollowFocus'
+import { useHold, type PuttingOff } from './useHold'
 import '@/i18n/areas/putOff'
 import './putOff.css'
 
@@ -32,19 +33,31 @@ export interface PutOffProps {
   item: DeskItem
   /** In the head of the open request, on its row in the list, or at the foot of the one that is gone through. */
   look: 'head' | 'row' | 'dock'
-  /** Told once the node has put it off: until when, and the way to take it back. */
-  onPutOff?: ((until: Date | undefined, takeBack: () => void) => void) | undefined
+  /** Told at the press: until when, and what is asked of the node, which can be taken back. */
+  onPutOff?: ((until: Date | undefined, asked: PuttingOff) => void) | undefined
+  /** It comes back in the place of the control that took the request back: it has the focus where nothing else does. */
+  isFollowing?: boolean
 }
 
-export function PutOffButton({ item, look, onPutOff }: PutOffProps) {
+/** The card of the next request of the list, or else of the one before, which the focus goes to as the row it is on leaves. */
+const cardBeside = (row: Element | null | undefined): HTMLElement | null | undefined => (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('[role=option]')
+
+export function PutOffButton({ item, look, onPutOff, isFollowing = false }: PutOffProps) {
   const { t } = useI18n()
   const id = useId()
-  const { isBusy, putOff, takeBack } = useHold(item)
+  const { putOff } = useHold(item)
+  const button = useFollowFocus(isFollowing)
   const [place, setPlace] = useState<CSSProperties>()
   const [isOpen, setOpen] = useState(false)
   const press = (event: MouseEvent<HTMLButtonElement>): void => setPlace(placeBy(event.currentTarget.getBoundingClientRect(), { width: document.documentElement.clientWidth, height: window.innerHeight }))
   const close = (): void => document.getElementById(id)?.hidePopover()
-  const opens = { 'aria-haspopup': 'dialog', 'aria-expanded': isOpen, popoverTarget: id, 'aria-disabled': isBusy, onPointerEnter: warm, onFocus: warm, onClick: press } as const
+  const choose = (until: Date | undefined): void => {
+    close()
+    if (look === 'row') cardBeside(button.current?.closest('.inbox-request-row'))?.focus({ preventScroll: true })
+    const asked = putOff(until)
+    if (asked !== undefined) onPutOff?.(until, asked)
+  }
+  const opens = { 'aria-haspopup': 'dialog', 'aria-expanded': isOpen, popoverTarget: id, ref: button, onPointerEnter: warm, onFocus: warm, onClick: press } as const
   return (
     <>
       {look === 'dock' ? (
@@ -60,10 +73,7 @@ export function PutOffButton({ item, look, onPutOff }: PutOffProps) {
           <OnDemandPart source={putOffMenu} shape={<MenuShape />}>
             {(PutOffMenu) => (
               <PutOffMenu
-                onChoose={(until) => {
-                  close()
-                  void putOff(until).then((isTaken) => (isTaken ? onPutOff?.(until, takeBack) : undefined))
-                }}
+                onChoose={choose}
               />
             )}
           </OnDemandPart>

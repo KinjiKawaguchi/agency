@@ -278,8 +278,13 @@ export function createMockNode(options: MockNodeOptions = {}): MockNode {
     const target = answersNoRequest ? undefined : view.requests.find((one) => one.answerWith.kind === body.kind && one.answerWith.target === body.target)
     if (target === undefined && !answersNoRequest) return failure(404, 'That request is not open.')
     received = [...received, { org: view.org, team: view.team, answerWith: target?.answerWith ?? { kind: body.kind, target: body.target }, title: body.title ?? '', text: body.text, ...(body.choice === undefined ? {} : { choice: body.choice }), ...(body.choiceLabel === undefined ? {} : { choiceLabel: body.choiceLabel })}]
-    if (target !== undefined) views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.filter((one) => one !== target) }]])
     const outcome = options.outcome ?? 'applied'
+    // A comment leaves its request open, on the team's turn once the team has it.
+    const isInTalk = target !== undefined && body.choice === undefined && target.options.length > 0 && features.api.commented(target.id, outcome !== 'queued')
+    const said = { from: viewerName, by: viewerName, text: body.text, at: new Date().toISOString() }
+    const after = (one: TeamView['requests'][number]): TeamView['requests'] =>
+      one !== target ? [one] : !isInTalk ? [] : outcome === 'queued' ? [one] : [{ ...one, waiting: 'team', thread: [...(one.thread ?? []), said] }]
+    if (target !== undefined) views = new Map([...views, [teamKey(view.org, view.team), { ...view, requests: view.requests.flatMap(after) }]])
     const state: DecisionEntry['state'] =
       outcome === 'queued' ? { kind: 'queued', attempts: 0, nextAt: new Date(now.getTime() + 5 * MINUTE).toISOString() } : { kind: outcome === 'applied' ? 'applied' : 'delivered' }
     log = [

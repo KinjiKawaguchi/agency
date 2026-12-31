@@ -20,6 +20,8 @@ export interface RequestHoldsApi {
   heldRequests: () => Readonly<Record<string, RequestHold>>
   /** How far each thread was marked as seen, in the order the marks came. */
   seenThreads: () => ReadonlyArray<{ request: string; upTo: string }>
+  /** Takes a comment on a request with options, which ends its hold: whether the node lists the request in talk from then on, as one with both capabilities does. `hasThread` is false while the comment waits for the team's own node, whose thread says so. */
+  commented: (id: string, hasThread: boolean) => boolean
   /** The answer to a read of a team, with what the call asked for apart. */
   listedApart: (snapshot: TeamSnapshot, url: URL) => TeamSnapshot
 }
@@ -74,6 +76,12 @@ export const requestHoldsFeature: MockFeature<RequestHoldsOptions, { requestHold
       api: {
         heldRequests: () => held,
         seenThreads: () => seen,
+        commented: (id, hasThread) => {
+          if (options.requestHolds !== true) return false
+          held = without(held, id)
+          if (hasThread) inTalk = { ...inTalk, [id]: { isUnread: false } }
+          return true
+        },
         listedApart: (snapshot, url) => {
           const heldHere = url.searchParams.get('holds') === 'apart' ? within(held, snapshot.mine) : {}
           const talkHere = url.searchParams.get('talk') === 'apart' ? within(inTalk, snapshot.mine.filter((id) => heldHere[id] === undefined)) : {}

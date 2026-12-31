@@ -96,7 +96,10 @@ export async function openHandled(page: Page, name = 'Handled'): Promise<Locator
   const group = page.getByRole('region', { name })
   const head = group.locator('.inbox-group-head button')
   await expect(head).toBeVisible()
-  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  // Looked at and pressed in one step of the page: the group unfolds by itself once a decision waits to be sent again, and a press that comes just after that would fold it.
+  await head.evaluate((button: HTMLElement) => {
+    if (button.getAttribute('aria-expanded') === 'false') button.click()
+  })
   await expect(head).toHaveAttribute('aria-expanded', 'true')
   return group
 }

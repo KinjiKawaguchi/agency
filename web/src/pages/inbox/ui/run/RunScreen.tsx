@@ -152,7 +152,7 @@ function OneRequest({ me, item, draft, conditions, run, onDraft }: { me: Me; ite
           onReadExplanation={watching.read}
           whole={NOT_WHOLE}
           sendPlaces={null}
-          onPutOff={(until, takeBack) => run.putOff(item, until, takeBack)}
+          onPutOff={(until, asked) => run.putOff(item, until, asked)}
           dock={(acts) => <Dock {...acts} item={item} draft={draft} isOff={isOff} onChange={change} onAnswer={answer} onSkip={run.skip} />}
         />
       )}
