@@ -39,10 +39,10 @@ function countOf(group: Group, counts: EntryCounts): NavCount | undefined {
 }
 
 function saysOf(group: Group, t: Messages): { known: (count: number) => string; unreadable: string; join?: string } {
-  if (group.key === 'desk') return { known: t.notices.requestsMark, unreadable: t.notices.requestsUnread }
-  if (group.key === 'talk') return { known: t.desk.inbox.card.newReplies, unreadable: t.notices.newRepliesUnread, join: t.notices.newRepliesJoin }
-  if (group.key === 'organization') return { known: t.notices.joinsMark, unreadable: t.notices.joinsUnread }
-  return { known: t.notices.devicesMark, unreadable: t.notices.devicesUnread }
+  if (group.key === 'desk') return { known: t.menuCounts.requestsMark, unreadable: t.menuCounts.requestsUnread }
+  if (group.key === 'talk') return { known: t.desk.inbox.card.newReplies, unreadable: t.menuCounts.newRepliesUnread, join: t.menuCounts.newRepliesJoin }
+  if (group.key === 'organization') return { known: t.menuCounts.joinsMark, unreadable: t.menuCounts.joinsUnread }
+  return { known: t.menuCounts.devicesMark, unreadable: t.menuCounts.devicesUnread }
 }
 
 function nameOf(group: Group, count: NavCount | undefined, t: Messages): string | undefined {
