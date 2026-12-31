@@ -17,7 +17,7 @@ export const teamSettings: Messages['teamSettings'] = {
   appRequired: '変更には、アプリでの承認が必要です。',
   apps: 'アプリだけ', both: 'アプリとブラウザ', local: 'チームのノードの設定に従います', unset: '未設定',
   delegates: '組織変更が可能なメンバー',
-  delegatesAbout: 'このチームの中を変えられるメンバーとエージェントです。',
+  delegatesAbout: 'このチームの中を変えられるメンバーとエージェントです。何に承認が必要かは、その人やエージェントのページの「権限」で見られます。',
   end: (name) => `${name}に任せるのをやめる`,
   delegated: (units, agents) => `チーム${units}件・エージェント${agents}件まで`,
   limits: (budget, until) => `週次予算${budget}まで${until ? `・${until}まで` : ''}`,
