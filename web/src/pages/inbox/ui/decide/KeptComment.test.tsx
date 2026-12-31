@@ -53,6 +53,16 @@ describe('what the browser keeps of a request until the node has it', () => {
     expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('The first comment.\n\nWhat I wrote since.')
   })
 
+  it('lists the request again where the node took the decision and still says that it waits, once that is read', async () => {
+    const user = userEvent.setup()
+    renderKeeping(async () => Response.json({}))
+    await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+    await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+    await waitFor(() => expect(pile.queryByText(PROPOSAL)).not.toBeInTheDocument())
+    await waitFor(() => expect(loadOutbox()).toEqual([]))
+    expect(await pile.findByText(PROPOSAL)).toBeInTheDocument()
+  })
+
   it('takes the request off the pile when it is a decision', async () => {
     const user = userEvent.setup()
     renderUntaken()

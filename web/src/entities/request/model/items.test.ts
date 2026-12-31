@@ -15,6 +15,15 @@ describe('openItems', () => {
     ])
   })
 
+  it('offers to put off what waits for the viewer on a node that can hold it, and nothing that is someone else’s', () => {
+    const [mine, other] = sampleTeamView.requests
+    if (mine === undefined || other === undefined) throw new Error('the sample has two requests')
+    const team = teamOf(sampleTeamView, 'owner', [mine.id])
+    const offered = (hasGroups: boolean) => openItems([{ ...team, hasGroups }]).filter((item) => item.canPutOff).map((item) => item.request.id)
+    expect(offered(true)).toEqual([mine.id])
+    expect(offered(false)).toEqual([])
+  })
+
   it('lists the request with the newest post first within its group: a reply moves it up', () => {
     const replied = {
       ...sampleTeamView,
