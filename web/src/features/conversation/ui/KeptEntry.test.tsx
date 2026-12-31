@@ -28,7 +28,7 @@ const keepOld = (): void => {
 
 afterEach(() => window.localStorage.removeItem(OUTBOX_STORAGE_KEY))
 
-it('keeps a message with its buttons while there is no box to take its words, and gives them to the box once it is there', async () => {
+it('keeps a message with its buttons while there is no box to take its words, and gives them to the box by itself once it is there', async () => {
   keepOld()
   renderApp({ path: '/talk/acme/app/lead', node: createTestNode({ conversations: true }), enrolled: true })
   const row = (await within(await screen.findByRole('list', { name: 'Conversation with Lead' })).findByText(TEXT)).closest('li') as HTMLElement
@@ -44,9 +44,6 @@ it('keeps a message with its buttons while there is no box to take its words, an
 
   act(box.come)
   const field = await screen.findByRole('textbox', { name: 'Message to Lead' })
-  expect(field).toHaveValue('')
-  await userEvent.click(writeAgain)
-
   await waitFor(() => expect(field).toHaveValue(TEXT))
   expect(row).not.toBeInTheDocument()
   expect(window.localStorage.getItem(OUTBOX_STORAGE_KEY)).toBeNull()

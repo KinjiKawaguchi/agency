@@ -28,28 +28,30 @@ export type UnitMarker = (unit?: string) => string | undefined
 export type DrawTree = (edit?: RowEditor, mark?: UnitMarker) => ReactNode
 type Panel = { kind: 'team' | 'agent' | 'org'; id: string; element: HTMLElement }
 
+/** The organization of the session, and the name of the team that begins it, until the draft is there to take it. */
+type Held = { org?: string | undefined; first?: string | undefined }
+
 /**
  * The chart keeps one session, of one organization (`org`). Its settings render at the open place: of a team, an agent, or the organization. Where several organizations
  * stand in one tree, each that may be changed is ready to begin it while editing is on (`isOn`), and the first change `hold`s it for its organization.
  */
 export function useEditing(canWait: boolean, roots: readonly string[]) {
-  const [org, select] = useState<string>()
+  const [{ org, first }, keep] = useState<Held>({}) // stand-in-ok(device): no session until the viewer begins one here
   // Whether the rows have their controls. Begun from a team's settings, the chart beside them only marks what changes.
   const [isOn, turn] = useState(false)
   const [team, open] = useState<string>()
   const [panel, place] = useState<Panel>()
-  // The name of the team that begins the session, for the draft to take once it is there.
-  const [first, begin] = useState<string>()
   const choose = (next?: string, unit?: string, first?: string) => {
-    select(next)
+    keep({ org: next, first })
     if (next === undefined) turn(false)
     else if (next !== org && unit === undefined && first === undefined) turn(true)
     open(unit)
-    begin(first)
   }
-  const hold = useCallback((next: string) => select((now) => now ?? next), [])
-  const release = useCallback((held: string) => select((now) => (now === held ? undefined : now)), [])
-  return { org, choose, isOn, turn, hold, release, canWait, team, panel, place, roots, first, taken: () => begin(undefined) }
+  const hold = useCallback((next: string) => keep((now) => (now.org === undefined ? { org: next } : now)), [])
+  const release = useCallback((held: string) => keep((now) => (now.org === held ? {} : now)), [])
+  // The settings that asked for the first team are closed before the draft took it: neither the team nor the session is wanted any more.
+  const forget = useCallback(() => keep((now) => (now.first === undefined ? now : {})), [])
+  return { org, choose, isOn, turn, hold, release, canWait, team, panel, place, roots, first, forget, taken: () => keep({ org }) }
 }
 export const Editing = createContext<ReturnType<typeof useEditing> | undefined>(undefined)
 
@@ -74,21 +76,23 @@ export function useWhyFixed(org: string, chart: OrgChart): string | undefined {
 
 /**
  * Among several organizations, takes the session for this one once its draft has a change, and gives it back once nothing of it is left: no change, and no settings open.
- * So no two organizations have a draft at a time, and none is lost for another.
+ * So no two organizations have a draft at a time, and none is lost for another. The settings of the organization itself do not keep it: they list its teams without a draft too.
+ * An organization that stands alone gives it back once its last change is undone, unless its chart is being edited.
  */
 export function useHold(org: string, isDirty: boolean) {
   const editing = useContext(Editing)
   const isAmongOthers = useContext(InPane) !== undefined
-  const isUsed = isDirty || editing?.team !== undefined || editing?.panel !== undefined || editing?.first !== undefined
-  const wasUsed = useRef(false)
+  const isUsed = isDirty || editing?.team !== undefined || (editing?.panel !== undefined && editing.panel.kind !== 'org') || editing?.first !== undefined
+  const isOn = editing?.isOn === true
+  const was = useRef({ isUsed: false, isDirty: false })
   const hold = editing?.hold
   const release = editing?.release
   useEffect(() => {
-    if (!isAmongOthers) return
-    if (isDirty) hold?.(org)
-    else if (wasUsed.current && !isUsed) release?.(org)
-    wasUsed.current = isUsed
-  }, [org, isAmongOthers, isDirty, isUsed, hold, release])
+    const isOver = isAmongOthers ? was.current.isUsed : was.current.isDirty && !isOn
+    if (isAmongOthers && isDirty) hold?.(org)
+    else if (isOver && !isUsed) release?.(org)
+    was.current = { isUsed, isDirty }
+  }, [org, isAmongOthers, isOn, isDirty, isUsed, hold, release])
 }
 
 export function SettingsSlot({ kind, id }: Pick<Panel, 'kind' | 'id'>) {

@@ -165,9 +165,10 @@ describe('the settings of one organization among several', () => {
     await waitFor(() => expect(adds('Lab').length).toBeGreaterThan(1))
   })
 
-  it('begin a draft from the teams at the top, which the others wait for', async () => {
+  /** Adds a team at the top in the settings of Lab. */
+  async function addNight() {
     const user = userEvent.setup()
-    showSeveral({ path: '/org/lab?settings=true' })
+    const page = showSeveral({ path: '/org/lab?settings=true' })
     playPopovers()
     const opener = await button('Add a team')
     await user.click(opener)
@@ -177,7 +178,24 @@ describe('the settings of one organization among several', () => {
     await user.type(add.getByRole('searchbox'), 'Night{Enter}')
     expect(await screen.findByText('1 change')).toBeInTheDocument()
     await user.click(await button('Change the organization'))
+    return { ...page, user }
+  }
+
+  it('begin a draft from the teams at the top, which the others wait for', async () => {
+    await addNight()
     expect(await partOf('Acme').findByText('The changes of Lab come first')).toBeInTheDocument()
     expect(adds('Acme')).toEqual([])
+  })
+
+  it('give the session back once the only team that was added is taken back, though they are still open', async () => {
+    const { user } = await addNight()
+    await partOf('Acme').findByText('The changes of Lab come first')
+    // The row in the tree has the same button while the editing is on.
+    await user.click(within(screen.getByRole('article', { name: 'Lab settings' })).getByRole('button', { name: 'Undo adding Night' }))
+    await waitFor(() => expect(adds('Acme').length).toBeGreaterThan(1))
+    expect(screen.queryByText('The changes of Lab come first')).toBeNull()
+    expect(screen.getByRole('article', { name: 'Lab settings' })).toBeInTheDocument()
+    expect(await button('Add a team')).toBeInTheDocument()
+    expect(await button('Finish editing')).toBeInTheDocument()
   })
 })

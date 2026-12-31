@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { createApiClient } from '@/api/client'
-import { aboutQuery, decisionsQuery, meQuery, teamQuery } from '@/api/queries'
+import { aboutQuery, DECISIONS_KEY, decisionsQuery, meQuery, teamQuery } from '@/api/queries'
 import { createQueryClient } from '@/api/queryClient'
 import { pile } from '@/test/pile'
 import { createTestNode, testKeyStore } from '@/test/testDevice'
@@ -160,17 +160,17 @@ describe('the first drawing', () => {
 })
 
 describe('the app drawn after it', () => {
-  it('shows the requests with one read of the viewer, and one of each team', async () => {
+  it('shows the requests with one read of the viewer, one of the decision log, and one of each team', async () => {
     const { client, count } = nodeWith()
     const queries = createQueryClient([])
     await readAhead(client, queries)
     await waitFor(() => expect(queries.getQueryData(teamQuery(client, 'acme', 'site').queryKey)).toBeDefined())
     draw(client, queries)
     expect((await requests()).length).toBeGreaterThan(0)
-    expect([count('/api/me'), count(APP), count(SITE)]).toEqual([1, 1, 1])
+    expect([count('/api/me'), count('/api/decisions'), count(APP), count(SITE)]).toEqual([1, 1, 1, 1])
   })
 
-  it('joins the read of the viewer that is still on its way', async () => {
+  it('joins the read of the viewer that is still on its way, and reads the log once after it', async () => {
     const node = createTestNode()
     const me = await node.handle(new Request('http://mock.local/api/me')).then((answer) => answer.text())
     const late = held(() => new Response(me, { headers: { 'content-type': 'application/json' } }))
@@ -179,9 +179,13 @@ describe('the app drawn after it', () => {
     void readAhead(client, queries)
     draw(client, queries)
     await screen.findByRole('navigation', { name: 'Main menu' })
+    // Long enough for a screen that would not wait for the viewer to read the log.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect(count('/api/decisions')).toBe(0)
     await act(async () => late.release())
     expect((await requests()).length).toBeGreaterThan(0)
-    expect(count('/api/me')).toBe(1)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+    expect([count('/api/me'), count('/api/decisions')]).toEqual([1, 1])
   })
 
   it('reads the viewer anew for a page that is opened after a later answer, as a held change may stand in it', async () => {
@@ -205,6 +209,38 @@ describe('the app drawn after it', () => {
     expect(count('/api/me')).toBe(1)
     await act(() => queries.invalidateQueries({ queryKey: ['me'] }))
     expect(count('/api/me')).toBe(2)
+  })
+
+  it('reads the log anew where its only answer is older than the load of a page', async () => {
+    const { client, count } = nodeWith()
+    const queries = createQueryClient([])
+    await queries.fetchQuery(meQuery(client))
+    queries.setQueryData(decisionsQuery(client).queryKey, { entries: [] }, { updatedAt: Date.now() - 6_000 })
+    draw(client, queries)
+    await requests()
+    await waitFor(() => expect(count('/api/decisions')).toBeGreaterThan(0))
+  })
+
+  it('reads the log anew for a page that is opened after a later answer', async () => {
+    const { client, count } = nodeWith()
+    const queries = createQueryClient([])
+    await readAhead(client, queries)
+    const { history } = draw(client, queries, '/settings')
+    await screen.findByRole('heading', { level: 1 })
+    await act(() => queries.refetchQueries({ queryKey: DECISIONS_KEY }))
+    const before = count('/api/decisions')
+    await act(async () => history.push('/desk'))
+    await waitFor(() => expect(count('/api/decisions')).toBeGreaterThan(before))
+  })
+
+  it('reads the log at once when a decision asks for it, however new the first answer is', async () => {
+    const { client, count } = nodeWith()
+    const queries = createQueryClient([])
+    await readAhead(client, queries)
+    draw(client, queries)
+    await requests()
+    await act(() => queries.invalidateQueries({ queryKey: DECISIONS_KEY }))
+    expect(count('/api/decisions')).toBe(2)
   })
 
   it('asks again for a viewer that could not be read, and says so in the words it would have without the early read', async () => {

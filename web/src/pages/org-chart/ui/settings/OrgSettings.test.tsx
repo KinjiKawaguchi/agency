@@ -13,17 +13,20 @@ interface How {
   locale?: 'en' | 'ja'
   chart?: (chart: OrgChart) => OrgChart
   draftStatus?: number
+  /** What the draft waits for before the node gives it. */
+  draftAfter?: Promise<void>
   moreOrgs?: true
 }
 
 const PATH = '/org/acme?settings=true'
 
-function show(path: string, { viewer = 'owner', locale = 'en', chart = (one) => one, draftStatus, moreOrgs }: How = {}) {
+function show(path: string, { viewer = 'owner', locale = 'en', chart = (one) => one, draftStatus, draftAfter, moreOrgs }: How = {}) {
   const node = createTestNode({ chart: 'sample', ...(moreOrgs && { moreOrgs }) })
   const drafts: string[] = []
   const client = createApiClient(async (request) => {
     const endpoint = new URL(request.url).pathname
     if (endpoint.includes('/draft')) drafts.push(request.method + ' ' + endpoint)
+    if (endpoint.endsWith('/draft')) await draftAfter
     if (draftStatus !== undefined && endpoint.endsWith('/draft')) return Response.json({ error: 'approvals are off' }, { status: draftStatus })
     const response = await node.handle(request)
     if (endpoint === '/api/orgs/acme/chart') return Response.json(chart(await response.json() as OrgChart))
@@ -192,6 +195,53 @@ describe('a team that the owner adds at the top', () => {
     expect(await (await settings()).findByRole('button', { name: 'Undo adding Legal' })).toBeInTheDocument()
     expect(screen.getAllByText('1 change')).toHaveLength(1)
     expect(drafts).toEqual(['GET /api/orgs/acme/draft'])
+  })
+
+  it('ends the draft with the only team that is taken back, and begins another with the next one', async () => {
+    const { user, drafts } = show(PATH)
+    const page = await settings()
+    await user.click(await add(page, user, 'Legal'))
+    await user.click(await page.findByRole('button', { name: 'Undo adding Legal' }))
+    await waitFor(() => expect(page.queryByText('Legal')).toBeNull())
+    expect(drafts).toHaveLength(1)
+    await user.click(await add(page, user, 'Sales'))
+    expect(await page.findByRole('button', { name: 'Undo adding Sales' })).toBeInTheDocument()
+    expect(page.queryByText('Legal')).toBeNull()
+    expect(drafts).toHaveLength(2)
+  })
+
+  it('stays with the chart that is being edited when its only change is taken back in the settings', async () => {
+    const { user, drafts } = show('/org')
+    await user.click(await screen.findByRole('button', { name: 'Change the organization' }))
+    await screen.findByRole('button', { name: 'Move Product' })
+    await user.click(screen.getByRole('button', { name: 'Acme' }))
+    const page = await settings()
+    await user.click(await add(page, user, 'Legal'))
+    await user.click(await page.findByRole('button', { name: 'Undo adding Legal' }))
+    await waitFor(() => expect(page.queryByText('Legal')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Move Product' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Finish editing' })).toBeInTheDocument()
+    expect(drafts).toHaveLength(1)
+  })
+
+  it.each([undefined, true] as const)('is not added later when the settings are closed before the draft is there (several organizations: %s)', async (moreOrgs) => {
+    let give = (): void => undefined
+    const draftAfter = new Promise<void>((resolve) => (give = resolve))
+    const { user, drafts } = show(PATH, { draftAfter, ...(moreOrgs && { moreOrgs }) })
+    const page = await settings()
+    await user.click(await add(page, user, 'Legal'))
+    await waitFor(() => expect(drafts).toHaveLength(1))
+    await user.click(page.getAllByRole('button', { name: 'Close settings' })[0] as HTMLElement)
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Acme settings' })).toBeNull())
+    await act(async () => give())
+    await user.click(await screen.findByRole('button', { name: 'Acme' }))
+    const again = await settings()
+    expect(await again.findByRole('button', { name: 'Add a team' })).toBeInTheDocument()
+    expect(again.queryByText('Legal')).toBeNull()
+    expect(screen.queryByText('1 change')).toBeNull()
+    await user.click(await add(again, user, 'Sales'))
+    expect(await again.findByText('1 change')).toBeInTheDocument()
+    expect(again.queryByText('Legal')).toBeNull()
   })
 
   it('adds nothing to a draft that is behind the chart, and says why', async () => {
