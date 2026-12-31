@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { requestHoldCalls } from '@/api/calls/requestHolds'
 import { useApi } from '@/api/context'
-import { nextMoment, type MovedTo } from '@/api/moves'
+import { holdKey, nextMoment, type MovedTo } from '@/api/moves'
 import { TEAM_KEY } from '@/api/queries'
 import { requestKey } from '@/api/teams'
 import { writeFailureText } from '@/api/writeFailure'
@@ -12,6 +12,9 @@ import { useI18n } from '@/i18n'
 import { useOutbox } from '@/outbox/OutboxProvider'
 import { useToast } from '@/shared/Toasts'
 import '@/i18n/areas/putOff'
+
+/** The moment of a write that the node does not have: before every reading, so that none is overlaid with it. */
+const NOT_TAKEN = 0
 
 interface Write {
   id: string
@@ -37,7 +40,7 @@ export function useHold({ view, request }: Pick<DeskItem, 'view' | 'request'>) {
   const queryClient = useQueryClient()
   const { place } = useOutbox()
   const calls = api.calls(requestHoldCalls)
-  const key = requestKey(view, request)
+  const key = holdKey(requestKey(view, request))
   const { mutateAsync } = useMutation({
     // One after another for a request: taking it back never passes the putting off it takes back.
     scope: { id: `hold:${view.org}/${view.team}/${request.id}` },
@@ -49,7 +52,7 @@ export function useHold({ view, request }: Pick<DeskItem, 'view' | 'request'>) {
     },
     onSuccess: (takenAt, { id, into }) => place(id, { key, into, takenAt }),
     onError: (failure, { id, into }) => {
-      place(id, undefined)
+      place(id, { key, into, takenAt: NOT_TAKEN })
       toast(writeFailureText(t, into.held === undefined ? t.putOff.notTakenBack : t.putOff.notPutOff, failure), 'error')
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: [...TEAM_KEY, view.org, view.team] }),

@@ -31,7 +31,7 @@ export function Notices() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const isOn = useIsOsNoticeOn()
-  const { orgs, me } = useTeamStates({ inBackground: isOn, isAsRead: true })
+  const { orgs, me } = useTeamStates({ inBackground: isOn })
   // What the notices are made of is what was read: a read that has not answered, or failed, gives the engine nothing to compare.
   const devices = completeOf(useRead({ ...devicesQuery(api), refetchIntervalInBackground: isOn }))
   const decisions = completeOf(useRead({ ...decisionsQuery(api), refetchIntervalInBackground: isOn }))

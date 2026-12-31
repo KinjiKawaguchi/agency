@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { teamOf } from '@/test/views'
-import { nextMoment, withMoves, type Move } from './moves'
+import { openItems } from '@/entities/request'
+import { holdKey, nextMoment, withMoves, type Move } from './moves'
 import { sampleTeamView } from './teamview'
 import { requestKey, type Team } from './teams'
 
@@ -13,7 +14,7 @@ import { requestKey, type Team } from './teams'
 const [, request] = sampleTeamView.requests
 if (request === undefined) throw new Error('The sample team has a second request.')
 const { id } = request
-const key = requestKey(sampleTeamView, request)
+const key = holdKey(requestKey(sampleTeamView, request))
 
 type Group = 'waits' | 'held'
 type Ending = 'taken' | 'refused' | 'lost'
@@ -56,7 +57,7 @@ const teamIn = (group: Group): Team => {
   const rest = [...base.mine].filter((one) => one !== id)
   return group === 'held' ? { ...base, hasGroups: true, mine: new Set(rest), held: new Map([[id, HELD]]) } : { ...base, hasGroups: true }
 }
-const shownIn = ({ shown, moves }: World): Group => (withMoves(teamIn(shown.said), shown.began, [...moves.values()]).held?.has(id) === true ? 'held' : 'waits')
+const shownIn = ({ shown, moves }: World): Group => (openItems([withMoves(teamIn(shown.said), shown.began, [...moves.values()])]).find((item) => item.request.id === id)?.held === undefined ? 'waits' : 'held')
 
 const change = <One>(all: readonly One[], which: One, by: Partial<One>): readonly One[] => all.map((one) => (one === which ? { ...one, ...by } : one))
 const moveOf = ({ to }: Pick<Write, 'to'>, takenAt?: number): Move => ({ key, into: to === 'held' ? { held: HELD } : {}, takenAt })

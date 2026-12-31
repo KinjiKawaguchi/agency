@@ -1,4 +1,5 @@
 import type { RequestHold, RequestInTalk, TeamSnapshot, SnapshotSource } from './clientApi'
+import type { Move } from './moves'
 import type { TeamView } from './teamview'
 
 /** A team as the app uses it: what the team reported, and who the viewer is in it. */
@@ -15,6 +16,8 @@ export interface Team {
   hasGroups?: boolean
   /** The viewer's requests that they are in talk about, which are not in `mine`. */
   inTalk?: ReadonlyMap<string, RequestInTalk>
+  /** What the viewer has done with requests that this reading may not have (`withMoves`): `openItems` puts each where the last of them says, whatever the groups above do. */
+  moves?: readonly Move[]
   /** The ids of the team's people who wait on the viewer: the node's rule, never worked out here. */
   waitingOnViewer: ReadonlySet<string>
   /** For each request addressed to a seat or an external party that the viewer answers for: the label of whom it is for (the node's `relayedFor`). */
@@ -57,28 +60,18 @@ export const requestKey = (view: Pick<TeamView, 'org' | 'team'>, request: { id: 
 /** What a decision of the node's log that answers a request is about: the kind and target of its envelope, which the request says as its `answerWith` (docs/protocol.md). The target of a judgement is a work item, not the request's id. */
 export const answerKey = (view: Pick<TeamView, 'org' | 'team'>, answerWith: { kind: string; target: string }): string => JSON.stringify([view.org, view.team, answerWith.kind, answerWith.target])
 
-const WORDS = 'words:'
-
 /**
  * The key of words with no option picked, kept in the browser (under the request's `requestKey`) or held in the node's log (under its `answerKey`): they decide a
  * request that has no options, and on one that has options they are a comment, which decides nothing (docs/protocol.md, "Comments").
  */
-export const wordsKey = (key: string): string => `${WORDS}${key}`
+export const wordsKey = (key: string): string => `words:${key}`
 
-export const isWordsKey = (key: string): boolean => key.startsWith(WORDS)
-
-/**
- * The keys under which something done with a request is kept: in the browser under its id, in the node's log under what its envelope answers. Words with no option picked are among them only
- * where `withWords` says so of the request.
- */
-export const keysOf = ({ view }: Team, request: TeamView['requests'][number], withWords: boolean): readonly string[] => {
-  const keys = [requestKey(view, request), answerKey(view, request.answerWith)]
-  return withWords ? [...keys, ...keys.map(wordsKey)] : keys
-}
+/** The keys that what was decided or said on a request is kept under: in the browser under its id, in the node's log under what its envelope answers. */
+export const keysOf = ({ view }: Team, request: TeamView['requests'][number]): readonly [string, string] => [requestKey(view, request), answerKey(view, request.answerWith)]
 
 /** The team without the requests that were decided and are not yet done with (kept in the browser or queued at the node): they are not waiting on anyone any more. The same team when none of them is in it. */
 export function withoutDecided(team: Team, decided: ReadonlySet<string>): Team {
-  const isDecided = (request: TeamView['requests'][number]): boolean => keysOf(team, request, request.options.length === 0).some((key) => decided.has(key))
+  const isDecided = (request: TeamView['requests'][number]): boolean => keysOf(team, request).some((key) => decided.has(key) || (request.options.length === 0 && decided.has(wordsKey(key))))
   if (decided.size === 0 || !team.view.requests.some(isDecided)) return team
   const left = team.view.requests.filter((request) => !isDecided(request))
   // What the node says is the viewer's to decide (`mine`) is cut to what is left: every count that reads it leaves the decided request too.

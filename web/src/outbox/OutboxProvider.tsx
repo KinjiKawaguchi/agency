@@ -6,7 +6,6 @@ import { useApi } from '../api/context'
 import { nextMoment, type Move } from '../api/moves'
 import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
-import { isWordsKey } from '../api/teams'
 import { completeOf, useRead } from '@/shared/reading'
 import { afterFailure, classify, dueEntries, expired, isExpiredDecision, isExpiredMessage, messageWindowEnded, nextDueAt, sendAgain, takenMessage, type KeptMessage, type OutboxEntry } from './entry'
 import { keptKey, loggedKey, moveOfComment } from './hiddenKeys'
@@ -28,8 +27,8 @@ export interface Outbox {
   hiddenKeys: ReadonlySet<string>
   /** Where the viewer has just moved requests to (put off, taken back, commented on), in the order they did it, a comment that is still on its way last: laid over every reading of the teams that may not have it (`withMoves`). */
   moves: readonly Move[]
-  /** Moves a request at once, and says of the same move that the node took it (`takenAt`), or that it did not (none): it survives the button that was pressed, which leaves with its row. */
-  place: (id: string, move: Move | undefined) => void
+  /** Moves a request at once, and says of the same move, by its id, when the node took it: it survives the button that was pressed, which leaves with its row. */
+  place: (id: string, move: Move) => void
   /** The messages the node has taken and whose conversation has not been read since: kept only in memory, so that a message stays where it was written until the node's own copy takes its place. */
   takenMessages: readonly KeptMessage[]
   /** Whether all sending waits for the person to sign in again. */
@@ -74,8 +73,8 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const [isPaused, setIsPaused] = useState(false)
   /** The requests of decisions the node has taken, while what it says of them is being read. */
   const [settling, setSettling] = useState<ReadonlyMap<string, { account: string; key: string }>>(() => new Map())
-  const [placed, setPlaced] = useState<ReadonlyMap<string, Move | undefined>>(() => new Map())
-  const place = useCallback((id: string, move: Move | undefined) => setPlaced((now) => new Map([...now, [id, move]])), [])
+  const [placed, setPlaced] = useState<ReadonlyMap<string, Move>>(() => new Map())
+  const place = useCallback((id: string, move: Move) => setPlaced((now) => new Map([...now, [id, move]])), [])
   /** The messages the node has taken, until the conversation that holds them has been read. */
   // stand-in-ok(device): the messages this device sent and the node took, drawn only until its own copy of each is read; no value of the node's
   const [takenMessages, setTakenMessages] = useState<readonly KeptMessage[]>([])
@@ -199,7 +198,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     for (const key of ended) place(key, moveOfComment(key, nextMoment()))
     if (ended.length > 0) void Promise.all([queryClient.invalidateQueries({ queryKey: TEAM_KEY }), queryClient.invalidateQueries({ queryKey: TICKETS_KEY })])
   }, [place, queryClient, queuedKeys])
-  const moves = useMemo(() => [...placed.values(), ...onWay.map((key) => moveOfComment(key))].filter((move): move is Move => move !== undefined && (move.into.inTalk === undefined || isWordsKey(move.key))), [onWay, placed])
+  const moves = useMemo(() => [...placed.values(), ...onWay.map((key) => moveOfComment(key))], [onWay, placed])
 
   const settle = useCallback((ids: readonly string[]) => {
     setTakenMessages((taken) => (taken.some((one) => ids.includes(one.id)) ? taken.filter((one) => !ids.includes(one.id)) : taken))

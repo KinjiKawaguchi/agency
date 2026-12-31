@@ -87,8 +87,6 @@ export interface TeamStates {
   error: Error | null
 }
 
-const NO_MOVES: readonly Move[] = []
-
 const refsOf = (me: Me | undefined): Array<{ org: string; team: string }> => (me?.orgs ?? [] /* stand-in-ok(routing): the list of team reads to make once the viewer is read; what is shown comes with its own loading state */).flatMap((org) => org.teams.map((team) => ({ org: org.id, team: team.id })))
 
 function statesOf(me: Me | undefined, results: ReadonlyArray<{ data: TeamResult | undefined; error: Error | null }>, decided: ReadonlySet<string>, moves: readonly Move[]): readonly OrgStates[] {
@@ -107,12 +105,11 @@ function statesOf(me: Me | undefined, results: ReadonlyArray<{ data: TeamResult 
  * Every team of every org, each with its own outcome, so that a team that cannot be read is shown as that
  * in its place. It reads the same queries as `useTeams`, so the two share what the page has already loaded.
  * `inBackground` keeps this reading's timer running while the tab is hidden (a hidden tab otherwise does not poll).
- * `isAsRead` leaves each request in the group the node gave it in: what the viewer has just moved, and what comes back because the node refused the move, is no news to tell.
  */
-export function useTeamStates({ inBackground = false, isAsRead = false }: { inBackground?: boolean; isAsRead?: boolean } = {}): TeamStates {
+export function useTeamStates({ inBackground = false }: { inBackground?: boolean } = {}): TeamStates {
   const api = useApi()
   const me = useQuery(meQuery(api))
   const { hiddenKeys, moves } = useOutbox()
   const results = useQueries({ queries: refsOf(me.data).map(({ org, team }) => ({ ...teamQuery(api, org, team), refetchIntervalInBackground: inBackground })) })
-  return { me: me.data, orgs: statesOf(me.data, results, hiddenKeys, isAsRead ? NO_MOVES : moves), error: me.error }
+  return { me: me.data, orgs: statesOf(me.data, results, hiddenKeys, moves), error: me.error }
 }

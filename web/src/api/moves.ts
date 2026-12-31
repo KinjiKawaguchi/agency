@@ -1,6 +1,7 @@
 // Where a request stands for the viewer by what they have just done, until the node's own word for it is read: put off, in talk, or waiting for them again.
 import type { RequestHold, RequestInTalk } from './clientApi'
-import { keysOf, type Team } from './teams'
+import type { TeamRequest } from './teamview'
+import { keysOf, wordsKey, type Team } from './teams'
 
 /** The group a request moves to: neither is the one of those that wait for the viewer. */
 export interface MovedTo {
@@ -8,8 +9,11 @@ export interface MovedTo {
   inTalk?: RequestInTalk
 }
 
+/** What the viewer's own putting off and taking back of a request is kept under, by its `requestKey`: a decision on the request has another key, and moves nothing. */
+export const holdKey = (key: string): string => `hold:${key}`
+
 export interface Move {
-  /** The request, by its `requestKey`; or the comment on it, by its `wordsKey` (which decides a request without options, and moves none). */
+  /** The request, by its `holdKey`; or the comment on it, by its `wordsKey` (which decides a request without options, and moves none). */
   key: string
   into: MovedTo
   /** The moment this page learned that the node has it; none while the node has not said so. */
@@ -24,28 +28,18 @@ let last = 0
  */
 export const nextMoment = (): number => (last += 1)
 
-/** The team with the request in its new group alone, if it is the viewer's: one that has left them meanwhile is not brought back. */
-function moved(team: Team, id: string, { held, inTalk }: MovedTo): Team {
-  if (![team.mine, team.held, team.inTalk].some((group) => group?.has(id))) return team
-  const isOther = (one: string): boolean => one !== id
-  const group = <Value>(all: ReadonlyMap<string, Value> | undefined, value: Value | undefined): ReadonlyMap<string, Value> =>
-    new Map([...(all ?? new Map<string, Value>()), ...(value === undefined ? [] : [[id, value] as const])].filter(([one, its]) => isOther(one) || its === value))
-  const groups = { ...team, held: group(team.held, held), inTalk: group(team.inTalk, inTalk) }
-  if (held === undefined && inTalk === undefined) return { ...groups, mine: new Set([...team.mine, id]) }
-  // The viewer has seen the change by putting it off or commenting on it: the node drops the mark then too.
-  return { ...groups, mine: new Set([...team.mine].filter(isOther)), changed: new Set([...(team.changed ?? new Set<string>())].filter(isOther)) }
-}
-
 /**
- * The team as a reading that began at `began` gave it, with each request where the last move that the reading may not have puts it. A reading that began after the node took the move is the
- * truth, whatever it says. A node that does not tell the groups apart has none to move a request to.
+ * The team as a reading that began at `began` gave it, with the moves that the reading may not have. A reading that began after the node took a move is the truth, whatever it says. A node
+ * that does not tell the groups apart has none to move a request to.
  */
 export function withMoves(team: Team, began: number, moves: readonly Move[]): Team {
   const ahead = moves.filter(({ takenAt }) => takenAt === undefined || takenAt > began)
-  if (ahead.length === 0 || team.hasGroups !== true) return team
-  return team.view.requests.reduce((now, request) => {
-    const keys = keysOf(team, request, request.options.length > 0)
-    const move = ahead.findLast(({ key }) => keys.includes(key))
-    return move === undefined ? now : moved(now, request.id, move.into)
-  }, team)
+  return ahead.length === 0 || team.hasGroups !== true ? team : { ...team, moves: ahead }
+}
+
+/** Where the last move of a request puts it, if the reading of its team may not have one. */
+export function movedTo(team: Team, request: TeamRequest): MovedTo | undefined {
+  const keys = keysOf(team, request)
+  const names = [holdKey(keys[0]), ...(request.options.length === 0 ? [] : keys.map(wordsKey))]
+  return team.moves?.findLast(({ key }) => names.includes(key))?.into
 }

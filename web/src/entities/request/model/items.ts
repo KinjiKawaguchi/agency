@@ -1,3 +1,4 @@
+import { movedTo } from '@/api/moves'
 import { requestKey, type Team } from '@/api/teams'
 import type { RequestHold, RequestInTalk } from '@/api/clientApi'
 import type { PersonStatus, RequestKind, TeamRequest, TeamView } from '@/api/teamview'
@@ -55,11 +56,14 @@ export function waitingForViewer<Request, Signature, Failure extends FailedAnswe
 
 export const itemKey = (view: TeamView, request: TeamRequest): string => requestKey(view, request)
 
-function toItem({ view, viewer, mine, held, inTalk, relayedFor, changed, hasGroups }: Team, request: TeamRequest): DeskItem {
-  const hold = held?.get(request.id)
-  const talk = inTalk?.get(request.id)
+function toItem(team: Team, request: TeamRequest): DeskItem {
+  const { view, viewer, mine, relayedFor, changed, hasGroups } = team
+  const read = { held: team.held?.get(request.id), inTalk: team.inTalk?.get(request.id) }
   // Whose it is is the node's call, because it knows how runtime names map to people; the desk only reads it.
-  const isMine = mine.has(request.id) || hold !== undefined || talk !== undefined
+  const isMine = mine.has(request.id) || read.held !== undefined || read.inTalk !== undefined
+  // The viewer's own move only changes the group of a request that is theirs.
+  const { held: hold, inTalk: talk } = movedTo(team, request) ?? read
+  const waits = isMine && hold === undefined && talk === undefined
   const to = isMine ? viewer : request.to // shown-ok(lookup): the name whose person is looked for, never drawn as it is
   return {
     key: itemKey(view, request),
@@ -69,8 +73,9 @@ function toItem({ view, viewer, mine, held, inTalk, relayedFor, changed, hasGrou
     drafter: personOf(view, request.from), // shown-ok(lookup): the name whose person is looked for
     decider: to === undefined ? undefined : personOf(view, to),
     isMine,
-    ...(changed?.has(request.id) ? { hasChanged: true } : {}),
-    ...(hasGroups && mine.has(request.id) ? { canPutOff: true } : {}),
+    // The viewer has seen the change by putting it off or commenting on it: the node drops the mark then too.
+    ...(waits && changed?.has(request.id) ? { hasChanged: true } : {}),
+    ...(hasGroups && waits ? { canPutOff: true } : {}),
     relayedFor: relayedFor.get(request.id),
     ...(hold === undefined ? {} : { held: hold }),
     ...(talk === undefined ? {} : { inTalk: talk }),

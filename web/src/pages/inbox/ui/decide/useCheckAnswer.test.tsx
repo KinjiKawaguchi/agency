@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { createApiClient, type ApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
-import type { Move } from '@/api/moves'
+import { holdKey, type Move } from '@/api/moves'
 import { meQuery, TEAM_KEY } from '@/api/queries'
 import { sampleTeamView } from '@/api/teamview'
 import { requestKey } from '@/api/teams'
@@ -78,7 +78,7 @@ describe('a request that the viewer has just moved', () => {
   }
 
   it('is checked where the viewer sees it: one that is being taken back can be answered', async () => {
-    await expect(checkOver([{ key: requestKey(sampleTeamView, request), into: {} }])).resolves.toBeUndefined()
+    await expect(checkOver([{ key: holdKey(requestKey(sampleTeamView, request)), into: {} }])).resolves.toBeUndefined()
   })
 
   it('is checked as the node says where nothing is on its way', async () => {

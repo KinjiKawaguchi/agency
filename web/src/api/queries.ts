@@ -76,11 +76,12 @@ export const teamQuery = (api: ApiClient, org: string, team: string) =>
       try {
         const failing = [...TEAM_FAILING_KEY, org, team]
         const isApart = await requestGroups(client, api).catch(() => false)
-        const read = async () => {
-          const began = nextMoment()
-          return { began, snapshot: await (isApart ? api.teamSnapshot(org, team, true) : api.teamSnapshot(org, team)) }
+        let began = 0
+        const read = () => {
+          began = nextMoment()
+          return isApart ? api.teamSnapshot(org, team, true) : api.teamSnapshot(org, team)
         }
-        const { began, snapshot } = await withRetry(read, retryDelaysOf(meta), signal, (attempt, failure) => {
+        const snapshot = await withRetry(read, retryDelaysOf(meta), signal, (attempt, failure) => {
           if (attempt >= FAILING_FROM) client.setQueryData(failing, { error: failure instanceof Error ? failure : new Error(String(failure)) })
         })
         client.setQueryData(failing, { error: null })
