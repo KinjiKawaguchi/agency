@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../api/client'
-import { type PushApi, type RegistrationState, type WebPushBrowser, realBrowser, stateWithSubscription } from './pushRegistration'
-import { browserLabel, isMadeWith, isWebPushOffered, keyBytes, subscriptionInput } from './webPush'
+import { ApiError } from '@/api/client'
+import { type PushApi, type RegistrationState, type WebPushBrowser, browserLabel, isMadeWith, isWebPushOffered, keyBytes, realBrowser, stateWithSubscription, subscriptionInput } from '@/shared/web-push'
 
 /** What failed: reading where it stands, turning it on, or turning it off (the notices then go on). */
 export type WebPushStep = 'read' | 'on' | 'off'

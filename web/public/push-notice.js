@@ -1,5 +1,5 @@
 // What a push notification says and where it leads, as plain functions that use nothing of the worker. The service
-// worker (sw.js) loads this file and only calls it, so that what decides is tested (src/pwa/pushNotice.test.ts).
+// worker (sw.js) loads this file and only calls it, so that what decides is tested (src/app/pwa/pushWorker.test.ts).
 // The payload is the node's notice, as the iPhone's is: `{ agency: { type?, org?, team?, request?, id? }, badge?, title?,
 // label?, detail? }`. A request has `label` (the team's) and `detail` (its title), which go in the body after a title of
 // its own, so that no text a team's node wrote is ever the title; a device or a refused decision has a
@@ -19,7 +19,7 @@
   const BODY_CHARS = 240
 
   // The words of the iPhone's alerts (apple/Shared/*.lproj/Localizable.strings) and of the page's own notices, so that one event
-  // reads the same on every surface; src/pwa/pushWorker.test.ts compares them with the iPhone's file.
+  // reads the same on every surface; src/app/pwa/pushWorker.test.ts compares them with the iPhone's file.
   const WORDS = {
     en: {
       app: 'Agency',

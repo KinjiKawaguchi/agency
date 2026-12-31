@@ -127,9 +127,9 @@ describe('what the script every page loads holds', () => {
   })
 
   it('keeps push registration in the frame and loads the subscription controls with settings', () => {
-    expect(loaded).toContain('pwa/WebPushRegistration.tsx')
-    expect(loaded).not.toContain('pwa/useWebPush.ts')
-    expect(firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))).toContain(join(SRC, 'pwa/useWebPush.ts'))
+    expect(loaded).toContain('app/pwa/WebPushRegistration.tsx')
+    expect(loaded).not.toContain('pages/settings/model/useWebPush.ts')
+    expect(firstLoad(join(SRC, 'pages/settings/ui/SettingsPage.tsx'))).toContain(join(SRC, 'pages/settings/model/useWebPush.ts'))
   })
 
   it('can announce blocked work without loading the participants and work catalog', () => {

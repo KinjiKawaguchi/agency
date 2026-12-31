@@ -10,7 +10,7 @@ import type { ReasonCode } from '../api/clientApi'
 import type { TeamView } from '../api/teamview'
 import type { KeyStore } from '../device/deviceKey'
 import type { Locale } from '../i18n/locale'
-import type { WebPushBrowser } from '../pwa/pushRegistration'
+import type { WebPushBrowser } from '../shared/web-push'
 
 interface Options {
   path?: string
