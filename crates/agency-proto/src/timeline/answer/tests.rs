@@ -94,6 +94,33 @@ fn an_answer_reaches_back_no_more_than_a_day_and_not_past_itself() {
 }
 
 #[test]
+fn an_answer_goes_by_a_view_of_the_five_minutes_before_it() {
+    const OLDER: &str = include_str!("../../../../../testdata/timelines-older-view.sample.json");
+    let shared: Timelines = serde_json::from_str(OLDER).unwrap();
+    assert!(!refused(&shared));
+    let written = serde_json::to_value(&shared).unwrap();
+    assert_eq!(
+        written,
+        serde_json::from_str::<serde_json::Value>(OLDER).unwrap()
+    );
+    let at = |view_at: &str| Timelines {
+        view_at: Some(Timestamp::parse(view_at).unwrap()),
+        ..sample()
+    };
+    assert!(!refused(&at("2026-11-24T11:45:00Z")));
+    assert!(!refused(&at("2026-11-24T11:40:00Z")));
+    assert!(refused(&at("2026-11-24T11:39:59Z")));
+    assert!(refused(&at("2026-11-24T11:45:01Z")));
+}
+
+/// A reader that knows no `viewAt` is given the answer it has always had while the view is read for it.
+#[test]
+fn an_answer_by_a_view_read_for_it_does_not_name_the_views_time() {
+    assert_eq!(sample().view_at, None);
+    assert!(!serde_json::to_string(&sample()).unwrap().contains("viewAt"));
+}
+
+#[test]
 fn an_answer_names_each_agent_once_and_no_more_than_a_team_keeps() {
     let named = |name: &str| with(|agent| agent.name = name.into());
     assert!(refused(&named("")));

@@ -74,11 +74,11 @@ pub(crate) async fn runtime_view(node: &Node, hosted: &HostedTeam) -> Result<Tea
         .await;
         node.runtime().offer_definition(definition);
     }
-    let view = node
-        .runtime()
-        .view(hosted)
-        .await
-        .map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
+    let began = node.now();
+    let answer = node.runtime().view(hosted).await;
+    node.last_views()
+        .note(hosted, began, &answer, || node.now());
+    let view = answer.map_err(|error| Error::new(ErrorKind::Unavailable, error.message))?;
     Ok(marked(node, view))
 }
 

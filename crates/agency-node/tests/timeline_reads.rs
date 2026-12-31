@@ -6,126 +6,24 @@ mod common;
 
 use agency_adapters::files::DataDir;
 use agency_adapters::memory::AgentMessageGate;
-use agency_adapters::peers::read_headers;
 use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::invites::{invite, join};
 use agency_core::orgs;
 use agency_core::ports::TimelineStore;
-use agency_core::read_auth::sign_read;
 use agency_core::timeline::TimelineRecord;
 use agency_proto::clock;
 use agency_proto::org::TeamPlace;
-use agency_proto::org_units::Agent;
 use agency_proto::timeline::{AgentTimeline, StepRequest, TimelineBatch, Timelines};
-use agency_proto::view::{PersonKind, PersonStatus};
-use agency_proto::{Id, Role};
+use agency_proto::{Role, Timestamp};
 use common::talk::{agent, Memory};
-use common::{alice, get, id, joined_bob, memory_runtime, node, Running};
+use common::timelines::{
+    assert_only, federated, human, keep, lists_agent, maps, read_team, sees, FED,
+};
+use common::{alice, id, joined_bob, memory_runtime, node, Running};
 use reqwest::{Client, StatusCode};
 use serde_json::json;
 
-const FED: &str = "/fed/v1/teams/acme/app/timelines";
 const FED_ROUTE: &str = "/fed/v1/teams/{org}/{team}/timelines";
-
-fn client_route(team: &str) -> String {
-    format!("/api/orgs/acme/teams/{team}/timelines")
-}
-
-/// Keeps one step titled `title` for `name` of acme/`team` on the node.
-fn keep(running: &Running, team: &str, name: &str, title: &str) {
-    let now = running.node.now();
-    let batch: TimelineBatch = serde_json::from_value(json!({"session": "s1", "changes": [
-        {"seq": 1, "at": clock::format(now), "op": "add", "step": {"id": "t1", "title": title}},
-    ]}))
-    .unwrap();
-    let record = TimelineRecord::default().receive(&batch, now, |_| false);
-    DataDir::new(running.data_dir())
-        .save_timeline(&id("acme"), &id(team), name, &record)
-        .unwrap();
-}
-
-fn human(name: &str) -> PersonStatus {
-    PersonStatus {
-        kind: PersonKind::Human,
-        talk_with: None,
-        ..agent(name)
-    }
-}
-
-fn sees(memory: &Memory, people: Vec<PersonStatus>) {
-    memory.lock().unwrap().people = people;
-}
-
-/// Maps `name` to `who` in the `people` of acme/app, or takes it out of them.
-fn maps(running: &Running, name: &str, who: Option<&str>) {
-    running
-        .node
-        .update_config(|config| {
-            let people = &mut config.teams[0].people;
-            match who {
-                Some(who) => people.insert(name.into(), id(who)),
-                None => people.remove(name),
-            };
-        })
-        .unwrap();
-}
-
-/// The org's definition lists the agent `who`.
-fn lists_agent(running: &Running, who: &str) {
-    let mut signed = running.node.store().load_org(&id("acme")).unwrap().unwrap();
-    let mut agents = signed.body.agents().to_vec();
-    agents.push(Agent::new(id(who), "Planner", None));
-    signed.body = signed.body.with_agents(agents);
-    running.replace_kept_version(&signed);
-}
-
-async fn read_team(running: &Running, team: &str) -> (StatusCode, String) {
-    let response = get(running, &client_route(team)).send().await.unwrap();
-    (response.status(), response.text().await.unwrap())
-}
-
-/// A federation read of alice's team by `reader`, signed for `signed`, sent to `sent`.
-async fn federated(
-    alice: &Running,
-    reader: &Running,
-    account: &Id,
-    signed: &str,
-    sent: &str,
-) -> (StatusCode, String) {
-    // A second before the node's own reads: under the tests' fixed clock the same read signed at the same instant
-    // would be its replay.
-    let at = reader.node.now() - clock::Duration::seconds(1);
-    let auth = sign_read(reader.node.key(), account, "GET", signed, at);
-    let mut request = Client::new().get(format!("{}{sent}", alice.url()));
-    for (name, value) in read_headers(&auth) {
-        request = request.header(name, value);
-    }
-    let response = request.send().await.unwrap();
-    (response.status(), response.text().await.unwrap())
-}
-
-/// The names of an answer that have a step. An agent with nothing kept may be left out of the answer or stand in it
-/// with no step: that is for 2c to choose, and no test here depends on it.
-fn named(answer: &(StatusCode, String)) -> Vec<String> {
-    assert_eq!(answer.0, StatusCode::OK, "{}", answer.1);
-    let timelines: Timelines = serde_json::from_str(&answer.1).unwrap();
-    let mut names: Vec<String> = timelines
-        .agents
-        .into_iter()
-        .filter(|agent| !agent.steps.is_empty())
-        .map(|agent| agent.name)
-        .collect();
-    names.sort_unstable();
-    names
-}
-
-/// Asserts that only `names` have steps, and that the answer holds `hidden` nowhere, a name with no step included.
-fn assert_only(answer: &(StatusCode, String), names: &[&str], hidden: &[&str]) {
-    assert_eq!(named(answer), names, "{}", answer.1);
-    for one in hidden {
-        assert!(!answer.1.contains(one), "{one}: {}", answer.1);
-    }
-}
 
 #[tokio::test]
 async fn a_name_that_is_not_in_the_teams_view_is_not_given() {
@@ -616,11 +514,31 @@ async fn an_answer_of_another_node_that_is_not_valid_is_not_passed_on() {
         one.agents[0].steps[0].title = Some("x".repeat(100_000));
         one
     };
+    let by_view_of = |team: &str, at: &str| -> Timelines {
+        let text = include_str!("../../../testdata/timelines-older-view.sample.json");
+        Timelines {
+            team: id(team),
+            view_at: Some(Timestamp::parse(&format!("2026-11-24T{at}Z")).unwrap()),
+            ..serde_json::from_str(text).unwrap()
+        }
+    };
     for (case, team, answer, is_valid) in [
         ("as the spec has it", "ext0", sample("ext0"), true),
         ("another team", "ext1", sample("other"), false),
         ("a name twice", "ext2", twice("ext2"), false),
         ("a title past its length", "ext3", long("ext3"), false),
+        (
+            "by an older view",
+            "ext4",
+            by_view_of("ext4", "11:42:30"),
+            true,
+        ),
+        (
+            "by a view too old",
+            "ext5",
+            by_view_of("ext5", "11:39:59"),
+            false,
+        ),
     ] {
         let place = TeamPlace::new(id(team), "ext", lying_node(axum::Json(answer)).await);
         orgs::add_team(&alice.node, &id("acme"), place).unwrap();

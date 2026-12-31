@@ -477,6 +477,10 @@ impl RuntimeError {
     /// busy, which is not the runtime refusing the call.
     pub const STALL_PREFIX: &'static str = "the team runtime did not answer within";
 
+    /// What the message of a call begins with whose answer came and is not taken: a result the node cannot read, a view of
+    /// another team or beyond the limits, a runtime that speaks another version.
+    pub const UNTAKEN_PREFIX: &'static str = "the team runtime's answer is not taken";
+
     /// 400 and 404 are refusals: the same decision will never succeed, so it is not retried.
     pub fn is_refusal(&self) -> bool {
         matches!(self.status, 400 | 404)
@@ -486,5 +490,12 @@ impl RuntimeError {
     /// when the whole machine stalls: a runtime that answered, even with a refusal, is not one.
     pub fn is_stall(&self) -> bool {
         self.status == 503 && self.message.starts_with(Self::STALL_PREFIX)
+    }
+
+    /// Whether the call came back with no word of the runtime about the team: it did not answer in time, could not be
+    /// run or wrote no response, or says itself that it cannot act now (503). A refusal is its word, and so is an answer
+    /// that is not taken (`UNTAKEN_PREFIX`).
+    pub fn is_unanswered(&self) -> bool {
+        self.status == 503 && !self.message.starts_with(Self::UNTAKEN_PREFIX)
     }
 }

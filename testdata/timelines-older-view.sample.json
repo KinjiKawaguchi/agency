@@ -1,0 +1,28 @@
+{
+  "org": "acme",
+  "team": "app",
+  "generatedAt": "2026-11-24T11:45:00Z",
+  "since": "2026-11-23T11:45:00Z",
+  "viewAt": "2026-11-24T11:42:30Z",
+  "agents": [
+    {
+      "name": "builder",
+      "steps": [
+        {
+          "id": "0a1b2c3d.t1",
+          "title": "Read the receiver",
+          "state": "doing",
+          "isWithheld": false,
+          "changedAt": "2026-11-24T11:44:00Z",
+          "isUnchanged": false,
+          "spans": [{ "state": "doing", "from": "2026-11-24T11:44:00Z" }],
+          "steps": []
+        }
+      ],
+      "runs": [],
+      "requests": [],
+      "isUnreadable": false
+    },
+    { "name": "reviewer", "steps": [], "runs": [], "requests": [], "isUnreadable": true }
+  ]
+}

@@ -100,11 +100,11 @@ pub(crate) async fn agent_of(
 ) -> Result<(HostedTeam, TeamView)> {
     let hosted = team_of_agent(node, org, team, name, by)?;
     // Both turns: an agent reads and replies to its requests after they were answered, which no other reader sees.
-    let view = node
-        .runtime()
-        .view_with_team_turn(&hosted)
-        .await
-        .map_err(|error| {
+    let began = node.now();
+    let answer = node.runtime().view_with_team_turn(&hosted).await;
+    node.last_views()
+        .note(&hosted, began, &answer, || node.now());
+    let view = answer.map_err(|error| {
             // Nothing was sent to the runtime yet, which the agent is told when it was the machine that stalled.
             let said = if error.is_stall() {
                 format!(

@@ -1078,6 +1078,7 @@ agency logs --json | jq 'select(.event == "push")'   # ファイルにあるま�
 | `503` `cannot start the team runtime: No such file or directory` | `config.json` に書かれたパス（`teams[].runtime.command`）にチームランタイムのコマンドがありません。 |
 | `503` `the team runtime did not answer within 20 seconds` | チームランタイムが止まっているか、応答が遅すぎます。 |
 | `503` `the team runtime did not write an agency-runtime/1 response (…): …` | チームランタイムが失敗しました。応答の末尾は、チームランタイムが標準エラーに書いた内容です。launchd の LaunchAgent や systemd のユニットの `PATH` にツールがないことがよくある原因です。 |
+| `503` `the team runtime's answer is not taken: it …` | チームランタイムは答えましたが、求めた内容ではありませんでした。結果の形が違う、別のチームのビューである、上限を超えている、agency-runtime/1 以外の版である、のいずれかです。チームランタイムの修正か更新が必要です。 |
 | `421` `wrong host` | `127.0.0.1:<ポート>` か `localhost:<ポート>` 以外のアドレスでページを開いています。 |
 | `403` `the Client API is local only` | ほかのマシンからのリクエストが、Cloudflare を通らずにノードへ届きました。 |
 | `403` `missing or wrong write token` | ページがノードの最後の起動より前に開かれたものです。読み込み直してください。 |

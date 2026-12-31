@@ -33,6 +33,8 @@ pub const AGENTS: usize = 200;
 /// The longest answer to a read of a team's timelines, in bytes of its JSON: under the most a node reads of another
 /// node's answer, so that the answer a team's node gives is one the reader's node takes.
 pub const ANSWER_BYTES: usize = 1536 * 1024;
+/// How old, in seconds, the team's view may be that an answer is given by while the team's runtime does not answer.
+pub const VIEW_AGE_SECONDS: i64 = 300;
 /// The id of a session, a step, or a run: 1 to this many characters of `a-z`, `0-9`, and `-`.
 const ID_LENGTH: usize = 64;
 
@@ -253,7 +255,8 @@ pub struct AgentTimeline {
     /// The open requests of the agent that a step here was under way for.
     #[serde(default)]
     pub requests: Vec<StepRequest>,
-    /// What the node keeps of the agent cannot be read, so that none of it is given: not an agent with no plan.
+    /// What the node keeps under the name cannot be read, or cannot be told to be this agent's by the older view the
+    /// answer is given by (`Timelines::view_at`), so that none of it is given: not an agent with no plan.
     pub is_unreadable: bool,
 }
 
@@ -269,6 +272,12 @@ pub struct Timelines {
     /// `generated_at`, or later when a day of them is longer than an answer holds, so that a screen does not show
     /// what was left out as a time with nothing in it.
     pub since: Timestamp,
+    /// Of which time the team's view is that says who the agents are, when the team's runtime did not answer and the
+    /// node went by the view it read last: at most `VIEW_AGE_SECONDS` before `generated_at`. Absent when the view was
+    /// read for this answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub view_at: Option<Timestamp>,
     pub agents: Vec<AgentTimeline>,
 }
 

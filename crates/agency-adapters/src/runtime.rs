@@ -40,7 +40,7 @@ use agency_proto::{
     TokenUsage, RUNTIME_VERSION,
 };
 use async_trait::async_trait;
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -64,6 +64,11 @@ fn unavailable(message: impl Into<String>) -> RuntimeError {
         status: 503,
         message: message.into(),
     }
+}
+
+/// The failure of a call whose answer came and is not taken, with what is wrong with it.
+fn untaken(wrong: impl std::fmt::Display) -> RuntimeError {
+    unavailable(format!("{}: it {wrong}", RuntimeError::UNTAKEN_PREFIX))
 }
 
 /// Runs the command once: one request on stdin, one response on stdout.
@@ -208,6 +213,13 @@ async fn answer_of<T: DeserializeOwned>(
             .chars()
             .take(300)
             .collect();
+        // A response whose result is not what the op gives is an answer all the same.
+        if serde_json::from_slice::<RuntimeResponse<IgnoredAny>>(&output.stdout).is_ok() {
+            return untaken(format!(
+                "wrote a result the node cannot read ({}): {stderr}",
+                output.status
+            ));
+        }
         unavailable(format!(
             "the team runtime did not write an agency-runtime/1 response ({}): {stderr}",
             output.status
@@ -649,8 +661,7 @@ impl Inner {
                 },
                 None => call_within(&team.runtime, &call_with(word), timeout).await?,
             };
-            let (view, left_out) = check_view(view, &team.org, &team.team)
-                .map_err(|message| unavailable(format!("the team runtime {message}")))?;
+            let (view, left_out) = check_view(view, &team.org, &team.team).map_err(untaken)?;
             self.note_left_out(team, &left_out);
             Ok(view)
         }

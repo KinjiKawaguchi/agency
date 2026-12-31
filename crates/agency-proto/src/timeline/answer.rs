@@ -2,7 +2,7 @@
 //! what a node that keeps timelines by the rules could give (docs/protocol.md, "Timeline", "Who reads it").
 use super::{
     check_id, is_line, AgentTimeline, BackgroundRun, Step, StepRequest, Timelines, AGENTS,
-    ANSWER_BYTES, DEPTH, LINE, REF, REQUESTS, RUNS, SPANS, STEPS, TITLE,
+    ANSWER_BYTES, DEPTH, LINE, REF, REQUESTS, RUNS, SPANS, STEPS, TITLE, VIEW_AGE_SECONDS,
 };
 use crate::clock::{self, Duration};
 use crate::ids::Id;
@@ -22,22 +22,33 @@ impl Timelines {
         serde_json::to_vec(self).is_ok_and(|json| json.len() <= ANSWER_BYTES)
     }
 
-    /// Whether `since` is not after `generated_at`, nor more than a day before it.
-    fn reaches_back_within_a_day(&self) -> bool {
+    /// Whether `at` is not after `generated_at`, nor more than `most` before it.
+    fn is_within(&self, at: &Timestamp, most: Duration) -> bool {
         let time = |at: &Timestamp| clock::parse(at.as_str());
-        let (Some(since), Some(made)) = (time(&self.since), time(&self.generated_at)) else {
+        let (Some(at), Some(made)) = (time(at), time(&self.generated_at)) else {
             return false;
         };
-        since <= made && made - since <= Duration::days(1)
+        at <= made && made - at <= most
     }
 
-    /// The answer is for `org`'s team `team`, names each agent once, and stays within what a timeline holds.
+    /// The answer is for `org`'s team `team`, by a view that is not too old, names each agent once, and stays within
+    /// what a timeline holds.
     pub fn check(&self, org: &Id, team: &Id) -> Result<(), String> {
         if self.org != *org || self.team != *team {
             return Err("answered for another team".into());
         }
-        if !self.reaches_back_within_a_day() {
+        if !self.is_within(&self.since, Duration::days(1)) {
             return Err("answered from a time that is not within a day before it".into());
+        }
+        let most = Duration::seconds(VIEW_AGE_SECONDS);
+        if self
+            .view_at
+            .as_ref()
+            .is_some_and(|at| !self.is_within(at, most))
+        {
+            return Err(format!(
+                "answered by a view that is not of the {VIEW_AGE_SECONDS} seconds before it"
+            ));
         }
         if self.agents.len() > AGENTS {
             return Err(format!("answered with more than {AGENTS} agents"));
