@@ -33,7 +33,7 @@
 
 .request-meta {
   display: flex;
-  gap: 10px;
+  gap: var(--space-8);
   align-items: center;
   color: var(--ink-2);
   font-size: var(--text-note);
@@ -43,6 +43,15 @@
 /* A long name gives way, never the time. */
 .request-meta > * {
   flex: none;
+}
+
+/* A face stands nearer to its name than the parts of the line to each other. */
+.request-meta > :first-child:not(:last-child, .request-team) {
+  margin-inline-end: -2px;
+}
+
+.request-meta > .request-when {
+  margin-inline-start: 2px;
 }
 
 .request-from,
@@ -207,6 +216,10 @@
 
   .request-head-act {
     gap: var(--space-4);
+  }
+
+  .icon-button.request-icon.is-quiet {
+    color: var(--ink);
   }
 
   .request-meta [data-slot='hover-card-trigger'] > .request-from {

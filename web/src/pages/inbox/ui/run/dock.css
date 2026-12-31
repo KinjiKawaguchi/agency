@@ -129,7 +129,7 @@
   padding: 10px var(--space-16);
   border: 1px solid var(--border-strong);
   border-radius: 18px;
-  background: var(--panel);
+  background: light-dark(transparent, var(--panel));
   font-size: var(--text-read);
   line-height: calc(20 / 14);
   resize: none;

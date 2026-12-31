@@ -26,8 +26,8 @@
 }
 
 .run-head > button .icon {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 /* How far one is: a piece for each request, filled from the left. */
@@ -104,7 +104,7 @@
 }
 
 .run .request-body {
-  padding-block-start: var(--space-8);
+  padding-block-start: var(--space-12);
 }
 
 .run kbd {
