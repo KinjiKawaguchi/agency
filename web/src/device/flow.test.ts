@@ -1,14 +1,11 @@
 import vectors from '../../../testdata/vectors.json' with { type: 'json' }
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
-import { fromBase64 } from './bytes'
+import { deviceIdOf, fromBase64 } from '@/shared/public-key'
 import { addChangeFor, signChange } from './changes'
-import { canonicalJson, type Json } from './canonical'
+import { canonicalJson, type Json, signedText, timestampOf } from '@/shared/signed-text'
 import { deviceKeyOf } from './deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from './envelope'
 import { deviceIdIn, enrollmentOf, orgsLacking, requestsFromOthers } from './enrollment'
-import { deviceIdOf } from './fingerprint'
-import { signedText } from './signing'
-import { timestampOf } from './time'
 
 const PKCS8_PREFIX = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20])
 const hexBytes = (hex: string): Uint8Array<ArrayBuffer> => Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16))

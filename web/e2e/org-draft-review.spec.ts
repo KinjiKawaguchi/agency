@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { DraftApproval } from '../../bindings/DraftApproval'
 import type { OrgDefinition } from '../../bindings/OrgDefinition'
-import { canonicalJson, type Json } from '../src/device/canonical'
+import { canonicalJson, type Json } from '../src/shared/signed-text'
 import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
 
 const canonical = (value: unknown) => canonicalJson(value as Json)

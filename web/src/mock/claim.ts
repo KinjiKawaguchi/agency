@@ -1,5 +1,5 @@
 import type { ClaimFailure, ClaimInput, ClaimState } from '../api/claimShapes'
-import { pairingCodeOf } from '../device/fingerprint'
+import { pairingCodeOf } from '../shared/public-key'
 
 /** A claim link the mock node has made: the code of one seat, and how a redeem of it ends. */
 export interface MockClaimOptions {

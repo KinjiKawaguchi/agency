@@ -4,12 +4,12 @@ import { createApiClient } from '@/api/client'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
-import { deviceIdOf } from '@/device/fingerprint'
+import { deviceIdOf } from '@/shared/public-key'
 
 // The pairing code of a device is worked out in the browser; here the test says when it is done, to see the confirmation before it is.
 const codes = vi.hoisted(() => ({ isHeld: false, pending: new Map<string, (code: string) => void>() }))
-vi.mock('@/device/fingerprint', async (original) => {
-  const real = await original<typeof import('@/device/fingerprint')>()
+vi.mock('@/shared/public-key', async (original) => {
+  const real = await original<typeof import('@/shared/public-key')>()
   return { ...real, pairingCodeOf: (publicKey: string) => (codes.isHeld ? new Promise<string>((resolve) => codes.pending.set(publicKey, resolve)) : real.pairingCodeOf(publicKey)) }
 })
 

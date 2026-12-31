@@ -1,5 +1,5 @@
 import type { OrgMember } from '@/api/clientApi'
-import { deviceIdOf } from '@/device/fingerprint'
+import { deviceIdOf } from '@/shared/public-key'
 import { useDeviceKey } from '@/device/useDeviceKey'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'

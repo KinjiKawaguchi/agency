@@ -1,5 +1,5 @@
-import type { Signed } from '../../../bindings/Signed'
-import { toBase64, toHex } from './bytes'
+import type { Signed } from '../../../../bindings/Signed'
+import { toBase64, toHex } from '../public-key'
 import { canonicalJson, type Json } from './canonical'
 
 /** What a signature is for. The kind is part of the signed text, so a signature for one cannot serve another. */

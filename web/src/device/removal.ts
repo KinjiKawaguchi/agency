@@ -1,6 +1,6 @@
 import type { DeviceChange, DeviceList } from '../api/clientApi'
 import { deviceIdIn } from './enrollment'
-import { timestampOf } from './time'
+import { timestampOf } from '@/shared/signed-text'
 
 /** One org that lists the device being removed. */
 export interface OrgRemoval {
