@@ -25,7 +25,9 @@ button.tl-head { cursor: pointer; }
 .tl-withheld { color: var(--ink-3); }
 .tl-line, .tl-note { font-size: 13px; line-height: 20px; color: var(--ink-2); }
 .tl li:is([data-kind='blocked'], [data-kind='waiting'])[data-branches='false'] > .tl-head .tl-line { color: var(--hold); }
-.tl-often { margin-inline-start: 8px; font-size: 13px; line-height: 1; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+/* A wide space and not a margin: where the count comes under the title, it starts with the title. */
+.tl-gap { word-spacing: 8px; }
+.tl-often { font-size: 13px; line-height: 1; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
 .tl-outcome { flex: none; font-size: 13px; white-space: nowrap; }
 .tl-outcome.tl-outcome-failed { font-weight: 600; }
 .tl .tl-outcome-failed, .tl li[data-kind='failed'] > .tl-head .tl-mark { color: var(--destructive-text); }

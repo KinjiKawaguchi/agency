@@ -1,4 +1,5 @@
 //! How a background run ended (docs/protocol.md, "Timeline", "How a run ended").
+use super::super::state::Held;
 use super::*;
 use agency_proto::timeline::{BackgroundRun, RunOutcome};
 
@@ -77,16 +78,32 @@ fn an_outcome_waits_for_its_run_to_be_named() {
 }
 
 #[test]
-fn an_outcome_is_kept_with_the_run_until_it_leaves() {
+fn an_outcome_leaves_with_its_run() {
     let record = session(&[run("r1"), ran("r1", "failed")]);
-    let day_later = record.clone().compact(minute(DAY_OF_MINUTES));
-    let again: TimelineRecord =
-        serde_json::from_str(&serde_json::to_string(&day_later).unwrap()).unwrap();
-    assert_eq!(
-        end_of(&read(&again, DAY_OF_MINUTES)).1,
-        Some(RunOutcome::Failed)
-    );
+    let shown = end_of(&read(&record, DAY_OF_MINUTES));
+    assert_eq!(shown.1, Some(RunOutcome::Failed));
     assert!(read(&record, DAY_OF_MINUTES + 2).runs.is_empty());
+}
+
+#[test]
+fn an_outcome_folded_into_the_kept_state_is_written_and_read_with_it() {
+    // So many changes come after it that the end of the run is folded while the run is still shown.
+    let later: Vec<Value> = (3..=3 + PENDING as u64)
+        .map(|seq| change(seq, 2, only("resume")))
+        .collect();
+    let record = later.chunks(100).fold(
+        session(&[run("r1"), ran("r1", "failed")]),
+        |record, batch| receive(record, "s1", 2, batch.to_vec()),
+    );
+    let kept = record.compact(minute(2));
+    let waiting = |held: &Held| matches!(held.change, TimelineOp::Ran { .. });
+    assert!(!kept.sessions["s1"].pending.values().any(waiting));
+    let again: TimelineRecord =
+        serde_json::from_str(&serde_json::to_string(&kept).unwrap()).unwrap();
+    assert_eq!(
+        end_of(&read(&again, 3)),
+        (Some(1), Some(RunOutcome::Failed))
+    );
 }
 
 #[test]

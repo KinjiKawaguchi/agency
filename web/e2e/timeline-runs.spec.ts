@@ -158,5 +158,11 @@ for (const theme of ['light', 'dark'] as const) {
     expect([await colour(failed.locator('.tl-mark')), await colour(failed.locator('.tl-outcome'))]).toEqual([red, red])
     for (const other of [stopped, part.getByRole('button', { name: /^Ended web build/ })]) expect(await colour(other.locator('.tl-mark'))).not.toBe(red)
     expect(await failed.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+    // Where the word leaves the count no room beside the title, the count stands under the title and starts with it.
+    await page.setViewportSize({ width: 300, height: 844 })
+    const [title, count] = [await failed.locator('.tl-title').boundingBox(), await failed.locator('.tl-often').boundingBox()]
+    if (title === null || count === null) throw new Error('no title or no count')
+    expect(count.y).toBeGreaterThan(title.y + 10)
+    expect(count.x).toBeCloseTo(title.x, 0)
   })
 }

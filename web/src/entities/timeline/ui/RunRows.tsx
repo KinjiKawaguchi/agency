@@ -25,7 +25,7 @@ function RunRow({ row }: { row: Shown }) {
         <span className="tl-words">
           <span className={row.title === undefined ? 'tl-title tl-withheld' : 'tl-title'}>
             {row.title ?? text.untitledRun}
-            {row.runs.length === 1 ? null : <> <span className="tl-often">{text.often(row.runs.length)}</span></>}
+            {row.runs.length === 1 ? null : <><span className="tl-gap"> </span><span className="tl-often">{text.often(row.runs.length)}</span></>}
           </span>
           {isOpen ? row.runs.map((run) => <Times key={run.id} run={run} />) : null}
         </span>
