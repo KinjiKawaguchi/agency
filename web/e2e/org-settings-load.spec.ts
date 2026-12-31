@@ -43,3 +43,20 @@ test('phone team settings keeps its loading state, retry and way back in the vis
   await retry.click()
   await expect(pane.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('App')
 })
+
+test('phone settings of the organization say so on the page itself, and have the team that was added once the part is loaded', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  let isAvailable = false
+  await page.route(/\/assets\/ChartEdit-[^/?]+\.js(?:\?.*)?$/, (route) => (isAvailable ? route.continue() : route.fulfill({ status: 204 })))
+  await page.goto('/org/acme?settings=true&lang=en')
+  const settings = page.getByRole('article', { name: 'Acme settings' })
+  await settings.getByRole('button', { name: 'Add a team' }).click()
+  await page.getByRole('searchbox', { name: 'Team name' }).fill('Legal')
+  await page.getByRole('searchbox', { name: 'Team name' }).press('Enter')
+  const again = settings.getByRole('alert').getByRole('button', { name: 'Load again' })
+  await expect(again).toBeVisible()
+  isAvailable = true
+  await again.click()
+  await expect(settings.getByRole('button', { name: 'Undo adding Legal' })).toBeVisible()
+})

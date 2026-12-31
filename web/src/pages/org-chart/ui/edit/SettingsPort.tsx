@@ -11,6 +11,7 @@ import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Editing } from '../tree/Editable'
 import { AgentSettings, TeamSettings } from '../settings/draft/lazy'
 import { DraftBar } from './DraftBar'
+import { OrgPort } from './OrgPort'
 import { useDraft } from './localDraft'
 import '@/i18n/areas/chartEdit'
 import './settingsPort.css'
@@ -40,6 +41,7 @@ export function SettingsPort({ check, stale }: { check: () => void; stale: boole
   const panel = editing?.panel
   if (!panel || !editing || editing.org !== definition.org) return null
   if (!editing.roots.includes(definition.org)) return <BaseNotice failure={undefined} leave={() => editing.choose()}>{words.unavailable}</BaseNotice>
+  if (panel.kind === 'org') return <OrgPort element={panel.element} stale={stale} check={check} first={editing.first} taken={editing.taken} />
   const team = panel.kind === 'team'
   const active = team ? base.definition.units : base.definition.agents
   const missing = !active?.some(item => item.id === panel.id)
