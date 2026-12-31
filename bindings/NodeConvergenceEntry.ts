@@ -7,4 +7,10 @@ import type { Timestamp } from "./Timestamp.js";
 /**
  * One node of the org and what is shown of it.
  */
-export type NodeConvergenceEntry = { node: ConvergenceNode, isHome: boolean, } & ({ "state": "read", version: number, tookAt?: Timestamp, isLate: boolean, teams: Array<TeamConvergence>, } | { "state": "unreachable", reason: string, code: ReasonCode, } | { "state": "notOffered", release: string, });
+export type NodeConvergenceEntry = { node: ConvergenceNode, isHome: boolean, } & ({ "state": "read", version: number, tookAt?: Timestamp, isLate: boolean, 
+/**
+ * Since when it is behind, late or not: the earliest time, not ahead of the home node's clock, that a version
+ * newer than `version` is known to have been held, by the home node's own notes and by the `tookAt` of the
+ * others. Left out for a node that is not behind, and when no such time is known.
+ */
+behindSince?: Timestamp, teams: Array<TeamConvergence>, } | { "state": "unreachable", reason: string, code: ReasonCode, } | { "state": "notOffered", release: string, });

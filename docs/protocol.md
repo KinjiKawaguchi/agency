@@ -1850,7 +1850,7 @@ The home node gives its owner each node of the org: which version it holds again
 ```
 OrgConvergence        { org: Id, newest: { version: number, since?: Timestamp }, nodes: NodeConvergenceEntry[] }
 NodeConvergenceEntry  { node: { origin: string, label: string }, isHome: boolean, state, ...the fields of its state }
-read                  { version: number, tookAt?: Timestamp, isLate: boolean, teams: TeamConvergence[] }
+read                  { version: number, tookAt?: Timestamp, isLate: boolean, behindSince?: Timestamp, teams: TeamConvergence[] }
 unreachable           { reason: string, code: ReasonCode }
 notOffered            { release: string }
 ```
@@ -1859,11 +1859,12 @@ notOffered            { release: string }
 - **How each is read.** A node is asked only when what the home node keeps of its `about` (see "Discovery") lists `convergence`, with a signed read made as its other reads of another node are. The nodes are read together, at most 16 a refresh: the nodes left are `unreachable`, with the code `notAsked`.
 - **`newest`** is the newest `version` of the nodes that answered that is the home node's own or that a node gave a `tookAt` for not ahead of the home node's clock at the answer, and `since` the earliest such `tookAt` among those that hold it, left out when none of them said one. A version a node names without such a time moves nothing. It is worked out again at each answer.
 - **`isLate`** is true for a node that answered with an older version than one a node said it took more than 10 minutes (600 seconds) before the home node's clock at the answer. A node's word can make another node late, never make it not late. Without any such time, no node is late. The app draws a late node in red, with what it holds and since when the newest is held.
+- **`behindSince`** is since when a node that answered is behind, late or not: the earliest time that a version newer than its own is known to have been held, so that a version signed after the first one it missed does not make the time a later one, as it does `newest.since`. The times are the home node's own note of when it took the first version after the node's that it has a note of, and each `tookAt` a node gave with a newer version; one ahead of the home node's clock at the answer counts for nothing. A node's word can make the time an earlier one, never a later one. It is left out for a node that is not behind, when no such time is known, and by a home node of an earlier release: a client then says no time. A late node always has one on a home node that gives it.
 - **`state`:**
   - `read`: the node answered. Of its first 200 teams, each one is read on its own, and the first entry of each team that the home node can read, whose state it knows, and that the definition as the home node holds it lists is shown: every other entry is left out. A `tookAt` that is not a UTC time is left out.
   - `notOffered`: the kept `about` is recent and lacks `convergence`, so the node was not asked. `release` is the release it names, made printable and cut to 40 characters.
   - `unreachable`: there is nothing to show. `reason` is the home node's own fixed words, never the node's, and `code` says it ("Reason codes"): `notAsked` for the cap, for an `about` not read lately, and for a read the home node could not sign; `notServed` for a 404; `refused` for another error status; `couldNotReach` for no answer or an answer that does not parse.
-- **Kept for 15 seconds.** The answer is given again for 15 seconds after it is made, and made again sooner when the home node takes another version of the org. `newest` and `isLate` are worked out again at each answer. It is kept in memory only.
+- **Kept for 15 seconds.** The answer is given again for 15 seconds after it is made, and made again sooner when the home node takes another version of the org. `newest`, `isLate` and `behindSince` are worked out again at each answer. It is kept in memory only.
 
 ## Activity
 
