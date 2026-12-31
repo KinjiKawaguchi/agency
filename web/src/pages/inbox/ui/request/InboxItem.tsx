@@ -213,7 +213,7 @@ function InboxDocument(props: InboxItemProps) {
         )}
         {dock?.({ talk: <Talk {...talk} isBesideNote />, later: <PutOff item={item} look="dock" onPutOff={onPutOff} />, recommendedByPage: links?.recommended })}
       </div>
-      <Sidebar sidebar={open.sidebar} id={`${drawerId}-side`} folded={null} hasOwnHide>
+      <Sidebar sidebar={open.sidebar} id={`${drawerId}-side`}>
         {isDrawn ? (
           <OnDemandPart
             source={commentDrawer}

@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
@@ -16,13 +16,10 @@ describe('the units page', () => {
     expect(within(tree).getByRole('button', { current: true })).toHaveTextContent(first.textContent ?? '')
   })
 
-  it('gives the tree the whole page while nothing is open, though it was left hidden beside a page', async () => {
-    window.localStorage.setItem('agency.sidebar.units', JSON.stringify({ hidden: true, width: 336 }))
+  it('gives the tree the whole page while nothing is open: no edge to drag', async () => {
     renderApp({ path: '/org', node: createTestNode({ chart: 'sample' }), enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
     expect(screen.queryByRole('separator', { name: 'Width of the tree of units' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /the tree of units$/ })).toBeNull()
-    window.localStorage.clear()
   })
 
   it('lets the line between the two slide for a moment when something is opened, and not at the first draw', async () => {
@@ -36,23 +33,19 @@ describe('the units page', () => {
     await waitFor(() => expect(split()).not.toHaveAttribute('data-sliding'), { timeout: SLIDE_MS * 4 })
   })
 
-  it('has the tree in a sidebar beside an open page: its edge makes it wider, and hidden it stays hidden over a new visit until it is shown again', async () => {
+  it('has the tree in a sidebar beside an open page: shown and as wide as it was kept though it was kept hidden, wider by its edge, with no button there', async () => {
     const user = userEvent.setup()
-    const node = createTestNode({ chart: 'sample' })
-    renderApp({ path: '/org/acme/dev', node, enrolled: true })
+    window.localStorage.setItem('agency.sidebar.units', JSON.stringify({ hidden: true, width: 336 }))
+    renderApp({ path: '/org/acme/dev', node: createTestNode({ chart: 'sample' }), enrolled: true })
     await screen.findByRole('group', { name: 'Tree of units' })
     const edge = screen.getByRole('separator', { name: 'Width of the tree of units' })
-    expect(edge).toHaveAttribute('aria-valuenow', '320')
+    expect(edge).toHaveAttribute('aria-valuenow', '336')
+    expect([...document.querySelectorAll('#units-list > *')]).toEqual([document.querySelector('#units-list > .sidebar-body'), edge])
     edge.focus()
-    await user.keyboard('{ArrowRight}')
-    await user.click(screen.getByRole('button', { name: 'Hide the tree of units' }))
-    expect(screen.queryByRole('group', { name: 'Tree of units' })).toBeNull()
-    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.units') ?? '{}')).toEqual({ hidden: true, width: 336 })
-    cleanup()
-    renderApp({ path: '/org/acme/dev', node, enrolled: true })
-    await user.click(await screen.findByRole('button', { name: 'Show the tree of units' }))
-    expect(await screen.findByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
-    expect(screen.getByRole('separator', { name: 'Width of the tree of units' })).toHaveAttribute('aria-valuenow', '336')
+    await user.keyboard('{ArrowRight}{Enter}')
+    expect(screen.getByRole('group', { name: 'Tree of units' })).toBeInTheDocument()
+    expect(JSON.parse(window.localStorage.getItem('agency.sidebar.units') ?? '{}')).toEqual({ hidden: false, width: 352 })
+    window.localStorage.clear()
   })
 
   it('says the same in Japanese, with the owner’s words', async () => {

@@ -43,12 +43,11 @@ describe('the inbox’s page before it is here', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
   })
 
-  it('uses the kept width when the browser had a folded list', () => {
+  it('uses the kept width when the browser had kept the list hidden', () => {
     keep(true, 300)
     draw('acme:app:r-1')
     expect(list()?.style.width).toBe('300px')
     expect(document.querySelectorAll('.inbox-card-shape')).toHaveLength(4)
-    expect(screen.queryByRole('button', { name: 'Show the list' })).not.toBeInTheDocument()
   })
 
   it('holds the list alone, unfolded and over the whole width, where the address names no request', () => {
@@ -59,7 +58,6 @@ describe('the inbox’s page before it is here', () => {
     expect(list()?.style.width).toBe('')
     expect(document.querySelector('.inbox-card-shape')).not.toBeNull()
     expect(item()).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Hide the list' })).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
   })
 
@@ -70,7 +68,6 @@ describe('the inbox’s page before it is here', () => {
     expect(document.querySelector('.desk')?.getAttribute('data-screen')).toBe('list')
     expect(document.querySelector('.inbox-card-shape')).not.toBeNull()
     expect(item()).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Hide the list' })).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Reading the requests.')
   })
 
