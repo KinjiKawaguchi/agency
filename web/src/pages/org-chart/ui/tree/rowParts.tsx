@@ -1,7 +1,7 @@
 import type { PersonState } from '@/api/teamview'
 import { WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
-import { Face } from '@/people/Face'
+import { Face } from '@/entities/person'
 import { BrokenMark } from '../badges'
 import { peopleUnder, type UnitTree } from '../../model/unitModel'
 import '@/i18n/areas/orgUnits'

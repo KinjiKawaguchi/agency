@@ -21,6 +21,9 @@ export const chatState = {
   notSent: 'Not sent yet',
   reconnect: 'It will be sent when the connection returns.',
   homeNotReached: 'The message’s one-hour sending window has ended.',
+  /** A message goes to the home node first, so a refusal before it is sent is the home node's and never the team's node's. */
+  homeNotAccepted: 'The home node did not accept it.',
+  homeRefused: (reason: string) => `The home node did not accept it: “${reason}”`,
   checking: 'Checking delivery',
   checkingWhy: 'Delivery has not been confirmed yet.',
   unknownWhy: 'This browser does not recognize the delivery state reported by the node.',

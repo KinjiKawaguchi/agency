@@ -130,7 +130,7 @@ describe.each(places)('a message sent from $name', ({ open }) => {
     const { scope, root } = await open(held)
     const watch = watchWords(root, WORDS)
     await write(scope, user, watch)
-    await waitFor(() => expect(row(scope)).toHaveTextContent('The node did not accept it: “only the owner writes to its agents”'))
+    await waitFor(() => expect(row(scope)).toHaveTextContent('The home node did not accept it: “only the owner writes to its agents”'))
     expect(within(row(scope)).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
     expect(scope.getByRole('textbox', { name: 'Message to Lead' })).toHaveValue('')
     expect(row(scope)).not.toHaveTextContent('Sending…')

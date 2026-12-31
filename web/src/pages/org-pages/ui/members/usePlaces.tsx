@@ -12,7 +12,7 @@ import '@/i18n/areas/members'
 
 /** Where someone is in the org, and what they head there. */
 export interface Place {
-  /** The named chart path, or the department a member's answer supplies when there is no named path. */
+  /** The names of the units down to theirs, as the chart has them. Left out where it has none: an id is never shown in place of a name. */
   way?: readonly string[]
   /** Whether the chart that says it is still being read. */
   isReading?: true
@@ -59,16 +59,13 @@ export function placeIn(chart: OrgChart, { member, unit, department }: Placed): 
  * The place of each of an org's people (`members`, once they are read). The chart says it, and what they head: a node that has none is asked only for the names of the units its members are in.
  */
 export function useChartOf(org: string, members: OrgMembers | undefined): { chart: Reading<OrgChart>; placeOf: (one: Placed) => Place } {
-  const { t } = useI18n()
   const capability = useCapability('orgChart')
   const hasChart = completeOf(capability) === true || (members !== undefined && namesUnits(members))
   const chart = useChart(org, hasChart)
   const read = hasChart ? completeOf(chart) : undefined
   const placeOf = (one: Placed): Place => {
     if (hasChart && read === undefined && chart.status !== 'unreadable') return { isReading: true }
-    const place = read === undefined ? {} : placeIn(read, one)
-    if (one.member === undefined || one.department === undefined || place.way !== undefined || capability.status === 'loading') return place
-    return { ...place, way: [t.members.department(one.department)] }
+    return read === undefined ? {} : placeIn(read, one)
   }
   return { chart, placeOf }
 }

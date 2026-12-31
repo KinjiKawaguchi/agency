@@ -27,7 +27,8 @@ function permanentReason(t: Messages, { status, code }: KeptMessage): string | u
 function whyNotSent(t: Messages, entry: KeptMessage): string {
   if (entry.isUnreachable === true) return t.chatState.homeNotReached
   const what = t.talk.keptState.failed
-  const sentence = t.app.writeFailure(what, writeTail(t, entry.status, entry.reason, entry.code))
+  const ofHome = { ...t, app: { ...t.app, writeNotAccepted: t.chatState.homeNotAccepted, writeRefused: t.chatState.homeRefused } }
+  const sentence = t.app.writeFailure(what, writeTail(ofHome, entry.status, entry.reason, entry.code))
   return sentence.startsWith(what) ? sentence.slice(what.length) : sentence
 }
 

@@ -1,9 +1,9 @@
-import { writeFailureText } from '../api/writeFailure'
-import { useI18n } from '../i18n'
-import type { Messages } from '../i18n/en'
+import { writeFailureText } from '@/api/writeFailure'
+import { useI18n } from '@/i18n'
+import type { Messages } from '@/i18n/en'
 import { useSignOut } from '@/features/sign-out'
-import { canTryAgain, type ClaimFailed } from './useClaim'
-import '../i18n/areas/claim'
+import { canTryAgain, type ClaimFailed } from '../model/useClaim'
+import '@/i18n/areas/claim'
 
 /**
  * What stopped the claim, in one sentence: a refusal none of the known ones is said in the app's words by the node's status (`writeFailureText`), after the page's own

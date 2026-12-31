@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { holderNamed, WhoCard } from '@/entities/participant'
 import { useI18n } from '@/i18n'
-import { Face } from '@/people/Face'
+import { Face } from '@/entities/person'
 import { SeatCircle } from '../SeatCircle'
 import type { BlockedRow } from './blockedOf'
 import '@/i18n/areas/unitParticipants'

@@ -56,9 +56,10 @@
 .mb-device { min-width: 0; }
 .mb-added { margin-left: auto; color: var(--ink-2); font-size: var(--text-note); }
 .mb-invite { margin: 0 0 var(--space-8) 29px; padding: var(--space-4) var(--space-12) var(--space-4) 33px; }
-.mb-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); }
+.mb-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); font-weight: var(--weight-strong); }
 .mb-wrong > .icon { flex: none; width: 16px; height: 16px; }
 .mb-unread { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-8) var(--space-12); font-size: var(--text-body); }
+.mb-unread > button { margin-left: auto; }
 .mb-asks { display: block; }
 b.mb-asks { font-weight: var(--weight-strong); }
 

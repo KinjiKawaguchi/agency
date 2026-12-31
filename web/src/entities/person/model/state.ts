@@ -1,4 +1,4 @@
-import type { PersonStatus } from '../api/teamview'
+import type { PersonStatus } from '@/api/teamview'
 
 /** What the viewer needs to know about a person at a glance. */
 export type Presence = 'needs-you' | 'working' | 'waiting' | 'idle' | 'away'

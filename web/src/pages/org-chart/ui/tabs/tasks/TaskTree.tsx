@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
-import { Face } from '@/people/Face'
+import { Face } from '@/entities/person'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PriorityIcon, shortTitle, StateIcon, type Project, type Task } from '@/entities/task'
 import { sourceOf } from './order'

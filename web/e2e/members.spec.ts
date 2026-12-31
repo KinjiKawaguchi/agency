@@ -81,24 +81,7 @@ for (const viewport of VIEWPORTS) {
   })
 }
 
-test('shows and searches a department from a node that lists members without units', async ({ page, request }) => {
-  await resetNode(request, { members: true })
-  await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {
-    org: 'acme',
-    members: [{ id: 'auditor', label: 'Stock auditor', role: 'member', isHosted: false, department: 'inventory', devices: [] }],
-    seats: [], externals: [],
-  } }))
-  await page.goto('/org?page=members&lang=en')
-  const row = page.getByRole('button', { name: /Stock auditor/ })
-  await expect(page.getByText('Department inventory', { exact: true })).toBeVisible()
-  const filter = page.getByRole('searchbox')
-  await filter.fill('not a department')
-  await expect(row).toHaveCount(0)
-  await filter.fill('inventory')
-  await expect(row).toBeVisible()
-})
-
-test('prefers a named chart path and shows and searches departments when the chart lacks one', async ({ page, request }) => {
+test('leaves the place of a member empty where the chart has no name for the unit, and never shows an id', async ({ page, request }) => {
   await resetNode(request, { members: true, chart: 'sample' })
   const details = { role: 'member', isHosted: false, devices: [] }
   await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {
@@ -111,29 +94,49 @@ test('prefers a named chart path and shows and searches departments when the cha
     seats: [], externals: [],
   } }))
   await page.goto('/org?page=members&lang=en')
-  const row = (name: string) => page.getByRole('list', { name: 'People' }).getByRole('listitem').filter({
-    has: page.getByRole('button', { name, exact: true }),
-  })
-  const named = row('Web developer')
-  const auditor = row('Stock auditor')
-  const planner = row('Space planner')
-  await expect(named.getByTitle('Product › Development')).toBeVisible()
-  await expect(named.getByText('Department dev', { exact: true })).toHaveCount(0)
-  await expect(auditor.getByText('Department inventory', { exact: true })).toBeVisible()
-  await expect(planner.getByText('Department facilities', { exact: true })).toBeVisible()
-
-  const filter = page.getByRole('searchbox')
-  await filter.fill('inventory')
-  await expect(auditor).toBeVisible()
-  await expect(named).toHaveCount(0)
-  await expect(planner).toHaveCount(0)
-  await filter.fill('facilities')
-  await expect(planner).toBeVisible()
-  await expect(auditor).toHaveCount(0)
-  await filter.fill('Product')
-  await expect(named).toBeVisible()
-  await expect(planner).toHaveCount(0)
+  const list = page.getByRole('list', { name: 'People' })
+  await expect(list.getByTitle('Product › Development')).toBeVisible()
+  await expect(list.locator('.mb-place')).toHaveCount(1)
+  await expect(list).not.toContainText(/inventory|facilities|gone|Department/)
+  const developer = page.getByRole('button', { name: 'Web developer', exact: true })
+  await page.getByRole('searchbox').fill('Product')
+  await expect(page.getByRole('button', { name: 'Stock auditor', exact: true })).toHaveCount(0)
+  await expect(developer).toBeVisible()
+  await page.getByRole('searchbox').fill('inventory')
+  await expect(developer).toHaveCount(0)
+  await expect(page.getByText('Nothing found')).toBeVisible()
 })
+
+test('leaves the place empty on a node that has no chart', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  await page.route('**/api/orgs/acme/members', (route) => route.fulfill({ json: {
+    org: 'acme',
+    members: [{ id: 'auditor', label: 'Stock auditor', role: 'member', isHosted: false, department: 'inventory', devices: [] }],
+    seats: [], externals: [],
+  } }))
+  await page.goto('/org?page=members&lang=en')
+  await expect(page.getByRole('button', { name: 'Stock auditor', exact: true })).toBeVisible()
+  await expect(page.locator('.mb-place')).toHaveCount(0)
+  await expect(page.getByText(/inventory/)).toHaveCount(0)
+})
+
+for (const viewport of VIEWPORTS) {
+  test(`says in bold that who waits could not be read, with the button at the right end, at ${viewport.name} width`, async ({ page, request }) => {
+    await resetNode(request, { members: true, claims: 'none' })
+    await page.setViewportSize(viewport)
+    await page.route('**/api/claims', (route) => route.fulfill({ status: 422, json: { error: 'no' } }))
+    await page.goto('/org?page=members&lang=en')
+    const line = page.locator('.mb-unread')
+    await expect(line).toBeVisible()
+    const again = line.getByRole('button', { name: 'Load again' })
+    const ends = await again.evaluate((button) => {
+      const row = button.parentElement as HTMLElement
+      return row.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(row).paddingRight) - button.getBoundingClientRect().right
+    })
+    expect(Math.abs(ends)).toBeLessThan(1)
+    expect(await line.locator('.mb-wrong').evaluate((words) => Number(getComputedStyle(words).fontWeight))).toBeGreaterThanOrEqual(600)
+  })
+}
 
 test('keeps a space over and under the search while the list goes by under it', async ({ page, request }) => {
   await resetNode(request, { members: true })

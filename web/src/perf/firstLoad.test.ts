@@ -7,18 +7,21 @@ import { FRAME_ICONS, ICON_NAMES } from '../icons/names'
 // script by an import of the frame, or of another screen, weighs on every page: one feature's hook that imports another's pulled 1.9 kB
 // into it once. The folders of the screens that load on demand may put into the first load only the files below, which are small, need nothing
 // of their screen, and are read by the frame (the menu's entries, a face, a period, the inbox's skeleton, which stands while the inbox is
-// fetched, its styles, and the two indexes that fetch the chart and the pages of the organization); a new one is a decision, said here.
-const SCREEN_FOLDERS = ['people', 'costs', 'pages/org-chart', 'metrics', 'pages/inbox', 'pages/org-pages']
+// fetched, its styles, the two indexes that fetch the chart and the pages of the organization, and the two files that give out a person's face and
+// state and hold nothing themselves); a new one is a decision, said here.
+const SCREEN_FOLDERS = ['entities/person', 'costs', 'pages/org-chart', 'metrics', 'pages/inbox', 'pages/org-pages']
 const ALLOWED = [
+  'entities/person/@x/request.ts',
+  'entities/person/index.ts',
+  'entities/person/model/identity.ts',
+  'entities/person/model/state.ts',
+  'entities/person/model/viewer.ts',
+  'entities/person/ui/Face.tsx',
   'pages/inbox/index.ts',
   'pages/inbox/ui/InboxSkeleton.tsx',
   'pages/inbox/ui/styles.ts',
   'pages/org-chart/index.ts',
   'pages/org-pages/index.ts',
-  'people/Face.tsx',
-  'people/identity.ts',
-  'people/state.ts',
-  'people/viewer.ts',
 ]
 
 const SRC = join(process.cwd(), 'src')
@@ -152,8 +155,8 @@ describe('what the script every page loads holds', () => {
       'api/orgChartAnswers.ts',
       'api/outcomesAnswers.ts',
       'api/ticketsAnswers.ts',
-      'claim/ClaimPage.tsx',
-      'claim/useClaim.ts',
+      'pages/claim/ui/ClaimPage.tsx',
+      'pages/claim/model/useClaim.ts',
       'i18n/areas/claim.ts',
       'i18n/areas/inboxPage.ts',
       'i18n/areas/requestText.ts',
@@ -184,7 +187,7 @@ describe('what the script every page loads holds', () => {
   })
 
   it('does hold the frame, so that the walk reaches it (a walk that finds nothing would pass)', () => {
-    expect(loaded).toEqual(expect.arrayContaining(['app/router.tsx', 'i18n/index.tsx', 'people/Face.tsx']))
+    expect(loaded).toEqual(expect.arrayContaining(['app/router.tsx', 'i18n/index.tsx', 'entities/person/ui/Face.tsx']))
   })
 })
 
