@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { enrolBrowser, resetNode, openComments, showFirstRequest } from './helpers'
+import { enrolBrowser, pageScrollsSideways, resetNode, openComments, showFirstRequest } from './helpers'
 
 const SIZES = [
   { name: 'phone', width: 390, height: 844 },
@@ -38,3 +38,51 @@ for (const size of SIZES) {
     }
   })
 }
+
+const ABOUT = 'Which devices can send comments'
+const WORDS = /^Words reach the team’s agents/
+
+test.describe('whom the words of a comment reach', () => {
+  for (const { name, width, height } of [...SIZES, { name: 'narrow', width: 320, height: 700 }]) {
+    test(`is behind the mark beside the heading, inside the screen, at ${name} width`, async ({ page, request }) => {
+      await resetNode(request)
+      await enrolBrowser(page, request)
+      await page.setViewportSize({ width, height })
+      await page.goto('/desk')
+      await showFirstRequest(page)
+      const drawer = await openComments(page)
+      const mark = drawer.getByRole('button', { name: ABOUT })
+      const note = page.getByRole('dialog', { name: ABOUT })
+      await expect(note).toBeHidden()
+      await mark.click()
+      await expect(note).toHaveText(WORDS)
+      const at = (await note.boundingBox())!
+      expect(at.x).toBeGreaterThanOrEqual(0)
+      expect(at.x + at.width).toBeLessThanOrEqual(width)
+      expect(at.y + at.height).toBeLessThanOrEqual(height)
+      expect(await pageScrollsSideways(page)).toBe(false)
+      await drawer.getByRole('textbox').click()
+      await expect(note).toBeHidden()
+      await drawer.getByRole('textbox').fill('Ship it on Friday')
+      await expect(drawer.getByText(WORDS)).toBeHidden()
+    })
+  }
+
+  test('is said under the box as well, once words are written, where the team is known to take none from this browser', async ({ page, request }) => {
+    await resetNode(request, { conversations: true })
+    await enrolBrowser(page, request)
+    await page.route('**/api/conversations', async (route) => {
+      const response = await route.fetch()
+      const list = (await response.json()) as { agents: object[] }
+      await route.fulfill({ response, json: { ...list, agents: list.agents.map((agent) => ({ ...agent, takesCustody: ['hardware'] })) } })
+    })
+    await page.goto('/desk')
+    await showFirstRequest(page)
+    const drawer = await openComments(page)
+    const line = drawer.locator('.page-composer').getByText(WORDS)
+    await expect(line).toHaveCount(0)
+    await drawer.getByRole('textbox').fill('Ship it on Friday')
+    await expect(line).toBeVisible()
+    await expect(drawer.getByRole('button', { name: 'Send a comment' })).toBeEnabled()
+  })
+})

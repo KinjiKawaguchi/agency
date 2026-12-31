@@ -33,6 +33,8 @@ interface CommentComposerProps {
   quotePrefix?: string | undefined
   /** A section composer has the place and its information in its own first line. */
   isAtPlace?: boolean
+  /** It is known that the team takes no words from this browser: whom it takes them from is then said under the box. */
+  areWordsRefused?: boolean
 }
 
 /**
@@ -45,7 +47,7 @@ export function CommentComposer(props: CommentComposerProps) {
   return actionsOf(props.item, props.draft).hasComment ? <Composer {...props} /> : null
 }
 
-function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix, isAtPlace = false }: CommentComposerProps) {
+function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsked, quotePrefix, isAtPlace = false, areWordsRefused = false }: CommentComposerProps) {
   const { t } = useI18n()
   const words = t.pagePlaces
   const box = t.requestText.box
@@ -122,7 +124,7 @@ function Composer({ item, draft, signing, isHeld, onChange, onSend, id, focusAsk
       </WriteBox>
       {voice.interim}
       <AnswerDraftNotice hasText={draft.text !== ''} />
-      {isAtPlace || draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}
+      {!areWordsRefused || draft.text === '' ? null : <p className="hint">{box.wordsCustody}</p>}
       <AnswerLimitNotice id={overId} over={over} />
       {isAtPlace || canSign ? null : <CannotSign signing={signing} org={item.view.org} />}
     </div>
