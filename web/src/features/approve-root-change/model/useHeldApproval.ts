@@ -1,15 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
-import { heldApprovalCalls } from '../../api/calls/heldApprovals'
-import type { Custody } from '../../api/clientApi'
-import { useApi } from '../../api/context'
-import { devicesQuery } from '../../api/queries'
-import type { DeviceKey } from '../../device/deviceKey'
-import { custodyIn, deviceIdIn } from '../../device/enrollment'
-import { useSettledDeviceKey } from '../../device/useDeviceKey'
+import { heldApprovalCalls } from '@/api/calls/heldApprovals'
+import type { Custody } from '@/api/clientApi'
+import { useApi } from '@/api/context'
+import { devicesQuery } from '@/api/queries'
+import type { DeviceKey } from '@/device/deviceKey'
+import { custodyIn, deviceIdIn } from '@/device/enrollment'
+import { useSettledDeviceKey } from '@/device/useDeviceKey'
 import { heldApprovalOf, newOnce, signHeldApproval } from './heldApproval'
 import { canApproveWith } from './offer'
-import type { HeldTerms } from '../../api/heldTerms'
+import type { HeldTerms } from '@/api/heldTerms'
 
 /** Where approving one held change from this browser stands. Trying again after a failure reads the terms again: the version they follow may have moved. */
 export type ApprovalStep =

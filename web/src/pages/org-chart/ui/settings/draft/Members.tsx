@@ -1,7 +1,7 @@
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
-import { canDeleteTeam, entriesOf } from '@/rootchange/draft'
+import { canDeleteTeam, entriesOf } from '../../../model/draft'
 import { Part, Nothing } from '@/shared/Part'
 import { PartAbout } from '@/shared/PartAbout'
 import { printable } from '@/shared/printable'

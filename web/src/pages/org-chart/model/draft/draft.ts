@@ -1,4 +1,4 @@
-import type { DraftBase } from '../../../../bindings/DraftBase'
+import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import { changedParticipants, withParticipants } from './participants'
 import { apply } from './apply'
 import { withoutChange, type DraftFacts, type OrgChange, type OrgDraft } from './change'

@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 're
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
-import { draftOrg, type OrgChange } from '@/rootchange/draft'
+import { draftOrg, type OrgChange } from '../../../model/draft'
 import { Part } from '@/shared/Part'
 import { PartAbout } from '@/shared/PartAbout'
 import { printable, printableText } from '@/shared/printable'
