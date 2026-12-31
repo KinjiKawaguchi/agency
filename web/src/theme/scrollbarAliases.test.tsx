@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { render } from '@testing-library/react'
-import { Markdown } from '../markdown/Markdown'
+import { Markdown } from '../shared/ui/Markdown'
 
 // Initial-script panes use their existing classes instead of adding pane-scroll to that script.
 // Keep the CSS aliases tied to the elements they style, including each inbox item variant.
