@@ -67,13 +67,18 @@ export const wordsKey = (key: string): string => `${WORDS}${key}`
 
 export const isWordsKey = (key: string): boolean => key.startsWith(WORDS)
 
+/**
+ * The keys under which something done with a request is kept: in the browser under its id, in the node's log under what its envelope answers. Words with no option picked are among them only
+ * where `withWords` says so of the request.
+ */
+export const keysOf = ({ view }: Team, request: TeamView['requests'][number], withWords: boolean): readonly string[] => {
+  const keys = [requestKey(view, request), answerKey(view, request.answerWith)]
+  return withWords ? [...keys, ...keys.map(wordsKey)] : keys
+}
+
 /** The team without the requests that were decided and are not yet done with (kept in the browser or queued at the node): they are not waiting on anyone any more. The same team when none of them is in it. */
 export function withoutDecided(team: Team, decided: ReadonlySet<string>): Team {
-  // Kept in the browser under the request's id; queued at the node under what its envelope answers.
-  const isDecided = (request: TeamView['requests'][number]): boolean => {
-    const keys = [requestKey(team.view, request), answerKey(team.view, request.answerWith)]
-    return keys.some((key) => decided.has(key) || (request.options.length === 0 && decided.has(wordsKey(key))))
-  }
+  const isDecided = (request: TeamView['requests'][number]): boolean => keysOf(team, request, request.options.length === 0).some((key) => decided.has(key))
   if (decided.size === 0 || !team.view.requests.some(isDecided)) return team
   const left = team.view.requests.filter((request) => !isDecided(request))
   // What the node says is the viewer's to decide (`mine`) is cut to what is left: every count that reads it leaves the decided request too.

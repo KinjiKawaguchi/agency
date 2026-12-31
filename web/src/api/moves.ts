@@ -1,6 +1,6 @@
 // Where a request stands for the viewer by what they have just done, until the node's own word for it is read: put off, in talk, or waiting for them again.
 import type { RequestHold, RequestInTalk } from './clientApi'
-import { answerKey, requestKey, wordsKey, type Team } from './teams'
+import { keysOf, type Team } from './teams'
 
 /** The group a request moves to: neither is the one of those that wait for the viewer. */
 export interface MovedTo {
@@ -44,9 +44,8 @@ export function withMoves(team: Team, began: number, moves: readonly Move[]): Te
   const ahead = moves.filter(({ takenAt }) => takenAt === undefined || takenAt > began)
   if (ahead.length === 0 || team.hasGroups !== true) return team
   return team.view.requests.reduce((now, request) => {
-    const keys = [requestKey(team.view, request), answerKey(team.view, request.answerWith)]
-    const names = request.options.length === 0 ? keys : [...keys, ...keys.map(wordsKey)]
-    const move = ahead.findLast(({ key }) => names.includes(key))
+    const keys = keysOf(team, request, request.options.length > 0)
+    const move = ahead.findLast(({ key }) => keys.includes(key))
     return move === undefined ? now : moved(now, request.id, move.to)
   }, team)
 }

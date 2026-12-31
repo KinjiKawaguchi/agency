@@ -59,6 +59,7 @@ test('puts a request off and takes it back before the node has answered either',
   await page.goto(PROPOSAL_AT)
   await expect(row(page, 'Inbox')).toBeVisible()
   await expectCount(page, 3)
+  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByText(PROPOSAL)).toBeVisible()
   await picture(page, 'before')
 
   await putOff(page)
