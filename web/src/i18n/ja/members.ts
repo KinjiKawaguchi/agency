@@ -9,7 +9,6 @@ export const members: Messages['members'] = {
   agents: 'エージェント',
   kind: 'メンバーの種類',
   through: '名前、チーム',
-  department: (id) => `部署 ${id}`,
   fullWay: 'チームへの経路',
   noMembers: 'この組織にメンバーはいません。',
   noAgents: 'この組織にエージェントはいません。',
