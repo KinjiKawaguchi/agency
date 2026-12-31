@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useApi } from '../api/context'
+import { useApi } from '@/api/context'
 import { ActivityStream, type StreamSnapshot, type Team } from './stream'
-import { activityCalls } from '../api/calls/activity'
+import { activityCalls } from '@/api/calls/activity'
 
 /** The activity of these teams, kept up to date while the screen is open (read every 10 seconds, after the first hour). */
 export function useActivityStream(teams: readonly Team[], firstWindowMs?: number): StreamSnapshot {

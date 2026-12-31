@@ -1,4 +1,4 @@
-import type { EpicForecast, WorkItem } from '../api/teamview'
+import type { EpicForecast, WorkItem } from '@/api/teamview'
 
 export type SegmentKind = 'done' | 'doing' | 'blocked' | 'rest'
 

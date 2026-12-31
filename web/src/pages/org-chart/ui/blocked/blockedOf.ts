@@ -3,7 +3,7 @@ import type { TeamState } from '@/api/queries'
 import type { OrgStates } from '@/teams/useTeams'
 import type { Team } from '@/api/teams'
 import type { WorkItem } from '@/api/teamview'
-import { blockedWork } from '@/people/work'
+import { blockedWork } from '../../model/epics'
 import type { UnitTeam } from '../../model/subtree'
 
 interface Place {

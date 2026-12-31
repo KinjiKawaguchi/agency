@@ -1,14 +1,14 @@
-import type { FundingKind } from '../../../bindings/FundingKind'
-import type { UsageWindow } from '../api/clientApi'
-import { useI18n } from '../i18n'
-import { Icon } from '../icons/Icon'
-import { Gauge } from '../shared/Gauge'
-import type { WindowForecast } from '../../../bindings/WindowForecast'
+import type { FundingKind } from '../../../../../../bindings/FundingKind'
+import type { UsageWindow } from '@/api/clientApi'
+import { useI18n } from '@/i18n'
+import { Icon } from '@/icons/Icon'
+import { Gauge } from '@/shared/Gauge'
+import type { WindowForecast } from '../../../../../../bindings/WindowForecast'
 import { reachesAt } from './forecast'
 import './funding.css'
-import '../i18n/areas/costs'
-import '../i18n/areas/funding'
-import '../i18n/areas/unitBudget'
+import '@/i18n/areas/costs'
+import '@/i18n/areas/funding'
+import '@/i18n/areas/unitBudget'
 
 /** The same account as another source, as the node says it. */
 export interface SameAccount {

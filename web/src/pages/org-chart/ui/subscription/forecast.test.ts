@@ -1,4 +1,4 @@
-import type { UsageWindow } from '../api/clientApi'
+import type { UsageWindow } from '@/api/clientApi'
 import { reachesAt } from './forecast'
 
 const HOUR = 3_600_000
