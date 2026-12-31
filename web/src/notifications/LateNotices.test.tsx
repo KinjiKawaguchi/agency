@@ -46,6 +46,8 @@ describe('the notices, whose files come after the frame', () => {
     await pass(POLL_MS)
     expect(screen.getByText('the notices are here')).toBeInTheDocument()
     expect(await triesIn(3 * POLL_MS)).toBe(0)
+    // No timer is left that would go on for nothing.
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('are there from the first draw of a later frame', () => {
