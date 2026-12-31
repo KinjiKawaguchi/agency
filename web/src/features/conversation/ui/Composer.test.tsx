@@ -296,7 +296,7 @@ describe('writing to an agent', () => {
     await user.type(await field(), 'Please look at #12')
     await sendNow(user)
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('Please look at #12')).closest('li') as HTMLElement
-    await expectStopped(row, 'The node did not accept it: “only the owner of this team writes to its agents”')
+    await expectStopped(row, 'The home node did not accept it: “only the owner of this team writes to its agents”')
     expect(await field()).toHaveValue('')
     // No other part of the page tells it: the buttons are the conversation's.
     expect(screen.queryByRole('region', { name: 'Sending messages' })).not.toBeInTheDocument()
@@ -313,7 +313,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'Hello')
     await sendNow(user)
-    await expectStopped(document, 'The node did not accept it: “only the ?owner writes')
+    await expectStopped(document, 'The home node did not accept it: “only the ?owner writes')
     expect(document.body.textContent ?? '').not.toContain(rlo)
   })
 
@@ -339,7 +339,7 @@ describe('writing to an agent', () => {
     renderApp({ path: PATH, node, enrolled: true })
     await user.type(await field(), 'first')
     await sendNow(user)
-    await expectStopped(document, 'The node did not accept it: “refused”')
+    await expectStopped(document, 'The home node did not accept it: “refused”')
     await user.type(await field(), 'second')
     const row = (await within(screen.getByRole('list', { name: 'Conversation with Lead' })).findByText('first')).closest('li') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Discard' }))
@@ -420,7 +420,7 @@ describe('writing to an agent', () => {
       await sendNow(user)
       const thread = within(screen.getByRole('list', { name: 'Conversation with Lead' }))
       const row = (await thread.findByText('Please look at #12')).closest('li') as HTMLElement
-      await expectStopped(row, 'The node did not accept it: “only the owner writes to its agents”')
+      await expectStopped(row, 'The home node did not accept it: “only the owner writes to its agents”')
       return { row, node }
     }
 

@@ -373,7 +373,7 @@ describe('a conversation with an agent', () => {
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
       const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
       expect(within(row).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
-      expect(row.querySelector('[data-slot="info-content"]')?.textContent?.trim()).toBe('The node did not accept it.')
+      expect(row.querySelector('[data-slot="info-content"]')?.textContent?.trim()).toBe('The home node did not accept it.')
     })
 
     it('is shown, with why it was not sent, in a conversation that has nothing else, which is not then said to be empty', async () => {
@@ -384,7 +384,7 @@ describe('a conversation with an agent', () => {
       const thread = within(await screen.findByRole('list', { name: 'Conversation with Lead' }))
       const row = thread.getByText('Not taken yet').closest('li') as HTMLElement
       expect(within(row).getByRole('button', { name: 'Not sent' })).toBeInTheDocument()
-      expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent('The node did not accept it: “refused”')
+      expect(row.querySelector('[data-slot="info-content"]')).toHaveTextContent('The home node did not accept it: “refused”')
       expect(screen.queryByText('No messages yet')).not.toBeInTheDocument()
     })
   })
