@@ -4,6 +4,7 @@ import { checked, type Transport } from './transport'
 
 export type { AgentTimeline } from '../../../../bindings/AgentTimeline'
 export type { BackgroundRun } from '../../../../bindings/BackgroundRun'
+export type { RunOutcome } from '../../../../bindings/RunOutcome'
 export type { Step } from '../../../../bindings/Step'
 export type { StepRequest } from '../../../../bindings/StepRequest'
 export type { StepSpan } from '../../../../bindings/StepSpan'

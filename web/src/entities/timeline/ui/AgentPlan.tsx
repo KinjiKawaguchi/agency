@@ -29,7 +29,7 @@ export function AgentPlan({ agent, generatedAt, team }: AgentPlanProps) {
         </p>
       ) : (
         <>
-          {plan.underWay.length === 0 ? null : <RunRows rows={plan.underWay} kind="doing" />}
+          {plan.underWay.length === 0 ? null : <RunRows rows={plan.underWay} />}
           {plan.rows.length === 0 ? null : <PlanRows rows={plan.rows} team={team} />}
           {plan.ended.length === 0 ? null : <EndedRuns rows={plan.ended} />}
           {isEmpty ? <p className="tl-empty">{text.noPlan}</p> : null}

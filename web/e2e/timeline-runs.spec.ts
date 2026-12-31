@@ -39,6 +39,9 @@ const topOf = async (part: Locator): Promise<number> => {
 }
 const names = (part: Locator): Promise<string[]> => part.getByRole('button').evaluateAll((all) => all.map((one) => one.querySelector('.tl-title')?.textContent ?? ''))
 
+/** Of what is over: two of one title that failed, one that was stopped, one that went well and one of which nothing is told. */
+const ENDS = [run('old', 'lint', 300, 296), { ...run('well', 'web build', 240, 236), outcome: 'succeeded' }, { ...run('bad-1', 'node tests', 200, 190), outcome: 'failed' }, { ...run('bad-2', 'node tests', 180, 171), outcome: 'failed' }, { ...run('cut', 'review', 160, 120), outcome: 'stopped' }]
+
 const PLACES = [
   { name: 'the page of the agent', open: async (page: Page) => { await page.goto('/org/acme/app?person=app-lead&lang=en'); return page.locator('.person-body .tl') } },
   {
@@ -134,3 +137,26 @@ test('stays open when a run ends, which goes into it without moving those below'
   expect((await names(part)).slice(0, 5)).toEqual(['review', '39 ended background runs', 'client build', 'tests 3 times', 'check 34'])
   expect(Math.abs((await topOf(below)) - before)).toBeLessThanOrEqual(1)
 })
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`shows what failed in a colour of its own, in the row that folds it too, in the ${theme} theme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await page.setViewportSize({ width: 390, height: 844 })
+    runs = ENDS
+    const part = await (PLACES[0] as (typeof PLACES)[number]).open(page)
+    const row = part.getByRole('button', { name: 'Ended 5 ended background runs (2 failed)', exact: true })
+    const colour = (one: Locator): Promise<string> => one.evaluate((node) => getComputedStyle(node).color)
+    const red = await colour(row.getByText('(2 failed)'))
+    expect(red).not.toBe(await colour(row.locator('.tl-title')))
+    await row.click()
+    const failed = part.getByRole('button', { name: 'Failed node tests 2 times 9 min', exact: true })
+    const stopped = part.getByRole('button', { name: 'Stopped review 40 min', exact: true })
+    // One that went well stands as one of which nothing is told.
+    for (const title of ['web build', 'lint']) await expect(part.getByRole('button', { name: `Ended ${title} 4 min`, exact: true })).toBeVisible()
+    await expect(failed.getByText('Failed', { exact: true })).toBeVisible()
+    await expect(stopped.getByText('Stopped', { exact: true })).toBeVisible()
+    expect([await colour(failed.locator('.tl-mark')), await colour(failed.locator('.tl-outcome'))]).toEqual([red, red])
+    for (const other of [stopped, part.getByRole('button', { name: /^Ended web build/ })]) expect(await colour(other.locator('.tl-mark'))).not.toBe(red)
+    expect(await failed.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+  })
+}

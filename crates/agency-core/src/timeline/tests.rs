@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use std::collections::HashSet;
 
 mod kept;
+mod outcomes;
 
 const BATCH: &str = include_str!("../../../../testdata/timeline-batch.sample.json");
 const TIMELINES: &str = include_str!("../../../../testdata/timelines.sample.json");
@@ -688,6 +689,16 @@ fn a_session_that_holds_nothing_is_not_kept() {
     assert_eq!(record.sessions.keys().collect::<Vec<_>>(), ["s2"]);
 }
 
+/// An outcome told by a name, or one that no release knows.
+fn outcome_of(name: &str) -> &'static str {
+    match name.as_bytes()[1] {
+        b'0' => "failed",
+        b'1' => "succeeded",
+        b'2' => "stopped",
+        _ => "lost",
+    }
+}
+
 fn any_op() -> impl Strategy<Value = Value> {
     let id = prop_oneof!["t[0-3]", "r[0-1]"];
     let kind = prop_oneof![
@@ -713,6 +724,7 @@ fn any_op() -> impl Strategy<Value = Value> {
         "split" => json!({"op": kind, "id": a, "steps": [{"id": b, "title": b}]}),
         "run" => json!({"op": kind, "id": a, "text": a}),
         "running" => json!({"op": kind, "runs": [a]}),
+        "ran" => json!({"op": kind, "id": a, "outcome": outcome_of(&b)}),
         _ => json!({"op": kind, "id": a}),
     })
 }
@@ -744,6 +756,7 @@ proptest! {
         prop_assert_eq!(ids.iter().collect::<HashSet<_>>().len(), ids.len());
         let runs: HashSet<&str> = in_order.runs.iter().map(|run| run.id.as_str()).collect();
         prop_assert_eq!(runs.len(), in_order.runs.len());
+        prop_assert!(in_order.runs.iter().all(|run| run.outcome.is_none() || run.to.is_some()));
         for step in &in_order.steps {
             prop_assert!(deepest(step) <= 4);
         }

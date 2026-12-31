@@ -92,6 +92,33 @@ fn a_state_this_release_does_not_know_loses_no_step() {
 }
 
 #[test]
+fn an_outcome_this_release_does_not_know_loses_no_end_of_a_run() {
+    let said = |outcome: Value| kept(json!({"op": "ran", "id": "r1", "outcome": outcome}));
+    for known in ["succeeded", "failed", "stopped"] {
+        assert_eq!(said(json!(known))["outcome"], known);
+    }
+    for other in [json!("lost"), json!("Failed"), json!(3), json!(null)] {
+        let ran = said(other);
+        assert_eq!((&ran["op"], &ran["id"]), (&json!("ran"), &json!("r1")));
+        assert_eq!(ran.get("outcome"), None);
+    }
+}
+
+#[test]
+fn a_run_with_an_outcome_the_reader_does_not_know_is_kept_without_it() {
+    let read = |outcome: Value| {
+        let mut answer: Value = serde_json::from_str(TIMELINES).unwrap();
+        answer["agents"][0]["runs"][0]["outcome"] = outcome;
+        let answer: Timelines = serde_json::from_value(answer).unwrap();
+        assert_eq!(answer.agents[0].runs.len(), 2);
+        answer.agents[0].runs[0].outcome
+    };
+    assert_eq!(read(json!("stopped")), Some(RunOutcome::Stopped));
+    assert_eq!(read(json!("lost")), None);
+    assert_eq!(read(json!(null)), None);
+}
+
+#[test]
 fn a_change_of_an_unknown_kind_parses_and_is_ignored() {
     let unknown = change(json!({"op": "teleport", "id": "t1"}));
     assert_eq!(unknown.op, TimelineOp::Unknown);

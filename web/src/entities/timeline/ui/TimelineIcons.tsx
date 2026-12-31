@@ -1,7 +1,7 @@
 // The marks of the timeline: what a step's state looks like, and the fold of a row.
 import type { ReactNode } from 'react'
 import { Icon } from '@/icons/Icon'
-import type { ShownKind } from '../model/shownPlan'
+import type { RunKind, ShownKind } from '../model/shownPlan'
 
 const ring = (props: { opacity?: number } = {}): ReactNode => <circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.5" {...props} />
 
@@ -32,27 +32,28 @@ const MARKS: Readonly<Record<ShownKind, ReactNode>> = {
   dropped: ring(),
 }
 
-export function StepMark({ kind, label }: { kind: ShownKind; label: string }) {
+const RUN_MARKS: Readonly<Record<RunKind, ReactNode>> = {
+  doing: underWay,
+  ended: reached(<rect x="6" y="6" width="6" height="6" rx="1" fill="currentColor" />),
+  failed: reached(<path d="M6 6l6 6M12 6l-6 6" stroke="currentColor" strokeWidth="2" />),
+  stopped: reached(<path d="M4 14L14 4" stroke="currentColor" strokeWidth="1.5" />),
+}
+
+/** A mark, drawn anew when the state changes, so that the new one comes in. */
+function Mark({ kind, label, children }: { kind: string; label: string; children: ReactNode }) {
   return (
     <span className="tl-mark" role="img" aria-label={label}>
-      {/* Drawn anew when the state changes, so that the new mark comes in. */}
       <svg key={kind} viewBox="0 0 18 18" aria-hidden="true">
-        {MARKS[kind]}
+        {children}
       </svg>
     </span>
   )
 }
 
-/** The mark of a run that is over, whatever came of it. */
-export function EndedMark({ label }: { label: string }) {
-  return (
-    <span className="tl-mark" role="img" aria-label={label}>
-      <svg viewBox="0 0 18 18" aria-hidden="true">
-        {reached(<rect x="6" y="6" width="6" height="6" rx="1" fill="currentColor" />)}
-      </svg>
-    </span>
-  )
-}
+export const StepMark = ({ kind, label }: { kind: ShownKind; label: string }) => <Mark kind={kind} label={label}>{MARKS[kind]}</Mark>
+
+/** The mark of a background run. Of one that is over it is never that of a done step. */
+export const RunMark = ({ kind, label }: { kind: RunKind; label: string }) => <Mark kind={kind} label={label}>{RUN_MARKS[kind]}</Mark>
 
 export function Chevron() {
   return (

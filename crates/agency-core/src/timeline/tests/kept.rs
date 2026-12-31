@@ -363,7 +363,13 @@ fn does(
         7 => only("begin"),
         8 => only("end"),
         9 => json!({"op": "run", "id": new, "text": "Run"}),
-        10 => run.map_or_else(|| only("resume"), |id| of("ran", &id)),
+        10 => run.map_or_else(
+            || only("resume"),
+            |id| {
+                let outcome = outcome_of(["r0", "r1", "r2", "r3"][which % 4]);
+                json!({"op": "ran", "id": id, "outcome": outcome})
+            },
+        ),
         11 => pick(named.1.iter().collect()).map_or_else(
             || only("resume"),
             |id| json!({"op": "run", "id": id, "text": "Run"}),

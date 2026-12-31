@@ -1,4 +1,4 @@
-import type { AgentTimeline, Step, StepState } from '@/api/calls/timelines'
+import type { AgentTimeline, RunOutcome, Step, StepState } from '@/api/calls/timelines'
 import { shownPlan, type Fold, type ShownStep } from './shownPlan'
 
 const NOW = '2026-11-24T12:00:00Z'
@@ -91,7 +91,7 @@ describe('what of a plan is on the screen', () => {
       NOW,
     )
     const inner = (plan.rows[0] as ShownStep).steps[0] as ShownStep
-    expect(inner.runs).toEqual([{ id: 'r1', text: 'tests', isRunning: true, ms: 10 * MINUTE }, { id: 'r2', isRunning: false, ms: 3 * MINUTE }])
+    expect(inner.runs).toEqual([{ id: 'r1', text: 'tests', kind: 'doing', ms: 10 * MINUTE }, { id: 'r2', kind: 'ended', ms: 3 * MINUTE }])
     expect(inner.requests).toEqual(['r-9'])
     expect([plan.underWay, plan.ended]).toEqual([[], []])
   })
@@ -122,6 +122,12 @@ describe('what of a plan is on the screen', () => {
     expect(shownPlan(agent({ runs }), NOW).ended.map((row) => row.id)).toEqual(['late', 'b', 'a'])
   })
 
+  it('says of a run of a step whether it failed or was stopped', () => {
+    const run = (id: string, outcome?: RunOutcome) => ({ id, step: 'a', from: at('11:00'), to: at('11:03'), ...(outcome === undefined ? {} : { outcome }) })
+    const plan = shownPlan(agent({ steps: [step('a', 'doing')], runs: [run('r1', 'failed'), run('r2', 'stopped'), run('r3', 'succeeded'), run('r4')] }), NOW)
+    expect((plan.rows[0] as ShownStep).runs.map(({ kind }) => kind)).toEqual(['failed', 'stopped', 'ended', 'ended'])
+  })
+
   it('leaves a run that is over on its step', () => {
     const plan = shownPlan(agent({ steps: [step('a', 'doing')], runs: [{ id: 'r1', step: 'a', from: at('11:00'), to: at('11:03') }] }), NOW)
     expect((plan.rows[0] as ShownStep).runs.map((run) => run.id)).toEqual(['r1'])
@@ -137,6 +143,7 @@ describe('runs of no step with the same title', () => {
     expect(plan.ended).toEqual([
       {
         id: 'r1',
+        kind: 'ended',
         title: 'tests',
         ms: MINUTE,
         runs: [
@@ -157,6 +164,12 @@ describe('runs of no step with the same title', () => {
     const plan = shownPlan(agent({ runs: [over('r1', 'tests', '10:00', '10:05'), { id: 'r2', text: 'tests', from: at('11:00') }, { id: 'r3', text: 'tests', from: at('11:30') }] }), NOW)
     expect(plan.underWay.map(({ id, ms, runs }) => [id, ms, runs.length])).toEqual([['r2', 30 * MINUTE, 2]])
     expect(plan.ended.map(({ id, runs }) => [id, runs.length])).toEqual([['r1', 1]])
+  })
+
+  it('are one row only when they stand the same, and one that went well stands as one of which nothing is told', () => {
+    const told = (id: string, from: string, outcome?: RunOutcome) => ({ ...over(id, 'tests', from, `${from.slice(0, 3)}59`), ...(outcome === undefined ? {} : { outcome }) })
+    const runs = [told('r1', '05:00'), told('r2', '06:00', 'succeeded'), told('r3', '07:00', 'failed'), told('r4', '08:00', 'failed'), told('r5', '09:00', 'stopped'), told('r6', '10:00', 'succeeded')]
+    expect(shownPlan(agent({ runs }), NOW).ended.map(({ id, kind, runs: all }) => [id, kind, all.length])).toEqual([['r6', 'ended', 1], ['r5', 'stopped', 1], ['r3', 'failed', 2], ['r1', 'ended', 2]])
   })
 
   it('are never one row where the answer gives no title', () => {

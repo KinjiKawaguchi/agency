@@ -2,10 +2,11 @@
 // drawn in part: an agent with a step, a run or a request that cannot be read is given as unreadable, with none
 // of it, so that a shorter plan is never taken for the whole. The other agents of the answer are still read.
 import { printable } from '../shared/printable'
-import type { AgentTimeline, BackgroundRun, Step, StepRequest, StepSpan, StepState, Timelines } from './calls/timelines'
+import type { AgentTimeline, BackgroundRun, RunOutcome, Step, StepRequest, StepSpan, StepState, Timelines } from './calls/timelines'
 import { MalformedAnswer } from './malformedAnswer'
 
 const STATES: ReadonlySet<string> = new Set<StepState>(['todo', 'doing', 'waiting', 'blocked', 'paused', 'done', 'dropped'])
+const OUTCOMES: ReadonlySet<unknown> = new Set<RunOutcome>(['succeeded', 'failed', 'stopped'])
 /** The node refuses a plan deeper than four: this only keeps the reader from running out of stack. */
 const MAX_DEPTH = 16
 
@@ -72,10 +73,15 @@ function stepOf(raw: unknown, depth: number): Step {
   }
 }
 
+/** How a run that is over ended. A word this client does not know is read as none, and the run stays. */
+function outcomeOf(run: Raw): { outcome?: RunOutcome } {
+  return run.to !== undefined && OUTCOMES.has(run.outcome) ? { outcome: run.outcome as RunOutcome } : {} // shown-ok(period): absent while it runs
+}
+
 function runOf(raw: unknown): BackgroundRun {
   const run = objectOf(raw, 'run')
   const from = timeOf(run.from, 'run start') // shown-ok(period): when the run began
-  return { id: textOf(run.id, 'run id'), ...given('text', run.text, textOf), ...given('step', run.step, textOf), from, ...given('to', run.to, timeOf) } // shown-ok(period): and when it ended
+  return { id: textOf(run.id, 'run id'), ...given('text', run.text, textOf), ...given('step', run.step, textOf), from, ...given('to', run.to, timeOf), ...outcomeOf(run) } // shown-ok(period): and when it ended
 }
 
 function requestOf(raw: unknown): StepRequest {

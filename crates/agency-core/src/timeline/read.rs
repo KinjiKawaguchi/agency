@@ -113,6 +113,7 @@ pub(super) fn timeline(
             step: run.step.as_deref().filter(|id| given.contains(id)).map(of),
             from: stamp(run.from),
             to: run.to.map(stamp),
+            outcome: run.outcome,
         }));
     }
     AgentTimeline {

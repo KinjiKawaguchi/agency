@@ -4,6 +4,7 @@
 use crate::ids::Id;
 use crate::org::has_hidden;
 use crate::timestamp::Timestamp;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashSet;
 use ts_rs::TS;
@@ -87,14 +88,17 @@ pub struct NewStep {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "known_state"
+        deserialize_with = "known"
     )]
     pub state: Option<StepState>,
 }
 
-fn known_state<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<StepState>, D::Error> {
+/// A word of a closed list, or none when this release does not know it.
+fn known<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
     let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(StepState::deserialize(value).ok())
+    Ok(T::deserialize(value).ok())
 }
 
 /// What a change does.
@@ -152,13 +156,35 @@ pub enum TimelineOp {
         text: Option<String>,
     },
     /// The run ended.
-    Ran { id: String },
+    Ran {
+        id: String,
+        /// How it ended, when the harness was told. One this release does not know is read as none.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "known"
+        )]
+        outcome: Option<RunOutcome>,
+    },
     /// The runs that are running now: every other run begun before this change has ended.
     Running { runs: Vec<String> },
     /// A change this release does not know. It is ignored, so that a newer harness keeps working.
     #[serde(other)]
     #[ts(skip)]
     Unknown,
+}
+
+/// How a background run ended, as its harness was told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum RunOutcome {
+    /// It came to its end and reported no failure.
+    Succeeded,
+    /// It reported a failure, could not be started, or ran past a time limit.
+    Failed,
+    /// The agent, a person or the harness ended it before its end.
+    Stopped,
 }
 
 /// Where a step stands.
@@ -230,6 +256,13 @@ pub struct BackgroundRun {
     pub from: Timestamp,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<Timestamp>,
+    /// How it ended, when that was told; never of a run that goes on. One this release does not know is read as none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known"
+    )]
+    pub outcome: Option<RunOutcome>,
 }
 
 /// A request the agent raised while a step of its was under way, so that a screen can go from the one to the other.
@@ -336,7 +369,7 @@ impl TimelineOp {
             | Self::Done { id, .. }
             | Self::Block { id, .. }
             | Self::Drop { id } => check_id("step", id),
-            Self::Run { id, .. } | Self::Ran { id } => check_id("run", id),
+            Self::Run { id, .. } | Self::Ran { id, .. } => check_id("run", id),
             Self::Running { runs } => {
                 if runs.len() > RUNS {
                     return Err(format!("more than {RUNS} runs"));
