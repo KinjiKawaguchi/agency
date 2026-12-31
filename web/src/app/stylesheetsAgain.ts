@@ -36,7 +36,7 @@ async function askAgain(missing: HTMLLinkElement): Promise<void> {
 
 /**
  * Asks again for the page's stylesheets that did not arrive, such as when a phone goes from Wi-Fi to mobile data while the app opens: the browser does not ask a second time,
- * and the app would be drawn without its styles until it is loaded again. Nothing is returned when all of them are there, so that the first draw waits for nothing; else a
+ * and the app would be drawn without its styles until it is loaded again. Nothing is returned when all of them are there, so that the first draw waits for none; else a
  * promise that is kept once they are there, when the last request has failed too, or after three seconds. A request that still waits then stays in the page, and its
  * styles apply when it is answered.
  *
