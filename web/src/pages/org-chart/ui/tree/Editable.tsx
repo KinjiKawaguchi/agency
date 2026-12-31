@@ -21,20 +21,24 @@ export interface RowEditor {
   root: (children: ReactNode) => ReactNode
 }
 
-export type UnitMarker = (unit: string) => string | undefined
+/** What a unit says of a change under it; the organization itself, for no unit. */
+export type UnitMarker = (unit?: string) => string | undefined
 export type DrawTree = (edit?: RowEditor, mark?: UnitMarker) => ReactNode
-type Panel = { kind: 'team' | 'agent'; id: string; element: HTMLElement }
+type Panel = { kind: 'team' | 'agent' | 'org'; id: string; element: HTMLElement }
 
-/** The chart keeps one session. Its settings render at the open team's or agent's place. */
+/** The chart keeps one session. Its settings render at the open place: of a team, an agent, or the organization. */
 export function useEditing(canWait: boolean, roots: readonly string[]) {
   const [org, select] = useState<string>()
   const [team, open] = useState<string>()
   const [panel, place] = useState<Panel>()
-  const choose = (org?: string, unit?: string) => {
+  // The name of the team that begins the session, for the draft to take once it is there.
+  const [first, begin] = useState<string>()
+  const choose = (org?: string, unit?: string, first?: string) => {
     select(org)
     open(unit)
+    begin(first)
   }
-  return { org, choose, canWait, team, panel, place, roots }
+  return { org, choose, canWait, team, panel, place, roots, first, taken: () => begin(undefined) }
 }
 export const Editing = createContext<ReturnType<typeof useEditing> | undefined>(undefined)
 
@@ -48,7 +52,7 @@ export function SettingsSlot({ kind, id }: Pick<Panel, 'kind' | 'id'>) {
   const attach = useCallback((element: HTMLElement | null) => {
     place?.(element ? { element, kind, id } : undefined)
   }, [place, kind, id])
-  return <div className={kind === 'team' ? 'team-slot' : 'agent-slot'} ref={attach} />
+  return <div className={{ team: 'team-slot', agent: 'agent-slot', org: 'org-teams' }[kind]} ref={attach} />
 }
 
 export function EditButton({ finish, start, pending }: { finish?: () => void; start?: () => void; pending?: boolean }) {
@@ -72,13 +76,13 @@ export function Editable({ chart, org, children }: { org: string; chart: OrgChar
   if (editing.org === undefined && (chart.org !== org || chart.shape !== 2)) return children()
   if (editing.org === undefined) return <><EditButton start={() => editing.choose(chart.org)} />{children()}</>
   const leave = () => editing.choose()
-  const teamPanel = editing.panel?.kind === 'team' ? editing.panel.element : undefined
+  const ownPanel = editing.panel?.kind === 'agent' ? undefined : editing.panel?.element
   const showNotice = (notice: ReactNode) => {
-    if (teamPanel === undefined) return notice
+    if (ownPanel === undefined) return notice
     return createPortal(<div className="settings-notice">
       <PlainButton look="outline" onClick={leave}>{t.icons.words.back}</PlainButton>
       {notice}
-    </div>, teamPanel)
+    </div>, ownPanel)
   }
   return (
     <OnDemandPart source={source} shape={<Loading><Skeleton kind="short" /></Loading>}

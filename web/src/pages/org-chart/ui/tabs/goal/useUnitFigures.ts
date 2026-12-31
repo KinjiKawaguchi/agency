@@ -1,9 +1,7 @@
 import type { TargetFigure, UnitReadings } from '@/api/outcomesApi'
 import { useApi } from '@/api/context'
 import { unitReadingsQuery } from '@/api/lazyQueries/outcomes'
-import { completeOf, errorOf } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
-import { useRead } from '@/reading/useRead'
+import { completeOf, errorOf, useCapability, useRead } from '@/shared/reading'
 import { isNotTheOwner } from './useOutcomesAccess'
 
 /**

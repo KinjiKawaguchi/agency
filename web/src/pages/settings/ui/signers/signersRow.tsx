@@ -1,7 +1,6 @@
 import { useApi } from '@/api/context'
 import { devicesQuery } from '@/api/queries'
-import { errorOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { errorOf, useRead } from '@/shared/reading'
 import { alwaysOffered, ReadFailed, useReadAgain } from '@/widgets/page-rows'
 import type { SettingsRow } from '../../model/row'
 import { SignerList, SignersSection } from './SignersSection'

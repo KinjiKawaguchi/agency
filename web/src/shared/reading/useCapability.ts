@@ -1,5 +1,5 @@
-import { useApi } from '../api/context'
-import { aboutQuery } from '../api/queries'
+import { useApi } from '@/api/context'
+import { aboutQuery } from '@/api/queries'
 import { mapReading, type Reading } from './reading'
 import { useRead } from './useRead'
 

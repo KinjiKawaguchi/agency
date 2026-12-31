@@ -1,24 +1,9 @@
-.org-fold {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 40px;
-  gap: 8px;
-  padding: 0 8px 0 7px;
-  border-radius: 12px;
-  font-size: var(--text-body);
-  font-weight: 700;
-  color: var(--ink);
-}
-.org-fold > .icon { flex: none; width: 14px; height: 14px; margin-right: 7px; color: var(--ink-3); }
-.org-fold[aria-expanded='false'] > .icon { transform: rotate(-90deg); }
-.org-fold > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.org-fold:enabled:hover { background: var(--hover); }
+.org-row { display: flex; align-items: center; min-width: 0; font-size: var(--text-body); }
+.org-row > .unit-fold { flex: none; width: 28px; min-width: 28px; min-height: 36px; border-radius: 10px; }
 .org-branch { display: grid; grid-template-rows: 1fr; }
 .org-branch[aria-hidden='true'] { grid-template-rows: 0fr; }
 .org-branch > div { min-height: 0; min-width: 0; overflow-y: clip; }
-@media (max-width: 719px) { .org-fold { min-height: 44px; } }
+@media (max-width: 719px) { .org-row > .unit-fold { min-height: 44px; } }
 @media (prefers-reduced-motion: no-preference) {
-  .org-fold > .icon { transition: transform var(--time-change) var(--ease-move); }
   .org-branch { transition: grid-template-rows var(--time-change) var(--ease-move); }
 }

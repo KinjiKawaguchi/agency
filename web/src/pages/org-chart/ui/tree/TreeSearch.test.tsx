@@ -27,7 +27,7 @@ function show() {
   const onOpenPerson = vi.fn()
   render(
     <I18nProvider initial="en">
-      <UnitTree org="acme" chart={chart} selected={undefined} onSelect={onSelect} onOpenPerson={onOpenPerson} onOpenSeat={() => undefined} agentStates={{ states: new Map(), isLoading: false }} />
+      <UnitTree org="acme" chart={chart} selected={undefined} onSelect={onSelect} onOpenOrg={() => undefined} onOpenPerson={onOpenPerson} onOpenSeat={() => undefined} agentStates={{ states: new Map(), isLoading: false }} />
     </I18nProvider>,
   )
   return { onSelect, onOpenPerson, user: userEvent.setup() }

@@ -125,7 +125,7 @@ test('aligns the phone chart inside the usable edges and keeps the page switch',
   const content = await tree.evaluate((node) => node.clientWidth)
   const root = page.getByRole('button', { name: 'Acmeをたたむ' })
   await expect(root).toBeVisible()
-  const box = await root.evaluate((node) => node.getBoundingClientRect().toJSON() as { left: number; width: number })
+  const box = await page.locator('.org-row').evaluate((node) => node.getBoundingClientRect().toJSON() as { left: number; width: number })
   expect(box.left).toBe(4)
   expect(box.width).toBe(content)
   expect(await pageScrollsSideways(page)).toBe(false)

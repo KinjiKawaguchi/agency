@@ -1,6 +1,6 @@
 import { memberNamed, WhoCard, WhoFace } from '@/entities/participant'
 import { useI18n } from '@/i18n'
-import { errorOf } from '@/reading/reading'
+import { errorOf } from '@/shared/reading'
 import { Fold } from '@/shared/ui/fold'
 import { useTeams } from '@/teams/useTeams'
 import { ReadFailed, useReadAgain } from '@/widgets/page-rows'

@@ -1,5 +1,4 @@
-import { completeOf } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
+import { completeOf, useCapability } from '@/shared/reading'
 
 /**
  * Whether the node lists `richRequests`: only then is a request's `explanation` drawn; a node that does not has none to give, and `context` says what the request says. The node is

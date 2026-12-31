@@ -3,8 +3,7 @@ import type { ConversationListAnswer } from '@/api/conversationAnswers'
 import { useApi } from '@/api/context'
 import { aboutQuery, conversationsQuery, meQuery } from '@/api/queries'
 import { guestOf } from '@/entities/viewer/@x/conversation'
-import { completeOf, errorOf } from '@/reading/reading'
-import { useRead, useReadDetail } from '@/reading/useRead'
+import { completeOf, errorOf, useRead, useReadDetail } from '@/shared/reading'
 
 /**
  * Whether this viewer has conversations with agents to show: the node lists the `agentMessages` capability and answers the list. A node that does not is not

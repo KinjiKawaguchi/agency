@@ -7,9 +7,7 @@ import { useApi } from '@/api/context'
 import { failureText } from '@/api/failure'
 import { POLL_MS } from '@/api/queries'
 import { useI18n } from '@/i18n'
-import { readAgain } from '@/reading/readAgain'
-import { errorOf } from '@/reading/reading'
-import { useReadParts, type ReadPart } from '@/reading/useReadParts'
+import { errorOf, readAgain, useReadParts, type ReadPart } from '@/shared/reading'
 import { shownPlan, type Progress } from './shownPlan'
 
 /** A team an agent works in, with the name that team's runtime has for it: a timeline is kept under that name, which another team may give to someone else. */

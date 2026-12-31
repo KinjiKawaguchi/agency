@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
+import { createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
 import { useCapability } from './useCapability'
 
 const about = (capabilities: string[]) => Response.json({ name: 'agency', version: '1', capabilities })

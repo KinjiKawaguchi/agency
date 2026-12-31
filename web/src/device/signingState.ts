@@ -1,7 +1,7 @@
 import { useApi } from '../api/context'
 import type { Custody } from '../api/clientApi'
 import { devicesQuery } from '../api/queries'
-import { useRead } from '../reading/useRead'
+import { useRead } from '@/shared/reading'
 import { custodyIn, deviceIdIn } from './enrollment'
 import { useDeviceKey } from './useDeviceKey'
 

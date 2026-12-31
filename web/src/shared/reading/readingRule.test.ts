@@ -20,7 +20,7 @@ export function Waiting() {
 
   it('a cut answer of the activity read as nothing, because the hook kept only the events (#1718)', () => {
     const source = `import { useQuery } from '@tanstack/react-query'
-import { useApi } from '../api/context'
+import { useApi } from '@/api/context'
 export function useTeamEvents(org: string, team: string) {
   const api = useApi()
   return useQuery({ queryKey: ['task-events', org, team], queryFn: async () => (await api.activity(org, team, since)).events })
@@ -103,19 +103,19 @@ describe('where it does not apply', () => {
   const source = "import { useQuery } from '@tanstack/react-query'"
 
   it('is exactly these two places: a wider list is a skip, and a change of it shows in this test', () => {
-    expect([...ALLOWED]).toEqual(['src/reading/', 'src/teams/useTeams.ts'])
+    expect([...ALLOWED]).toEqual(['src/shared/reading/', 'src/teams/useTeams.ts'])
   })
 
   it('the reading type itself and the module that reads every team', () => {
-    expect(problemsOf(source, 'src/reading/useRead.ts')).toEqual([])
-    expect(problemsOf(source, 'src/reading/anything/deeper.ts')).toEqual([])
+    expect(problemsOf(source, 'src/shared/reading/useRead.ts')).toEqual([])
+    expect(problemsOf(source, 'src/shared/reading/anything/deeper.ts')).toEqual([])
     expect(problemsOf(source, 'src/teams/useTeams.ts')).toEqual([])
   })
 
   it('no other module of the folders around them', () => {
     expect(problemsOf(source, 'src/teams/useTeams.tsx')).toHaveLength(1)
     expect(problemsOf(source, 'src/teams/useTeamsOther.ts')).toHaveLength(1)
-    expect(problemsOf(source, 'src/readings/useRead.ts')).toHaveLength(1)
+    expect(problemsOf(source, 'src/shared/readings/useRead.ts')).toHaveLength(1)
   })
 })
 
@@ -124,7 +124,7 @@ describe('an exception', () => {
 
   it('is no longer taken: the marker the files carried while they moved covers no read, on its line or the one before', () => {
     expect(problemsOf(`// reading-exception(2027-01-31, #1733): not read through the type yet\n${read}`)).toEqual([
-      'src/screens/Screen.tsx:2 reads with useQuery outside the reading type: read with useRead (src/reading/useRead.ts)',
+      'src/screens/Screen.tsx:2 reads with useQuery outside the reading type: read with useRead (src/shared/reading/useRead.ts)',
     ])
     expect(problemsOf(`${read} // reading-exception(2027-01-31, #1733): not read through the type yet`)).toHaveLength(1)
   })
