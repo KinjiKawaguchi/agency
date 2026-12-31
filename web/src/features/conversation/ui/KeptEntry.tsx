@@ -4,7 +4,7 @@ import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { MESSAGE_ANCHOR, useOutbox, type KeptMessage } from '@/entities/outbox'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { writeAgain } from '../model/writeAgain'
+import { useWriteAgain } from '../model/useWriteAgain'
 import { SignIn } from './DockNotice'
 import '@/i18n/areas/chatState'
 import '@/i18n/areas/talkRefusal'
@@ -48,10 +48,8 @@ export function KeptEntry({ entry, isAfterPause, isComing }: { entry: KeptMessag
   const canRetry = permanent === undefined && !canWriteAgain
   // Without a box to write in, nothing would take the words.
   const hasNoBox = note?.kind === 'off' || note?.kind === 'takes'
-  const takeUp = () => {
-    const isTakenUp = writeAgain({ org: entry.org, team: entry.team, talkWith: entry.talkWith, text: entry.signed.body.text })
-    if (isTakenUp) outbox.discard(entry.id)
-  }
+  // The message is given up only once the box has its words.
+  const takeUp = useWriteAgain({ org: entry.org, team: entry.team, talkWith: entry.talkWith, text: entry.signed.body.text }, () => outbox.discard(entry.id))
   const [wasStopped, setWasStopped] = useState(!isComing && isStopped)
   // Sending the same signed message again can fail afresh.
   if (wasStopped && !isStopped) setWasStopped(false)
