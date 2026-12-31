@@ -1,0 +1,116 @@
+{
+  "http://127.0.0.1:4791": {
+    "about": {
+      "node": "0.29.0",
+      "contracts": {
+        "federation": [
+          1
+        ],
+        "signedText": [
+          1
+        ],
+        "runtime": [
+          1
+        ],
+        "clientApi": {
+          "current": 1,
+          "oldest": 1
+        }
+      },
+      "capabilities": [
+        "activity",
+        "agentKeys",
+        "agentMessageCopies",
+        "agentMessages",
+        "agentSettings",
+        "agentTools",
+        "agentUnitKeys",
+        "agentUnitLimitsOptional",
+        "agentUnitTeamNodes",
+        "agentUnitWholeSubtree",
+        "aimChanges",
+        "androidAppLinks",
+        "appliedDecisions",
+        "assign",
+        "budget",
+        "claimLinkMaking",
+        "claimLinkStatus",
+        "claimLinks",
+        "convergence",
+        "conversationSearch",
+        "conversationUnread",
+        "createTicket",
+        "deviceCustody",
+        "deviceRename",
+        "draftPresence",
+        "effort",
+        "firstDeviceApproval",
+        "fundingForecast",
+        "fundingReads",
+        "heldApprovals",
+        "history",
+        "hostedMembers",
+        "kpiChanges",
+        "kpiSources",
+        "loopbackSignIn",
+        "members",
+        "messagesFromAgents",
+        "orgAims",
+        "orgChart",
+        "orgExternals",
+        "orgKpiShown",
+        "orgKpis",
+        "orgNodeProof",
+        "orgNodes",
+        "orgPermissions",
+        "orgPlan",
+        "orgProgress",
+        "orgRecovery",
+        "orgSeats",
+        "outcomes",
+        "peerRequestTalk",
+        "plugins",
+        "prioritize",
+        "projectDoneWindows",
+        "projectProgress",
+        "pushDevice",
+        "readAudience",
+        "recoveryNode",
+        "requestHolds",
+        "requestPages",
+        "requestTalk",
+        "richRequests",
+        "ruleActions",
+        "setStatus",
+        "signOut",
+        "talkCustodyChanges",
+        "targetChanges",
+        "teamNodeNotices",
+        "teamParticipants",
+        "teamTalkCustody",
+        "teamWorkingSettings",
+        "tickets",
+        "timeline",
+        "timelines",
+        "unitBudgetChanges",
+        "unitBudgets",
+        "unitKeys",
+        "unitNotices",
+        "unitReadings",
+        "unitShape",
+        "unitTargets",
+        "viewUnchanged",
+        "webPush"
+      ],
+      "releaseRuns": [
+        {
+          "release": "0.29.0",
+          "firstRanAt": "2026-12-31T14:11:06Z"
+        }
+      ]
+    },
+    "readAt": "2026-12-31T14:11:06Z",
+    "triedAt": "2026-12-31T14:11:06Z",
+    "shouldReadAgain": false
+  }
+}
