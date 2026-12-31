@@ -3,7 +3,7 @@ import type { Me } from '@/api/clientApi'
 import { ApiError } from '@/api/errors'
 import { POLL_MS } from '@/api/queries'
 import type { HeldTarget } from './heldTargets'
-import { complete, loading, unreadable } from '@/reading/reading'
+import { complete, loading, unreadable } from '@/shared/reading'
 import { choicesOf, findKpi, heldFrom, heldNow, IDENTITY_READ, isOwnerOfRoot, isRefused, shouldReadChart } from './targetAccess'
 
 const kpi = (id: string): Kpi => ({ id, label: id, kind: 'product', unit: 'count', goodWhen: 'higher' })

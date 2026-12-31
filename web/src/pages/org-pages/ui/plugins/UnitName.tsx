@@ -1,6 +1,6 @@
 import { useApi } from '@/api/context'
 import { orgDefinitionQuery } from '@/api/queries'
-import { useRead } from '@/reading/useRead'
+import { useRead } from '@/shared/reading'
 import { Skeleton } from '@/shared/Skeleton'
 
 /**

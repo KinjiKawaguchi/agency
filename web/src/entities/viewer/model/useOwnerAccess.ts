@@ -4,10 +4,7 @@ import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
 import { guestOf } from './provisional'
-import { completeOf, errorOf, type Reading } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
-import { useRead } from '@/reading/useRead'
-import { useReadParts, type ReadPart } from '@/reading/useReadParts'
+import { completeOf, errorOf, useCapability, useRead, useReadParts, type Reading, type ReadPart } from '@/shared/reading'
 
 /**
  * Whether the viewer is the owner of what a page shows, and the node says it has it. `loading` while that is being read, which is not "no"; `unknown` with the failure when a

@@ -3,7 +3,7 @@ import type { TabAccess, TabProps } from '..'
 import { useApi } from '@/api/context'
 import { outcomesQuery } from '@/api/lazyQueries/outcomes'
 import { isNotTheOwner } from './useOutcomesAccess'
-import { useReadDetail } from '@/reading/useRead'
+import { useReadDetail } from '@/shared/reading'
 
 /**
  * Whether the viewer has the org's numbers: they are the owner's alone, so a viewer the node refuses them to (403, 404) has none, and the goals tab says nothing of them. It is the
