@@ -6,7 +6,9 @@ import { Icon } from '@/icons/Icon'
 import { writeTail } from '@/api/writeFailure'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { behaviorOf, isWaitingForSignIn, nextTryIn, useOutbox, type KeptDecision, type PauseSaid } from '@/entities/outbox'
+import { behaviorOf, useOutbox, type KeptDecision } from '@/entities/outbox'
+import { nextTryIn } from '../../model/nextTry'
+import { isWaitingForSignIn, type PauseSaid } from '../../model/signInPause'
 import { decidedKeyOf, teamLabelOf } from '../../model/decided'
 
 /** How many decisions show before the rest fold away. */
