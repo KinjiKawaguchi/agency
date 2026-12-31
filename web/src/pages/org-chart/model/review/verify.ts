@@ -5,7 +5,7 @@ import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import type { RootApproval } from '../../../../../../bindings/RootApproval'
 import { toHex } from '@/device/bytes'
 import { timestampOf } from '@/device/time'
-import { APPROVAL_LIFE_MS } from '@/rootchange/approval'
+import { APPROVAL_LIFE_MS } from '@/features/approve-root-change'
 import type { OrgDraft } from '../draft'
 import { canonical, matchWords } from './words'
 
