@@ -2,12 +2,12 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { createFormatters } from '@/i18n/format'
-import { dayMade } from '@/recovery/recoveryKeys'
+import { dayMade, loadRecoveryKeyPane } from '@/recovery'
 import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 
-beforeAll(() => Promise.all([warmInbox(), import('@/recovery/RecoveryKeyPane')]))
+beforeAll(() => Promise.all([warmInbox(), loadRecoveryKeyPane()]))
 
 const MADE_AT = '2026-12-03T12:00:00Z'
 const link = () => screen.queryByRole('link', { name: 'Recovery key' })
