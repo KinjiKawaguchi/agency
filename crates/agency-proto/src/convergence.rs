@@ -7,8 +7,7 @@ use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-/// How long a node may hold an older version than the newest before it is late: ten minutes after the first node of the
-/// org took the newest.
+/// How long a node may be behind before it is late: ten minutes after the first version it missed was first taken.
 pub const LATE_AFTER_SECONDS: i64 = 600;
 
 /// What a node says of itself to a member of the org: the newest version of the definition it holds, when it took it,
@@ -115,8 +114,8 @@ pub struct ConvergenceNode {
 )]
 #[ts(export)]
 pub enum NodeConvergenceState {
-    /// The node answered. `isLate` is true when it holds an older version than one a node said it took more than
-    /// `LATE_AFTER_SECONDS` ago.
+    /// The node answered. `isLate` is true when it has been behind (`behindSince`) for more than
+    /// `LATE_AFTER_SECONDS`.
     Read {
         #[ts(type = "number")]
         version: u64,
@@ -139,18 +138,12 @@ pub enum NodeConvergenceState {
     NotOffered { release: String },
 }
 
-/// Whether a node that holds `version` is late, at `now`, when the newest version is `newest`: it holds an older one,
-/// and the first node took the newest more than `LATE_AFTER_SECONDS` before `now`. Without a time for the newest, no
-/// node is late: nothing says how long it has been.
-pub fn is_late(version: u64, newest: &NewestVersion, now: time::OffsetDateTime) -> bool {
-    let Some(since) = newest
-        .since
-        .as_ref()
+/// Whether a node that is behind since `behind_since` is late at `now`: it has been behind for more than
+/// `LATE_AFTER_SECONDS`. Without a time no node is late: nothing says how long it has been.
+pub fn is_late(behind_since: Option<&Timestamp>, now: time::OffsetDateTime) -> bool {
+    behind_since
         .and_then(|at| crate::clock::parse(at.as_str()))
-    else {
-        return false;
-    };
-    version < newest.version && now - since > time::Duration::seconds(LATE_AFTER_SECONDS)
+        .is_some_and(|since| now - since > time::Duration::seconds(LATE_AFTER_SECONDS))
 }
 
 #[cfg(test)]
@@ -162,25 +155,16 @@ mod tests {
         crate::clock::parse(raw).unwrap()
     }
 
-    fn newest(version: u64, since: Option<&str>) -> NewestVersion {
-        NewestVersion {
-            version,
-            since: since.map(|raw| Timestamp::parse(raw).unwrap()),
-        }
+    #[test]
+    fn a_node_is_late_only_past_ten_minutes_behind() {
+        let since = Timestamp::parse("2026-12-11T10:00:00Z").unwrap();
+        assert!(!is_late(Some(&since), at("2026-12-11T10:10:00Z")));
+        assert!(is_late(Some(&since), at("2026-12-11T10:10:01Z")));
     }
 
     #[test]
-    fn a_node_is_late_only_past_ten_minutes_behind_the_newest() {
-        let newest = newest(5, Some("2026-12-11T10:00:00Z"));
-        assert!(!is_late(4, &newest, at("2026-12-11T10:10:00Z")));
-        assert!(is_late(4, &newest, at("2026-12-11T10:10:01Z")));
-        assert!(!is_late(5, &newest, at("2026-12-11T11:00:00Z")));
-        assert!(!is_late(6, &newest, at("2026-12-11T11:00:00Z")));
-    }
-
-    #[test]
-    fn no_node_is_late_without_a_time_for_the_newest() {
-        assert!(!is_late(1, &newest(5, None), at("2027-01-01T00:00:00Z")));
+    fn no_node_is_late_without_a_time_since_when_it_is_behind() {
+        assert!(!is_late(None, at("2027-01-01T00:00:00Z")));
     }
 
     #[test]
