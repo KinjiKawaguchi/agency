@@ -192,7 +192,7 @@ describe('the owner’s history, on a page of the organization', () => {
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(versionsShown()).toHaveLength(0)
-    expect(historyRow()).toBeInTheDocument()
+    await waitFor(() => expect(historyRow()).toBeInTheDocument())
   })
 
   it('draws a bar, and no alert, while the first page is read', async () => {
@@ -215,7 +215,8 @@ describe('the owner’s history, on a page of the organization', () => {
   it('is a page under the organization in the menu for the owner, and the one that is open', async () => {
     renderApp({ path: '/org?page=history', node: createTestNode({ history: 3 }), enrolled: true })
     await screen.findByText('#3')
-    expect(historyRow()).toHaveAttribute('aria-current', 'page')
+    // The menu can draw its row after the page has drawn the list.
+    await waitFor(() => expect(historyRow()).toHaveAttribute('aria-current', 'page'))
     expect(screen.getByRole('heading', { level: 2, name: 'History' })).toBeInTheDocument()
   })
 
@@ -246,7 +247,7 @@ describe('the owner’s history, on a page of the organization', () => {
     const client = createApiClient((request) => (isHistory(request) ? refused(500)() : node.handle(request)))
     renderApp({ path: '/org?page=history', node, client, enrolled: true })
     expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(historyRow()).toBeInTheDocument()
+    await waitFor(() => expect(historyRow()).toBeInTheDocument())
   })
 
   it('says a failure to read what the node says of itself in place, and does not call it a node without a history', async () => {
