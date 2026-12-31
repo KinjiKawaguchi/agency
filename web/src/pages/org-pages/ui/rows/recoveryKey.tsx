@@ -1,5 +1,5 @@
 import { useI18n } from '@/i18n'
-import { useRecoveryKeys, useStartedRecoveries } from '@/recovery/useRecoveryKeys'
+import { loadRecoveryKeyPane, useRecoveryKeys, useStartedRecoveries } from '@/recovery'
 import type { Reading } from '@/shared/reading'
 import { lazyPage } from '@/shared/lib/lazyPage'
 import { Skeleton } from '@/shared/Skeleton'
@@ -8,7 +8,7 @@ import '@/i18n/areas/orgPages'
 import '@/i18n/areas/settingsScreen'
 
 /** The page itself, with its picture, is fetched when it is opened. */
-const RecoveryKeyPane = lazyPage(() => import('@/recovery/RecoveryKeyPane').then((pane) => ({ default: pane.RecoveryKeyPane })))
+const RecoveryKeyPane = lazyPage(loadRecoveryKeyPane)
 
 /**
  * What the node said, once it has said it. The row is drawn only for a viewer the node has answered about (as the owner of an org whose root key it holds), and an answer
