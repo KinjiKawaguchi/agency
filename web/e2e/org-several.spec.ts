@@ -18,6 +18,20 @@ async function isMemberOfClub(page: Page) {
   })
 }
 
+/** Twenty organizations more, of four teams each; the first ten of them answer this many milliseconds late. */
+async function joinMany(page: Page, late = 0) {
+  const ids = Array.from({ length: 20 }, (_, index) => `org-${String(index).padStart(2, '0')}`)
+  await page.route('**/api/me', async (route) => {
+    const me = await (await route.fetch()).json() as { orgs: object[] }
+    await route.fulfill({ json: { ...me, orgs: [...me.orgs, ...ids.map((id) => ({ id, label: `Org ${id.slice(-2)}`, isRoot: false, teams: [] }))] } })
+  })
+  await page.route(/\/api\/orgs\/org-\d\d\/chart$/, async (route) => {
+    const org = route.request().url().match(/org-\d\d/)![0]
+    if (late > 0 && org < 'org-10') await new Promise((resolve) => setTimeout(resolve, late))
+    await route.fulfill({ json: { org, label: `Org ${org.slice(-2)}`, version: 1, shape: 2, members: [], units: ['a', 'b', 'c', 'd'].map((id) => ({ id, label: `Team ${id}`, holds: { people: 0, agents: 0 } })) } })
+  })
+}
+
 const partOf = (page: Page, org: string): Locator => page.getByRole('region', { name: org, exact: true })
 const LATER = 'The changes of Acme come first'
 
@@ -117,6 +131,21 @@ test.describe('on a wide window', () => {
     await expect(partOf(page, 'Lab').locator('.unit-stack')).toBeHidden()
   })
 
+  test('a folded organization that is scrolled out of sight leaves no names of its units for the keyboard', async ({ page }) => {
+    await joinMany(page)
+    await page.goto('/org?lang=en')
+    await expect(partOf(page, 'Org 19').getByRole('button', { name: 'Team d' })).toBeAttached()
+    const acme = partOf(page, 'Acme')
+    const depths = await acme.locator('[data-row]').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().top - row.closest('.unit-tree')!.getBoundingClientRect().top))
+    await acme.getByRole('button', { name: 'Fold Acme' }).press('Enter')
+    await expect.poll(async () => (await acme.boundingBox())!.height).toBeLessThan(80)
+    // To where one of its rows would stand that has units above it.
+    await page.locator('.unit-tree').evaluate((view, top) => { view.scrollTop = top }, depths[8] as number)
+    await expect.poll(() => page.locator('.unit-tree').evaluate((view) => view.scrollTop)).toBeGreaterThan(200)
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)) }))
+    await expect(acme.locator('.unit-stack button')).toHaveCount(0)
+  })
+
   test('nothing is dragged from one organization to another', async ({ page }) => {
     await page.goto('/org?lang=en')
     await page.getByRole('button', { name: 'Change the organization' }).click()
@@ -129,16 +158,7 @@ test.describe('on a wide window', () => {
   })
 
   test('the open team is in sight among many organizations, however late the others are read', async ({ page }) => {
-    const ids = Array.from({ length: 20 }, (_, index) => `org-${String(index).padStart(2, '0')}`)
-    await page.route('**/api/me', async (route) => {
-      const me = await (await route.fetch()).json() as { orgs: object[] }
-      await route.fulfill({ json: { ...me, orgs: [...me.orgs, ...ids.map((id) => ({ id, label: `Org ${id.slice(-2)}`, isRoot: false, teams: [] }))] } })
-    })
-    await page.route(/\/api\/orgs\/org-\d\d\/chart$/, async (route) => {
-      const org = route.request().url().match(/org-\d\d/)![0]
-      if (org < 'org-10') await new Promise((resolve) => setTimeout(resolve, 600))
-      await route.fulfill({ json: { org, label: `Org ${org.slice(-2)}`, version: 1, shape: 2, members: [], units: ['a', 'b', 'c', 'd'].map((id) => ({ id, label: `Team ${id}`, holds: { people: 0, agents: 0 } })) } })
-    })
+    await joinMany(page, 600)
     await page.goto('/org/org-15/c?lang=en')
     await expect(partOf(page, 'Org 09').getByRole('button', { name: 'Team d' })).toBeAttached()
     await expect(partOf(page, 'Org 15').locator('.unit-node[aria-current="true"]')).toBeInViewport({ ratio: 1 })

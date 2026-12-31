@@ -183,7 +183,7 @@ function Rows({ props, state, edit, mark }: ViewProps) {
   const { t } = useI18n()
   const text = t.orgUnits
   const { tree, root, isAlone, rows, lines, pane, shared, narrowed, showOnly, foldedOrg, toggleOrg } = state
-  const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, pane.scroller, shared !== undefined)
+  const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, pane.scroller, { isAmongOthers: shared !== undefined, isFolded: foldedOrg && root === undefined && narrowed === undefined })
   const currentUnit = props.openedPerson === undefined && props.openedSeat === undefined ? props.selected : undefined
   useCurrentUnit(currentUnit, state, canvas)
   const fixed = useWhyFixed(props.org, props.chart)
