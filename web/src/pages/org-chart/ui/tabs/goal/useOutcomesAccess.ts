@@ -1,7 +1,7 @@
 import { outcomesQuery } from '@/api/lazyQueries/outcomes'
-import { useOwnerAccess, type OwnerAccess } from '@/reading/useOwnerAccess'
+import { useOwnerAccess, type OwnerAccess } from '@/entities/viewer'
 
-export { isNotTheOwner } from '@/reading/useOwnerAccess'
+export { isNotTheOwner } from '@/entities/viewer'
 
 /** The days the first read asks for, and the page opens on: a monthly figure usually has no number in 14 days. */
 export const DEFAULT_DAYS = 90

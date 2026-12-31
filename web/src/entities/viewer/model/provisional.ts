@@ -1,7 +1,7 @@
 // How the client learns that the person is a member hosted by the node (#201, design on #196 section 4). The node says it
 // as `Me.guest = { member, org }`, present only for a guest (AgencyCore's answer on #201); it is not in the generated `Me`
 // yet, so the shape is kept in this one module, and taking the generated type in is one import and the body of `guestOf`.
-import type { Me } from '../api/clientApi'
+import type { Me } from '@/api/clientApi'
 
 /** A `Me` that may say the viewer is a hosted member (a guest of the node), which member they are, and in which org. */
 export type MeWithGuest = Me & { guest?: { member: string; org: string } }

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { useStanding } from '@/guest/useStanding'
+import { useStanding } from '@/entities/viewer'
 import { useI18n } from '@/i18n'
 import { MenuPages, useOffers, type MenuPagesProps } from '@/widgets/page-rows'
 import type { Approvals } from '../model/row'

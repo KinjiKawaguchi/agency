@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useStanding } from '@/guest/useStanding'
+import { useStanding } from '@/entities/viewer'
 import { useI18n } from '@/i18n'
 import { useOfferOfEach, type MenuPage, type PageRow, type RowContext, type RowMarkOf } from '@/widgets/page-rows'
 import { useReadPeopleWhenGone } from './approvals/useClaimAnswers'

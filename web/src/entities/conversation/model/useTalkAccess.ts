@@ -2,7 +2,7 @@ import { ApiError } from '@/api/client'
 import type { ConversationListAnswer } from '@/api/conversationAnswers'
 import { useApi } from '@/api/context'
 import { aboutQuery, conversationsQuery, meQuery } from '@/api/queries'
-import { guestOf } from '@/guest/provisional'
+import { guestOf } from '@/entities/viewer/@x/conversation'
 import { completeOf, errorOf } from '@/reading/reading'
 import { useRead, useReadDetail } from '@/reading/useRead'
 
