@@ -19,7 +19,10 @@ export function Summary({ results: all }: { results: readonly RunResult[] }) {
   const freed = all.reduce((sum, one) => sum + one.freed, 0)
   return (
     <div className="run-end" role="status">
-      <Icon name="handled" />
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+        <circle cx="24" cy="24" r="20" />
+        <path d="m15.5 24.5 6 6L33 18" />
+      </svg>
       <h2>{text.handled(all.length)}</h2>
       {freed === 0 ? null : <p>{text.goesOn(freed)}</p>}
       <ul>

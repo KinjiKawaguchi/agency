@@ -33,7 +33,7 @@
 
 .request-meta {
   display: flex;
-  gap: var(--space-8);
+  gap: 10px;
   align-items: center;
   color: var(--ink-2);
   font-size: var(--text-note);
@@ -55,7 +55,6 @@
 }
 
 .request-from {
-  color: var(--ink);
   font-weight: var(--weight-strong);
 }
 
@@ -126,7 +125,7 @@
   color: var(--ink);
 }
 
-.icon-button.request-icon:hover {
+.icon-button.request-icon:is(:hover, [aria-expanded='true']) {
   background: var(--hover);
 }
 
@@ -171,6 +170,7 @@
 
 .request-comments {
   position: relative;
+  display: inline-flex;
 }
 
 /* What the comment mode waits for. */

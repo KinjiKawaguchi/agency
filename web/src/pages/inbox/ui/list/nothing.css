@@ -15,9 +15,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-8);
-  padding-inline: var(--space-12);
   color: var(--ink-2);
-  font-size: var(--text-support);
+  font-size: var(--text-body);
 }
 
 /* Nothing waits: a still picture, set a little lower than the other notices. */

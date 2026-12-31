@@ -8,9 +8,11 @@
 
 .place-composer-outline {
   position: absolute;
-  box-sizing: border-box;
-  border: 1px dashed var(--flow);
-  border-radius: var(--radius-row);
+  border-radius: var(--space-8);
+  outline: 1.5px solid var(--flow);
+  outline-offset: 6px;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 6px var(--accent-soft);
 }
 
 .place-composer {

@@ -234,10 +234,14 @@
   text-align: center;
 }
 
-.run-end > .icon {
+.run-end > svg {
   width: 72px;
   height: 72px;
-  color: var(--ok);
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   animation: run-complete 700ms var(--ease-move) backwards;
 }
 
@@ -319,7 +323,7 @@
 @media (prefers-reduced-motion: reduce) {
   .run-one,
   .run-last,
-  .run-end > .icon {
+  .run-end > svg {
     animation: none;
   }
 

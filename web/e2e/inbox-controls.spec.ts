@@ -36,6 +36,35 @@ test('keeps the match count in view beside a long search on a phone', async ({ p
   await expect.poll(async () => count.evaluate((element) => element.getBoundingClientRect().right <= element.closest('.inbox-applied')!.getBoundingClientRect().right)).toBe(true)
 })
 
+test('a chip keeps its words and the way to take all off stays whole beside a search on a phone', async ({ page, request }) => {
+  await resetNode(request)
+  await page.setViewportSize(VIEWPORTS[1]!)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/desk')
+  await page.locator('.inbox-kinds button').nth(1).click()
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill('database')
+  const applied = page.locator('.inbox-applied')
+  await expect(applied.locator('.inbox-results:not(.sr-only)')).toBeVisible()
+  const isWhole = (element: Element): boolean => element.scrollWidth <= element.clientWidth
+  expect(await applied.locator('.inbox-achip-name').first().evaluate(isWhole)).toBe(true)
+  expect(await applied.locator('.inbox-applied-chips').evaluate(isWhole)).toBe(true)
+})
+
+test('the button of an open menu is shaded, and is not once the menu is closed', async ({ page, request }) => {
+  await resetNode(request)
+  await page.setViewportSize(VIEWPORTS[0]!)
+  await page.goto('/desk')
+  const filter = page.locator('.inbox-tools .narrow-button').first()
+  const ground = () => filter.evaluate((button) => getComputedStyle(button).backgroundColor)
+  await expect(filter).toBeVisible()
+  const closed = await ground()
+  await filter.click()
+  await page.mouse.move(0, 0)
+  await expect.poll(ground).not.toBe(closed)
+  await page.keyboard.press('Escape')
+  await expect.poll(ground).toBe(closed)
+})
+
 type Shift = { value: number; at: number; moved: string[] }
 type Watched = Window & { shifts: Shift[] }
 

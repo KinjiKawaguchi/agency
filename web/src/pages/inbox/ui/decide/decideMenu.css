@@ -15,7 +15,7 @@
   z-index: 25;
   box-sizing: border-box;
   width: max(300px, min(380px, 100% - 2 * var(--space-16)));
-  max-height: min(70dvh, 640px);
+  max-height: calc(100dvh - var(--tabbar-h) - 96px);
   padding: var(--space-12);
   overflow-y: auto;
   overscroll-behavior: contain;
