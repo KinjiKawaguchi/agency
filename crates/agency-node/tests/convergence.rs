@@ -263,7 +263,8 @@ async fn a_node_is_behind_since_the_first_version_it_missed_whatever_is_signed_a
 }
 
 #[tokio::test]
-async fn a_node_behind_is_late_past_ten_minutes_though_versions_go_on_being_signed_sooner_than_that() {
+async fn a_node_behind_is_late_past_ten_minutes_though_versions_go_on_being_signed_sooner_than_that(
+) {
     let (alice, _memory) = alice().await;
     let mut bob = bob_running_web(&alice).await;
     let advance = |bob: &Running, by: Duration| {
