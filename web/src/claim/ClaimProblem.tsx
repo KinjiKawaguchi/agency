@@ -1,7 +1,7 @@
 import { writeFailureText } from '../api/writeFailure'
 import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
-import { useSignOut } from '../signout/useSignOut'
+import { useSignOut } from '@/features/sign-out'
 import { canTryAgain, type ClaimFailed } from './useClaim'
 import '../i18n/areas/claim'
 
