@@ -23,10 +23,20 @@ export const sharedParts: readonly SharedPart[] = [
       'features/confirm-before/model/confirmBefore.ts',
     ],
   },
-  // The inbox and the organization: the changes that are held, and the recoveries under way.
+  // The inbox and the organization: the changes that are held with the sentences that say them, and the recoveries under way.
   {
     name: 'heldNames',
-    files: ['rootchange/names.ts', 'rootchange/useHeldNames.ts', 'features/recovery/index.ts', 'features/recovery/model/recoveries.ts', 'features/recovery/model/recoveryKeys.ts', 'features/recovery/model/useRecoveryKeys.ts', 'features/recovery/ui/RecoveryNotice.tsx'],
+    files: [
+      'entities/root-change-wording/index.ts',
+      'entities/root-change-wording/model/describe.ts',
+      'entities/root-change-wording/model/names.ts',
+      'entities/root-change-wording/model/useHeldNames.ts',
+      'features/recovery/index.ts',
+      'features/recovery/model/recoveries.ts',
+      'features/recovery/model/recoveryKeys.ts',
+      'features/recovery/model/useRecoveryKeys.ts',
+      'features/recovery/ui/RecoveryNotice.tsx',
+    ],
   },
   // Every page that writes: what is refused, and what a text and an id may be.
   { name: 'writeFailure', files: ['api/writeFailure.ts', 'shared/refusalCode.ts', 'shared/messageLimit.ts', 'shared/idForm.ts', 'shared/lib/placeId.ts'] },

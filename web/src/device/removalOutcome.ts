@@ -1,4 +1,4 @@
-import type { ChangeAnswer } from '../rootchange/changes'
+import type { ChangeAnswer } from './changeAnswer'
 
 /** What one org's removal came to. */
 export type RemovalStep =

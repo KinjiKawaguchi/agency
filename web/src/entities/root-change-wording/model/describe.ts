@@ -1,6 +1,6 @@
-import type { Messages } from '../i18n/en'
-import { printable } from '../shared/printable'
-import type { HeldChange, HeldKpi } from './changes'
+import type { Messages } from '@/i18n/en'
+import { printable } from '@/shared/printable'
+import type { HeldChange, HeldKpi } from '@/entities/root-change/@x/root-change-wording'
 import { NO_NAMES, type HeldNames } from './names'
 
 type Words = Messages['rootChanges']

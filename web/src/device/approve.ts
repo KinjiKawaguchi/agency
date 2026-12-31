@@ -1,6 +1,6 @@
 import type { DeviceChangeCalls } from '../api/calls/deviceChanges'
 import type { DeviceList, DeviceRequest } from '../api/clientApi'
-import { answerOf } from '../rootchange/changes'
+import { answerOf } from './changeAnswer'
 import { addChangeFor, signChange } from './changes'
 import { claimOf } from './custody'
 import type { DeviceKey } from './deviceKey'
