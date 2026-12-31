@@ -9,6 +9,7 @@ import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { Changed, Pick, Value, type Choice } from './Choice'
 import type { Panel } from './Basics'
+import { TeamsBelow } from './TeamsBelow'
 
 export function Delegations({ editor, unit }: Panel) {
   const { base, org, changes, put, words, undo, onMember } = editor
@@ -49,22 +50,15 @@ export function Delegations({ editor, unit }: Panel) {
 export function Subteams({ editor, unit }: Panel) {
   const { org, words, put, idFor, changes, undo } = editor
   const units = entriesOf(org.units)
-  const below = units.filter((one) => one.parent === unit.id)
-  const add = <Pick title={words.addTeam} options={[]} create="team" taken={(label) => units.some((one) => one.label === label)}
-    add={(label) => put({ kind: 'addTeam', id: idFor('team', label), label, parent: unit.id })} />
   const empty = canDeleteTeam(org, unit.id)
   return <>
-    <Part title={words.below} icon="org-chart" end={add}>
-      {below.length === 0 ? <Nothing icon="org-chart">{words.noTeams}</Nothing> :
-        <ul className="team-list">{below.map((one) => {
-          const index = changes.findIndex((edit) => edit.kind === 'addTeam' && edit.id === one.id)
-          const name = printable(one.label)
-          return <li key={one.id}>
-            <span>{name}</span>
-            {index >= 0 && <><Changed /><IconButton icon="undo" label={words.undoAdd(name)} onClick={() => undo(index)} /></>}
-          </li>
-        })}</ul>}
-    </Part>
+    <TeamsBelow teams={units.filter((one) => one.parent === unit.id)}
+      taken={(label) => units.some((one) => one.label === label)}
+      add={(label) => put({ kind: 'addTeam', id: idFor('team', label), label, parent: unit.id })}
+      undoOf={(id) => {
+        const index = changes.findIndex((edit) => edit.kind === 'addTeam' && edit.id === id)
+        return index < 0 ? undefined : () => undo(index)
+      }} />
     <div className="team-remove">
       <PlainButton look="primary" disabled={!empty} onClick={() => put({ kind: 'deleteEmptyTeam', id: unit.id })}>{words.remove}</PlainButton>
       {!empty && <PartAbout title={words.cannotDelete}>{words.notEmpty}</PartAbout>}
