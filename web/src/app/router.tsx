@@ -27,7 +27,7 @@ import { PageFailed } from './PageFailed'
 import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
 import { lazyPage } from '../shared/lib/lazyPage'
-import { NativeBadge } from '../native/NativeBadge'
+import { NativeBadge } from './native/NativeBadge'
 import { useMenuFold } from './useMenuFold'
 import { UnitsPage as OrgPage } from '@/pages/org-chart'
 

@@ -1,7 +1,7 @@
 // What the iPhone app hands the page (docs/apple.md, "Hand-over to the page"): the app sets
 // `window.agencyNative` before the page runs, and sets it again and dispatches `agency:native-push`
 // when the push state changes while the page is open. Outside the app there is no `agencyNative`.
-import type { PushTokenInput } from '../api/clientApi'
+import type { PushTokenInput } from '../../api/clientApi'
 
 export const NATIVE_PUSH_EVENT = 'agency:native-push'
 

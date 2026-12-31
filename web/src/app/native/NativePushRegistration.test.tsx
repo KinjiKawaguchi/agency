@@ -1,9 +1,9 @@
 import { screen, waitFor } from '@testing-library/react'
 import { NATIVE_PUSH_EVENT } from './push'
-import { createApiClient } from '../api/client'
-import { createMockNode } from '../mock/node'
-import { renderApp } from '../test/render'
-import { warmInbox } from '../test/warmPages'
+import { createApiClient } from '../../api/client'
+import { createMockNode } from '../../mock/node'
+import { renderApp } from '../../test/render'
+import { warmInbox } from '../../test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
