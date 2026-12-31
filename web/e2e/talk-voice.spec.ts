@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark'] as const) {
       await hearInPage(page, ' check the build', true)
       await hearInPage(page, 'and tell me what fai', false)
       await expect(field).toHaveValue('Please check the build and tell me what fai')
-      await expect(page.locator('.talk-bars i')).toHaveCount(5)
+      await expect(page.locator('.voice-bars i')).toHaveCount(5)
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/talk-voice-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })

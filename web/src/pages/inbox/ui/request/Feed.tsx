@@ -1,42 +1,20 @@
-import '@/i18n/areas/openRequest'
 import '@/i18n/areas/requestParts'
-import '@/i18n/areas/pagePlaces'
 import { useEffect, useState } from 'react'
 import { useI18n } from '@/i18n'
 import { personOf } from '@/entities/person'
 import { printable } from '@/shared/printable'
+import { MessageRow } from '@/shared/ui/message-row'
 import { PlainButton } from '@/shared/ui/plain-button'
 import type { TeamView } from '@/api/teamview'
 import type { DeskItem } from '@/entities/request'
 import { namedIn } from '../../model/entries'
-import { placedOf } from '../../model/placedComment'
 import { CardOf } from '../CardOf'
 import { FirstPost } from './FirstPost'
 import { commentId, type PlacedPost } from './places/posts'
-import { PostText, type QuotedBody } from './PostText'
+import { Post } from './Post'
+import type { QuotedBody } from './useQuotedWords'
+import './feed.css'
 import type { Place } from '@/shared/lib/placeId'
-
-/** The words of the page a post is about, quoted: by the heading of its place in the page as it is now, else by the heading its line names. They lead to the place, where the page can be asked to show it. */
-function AboutPlace({ place, places, onShow }: { place: Place; places: readonly Place[] | undefined; onShow: ((place: string) => void) | undefined }) {
-  const { t } = useI18n()
-  const current = places?.find((one) => one.id === place.id)
-  const quoted = t.openRequest.quoted(printable(current?.heading ?? place.heading))
-  if (current !== undefined && onShow !== undefined) {
-    return (
-      <PlainButton look="bare" className="inbox-post-place" title={t.pagePlaces.show} onClick={() => onShow(place.id)}>
-        {quoted}
-      </PlainButton>
-    )
-  }
-  // A page that was not read yet, or is not drawn, says nothing of whether it still has the place.
-  const isGone = places !== undefined && current === undefined
-  return (
-    <span className="inbox-post-place" title={isGone ? t.pagePlaces.notInPage : undefined}>
-      {quoted}
-      {isGone ? <span className="sr-only"> {t.pagePlaces.notInPage}</span> : null}
-    </span>
-  )
-}
 
 /** How many of the newest posts show before the older ones fold. */
 const SHOWN = 6
@@ -93,13 +71,9 @@ export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart =
     <ol className="inbox-thread" aria-label={hasFirst ? t.requestParts.thread : t.requestParts.commentsLabel}>
       {hasFirst ? (
         <li className="inbox-post is-first" id={`first-post-${item.key}`}>
-          <span className="inbox-who">
-            <CardOf isPressed who={namedIn(item.view, item.drafter)}>
-              <b>{raisedBy}</b>
-            </CardOf>
-            <span>{fmt.relative(request.createdAt, t.time.justNow)}</span>
-          </span>
-          <FirstPost request={request} author={raisedBy} isPageApart={isPageApart} />
+          <MessageRow isMine={false} isHeadSeen who={<CardOf isPressed who={namedIn(item.view, item.drafter)}>{raisedBy}</CardOf>} facts={<time dateTime={request.createdAt}>{fmt.relative(request.createdAt, t.time.justNow)}</time>}>
+            <FirstPost request={request} author={raisedBy} isPageApart={isPageApart} />
+          </MessageRow>
         </li>
       ) : null}
       {hidden > 0 ? (
@@ -116,31 +90,28 @@ export function Feed({ item, viewerId, places, onShow, quotedBody, isPageApart =
         </li>
       ) : null}
       {shown.map((message, index) => {
-        const { place, body } = placedOf(message.text)
         const pinned = placed.find((post) => post.index === hidden + index)
-        const isMarked = pinned !== undefined && (pinned.key === marked || pinned.place.id === markedPlace)
+        const isMine = message.by === viewerId
         return (
-          <li
+          <Post
             key={`${hidden + index}-${message.at}-${message.from /* shown-ok(key): the key of a row, never drawn */}`}
-            id={pinned === undefined ? undefined : commentId(pinned.number)}
-            className={`inbox-post${message.by === undefined ? '' : ' is-owner'}${message.by === viewerId ? ' is-mine' : ''}${isMarked ? ' is-marked' : ''}`}
-            onPointerEnter={pinned === undefined ? undefined : () => onMark?.(pinned.key)}
-            onPointerLeave={pinned === undefined ? undefined : () => onMark?.(undefined)}
-          >
-            <span className="inbox-who">
-              {message.by === viewerId ? (
-                <b>{text.you}</b>
-              ) : (
+            message={message}
+            isMine={isMine}
+            who={
+              isMine ? text.you : (
                 <CardOf isPressed who={namedIn(item.view, whoIs(message.from /* shown-ok(lookup): the name whose person is looked for */), message.by)}>
-                  <b>{nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}</b>
+                  {nameOf(message.from /* shown-ok(passed): `nameOf` draws it as the person's label or through `printable(` */)}
                 </CardOf>
-              )}
-              {message.choice === undefined ? null : <span>{text.chose(request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}</span>}
-              <span>{fmt.relative(message.at, t.time.justNow)}</span>
-            </span>
-            {place === undefined ? null : <AboutPlace place={place} places={places} onShow={onShow} />}
-            {body === '' ? null : <PostText text={body} from={place === undefined ? quotedBody : undefined} />}
-          </li>
+              )
+            }
+            chosen={message.choice === undefined ? undefined : (request.options.find((option) => option.key === message.choice)?.text ?? message.choice)}
+            pinned={pinned}
+            isMarked={pinned !== undefined && (pinned.key === marked || pinned.place.id === markedPlace)}
+            onMark={onMark}
+            places={places}
+            onShow={onShow}
+            quotedBody={quotedBody}
+          />
         )
       })}
     </ol>

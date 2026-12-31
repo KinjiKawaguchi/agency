@@ -196,7 +196,7 @@ test('keeps the way back to the list in the row of the head on a phone, before t
     return 'middle'
   }))).toEqual(['right', 'left', 'left', 'right', 'left'])
   const loadingComposer = page.locator('.talk-dock[inert]')
-  const hint = loadingComposer.locator('.talk-field')
+  const hint = loadingComposer.locator('.write-field')
   await expect(hint).toBeVisible()
   expect(await hint.evaluate((element) => {
     const reference = document.createElement('span')

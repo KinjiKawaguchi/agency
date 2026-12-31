@@ -170,7 +170,7 @@ describe('the open request', () => {
     const user = userEvent.setup()
     renderApp({ path: PROPOSAL_OPEN, node: createTestNode({ view: withThread(PROPOSAL, messages(9)) }) })
     await openComments(PROPOSAL)
-    const texts = () => postsOf().filter((post) => post.querySelector('.inbox-post-text') !== null && !post.classList.contains('is-first')).map((post) => post.querySelector('.inbox-post-text')?.textContent)
+    const texts = () => postsOf().filter((post) => post.querySelector('.message-text') !== null && !post.classList.contains('is-first')).map((post) => post.querySelector('.message-text')?.textContent)
     expect(texts()).toEqual(['Post 4', 'Post 5', 'Post 6', 'Post 7', 'Post 8', 'Post 9'])
     await user.click(screen.getByRole('button', { name: 'Show 3 older' }))
     expect(texts()).toHaveLength(9)

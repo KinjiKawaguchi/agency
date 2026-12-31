@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
-import { Bubble, BubbleContent } from '@/shared/ui/bubble'
 import { Info } from '@/shared/ui/info'
 import { Marker, MarkerContent } from '@/shared/ui/marker'
-import { Message, MessageContent } from '@/shared/ui/message'
+import { MessageRow, OwnWords } from '@/shared/ui/message-row'
 import { saidAt } from '../model/saidAt'
 import './thread.css'
 import '@/i18n/areas/talk'
@@ -35,15 +34,9 @@ export function Said({ who, isMine, at, isAfterPause, note, unread, children }: 
           <MarkerContent>{t.talk.newReplies(unread)}</MarkerContent>
         </Marker>
       )}
-      <Message align={isMine ? 'end' : 'start'}>
-        <MessageContent className="talk-body">
-          <div className={note === undefined ? 'talk-h sr-only' : 'talk-h'}>
-            <span className="talk-who sr-only">{who}</span> {isAfterPause ? null : <span className="sr-only">{time}</span>}
-            {note === undefined ? null : <span className="muted talk-note">{note}</span>}
-          </div>
-          {children}
-        </MessageContent>
-      </Message>
+      <MessageRow isMine={isMine} who={who} facts={isAfterPause ? undefined : time} beside={note === undefined ? undefined : <span className="muted talk-note">{note}</span>}>
+        {children}
+      </MessageRow>
     </div>
   )
 }
@@ -58,11 +51,10 @@ interface OwnTextProps {
 export function OwnText({ text, waiting, isPaused }: OwnTextProps & { isPaused?: boolean }) {
   const { t } = useI18n()
   return (
-    <div className="talk-own" data-waiting={isPaused ? 'sending' : waiting?.state}>
-      <Bubble variant="secondary">
-        <BubbleContent className="talk-text">{text}</BubbleContent>
-      </Bubble>
-      {waiting === undefined ? null : (
+    <OwnWords
+      text={text}
+      waiting={isPaused ? 'sending' : waiting?.state}
+      beside={waiting === undefined ? null : (
         <span className="talk-own-mark">
           <span className="sr-only" role="status">{waiting.what}</span>
           <Info label={t.talk.more(waiting.what)}>
@@ -71,7 +63,7 @@ export function OwnText({ text, waiting, isPaused }: OwnTextProps & { isPaused?:
           </Info>
         </span>
       )}
-    </div>
+    />
   )
 }
 
