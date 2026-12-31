@@ -25,8 +25,12 @@ enum PageProbeCore {
         func has(_ word: String) -> Bool { lock.withLock { heard.contains(word) } }
     }
 
-    private static func mark(_ text: String) {
-        print("MARK", text)
+    /// The seconds of the machine's clock, which the simulator and the host share: Python's `time.monotonic()` reads the same one on a Mac.
+    private static func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1_000_000_000 }
+
+    /// Says a mark and when it was reached, so that the host can tell a reading in time from one a busy runner made late.
+    private static func mark(_ text: String, at seconds: Double = now()) {
+        print("MARK", text, String(format: "%.3f", seconds))
         fflush(stdout)
     }
 
@@ -56,6 +60,9 @@ enum PageProbeCore {
 
     /// Seconds the probe keeps running after the release: longer than the script's window to see the process gone, since a process can end with the probe.
     static let secondsAfterRelease = 6
+
+    /// Seconds the control holds the view after its last reading, before the probe ends (scripts/ci/page_process.py binds it: a reading after them says nothing).
+    static let secondsAfterLastLook = 2
 
     /// Seconds from the page's delivery to the first reading in the `watch` modes, and the limits the watch is given there: longer than that time plus the script's search for the page's process (scripts/ci/page_process.py
     /// binds the three), so that the search is over before the watch tells and ends the process. The watch's own limits are the ones the tests of the watch give it.
@@ -108,7 +115,7 @@ enum PageProbeCore {
         mark("alive-3s")
         for _ in 0..<(10 * (secondsToTell + 20)) where !told.value { try? await Task.sleep(for: .milliseconds(100)) }
         guard told.value else { fail("the hang watch did not tell within \(secondsToTell + 20) s") }
-        try? await Task.sleep(for: .seconds(6))
+        try? await Task.sleep(for: .seconds(secondsAfterRelease))
         mark("after-6s")
     }
 
@@ -129,7 +136,7 @@ enum PageProbeCore {
         if mode == "keep" {
             try? await Task.sleep(for: .seconds(10))
             mark("alive-15s")
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(secondsAfterLastLook))
             return
         }
         try? await Task.sleep(for: .seconds(secondsBeforeRelease - 1))
@@ -137,10 +144,11 @@ enum PageProbeCore {
         try? await Task.sleep(for: .seconds(1))
         weak var view = session.view
         if mode == "release-blank-wait" { await loadBlank(in: view) }
+        let letGoAt = now()
         view?.removeFromSuperview()
         session.end()
         if mode == "release-close" { closeHost?() }
-        mark("released")
+        mark("released", at: letGoAt)
         try? await Task.sleep(for: .seconds(1))
         print(view == nil ? "NOTE the view is freed 1 s after the release" : "NOTE the view is still held 1 s after the release")
         try? await Task.sleep(for: .seconds(secondsAfterRelease - 1))
