@@ -53,11 +53,11 @@ function showLive(first: AgentTimeline): (next: AgentTimeline) => void {
 }
 
 describe('the background runs of no step', () => {
-  it('stand under one closed row with their number once they are over, under the sentence that there is no plan', async () => {
+  it('stand under one closed row with their number once they are over, and nothing says that there are no steps', async () => {
     show(running([run('old', 60, 50), run('new', 30, 20)]))
     const row = await screen.findByRole('button', { name: saying('Ended 2 ended background runs') })
     expect(row).toHaveAttribute('aria-expanded', 'false')
-    expect(inOrder(screen.getByText('No steps'), row)).toBe(true)
+    expect(screen.queryByText('No steps')).not.toBeInTheDocument()
     // What a closed row holds is not to be read: `data-open` is what the styles hide it by.
     expect(row.closest('li')).toHaveAttribute('data-open', 'false')
   })
@@ -74,11 +74,12 @@ describe('the background runs of no step', () => {
     expect(row).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('are rows by themselves while they are under way, the newest first, over the plan and the row', async () => {
+  it('are rows by themselves while they are under way, the newest first, over the row of those that are over', async () => {
     show(running([run('first', 90), run('over', 60, 50), run('second', 10)]))
     const row = await screen.findByRole('button', { name: saying('Ended 1 ended background run') })
     const [second, first] = [screen.getByRole('button', { name: saying('In progress second 10 min') }), screen.getByRole('button', { name: saying('In progress first 1 h 30 min') })]
-    expect([inOrder(second, first), inOrder(first, screen.getByText('No steps')), inOrder(screen.getByText('No steps'), row)]).toEqual([true, true, true])
+    expect([inOrder(second, first), inOrder(first, row)]).toEqual([true, true])
+    expect(screen.queryByText('No steps')).not.toBeInTheDocument()
     expect(rowsIn(row)).toEqual(['Ended over 10 min'])
   })
 
@@ -86,13 +87,14 @@ describe('the background runs of no step', () => {
     show(running([run('on', 45)]))
     const row = await screen.findByRole('button', { name: saying('In progress on 45 min') })
     expect(screen.queryByText(/^from /)).not.toBeInTheDocument()
+    expect(screen.queryByText('No steps')).not.toBeInTheDocument()
     await userEvent.click(row)
     expect(screen.getByText(/^from /)).toBeInTheDocument()
   })
 
   it('are one row with how often they ran when they have the same title, and each has its times there', async () => {
     show(running([run('r1', 60, 50, { text: 'tests' }), run('r2', 40, 38, { text: 'tests' }), run('r3', 20, 19, { text: 'tests' })]), 'ja')
-    const row = await screen.findByRole('button', { name: saying('終了 終了した背景の実行3件') })
+    const row = await screen.findByRole('button', { name: saying('終了 終了したバックグラウンド処理3件') })
     expect(rowsIn(row)).toEqual(['終了 tests 3回 1分'])
     await userEvent.click(screen.getByText('tests'))
     expect(screen.getAllByText(/〜/)).toHaveLength(3)
@@ -182,7 +184,7 @@ describe('an agent’s plan', () => {
     expect(screen.queryByText('手順はありません')).not.toBeInTheDocument()
   })
 
-  it('says an agent with no step has no plan, and draws no ring', async () => {
+  it('says of an agent with no step and no background run that there are no steps, and draws no ring', async () => {
     show({ name: 'builder', steps: [], runs: [], requests: [], isUnreadable: false }, 'ja')
     expect(await screen.findByText('手順はありません')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()

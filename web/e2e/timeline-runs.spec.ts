@@ -64,7 +64,7 @@ for (const look of [{ name: 'wide', size: { width: 1280, height: 900 }, hasTouch
         await expect(part.getByRole('button')).toHaveCount(3)
         await expect(part.getByRole('button').nth(0)).toHaveAccessibleName('In progress review 25 min')
         await expect(part.getByRole('button').nth(1)).toHaveAccessibleName('In progress client build 1 h 30 min')
-        expect(await topOf(part.getByText('No steps'))).toBeLessThan(await topOf(row))
+        await expect(part.getByText('No steps')).toHaveCount(0)
         await expect(row).toBeInViewport()
         await screenshot(page, { path: `${DIRECTORY}/timeline-runs-closed-${place.name.split(' ').at(-1)}-${look.name}.png`, animations: 'disabled' })
         await (look.hasTouch ? row.tap() : row.click())

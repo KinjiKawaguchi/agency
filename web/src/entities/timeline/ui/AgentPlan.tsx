@@ -19,6 +19,7 @@ export function AgentPlan({ agent, generatedAt, team }: AgentPlanProps) {
   const { t } = useI18n()
   const text = t.timeline
   const plan = shownPlan(agent, generatedAt)
+  const isEmpty = plan.rows.length + plan.underWay.length + plan.ended.length === 0
   return (
     <div className="tl">
       {agent.isUnreadable ? (
@@ -29,8 +30,9 @@ export function AgentPlan({ agent, generatedAt, team }: AgentPlanProps) {
       ) : (
         <>
           {plan.underWay.length === 0 ? null : <RunRows rows={plan.underWay} kind="doing" />}
-          {plan.rows.length === 0 ? <p className="tl-empty">{text.noPlan}</p> : <PlanRows rows={plan.rows} team={team} />}
+          {plan.rows.length === 0 ? null : <PlanRows rows={plan.rows} team={team} />}
           {plan.ended.length === 0 ? null : <EndedRuns rows={plan.ended} />}
+          {isEmpty ? <p className="tl-empty">{text.noPlan}</p> : null}
         </>
       )}
     </div>
