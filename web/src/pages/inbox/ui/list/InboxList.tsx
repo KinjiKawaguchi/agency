@@ -201,7 +201,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
   return (
     <section className="inbox" aria-labelledby="inbox-title" onFocus={isHeadHeld ? ask : undefined}>
       <header className="inbox-head" {...atTheirPlace}>
-        <h1 id="inbox-title" aria-description={inboxCount > 0 ? t.notices.requestsMark(inboxCount) : undefined}>
+        <h1 id="inbox-title" aria-description={inboxCount > 0 ? t.menuCounts.requestsMark(inboxCount) : undefined}>
           <Icon name="inbox" />
           {text.title}
         </h1>
