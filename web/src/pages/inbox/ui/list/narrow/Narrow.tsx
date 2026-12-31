@@ -6,7 +6,7 @@ import { filterTree, sortChoice } from './menus'
 import { NarrowMenu } from './NarrowMenu'
 import type { Raiser } from './people'
 
-interface NarrowProps {
+export interface NarrowProps {
   me: Me
   /** Whoever raised the requests of the list, to choose among. */
   raisers: readonly Raiser[]
@@ -14,7 +14,7 @@ interface NarrowProps {
   onChange: (next: Conditions) => void
 }
 
-/** Whose requests are listed, and in what order: two buttons at the end of the heading, each with a dot while its choice is not as given. */
+/** Whose requests are listed, and in what order: two buttons, each with a dot while its choice is not as given. */
 export function Narrow({ me, raisers, conditions, onChange }: NarrowProps) {
   const { t } = useI18n()
   const text = t.inboxPage.filters

@@ -1,8 +1,11 @@
+/* The heading asks how wide it is itself: the list beside an open request is narrow on any window. */
+.inbox-head {
+  container-type: inline-size;
+}
+
 .run-start[data-slot='button'] {
   flex: none;
-  height: var(--height-small);
-  padding-inline: var(--space-12);
-  font-size: var(--text-support);
+  gap: 6px;
 }
 
 .run-start .icon {
@@ -12,6 +15,35 @@
 
 @media (max-width: 719px) {
   .run-start[data-slot='button'] {
+    min-width: var(--height-large);
     height: var(--height-large);
+  }
+}
+
+/* In a list beside an open request the words just fit: closer to the ends of the button, they do in a wide font as well, and the heading is not cut. */
+@container (min-width: 224.02px) and (max-width: 260px) {
+  .run-start[data-slot='button']:not(:lang(ja)) {
+    padding-inline: var(--space-8);
+  }
+}
+
+/* Where the heading and the words of the button do not fit on one line, the words are only read out. The Japanese ones are longer. */
+@container (max-width: 224px) {
+  .run-start > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@container (max-width: 320px) {
+  .run-start:lang(ja) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
