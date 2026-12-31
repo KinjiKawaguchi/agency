@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { useApi } from '../api/context'
-import { useStanding } from '../guest/useStanding'
+import { useApi } from '../../api/context'
+import { useStanding } from '../../guest/useStanding'
 import type { Telemetry } from './telemetry'
 
 /** Reports how long the page's calls took, for the owner: a hosted member's page forgets them, and the page waits to know which it is. */
