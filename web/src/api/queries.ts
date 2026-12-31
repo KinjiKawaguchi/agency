@@ -10,15 +10,18 @@ export const POLL_MS = 30_000
 /** How often the device list is read while a screen that shows a device waiting is open. A hidden tab does not poll. */
 export const DEVICES_LIVE_MS = 4_000
 
-/** For how long the first answer of the viewer's read serves the screens that are opened while the page loads. */
+/** For how long the first answer of a read that is made before the app is drawn (app/readAhead.ts) serves the screens that are opened while the page loads. */
 const LOADING_MS = 5_000
+
+/** The first answer serves the whole load of the page; after a later one, each screen that is opened reads anew. */
+const freshWhileLoading = (query: { state: { dataUpdateCount: number } }): number => (query.state.dataUpdateCount <= 1 ? LOADING_MS : 0)
 
 /**
  * The viewer. The first answer is asked for before the app is drawn (app/readAhead.ts) and serves every screen of that load; after a later one each screen that is opened reads the viewer
  * anew, since that is where a change that waits for a signature is seen.
  */
 export const meQuery = (api: ApiClient) =>
-  queryOptions({ queryKey: ['me'], queryFn: () => api.me(), refetchInterval: POLL_MS, staleTime: (query) => (query.state.dataUpdateCount <= 1 ? LOADING_MS : 0) })
+  queryOptions({ queryKey: ['me'], queryFn: () => api.me(), refetchInterval: POLL_MS, staleTime: freshWhileLoading })
 
 export const TEAM_KEY = ['team'] as const
 
@@ -120,8 +123,9 @@ export const MOST_DECISIONS = 200
 /** The whole of what the node gives of the log in one read, for what is counted over it (not polled: read when it is asked for). */
 export const allDecisionsQuery = (api: ApiClient) => queryOptions({ queryKey: [...DECISIONS_KEY, MOST_DECISIONS], queryFn: () => api.decisions(MOST_DECISIONS) })
 
+/** The newest of the log. Its first answer is asked for before the app is drawn, and serves every screen of that load. */
 export const decisionsQuery = (api: ApiClient) =>
-  queryOptions({ queryKey: [...DECISIONS_KEY, RECENT_DECISIONS], queryFn: () => api.decisions(RECENT_DECISIONS), refetchInterval: POLL_MS })
+  queryOptions({ queryKey: [...DECISIONS_KEY, RECENT_DECISIONS], queryFn: () => api.decisions(RECENT_DECISIONS), refetchInterval: POLL_MS, staleTime: freshWhileLoading })
 
 /** One decision, opened from the recent ones, with the request it answered. */
 // Stryker disable next-line StringLiteral: no read or write names the keys of `decisionQuery` by more than `DECISIONS_KEY`, so any word in the middle keeps one decision's key its own
