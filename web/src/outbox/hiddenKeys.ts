@@ -27,4 +27,4 @@ export const keptKey = (entry: OutboxEntry): string => {
  * Where a comment puts its request: in talk, with no reply to it yet, whatever group it was in, and no longer put off. It is what the node answers once it has the comment (`talk_of` in
  * `request_talk.rs`, which looks for a reply only after the member's newest message, and `answered` in `holds.rs`, which ends the hold), docs/protocol.md, "Requests in talk".
  */
-export const moveOfComment = (key: string, takenAt?: number): Move => ({ key, to: { inTalk: { isUnread: false } }, takenAt })
+export const moveOfComment = (key: string, takenAt?: number): Move => ({ key, into: { inTalk: { isUnread: false } }, takenAt })

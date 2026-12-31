@@ -59,7 +59,7 @@ const teamIn = (group: Group): Team => {
 const shownIn = ({ shown, moves }: World): Group => (withMoves(teamIn(shown.said), shown.began, [...moves.values()]).held?.has(id) === true ? 'held' : 'waits')
 
 const change = <One>(all: readonly One[], which: One, by: Partial<One>): readonly One[] => all.map((one) => (one === which ? { ...one, ...by } : one))
-const moveOf = ({ to }: Pick<Write, 'to'>, takenAt?: number): Move => ({ key, to: to === 'held' ? { held: HELD } : {}, takenAt })
+const moveOf = ({ to }: Pick<Write, 'to'>, takenAt?: number): Move => ({ key, into: to === 'held' ? { held: HELD } : {}, takenAt })
 
 function answered(world: World, write: Write): World {
   const isTold = write.ends === 'taken'

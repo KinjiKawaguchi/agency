@@ -11,7 +11,7 @@ export interface MovedTo {
 export interface Move {
   /** The request, by its `requestKey`; or the comment on it, by its `wordsKey` (which decides a request without options, and moves none). */
   key: string
-  to: MovedTo
+  into: MovedTo
   /** The moment this page learned that the node has it; none while the node has not said so. */
   takenAt?: number | undefined
 }
@@ -46,6 +46,6 @@ export function withMoves(team: Team, began: number, moves: readonly Move[]): Te
   return team.view.requests.reduce((now, request) => {
     const keys = keysOf(team, request, request.options.length > 0)
     const move = ahead.findLast(({ key }) => keys.includes(key))
-    return move === undefined ? now : moved(now, request.id, move.to)
+    return move === undefined ? now : moved(now, request.id, move.into)
   }, team)
 }

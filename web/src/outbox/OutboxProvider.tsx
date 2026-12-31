@@ -199,7 +199,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     for (const key of ended) place(key, moveOfComment(key, nextMoment()))
     if (ended.length > 0) void Promise.all([queryClient.invalidateQueries({ queryKey: TEAM_KEY }), queryClient.invalidateQueries({ queryKey: TICKETS_KEY })])
   }, [place, queryClient, queuedKeys])
-  const moves = useMemo(() => [...placed.values(), ...onWay.map((key) => moveOfComment(key))].filter((move): move is Move => move !== undefined && (move.to.inTalk === undefined || isWordsKey(move.key))), [onWay, placed])
+  const moves = useMemo(() => [...placed.values(), ...onWay.map((key) => moveOfComment(key))].filter((move): move is Move => move !== undefined && (move.into.inTalk === undefined || isWordsKey(move.key))), [onWay, placed])
 
   const settle = useCallback((ids: readonly string[]) => {
     setTakenMessages((taken) => (taken.some((one) => ids.includes(one.id)) ? taken.filter((one) => !ids.includes(one.id)) : taken))

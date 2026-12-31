@@ -198,6 +198,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
 /** What is put off goes at once, and comes back to be answered where the node did not take it. */
 function usePutOff({ settle, unsettle, comeBack, reopen }: Order, say: Say, sayNothing: SayNothing) {
   const { t, fmt } = useI18n()
+  // stand-in-ok(device): how many of this page's own writes have no answer yet; no value of the node's
   const [onWay, setOnWay] = useState(0)
   const putOff: Run['putOff'] = (item, until, { isTaken, takeBack }) => {
     const how: Settled = { is: 'putOff', freed: 0 }

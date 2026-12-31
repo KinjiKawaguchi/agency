@@ -78,7 +78,7 @@ describe('a request that the viewer has just moved', () => {
   }
 
   it('is checked where the viewer sees it: one that is being taken back can be answered', async () => {
-    await expect(checkOver([{ key: requestKey(sampleTeamView, request), to: {} }])).resolves.toBeUndefined()
+    await expect(checkOver([{ key: requestKey(sampleTeamView, request), into: {} }])).resolves.toBeUndefined()
   })
 
   it('is checked as the node says where nothing is on its way', async () => {
