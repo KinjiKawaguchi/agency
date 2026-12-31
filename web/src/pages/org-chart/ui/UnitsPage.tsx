@@ -1,16 +1,13 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { useContext, useEffect, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
 import { orgChartQuery } from '@/api/lazyQueries/chart'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { OrgFilter } from '@/shared/OrgFilter'
-import { useOrgChoice } from '@/shared/orgChoice'
 import { lazyPage } from '@/shared/lib/lazyPage'
-import { onDemand, OnDemandPart } from '@/shared/lib/loading'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Sidebar, SIDEBARS, useSidebar } from '@/shared/sidebar'
@@ -19,12 +16,11 @@ import { useStartAtTop } from './bar/useStartAtTop'
 import { useSliding } from './useSliding'
 import { WithSide } from './side/WithSide'
 import { INDENT } from '../model/unitModel'
-import { showsConvergence } from './convergence/access'
-import { ConvergenceShape } from './convergence/ConvergenceShape'
 import { PersonPageShape } from './person/PersonPageShape'
 import { UnitPage, type AskedTask } from './UnitPage'
 import { useMarkedUnits } from './plugins/useUnitPlugins'
 import { EditButton, Editing, SettingsSlot, useEditing } from './tree/Editable'
+import { OrgsTree } from './tree/OrgsTree'
 import { UnitTree } from './tree/UnitTree'
 import { tabOf, type UnitTab } from '../model/unitTabs'
 import { useAgentStates } from '@/entities/presence'
@@ -36,8 +32,6 @@ import '@/i18n/areas/orgUnits'
 const PersonPage = lazyPage(() => import('./person/PersonPage').then((module) => ({ default: module.PersonPage })), PersonPageShape)
 const SeatPage = lazyPage(() => import('./SeatPage').then((module) => ({ default: module.SeatPage })))
 const OrgSettings = lazyPage(() => import('./settings/OrgSettings').then((module) => ({ default: module.OrgSettings })))
-/** Which version each node of an org holds is shown to the node's owner alone, under the tree, so nothing waits for its files. */
-const convergence = onDemand(() => import('./convergence/OrgConvergence'))
 
 /** A search parameter of the address that is text, or nothing: the address is the viewer's to write, so what is not text, or is empty, names nothing. */
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -150,31 +144,60 @@ function NoUnits() {
 }
 
 interface ForestProps {
-  /** What stands over the trees: the way to the other pages, and the orgs to choose from. */
-  over: ReactNode
-  /** The orgs to draw, each with its name, in the order of the account's list. */
+  /** The way to the other pages, over the tree. */
+  head: ReactNode
+  /** The orgs of the account, in the order of its list. */
   orgs: Me['orgs']
-  /** Whether each tree has its org's name above it: an account of one org has nothing to tell its org from. */
-  isNamed: boolean
   /** The org the address names, whose unit, person or seat is open. */
   named: string | undefined
   open: Open
   tab: UnitTab
   assignee: string | undefined
   asked: AskedTask
-  /** Whether each tree has the versions of its org's definition under it: the node's owner's, on a node that serves them. */
-  hasConvergence: boolean
+}
+
+interface TreesProps extends Pick<ForestProps, 'orgs' | 'named' | 'open' | 'tab'> {
+  hasPage: boolean
+  onOpened: () => void
+}
+
+/** The one org has the pane to itself; several stand in one tree, and one that is not read says so in its own place. */
+function Trees({ orgs, named, open, hasPage, tab, onOpened }: TreesProps) {
+  const { t } = useI18n()
+  const editing = useContext(Editing)
+  const treeOf = (org: string) => <OrgTree org={org} open={named === org ? open : undefined} tab={tab} onOpened={onOpened} />
+  // The account may join or leave an org while a draft is open: the trees change their form once it is done, so that it is not lost.
+  const [isSeveral, setIsSeveral] = useState(orgs.length > 1)
+  if (isSeveral !== orgs.length > 1 && editing?.org === undefined) setIsSeveral(orgs.length > 1)
+  if (isSeveral) {
+    return (
+      <OrgsTree orgs={orgs} open={hasPage && named !== undefined ? { ...open, org: named } : undefined}>
+        {({ id, label }) => <Region what={label} skeleton={<UnitsSkeleton />}>{treeOf(id)}</Region>}
+      </OrgsTree>
+    )
+  }
+  return orgs.filter(({ id }) => editing?.org === undefined || editing.org === id).map(({ id }) => (
+    <section key={id} className="units-of-org">
+      <Region what={t.orgUnits.what} skeleton={<>
+        {editing?.roots.includes(id) && <EditButton pending />}
+        <UnitsSkeleton />
+      </>} isPictured>
+        {treeOf(id)}
+      </Region>
+    </section>
+  ))
 }
 
 /** Beside the page, the tree stays as it is when something is opened from it. */
 const stay = (): void => undefined
 
-/** One tree for each org shown, one under the other, each under its org's name; beside them, the page of the unit that is open (agency#2716). */
-function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasConvergence }: ForestProps) {
+/** The tree of the org, or of all of them where the account has several; beside it, the page of the unit that is open (agency#2716). */
+function Forest({ head, orgs, named, open, tab, assignee, asked }: ForestProps) {
   const { t } = useI18n()
   const editing = useContext(Editing)
   const team = editing?.team
-  const isOpen = team !== undefined || named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined || open.isSettings)
+  const hasPage = named !== undefined && (open.unit !== undefined || open.person !== undefined || open.seat !== undefined || open.isSettings)
+  const isOpen = team !== undefined || hasPage
   const { whole, toggle, leave } = useWhole(isOpen)
   const request = useRouterState({ select: (state) => state.location.search.request })
   useEffect(() => { if (whole === 'list' && team !== undefined) leave() }, [whole, team, leave])
@@ -189,23 +212,8 @@ function Forest({ over, orgs, isNamed, named, open, tab, assignee, asked, hasCon
       <Sidebar sidebar={sidebar} id="units-list" isAlone={!isOpen}>
         <div className="units-list" inert={team !== undefined}>
           <WholeButton className="units-whole" isWhole={whole === 'list'} words={{ enter: words.chart, leave: words.leave }} onToggle={() => toggle('list')} />
-          {over}
-          {orgs.map((one) => (
-            <section key={one.id} className="units-of-org" aria-label={isNamed ? one.label : undefined}>
-              {isNamed ? <h2 className="units-org-name">{one.label}</h2> : null}
-              <Region what={t.orgUnits.what} skeleton={<>
-                {editing?.roots.includes(one.id) && (!editing.org || editing.org === one.id) && <EditButton pending />}
-                <UnitsSkeleton />
-              </>} isPictured>
-                <OrgTree org={one.id} open={named === one.id ? open : undefined} tab={tab} onOpened={whole === 'list' ? leave : stay} />
-              </Region>
-              {hasConvergence ? (
-                <OnDemandPart source={convergence} shape={<ConvergenceShape />}>
-                  {({ OrgConvergence }) => <OrgConvergence org={one.id} />}
-                </OnDemandPart>
-              ) : null}
-            </section>
-          ))}
+          {head}
+          <Trees orgs={orgs} named={named} open={open} hasPage={hasPage} tab={tab} onOpened={whole === 'list' ? leave : stay} />
         </div>
       </Sidebar>
       <WithSide isCovered={typeof request === 'string' && request !== ''}>
@@ -266,27 +274,18 @@ function OrgScreen({ head, org: named, unit, tab: namedTab, person: namedPerson,
   const api = useApi()
   const { data: me } = useSuspenseQuery(meQuery(api))
   const { data: about } = useSuspenseQuery(aboutQuery(api))
-  const choice = useOrgChoice(me, 'org')
   const roots = me.orgs.filter(one => !me.guest && one.isRoot).map(one => one.id)
   const editing = useEditing(about.capabilities.includes('draftPresence'), roots)
-  // The orgs chosen, or every org; and the org whose unit is open, which stays drawn though the choice leaves it out.
-  const shown = me.orgs.filter((one) => choice.shown.includes(one.id) || one.id === org || one.id === editing.org)
-  const over = (
-    <>
-      {head}
-      <OrgFilter orgs={me.orgs} chosen={choice.chosen} label={t.orgUnits.chooseOrg} onChoose={choice.choose} className="units-orgs" />
-    </>
-  )
   const hasTrees = me.orgs.length > 0 && about.capabilities.includes('orgChart')
   return (
     <section className="units-page" aria-label={t.orgUnits.title}>
       <h1 className="sr-only">{t.orgUnits.title}</h1>
-      {hasTrees ? null : over}
+      {hasTrees ? null : head}
       {me.orgs.length === 0 ? (
         <NoUnits />
       ) : hasTrees ? (
         <Editing value={editing}>
-          <Forest over={over} orgs={shown} isNamed={me.orgs.length > 1} named={org} open={{ unit, person, seat, isSettings }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} hasConvergence={showsConvergence(me, about)} />
+          <Forest head={head} orgs={me.orgs} named={org} open={{ unit, person, seat, isSettings }} tab={tab} assignee={textOf(namedAssignee)} asked={{ task: textOf(task), heldBy: textOf(heldBy), via: textOf(via) }} />
         </Editing>
       ) : (
         <OldNode />

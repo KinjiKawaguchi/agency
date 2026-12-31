@@ -32,16 +32,15 @@
   /* A notice over the chart already leaves room for its heading. */
   .units-page:not(:first-child) .units-list { padding-top: 0; }
   .units-page:not(:first-child) .units-whole.whole-button { top: 0; }
-  /* At its end a tree hands the wheel to the list, which holds the trees of the other organizations. */
+  /* At its end the tree hands the wheel to the list, which scrolls where the window is low. */
   .units-list .unit-tree { overscroll-behavior: auto; }
-  /* The tree of the only org fills the list under the search, to the window's end: the two read as one list, with the search at its top. */
+  /* The tree fills the list under the search, to the window's end: the two read as one list, with the search at its top. */
   .units-list { display: flex; flex-direction: column; container-type: size; }
   .units-list > * { flex: none; }
-  .units-list > .units-of-org:only-of-type { display: flex; flex-direction: column; flex: 1 0 auto; }
-  .units-of-org:only-of-type > * { flex: none; }
-  /* It keeps a height to read in: where what stands under it is long, or the window low, the list scrolls instead. */
-  .units-of-org:only-of-type > .unit-tree { flex: 1 1 0; max-height: none; min-height: 320px; }
-  .units-of-org:only-of-type:has(> .cv) > .unit-tree { min-height: max(320px, calc(100cqh - 44px)); }
+  .units-list > .units-of-org { display: flex; flex-direction: column; flex: 1 0 auto; }
+  .units-of-org > * { flex: none; }
+  /* It keeps a height to read in: where the window is low, the list scrolls instead. */
+  .units-of-org > .unit-tree { flex: 1 1 0; max-height: none; min-height: 320px; }
   .units-split[data-open] > .units-main { border-left: 1px solid var(--border); }
   /* What the app says over a page keeps its distance from the edges. */
   main.page:has(.units-split) > :not(.units-page) { margin-inline: var(--gutter); }
@@ -213,7 +212,3 @@
 @keyframes unit-row-go { from { max-height: 56px; opacity: 1; } to { max-height: 0; min-height: 0; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .unit-node, .unit-person, .units-split > .sidebar { transition: none !important; } }
 @media (max-width: 719px) { .unit-more { min-height: 44px; } }
-/* The orgs' chips above the trees (the inbox's chips), and each org's name above its tree. */
-.units-orgs { margin: 0 0 var(--space-16); }
-.units-of-org + .units-of-org { margin-top: var(--space-24); }
-.units-org-name { margin: 0 0 var(--space-8); font-size: var(--text-title); font-weight: var(--weight-heading); color: var(--ink); }

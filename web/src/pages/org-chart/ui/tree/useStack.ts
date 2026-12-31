@@ -46,9 +46,10 @@ function useScrollFrame(scroller: RefObject<HTMLDivElement | null>, rows: readon
 
 /**
  * The reading of a deep tree: as the list scrolls into a branch the tree slides left, so that the row being read stays near the left edge, and the units above it
- * that slid out of sight stay on top, a few of them, with a count of the levels they hide.
+ * that slid out of sight stay on top, a few of them, with a count of the levels they hide. Where trees stand one under the other in the list (`isAmongOthers`), only the one
+ * at the top of it does so. An organization that is folded (`isFolded`) has no row to read, though its rows keep their places under the fold.
  */
-export function useStack(tree: UnitTree, root: string | undefined, rows: readonly Row[], scroller: RefObject<HTMLDivElement | null>) {
+export function useStack(tree: UnitTree, root: string | undefined, rows: readonly Row[], scroller: RefObject<HTMLDivElement | null>, { isAmongOthers, isFolded }: { isAmongOthers: boolean; isFolded: boolean }) {
   const canvas = useRef<HTMLDivElement>(null)
   const stackBox = useRef<HTMLDivElement>(null)
   // The row at the top of the list: its unit, and whether the unit is the row's own way (a "show more" row stands in its parent, whose way includes it).
@@ -59,6 +60,12 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
     const slider = canvas.current
     if (view === null || slider === null) return
     const top = view.getBoundingClientRect().top
+    // Among others a tree may stand further down, or have no more than the end of its last row left: then no units are over it.
+    const rest = (): void => {
+      slider.style.setProperty('--shift', '0px')
+      setReading(undefined)
+    }
+    if (isFolded || (isAmongOthers && slider.getBoundingClientRect().top > top)) return rest()
     const nodes = Array.from(slider.querySelectorAll<HTMLElement>('[data-row]'))
     // stand-in-ok(routing): a row that names no unit (none does) stacks nothing; this reads the DOM of the tree, not a value of the node.
     const stackHeightOf = (node: HTMLElement): number => stackHeight(tree, root, node.dataset.unit ?? '', isOnItsUnitsWay(node))
@@ -68,7 +75,7 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
       (at) => stackHeightOf(nodes[at] as HTMLElement) + 2,
     )
     const first = index === undefined ? undefined : nodes[index]
-    if (first === undefined) return
+    if (first === undefined) return isAmongOthers ? rest() : undefined
     slider.style.setProperty('--shift', `${shiftOf(Number(first.dataset.depth), INDENT)}px`)
     // stand-in-ok(scale): the geometry of the stack that is drawn, a pixel height; the stack is empty before it is shown.
     view.style.setProperty('--stack', `${stackBox.current?.offsetHeight ?? 0}px`)
@@ -76,7 +83,7 @@ export function useStack(tree: UnitTree, root: string | undefined, rows: readonl
     const unit = first.dataset.unit ?? ''
     const isParent = isOnItsUnitsWay(first)
     setReading((now) => (now?.unit === unit && now.isParent === isParent ? now : { unit, isParent }))
-  }, [tree, root, scroller])
+  }, [tree, root, scroller, isAmongOthers, isFolded])
 
   useScrollFrame(scroller, rows, update)
 

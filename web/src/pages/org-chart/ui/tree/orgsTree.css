@@ -1,0 +1,15 @@
+/* Several organizations in one tree: a little air and a line between them, and the organization's own row a step larger than a team's. */
+.org-part { position: relative; min-width: 0; }
+.org-part[hidden] { display: none; }
+.org-part:not([hidden]) ~ .org-part:not([hidden]) { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.org-part .org-row .unit-name { font-size: 16px; }
+.org-part > .region-failed { padding: 4px 10px 4px 36px; font-size: var(--text-body); }
+/* The units above the row being read stay over their own organization, and leave the top with its last row. */
+.org-part > .unit-stack-slot { position: absolute; inset: 0; height: auto; pointer-events: none; }
+.org-part > .unit-stack-slot > .unit-stack { position: sticky; inset: auto; top: 0; pointer-events: auto; }
+/* What an organization draws over or under all of them is laid out as if it stood there itself. */
+.orgs-place { display: contents; }
+.orgs-place > * { flex: none; }
+/* Why this organization has no controls. A narrow list cuts it short; it is whole on resting the pointer, and read aloud with the row. */
+.org-fixed { flex: 0 0 auto; max-width: 60%; overflow: hidden; color: var(--ink-3); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .org-row:hover > .unit-only { opacity: 1; } }

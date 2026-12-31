@@ -25,21 +25,6 @@ test('the open team is revealed and highlighted beneath its chart ancestors', as
   expect(await tree.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
 })
 
-test('node versions begin beneath the full-height chart in a split view', async ({ page, request }) => {
-  await resetNode(request, { chart: 'sample', convergence: true })
-  await enrolBrowser(page, request)
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto('/org/acme/app?lang=en')
-  const tree = page.locator('.unit-tree')
-  const versions = page.locator('section.cv')
-  await expect(versions.locator('.cv-node')).toHaveCount(4)
-  const [frame, report] = await Promise.all([tree.boundingBox(), versions.boundingBox()])
-  expect(frame!.height).toBeGreaterThan(700)
-  expect(report!.y).toBeGreaterThanOrEqual(900)
-  await versions.scrollIntoViewIfNeeded()
-  await expect(versions.getByRole('heading')).toBeInViewport()
-})
-
 test('the narrow chart gives the name room and leaves chat in the open page', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true })
   const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'App lead', isAwaitingReply: false, orgAgent: 'app-lead' }

@@ -1,7 +1,7 @@
 // The org screen's unit tree. Its words follow the owner's mock v24 and docs/glossary.md ("Unit": チーム).
 export const orgUnits = {
   title: 'Units',
-  edit: { open: 'Change the organization', short: 'Change', finish: 'Finish editing', done: 'Done' },
+  edit: { open: 'Change the organization', short: 'Change', finish: 'Finish editing', done: 'Done', fixed: 'Can’t be changed', later: (name: string) => `The changes of ${name} come first` },
   personHeader: {
     back: (unit: string) => `‹ ${unit}`,
     kinds: { agent: 'Agent', person: 'Person' },
@@ -26,13 +26,12 @@ export const orgUnits = {
   seat: { about: 'No one has joined here yet.', noUnit: 'It is in no unit.', notFound: { title: 'No such seat', text: 'This seat is not in the org. Someone may have joined.' } },
   notLoaded: 'This part could not be loaded.',
   mates: (names: readonly string[]) => names.join(', '),
-  only: { button: (name: string) => `Show only ${name}`, way: 'What is shown', whole: 'Show the whole org' },
+  only: { button: (name: string) => `Show only ${name}`, way: 'What is shown', whole: 'Show the whole org', all: 'Show every org' },
   search: {
     field: 'Search units and participants',
     none: 'Nothing found',
   },
   empty: { title: 'Nothing yet', text: 'Units appear here once the org has them.' },
-  chooseOrg: 'Org',
   oldNode: { title: 'The home node looks too old', text: 'It cannot give the org screen. Update the node, and it will show.' },
   what: 'the units',
   page: {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { useFolding } from './foldState'
@@ -8,10 +8,12 @@ import { linesOf } from './chartLines'
 import type { AgentStates } from '@/entities/presence'
 import { TreeSearch } from './TreeSearch'
 import { keyOfRow, TreeRow, type RowActions } from './UnitTreeRows'
-import { useTreeSearch } from './useTreeSearch'
-import { Editable, type RowEditor, type UnitMarker } from './Editable'
+import { useNarrowed } from './useTreeSearch'
+import { AtPlace } from './AtPlace'
+import { InPane, usePane } from './pane'
+import { Editable, useWhyFixed, type RowEditor, type UnitMarker } from './Editable'
 import { OrgBranch } from './OrgBranch'
-import { OnlyWay } from './only'
+import { OnlyButton, OnlyWay } from './only'
 import { useStack } from './useStack'
 import { useFoldMotion } from './useFoldMotion'
 import { INDENT, PAGE, rootOf, rowsOf, treeOf } from '../../model/unitModel'
@@ -21,6 +23,7 @@ import '@/i18n/areas/orgUnits'
 
 interface Props {
   org: string
+  /** What an organization without a unit says. */
   empty?: ReactNode
   chart: OrgChart
   /** The unit that is open, if any. */
@@ -50,10 +53,12 @@ function useBranches({ org, chart, selected, openedPerson, openedSeat }: Props) 
   const ids = useMemo(() => chart.units.map((unit) => unit.id), [chart])
   const { folded, toggle, unfold } = useFolding(org, ids)
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({})
-  const [only, setOnly] = useState<string | undefined>(undefined)
-  const root = rootOf(tree, only, { unit: selected, person: openedPerson, seat: openedSeat })
-  const scroller = useRef<HTMLDivElement>(null)
-  const { query, setQuery, narrowed } = useTreeSearch(chart, tree, scroller)
+  const own = usePane()
+  const shared = useContext(InPane)
+  const pane = shared ?? own
+  const isAlone = pane.only?.org === org
+  const root = rootOf(tree, isAlone ? pane.only?.unit : undefined, { unit: selected, person: openedPerson, seat: openedSeat })
+  const narrowed = useNarrowed(chart, tree, pane.query, shared !== undefined)
   const rows = useMemo(() => rowsOf(tree, folded, limits, narrowed, root), [tree, folded, limits, narrowed, root])
   const lines = useMemo(() => linesOf(rows.map((row) => row.depth + (root === undefined ? 1 : 0))), [rows, root])
   const { press, keepOpen, moves } = useFoldMotion(toggle)
@@ -75,7 +80,8 @@ function useBranches({ org, chart, selected, openedPerson, openedSeat }: Props) 
       keepOpen(unit)
       unfold([unit])
     }
-    setOnly(unit)
+    // Alone in its pane an organization is whole again; among others it is then what is shown alone.
+    pane.showOnly(unit === undefined && shared === undefined ? undefined : { org, unit })
   }
 
   // What is opened while the words narrow the tree is still in it once they are gone: the units above are open and show all their children.
@@ -88,7 +94,7 @@ function useBranches({ org, chart, selected, openedPerson, openedSeat }: Props) 
     setLimits((now) => ({ ...now, ...Object.fromEntries(above.map((id) => [id, Math.max(PAGE, tree.childrenOf(id).length)])) }))
   }
   return {
-    tree, root, rows, lines, query, setQuery, scroller, narrowed, motion, keepInTree, showOnly, showPath,
+    tree, root, isAlone, rows, lines, pane, shared, narrowed, motion, keepInTree, showOnly, showPath,
     foldedOrg, toggleOrg: () => setFoldedOrg((current) => !current),
     toggleUnit: (unit: string) => press(unit, !folded.has(unit)),
     showMore: (parent: string) => setLimits((now) => ({ ...now, [parent]: (now[parent] ?? PAGE) + PAGE })),
@@ -136,52 +142,80 @@ function actionsOf(props: Props, branches: ReturnType<typeof useBranches>): RowA
  */
 export function UnitTree(props: Props) {
   const state = useBranches(props)
+  // Among others the row of an organization with no unit says which one that is.
+  const empty = state.shared === undefined ? props.empty : undefined
   return (
     <Editable chart={props.chart} org={props.org}>
-      {(edit, mark) => !edit && props.empty ? props.empty : <TreeView props={props} state={state} edit={edit} mark={mark} />}
+      {(edit, mark) => !edit && empty ? empty : <TreeView props={props} state={state} edit={edit} mark={mark} />}
     </Editable>
   )
 }
 
-function TreeView({ props, state, edit, mark }: { props: Props; state: ReturnType<typeof useBranches>; edit: RowEditor | undefined; mark: UnitMarker | undefined }) {
+interface ViewProps {
+  props: Props
+  state: ReturnType<typeof useBranches>
+  edit: RowEditor | undefined
+  mark: UnitMarker | undefined
+}
+
+/** The rows under what is over them: the search and the way are the tree's own, or those of the pane it stands in with others. */
+function TreeView(view: ViewProps) {
+  const { props, state: { tree, root, isAlone, rows, narrowed, pane, shared, showOnly } } = view
+  const way = root === undefined && !(shared && isAlone) ? null : (
+    <OnlyWay org={props.chart.label} tree={tree} root={root} onShow={showOnly} onWhole={() => pane.showOnly(undefined)} isAmongOthers={shared !== undefined} />
+  )
+  if (shared) return <><AtPlace place="way">{way}</AtPlace><Rows {...view} /></>
+  return (
+    <>
+      <TreeSearch query={pane.query} onChange={pane.setQuery} isNothing={narrowed !== undefined && rows.length === 0} />
+      {way}
+      <TreeScroller box={pane.scroller}><Rows {...view} /></TreeScroller>
+    </>
+  )
+}
+
+/** The box that scrolls the rows, of one tree or of several. */
+export function TreeScroller({ box, children }: { box: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+  return <div className="unit-tree pane-scroll" ref={box} style={{ '--ind': `${INDENT}px` } as CSSProperties}>{children}</div>
+}
+
+function Rows({ props, state, edit, mark }: ViewProps) {
   const { t } = useI18n()
   const text = t.orgUnits
-  const { tree, root, rows, lines, query, setQuery, scroller, narrowed, showOnly, foldedOrg, toggleOrg } = state
-  const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, scroller)
+  const { tree, root, isAlone, rows, lines, pane, shared, narrowed, showOnly, foldedOrg, toggleOrg } = state
+  const { canvas, stackBox, scrollTo, hidden, shown, hiddenUpTo } = useStack(tree, root, rows, pane.scroller, { isAmongOthers: shared !== undefined, isFolded: foldedOrg && root === undefined && narrowed === undefined })
   const currentUnit = props.openedPerson === undefined && props.openedSeat === undefined ? props.selected : undefined
   useCurrentUnit(currentUnit, state, canvas)
+  const fixed = useWhyFixed(props.org, props.chart)
   const actions = { ...actionsOf(props, state), edit, mark }
   const views = rows.map((row, index) => (
     <TreeRow key={keyOfRow(row)} row={row} lines={lines[index] as readonly number[]} actions={actions} />
   ))
   const branches = edit ? edit.ordered(rows, views) : views
-  const isNothing = narrowed !== undefined && rows.length === 0
+  const { label } = props.chart
   return (
     <>
-      <TreeSearch query={query} onChange={setQuery} isNothing={isNothing} />
-      {root === undefined ? null : <OnlyWay org={props.chart.label} tree={tree} root={root} onShow={showOnly} />}
-      <div className="unit-tree pane-scroll" ref={scroller} style={{ '--ind': `${INDENT}px` } as CSSProperties}>
-        <div className="unit-stack-slot">
-          <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
-            {hiddenUpTo === undefined ? null : (
-              <PlainButton look="bare" className="unit-anc more" onClick={() => scrollTo(hiddenUpTo.id)}>
-                {text.moreAbove(hidden)}
-              </PlainButton>
-            )}
-            {shown.map((unit, index) => (
-              <PlainButton key={unit.id} look="bare" className="unit-anc" style={{ paddingLeft: index * 10 }} onClick={() => scrollTo(unit.id)}>
-                {index === 0 ? '' : '└ '}
-                {unit.label}
-              </PlainButton>
-            ))}
-          </div>
+      <div className="unit-stack-slot">
+        <div className="unit-stack" ref={stackBox} role="group" aria-label={text.above}>
+          {hiddenUpTo === undefined ? null : (
+            <PlainButton look="bare" className="unit-anc more" onClick={() => scrollTo(hiddenUpTo.id)}>
+              {text.moreAbove(hidden)}
+            </PlainButton>
+          )}
+          {shown.map((unit, index) => (
+            <PlainButton key={unit.id} look="bare" className="unit-anc" style={{ paddingLeft: index * 10 }} onClick={() => scrollTo(unit.id)}>
+              {index === 0 ? '' : '└ '}
+              {unit.label}
+            </PlainButton>
+          ))}
         </div>
-        <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
-          {root === undefined ? (
-            <OrgBranch name={props.chart.label} searching={narrowed !== undefined} folded={foldedOrg} edit={edit} onToggle={toggleOrg}
-              pending={mark?.()} isOpen={props.isOrgOpen === true} onOpen={props.onOpenOrg}>{branches}</OrgBranch>
-          ) : branches}
-        </div>
+      </div>
+      <div className="unit-canvas" ref={canvas} role="group" aria-label={text.treeLabel}>
+        {root === undefined ? (
+          <OrgBranch name={label} searching={narrowed !== undefined} folded={foldedOrg} edit={edit} onToggle={toggleOrg} fixed={fixed} empty={shared && props.empty}
+            only={shared && !edit && !isAlone && rows.length > 0 ? <OnlyButton name={label} onPress={() => showOnly(undefined)} /> : null}
+            pending={mark?.()} isOpen={props.isOrgOpen === true} onOpen={props.onOpenOrg}>{branches}</OrgBranch>
+        ) : branches}
       </div>
     </>
   )
@@ -190,7 +224,7 @@ function TreeView({ props, state, edit, mark }: { props: Props; state: ReturnTyp
 /** Reveal the current team after navigation, without moving the tree while the viewer scrolls it. */
 function useCurrentUnit(
   unit: string | undefined,
-  { scroller, rows, showPath }: ReturnType<typeof useBranches>,
+  { pane: { scroller }, shared, rows, showPath }: ReturnType<typeof useBranches>,
   canvas: ReturnType<typeof useStack>['canvas'],
 ) {
   const shownPath = useRef<string | undefined>(undefined)
@@ -200,6 +234,8 @@ function useCurrentUnit(
     if (unit !== undefined) showPath(unit)
   }, [unit, showPath])
   const revealed = useRef<string | undefined>(undefined)
+  // The organizations above are still to grow or shrink into place until each has been read.
+  const isSettled = shared === undefined || shared.isSettled
   useLayoutEffect(() => {
     if (unit === undefined) revealed.current = undefined
     const view = scroller.current
@@ -210,6 +246,6 @@ function useCurrentUnit(
     const top = frame.top + Number.parseFloat(getComputedStyle(view).getPropertyValue('--stack'))
     if (row.top < top) view.scrollTop += row.top - top
     else if (row.bottom > frame.bottom) view.scrollTop += row.bottom - frame.bottom
-    revealed.current = unit
-  }, [unit, rows, canvas, scroller])
+    if (isSettled) revealed.current = unit
+  }, [unit, rows, canvas, scroller, isSettled])
 }

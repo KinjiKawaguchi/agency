@@ -187,7 +187,7 @@ class TheCommand(unittest.TestCase):
 
     def test_a_reading_has_the_same_files_beside_the_load_test_every_time(self) -> None:
         self.assertEqual(run('files', '1'), (0, '/claim\\.spec\\.ts$\n/drawings\\-again\\.spec\\.ts$\n/load\\.spec\\.ts$\n'))
-        beside = ['keyKept', 'org-convergence', 'page']
+        beside = ['keyKept', 'org-tree', 'page']
         self.assertEqual(run('files', '2'), (0, ''.join(f'/{re.escape(name)}\\.spec\\.ts$\n' for name in beside)))
         for files in judge_load.PROCESSES_OF_A_READING:
             # Playwright runs the files of a process in the order of their paths, whatever the order of its arguments.
