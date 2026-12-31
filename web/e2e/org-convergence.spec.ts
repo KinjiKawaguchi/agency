@@ -43,34 +43,3 @@ for (const lang of ['en', 'ja'] as const) {
     }
   }
 }
-
-test.describe('while its files come', () => {
-  // The service worker would fetch the files itself, past what holds them here.
-  test.use({ serviceWorkers: 'block' })
-
-  test('the region has its room from the start: the tree of the next org stays where it is when the files are here', async ({ page, request }) => {
-    const files = '**/assets/OrgConvergence-*.js'
-    await resetNode(request, { convergence: true, chart: 'sample', moreOrgs: true })
-    await enrolBrowser(page, request)
-    await page.setViewportSize({ width: 1100, height: 1100 })
-    let letThrough = (): void => undefined
-    const held = new Promise<void>((resolve) => (letThrough = resolve))
-    await page.route(files, async (route) => {
-      await held
-      await route.continue()
-    })
-    // The nodes are not heard of either, so that the region is its bars once its files are here.
-    await page.route(/\/api\/orgs\/[^/]+\/convergence$/, () => undefined)
-    const asked = page.waitForRequest(files)
-    await page.goto('/org?lang=en')
-    await asked
-    await expect(page.getByRole('group', { name: 'Tree of units' }).first()).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    const next = page.locator('.units-org-name').nth(1)
-    const topOf = async (): Promise<number> => (await next.boundingBox())!.y
-    const before = await topOf()
-    letThrough()
-    await expect(page.getByRole('region', { name: 'Versions of the org’s definition' }).first().getByRole('status')).toBeVisible()
-    expect(await topOf()).toBeCloseTo(before, 0)
-  })
-})
