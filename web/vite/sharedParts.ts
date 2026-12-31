@@ -23,8 +23,17 @@ export const sharedParts: readonly SharedPart[] = [
       'features/confirm-before/model/confirmBefore.ts',
     ],
   },
-  // The inbox and the organization: the changes that are held.
-  { name: 'heldNames', files: ['entities/root-change-wording/model/names.ts', 'entities/root-change-wording/model/useHeldNames.ts', 'recovery/recoveries.ts'] },
+  // The inbox and the organization: the changes that are held, and the sentences that say them.
+  {
+    name: 'heldNames',
+    files: [
+      'entities/root-change-wording/index.ts',
+      'entities/root-change-wording/model/describe.ts',
+      'entities/root-change-wording/model/names.ts',
+      'entities/root-change-wording/model/useHeldNames.ts',
+      'recovery/recoveries.ts',
+    ],
+  },
   // Every page that writes: what is refused, and what a text and an id may be.
   { name: 'writeFailure', files: ['api/writeFailure.ts', 'shared/refusalCode.ts', 'shared/messageLimit.ts', 'shared/idForm.ts', 'shared/lib/placeId.ts'] },
   // The pages with a list for each organization, and a part that opens to the whole page.
