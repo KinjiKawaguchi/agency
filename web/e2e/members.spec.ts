@@ -36,6 +36,23 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
+test('keeps the sentence of a waiting change beside its mark on a phone, however long the name of the device is', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/orgs/acme/members', async (route) => {
+    const answer = await (await route.fetch()).json()
+    const added = { id: 'h1', org: 'acme', kind: 'addDevice', member: 'carol', label: 'The tablet that stands in the kitchen at home', what: 'add', receivedAt: new Date().toISOString() }
+    await route.fulfill({ json: { ...answer, held: [added] } })
+  })
+  await page.goto('/org?page=members&lang=en')
+  const line = page.locator('.mb-held > li')
+  await expect(line).toContainText('The tablet that stands in the kitchen at home')
+  const [mark, sentence] = await Promise.all([line.locator('.kind-mark').boundingBox(), line.locator('.mb-change').boundingBox()])
+  if (mark === null || sentence === null) throw new Error('the line is not drawn')
+  expect(sentence.x).toBeGreaterThanOrEqual(mark.x + mark.width)
+  expect(sentence.y).toBeLessThan(mark.y + mark.height)
+})
+
 test('has no row in the menu, and opens the chart, on a node that does not report members', async ({ page, request }) => {
   await resetNode(request, {})
   await page.goto('/org?page=members')

@@ -68,7 +68,8 @@ b.mb-asks { font-weight: var(--weight-strong); }
 /* What waits for the root key, one line each. */
 .mb-held { padding: var(--space-8) var(--space-12); }
 .mb-held > li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-8); min-height: 36px; color: var(--ink-2); font-size: var(--text-support); }
-.mb-change { min-width: 0; overflow-wrap: anywhere; }
+/* A long sentence breaks its line beside its mark, whose width it leaves free, and never goes under it. */
+.mb-change { min-width: 0; max-width: calc(100% - 16px - var(--space-8)); overflow-wrap: anywhere; }
 .mb-change > b { color: var(--ink); font-weight: var(--weight-strong); }
 .mb-waits { margin-left: auto; }
 
