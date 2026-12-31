@@ -1,9 +1,14 @@
 name: e2e
 
-# On this branch only, never to be merged: two builds of the web client by turns on one runner, each beside the neighbour of web-load.yml taken from each build.
-# It judges nothing and changes nothing; it writes the timings to its log.
+# On this branch only, never to be merged: builds of the web client by turns on one runner of the slower kind, by the load test of web-load.yml.
+# It judges nothing and changes nothing; it writes the timings to its log. A runner of another kind ends at once.
 on:
   workflow_dispatch:
+    inputs:
+      sides:
+        description: What to read, as <build>:<build of the neighbour>, separated by spaces
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -11,44 +16,37 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
-      max-parallel: 15
+      max-parallel: 20
       matrix:
-        number: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+        tens: [0, 1, 2, 3, 4, 5]
+        ones: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: kind
+        run: |
+          lscpu | grep 'Model name'
+          if lscpu | grep -q 'EPYC 7763'; then echo "slow=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.kind.outputs.slow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: v0.27.0
-          path: old
-      - uses: ./.github/actions/setup-web
-      - uses: ./.github/actions/cache-on-main
+          fetch-depth: 0
+          filter: blob:none
+      - if: steps.kind.outputs.slow == 'true'
+        uses: ./.github/actions/setup-web
+      - if: steps.kind.outputs.slow == 'true'
+        uses: ./.github/actions/cache-on-main
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
-      - id: week
-        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
-      - uses: ./.github/actions/cache-on-main
-        with:
-          save: 'false'
-          path: /var/tmp/apt-debs/*.deb
-          key: playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.week.outputs.value }}
-          restore-keys: |
-            playwright-debs-${{ runner.os }}-${{ runner.arch }}-shell-
-      - uses: ./.github/actions/playwright
-      - name: Install and build both clients
-        run: |
-          (cd old/web && npm ci > /dev/null && npm run build > /dev/null) &
-          (cd web && npm run build > /dev/null) &
-          wait
-          ls old/web/dist/index.html web/dist/index.html
-      - name: Compare
+      - if: steps.kind.outputs.slow == 'true'
+        uses: ./.github/actions/playwright
+      - if: steps.kind.outputs.slow == 'true'
+        name: Compare
         env:
-          NUMBER: ${{ matrix.number }}
+          TURN: ${{ matrix.tens }}${{ matrix.ones }}
+          SIDES: ${{ inputs.sides }}
           E2E_SCREENSHOTS: '0'
-        run: scripts/ci/diag-load.sh "$NUMBER"
+        run: scripts/ci/diag-load.sh
