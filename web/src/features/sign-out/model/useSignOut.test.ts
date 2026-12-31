@@ -1,5 +1,5 @@
-import type { About } from '../api/clientApi'
-import { SIGN_OUT_PATH as ACCESS_SIGN_OUT } from '../claim/signOut'
+import type { About } from '@/api/clientApi'
+import { SIGN_OUT_PATH as ACCESS_SIGN_OUT } from './signOut'
 import { signOutOf } from './useSignOut'
 
 const about = (capabilities: string[], signOut?: string): About => ({
