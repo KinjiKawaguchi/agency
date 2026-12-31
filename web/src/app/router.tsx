@@ -2,6 +2,8 @@ import { Suspense } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet, createRootRoute, createRoute, createRouter, redirect, useRouterState, type RouterHistory } from '@tanstack/react-router'
 import { stateOfStep, useSteps, type StepOptions } from '../shared/lib/steps'
+// Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
+import { ClaimPage } from '@/pages/claim'
 import { DeskPage, RequestSide } from '@/pages/inbox'
 import { ConversationPage, TalkPage } from '@/pages/talk'
 import { AddDeviceNotice } from '../device/AddDeviceNotice'
@@ -26,13 +28,9 @@ import { useNodeNotice } from './nodeNotice'
 import { PageFailed } from './PageFailed'
 import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
-import { lazyPage } from '../shared/lib/lazyPage'
 import { NativeBadge } from './native/NativeBadge'
 import { useMenuFold } from './useMenuFold'
 import { UnitsPage as OrgPage } from '@/pages/org-chart'
-
-// Every page is fetched apart from the first script: the inbox ahead of its opening (inboxAhead.ts), as it is what a person opens first, and the others when they are opened.
-const ClaimPage = lazyPage(() => import('../claim/ClaimPage').then((page) => ({ default: page.ClaimPage })))
 
 function Shell() {
   const path = useRouterState({ select: (state) => state.location.pathname })
