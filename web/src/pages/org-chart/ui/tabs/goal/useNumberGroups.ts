@@ -3,7 +3,7 @@ import { useApi } from '@/api/context'
 import { kpiSourcesQuery } from '@/api/lazyQueries/kpiSources'
 import { pluginSpecsQuery } from '@/api/lazyQueries/unitPlugins'
 import { aboutQuery } from '@/api/queries'
-import { useRead } from '@/reading/useRead'
+import { useRead } from '@/shared/reading'
 import { groupsOf, ungrouped, type NumberGroup } from './numberGroups'
 
 export interface NumberGroups {

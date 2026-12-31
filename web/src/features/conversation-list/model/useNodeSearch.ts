@@ -4,9 +4,7 @@ import type { ConversationListAnswer } from '@/api/conversationAnswers'
 import { useApi } from '@/api/context'
 import { ApiError } from '@/api/errors'
 import { talkCalls } from '@/api/calls/talk'
-import { readAgain } from '@/reading/readAgain'
-import { errorOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { errorOf, readAgain, useRead } from '@/shared/reading'
 
 /** The pause after the last key before the node is asked: one call for what was typed, not one for each letter. */
 export const SEARCH_PAUSE_MS = 300

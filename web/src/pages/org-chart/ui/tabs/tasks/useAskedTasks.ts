@@ -2,8 +2,7 @@ import { useMemo } from 'react'
 import { useApi } from '@/api/context'
 import { decisionsQuery } from '@/api/queries'
 import { useOutbox } from '@/outbox/OutboxProvider'
-import { completeOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { completeOf, useRead } from '@/shared/reading'
 
 /** A task the owner asked for that the node's tickets answer does not hold yet. */
 export interface AskedTask {

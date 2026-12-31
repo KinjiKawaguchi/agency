@@ -3,9 +3,7 @@ import type { ApiClient } from '@/api/client'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
 import { guestOf, isNotTheOwner } from '@/entities/viewer'
-import { completeOf, errorOf } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
-import { useRead, useReadDetail } from '@/reading/useRead'
+import { completeOf, errorOf, useCapability, useRead, useReadDetail } from '@/shared/reading'
 
 /**
  * What the viewer has of a read of the owner's plugins: `loading` while that is being found out, `none` when they are not to have it (a member the node hosts, a node that does not list the
