@@ -4,4 +4,5 @@ export { isMessageIn, MESSAGE_ANCHOR, messageKey, priorityKey, ticketKey, type K
 export { keptKey } from './model/hiddenKeys'
 export { behaviorOf } from './model/kinds'
 export { OutboxProvider, useOutbox, type Outbox } from './model/OutboxProvider'
+export { rememberSent, sentDecisionIds } from './model/sent'
 export { loadOutbox, OUTBOX_STORAGE_KEY, saveOutbox } from './model/storage'

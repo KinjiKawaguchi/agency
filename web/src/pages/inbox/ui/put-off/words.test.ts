@@ -1,6 +1,6 @@
 import { en } from '@/i18n/en'
 import { createFormatters } from '@/i18n/format'
-import { timestampOf } from '@/device/time'
+import { timestampOf } from '@/shared/signed-text'
 import { heldWords, timeWord } from './words'
 
 const now = new Date(2026, 10, 24, 14, 0)

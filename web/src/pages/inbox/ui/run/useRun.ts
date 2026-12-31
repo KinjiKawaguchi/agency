@@ -1,6 +1,6 @@
 import '@/i18n/areas/oneByOne'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { timestampOf } from '@/device/time'
+import { timestampOf } from '@/shared/signed-text'
 import type { DecisionEntry } from '@/api/clientApi'
 import type { Draft } from '@/entities/draft'
 import { blockedPeople, type DeskItem } from '@/entities/request'

@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { canonicalJson, type Json } from '../device/canonical'
+import { canonicalJson, type Json } from '@/shared/signed-text'
 import { VECTOR_TERMS } from '../test/heldTerms'
 import { heldChangeText } from '../features/approve-root-change/model/heldApproval'
 import { readHeldTerms } from './heldTerms'

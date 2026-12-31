@@ -9,7 +9,7 @@ import { allDecisionsQuery, DEVICES_KEY, devicesQuery, meQuery } from '@/api/que
 import { signChange } from '@/device/changes'
 import type { DeviceKey } from '@/device/deviceKey'
 import { deviceWriteFailure } from '@/device/deviceWriteFailure'
-import { pairingCodeOf } from '@/device/fingerprint'
+import { pairingCodeOf } from '@/shared/public-key'
 import { queuedCount } from '@/device/queuedCount'
 import { isRemovable, removalPlanOf, removeChangeFor, type RemovalPlan } from '@/device/removal'
 import { mayHaveBeenWritten, removalOutcomeOf, type RemovalStep } from '@/device/removalOutcome'

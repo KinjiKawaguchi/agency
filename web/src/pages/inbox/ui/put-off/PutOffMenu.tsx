@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { timestampOf } from '@/device/time'
+import { timestampOf } from '@/shared/signed-text'
 import { useI18n } from '@/i18n'
 import { Info } from '@/shared/ui/info'
 import { holdTimes } from './times'

@@ -4,7 +4,7 @@ import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
-import { deviceIdOf } from '@/device/fingerprint'
+import { deviceIdOf } from '@/shared/public-key'
 
 const other = await deviceKeyOf(await generateKeyPair())
 const OTHER_ID = deviceIdOf(other.pairingCode)

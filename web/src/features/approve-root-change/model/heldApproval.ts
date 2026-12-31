@@ -1,10 +1,8 @@
 import type { HeldApproval } from '../../../../../bindings/HeldApproval'
 import type { Signed } from '../../../../../bindings/Signed'
 import type { RootChangeRef } from '@/api/clientApi'
-import { toHex } from '../../../device/bytes'
-import { canonicalJson, type Json } from '../../../device/canonical'
-import { signDocument, type Signer } from '../../../device/signing'
-import { timestampOf } from '../../../device/time'
+import { toHex } from '../../../shared/public-key'
+import { canonicalJson, type Json, signDocument, type Signer, timestampOf } from '../../../shared/signed-text'
 import type { HeldTerms } from '@/api/heldTerms'
 
 /** How long an approval is good for: the root's node refuses one that lives longer than 10 minutes (`MOST_APPROVAL_SECONDS`). */
