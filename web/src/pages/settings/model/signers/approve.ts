@@ -1,10 +1,10 @@
-import type { DeviceChangeCalls } from '../api/calls/deviceChanges'
-import type { DeviceList, DeviceRequest } from '../api/clientApi'
+import type { DeviceChangeCalls } from '@/api/calls/deviceChanges'
+import type { DeviceList, DeviceRequest } from '@/api/clientApi'
 import { answerOf } from './changeAnswer'
 import { addChangeFor, signChange } from './changes'
-import { claimOf } from './custody'
-import type { DeviceKey } from './deviceKey'
-import { deviceIdIn, orgsLacking } from './enrollment'
+import { claimOf } from '@/device/custody'
+import type { DeviceKey } from '@/device/deviceKey'
+import { deviceIdIn, orgsLacking } from '@/device/enrollment'
 
 /** What approving says when it cannot go on, and for a change the root's node holds, what to say of the wait. */
 export interface ApprovalWords {

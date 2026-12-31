@@ -1,4 +1,4 @@
-import { MOST_DECISIONS } from '../api/queries'
+import { MOST_DECISIONS } from '@/api/queries'
 
 /** A log entry as far as the count reads it: where it was made, which device signed it (the node left that out before it kept it), and where it stands. */
 interface CountedEntry {

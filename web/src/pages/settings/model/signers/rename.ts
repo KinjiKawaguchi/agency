@@ -1,5 +1,5 @@
-import type { DeviceChange, DeviceList } from '../api/clientApi'
-import { deviceIdIn } from './enrollment'
+import type { DeviceChange, DeviceList } from '@/api/clientApi'
+import { deviceIdIn } from '@/device/enrollment'
 import { timestampOf } from '@/shared/signed-text'
 
 /** The most characters a label has: the node refuses a longer one (docs/protocol.md, "Devices"). */

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { addChangeFor, signChange } from '../device/changes'
-import { removeChangeFor } from '../device/removal'
+import { addChangeFor, signChange } from '../pages/settings/model/signers/changes'
+import { removeChangeFor } from '../pages/settings/model/signers/removal'
 import { deviceKeyOf, generateKeyPair, type DeviceKey } from '../device/deviceKey'
 import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
 import { createApiClient } from '../api/client'

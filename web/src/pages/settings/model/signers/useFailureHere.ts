@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useToast } from '../shared/Toasts'
+import { useToast } from '@/shared/Toasts'
 
 /**
  * Why something failed, for the place where it was tried to say. A row can leave the page at any moment, since the node's list is read again and again, and what is said in it would

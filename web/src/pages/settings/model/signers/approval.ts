@@ -1,5 +1,5 @@
-import type { DeviceList } from '../api/clientApi'
-import { orgsLacking } from './enrollment'
+import type { DeviceList } from '@/api/clientApi'
+import { orgsLacking } from '@/device/enrollment'
 
 /** Who can approve a device that waits to be added, org by org. */
 export interface Approval {

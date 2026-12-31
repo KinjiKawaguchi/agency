@@ -1,6 +1,6 @@
-import { ApiError } from '../api/errors'
-import { SignInExpiredError } from '../api/session'
-import { en } from '../i18n/en'
+import { ApiError } from '@/api/errors'
+import { SignInExpiredError } from '@/api/session'
+import { en } from '@/i18n/en'
 import { deviceWriteFailure } from './deviceWriteFailure'
 
 const HEAD = 'Could not add the device.'

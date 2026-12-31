@@ -1,5 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
-import { ToastProvider } from '../shared/Toasts'
+import { ToastProvider } from '@/shared/Toasts'
 import { useFailureHere } from './useFailureHere'
 
 let say: (failure: string | undefined) => void
