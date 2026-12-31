@@ -40,7 +40,7 @@ describe('what the build’s configuration loads with the mock node', () => {
 
   it('reaches the files that the mock shares with the client (a walk that finds nothing would pass)', () => {
     const names = [...files.keys()].map((file) => relative(SRC, file))
-    expect(names).toEqual(expect.arrayContaining(['mock/node.ts', 'features/approve-root-change/model/heldApproval.ts', 'features/approve-root-change/model/offer.ts', 'shared/signed-text/canonical.ts']))
+    expect(names).toEqual(expect.arrayContaining(['mock/node.ts', 'features/approve-root-change/model/heldApproval.ts', 'features/approve-root-change/model/leastCustody.ts', 'shared/signed-text/canonical.ts']))
   })
 
   it.each([
