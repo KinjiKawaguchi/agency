@@ -2,7 +2,7 @@ import AgencyAPI
 import AgencyProtocol
 import Foundation
 
-/// What renaming one of the person's devices comes to, worked out from the node's list (as the web does, `device/rename.ts`): in which orgs the rename is
+/// What renaming one of the person's devices comes to, worked out from the node's list (as the web does, `pages/settings/model/signers/rename.ts`): in which orgs the rename is
 /// signed and sent, and where it is not.
 ///
 /// A device is one thing to the person, but each org lists it, and names it, on its own. A rename gives it a new label and changes nothing else of it. It is one

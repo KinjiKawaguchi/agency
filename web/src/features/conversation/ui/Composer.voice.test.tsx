@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
-import { MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
+import { MAX_MESSAGE_CHARACTERS } from '@/shared/messageText'
 import { stopListening } from '@/shared/voice'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
 import { renderApp } from '@/test/render'

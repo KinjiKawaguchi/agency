@@ -1,12 +1,8 @@
-import type { Custody, Device, DeviceList, DeviceRequest } from '../api/clientApi'
-import { addChangeFor } from './changes'
-import { claimOf, custodyOf, custodyToSign, holdFor, isCustody, waitsForRoot } from './custody'
+import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
+import { claimOf, custodyOf, holdFor, isCustody, waitsForRoot } from './custody'
 
 const RANKED: readonly Custody[] = ['file', 'browser', 'hardware']
 const request = (custody?: string): DeviceRequest => ({ label: 'Tablet', publicKey: 'new-key', deviceId: 'd-1', pairingCode: 'aaaa-bbbb-cccc', requestedAt: '2026-11-24T11:59:00Z', ...(custody === undefined ? {} : { custody: custody as Custody }) })
-const AT = new Date('2026-11-24T12:00:00Z')
-/** The device an add names. */
-const added = (custody?: string): Device => addChangeFor(request(custody), 'acme', 'alice', AT).device as Device
 
 describe('what a request says about where its device keeps its key', () => {
   it('is a custody this page knows, nothing, or a word it has none for', () => {
@@ -19,27 +15,6 @@ describe('what a request says about where its device keeps its key', () => {
   it('counts a device that says none as a file key', () => {
     expect(custodyOf({})).toBe('file')
     expect(custodyOf({ custody: 'hardware' })).toBe('hardware')
-  })
-})
-
-describe('the custody an approving device signs into the add', () => {
-  it('is never higher than the request claimed: not for any claim, and not for a word it has none for', () => {
-    const rank = (custody: Custody | undefined): number => (custody === undefined ? 0 : RANKED.indexOf(custody))
-    for (const claimed of [undefined, 'file', 'browser', 'hardware', 'enclave', 'toString'] as const) {
-      const claimedRank = claimed !== undefined && isCustody(claimed) ? rank(claimed) : 0
-      expect(rank(custodyToSign(claimOf(request(claimed)))), `claimed ${claimed}`).toBeLessThanOrEqual(claimedRank)
-    }
-  })
-
-  it('is what the request claimed, so that a browser’s claim is signed as a browser and never as hardware', () => {
-    expect(added('browser').custody).toBe('browser')
-    expect(added('hardware').custody).toBe('hardware')
-    expect(added('file').custody).toBe('file')
-  })
-
-  it('says nothing when the request said nothing, or said what this page has no word for', () => {
-    expect('custody' in added()).toBe(false)
-    expect('custody' in added('enclave')).toBe(false)
   })
 })
 

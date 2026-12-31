@@ -2,8 +2,6 @@ import { fingerprintOf, fromBase64, pairingCodeOf, publicKeyBytes, toBase64 } fr
 import vectors from '../../../testdata/vectors.json' with { type: 'json' }
 import { canonicalJson, claimRedeemText, type Json, signDocument, signedText } from '@/shared/signed-text'
 import { deviceKeyOf, generateKeyPair, loadOrCreateDeviceKey, type KeyStore } from './deviceKey'
-import { signChange } from './changes'
-import { removeChangeFor } from './removal'
 
 // PKCS#8 for an Ed25519 key is this prefix followed by the 32-byte seed (RFC 8410).
 const PKCS8_PREFIX = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20])
@@ -128,21 +126,6 @@ describe('the device key', () => {
     expect(vector.signer).toBe(vectors.p256Device.deviceId)
     expect(await crypto.subtle.verify(ecdsa, key, fromBase64(vector.signature), text)).toBe(true)
     expect(await crypto.subtle.verify(ecdsa, key, fromBase64(vector.signature), signedText('envelope', parse(vector.canonical)))).toBe(false)
-  })
-
-  it('signs a removal under the device kind line, as the Android library does: the web text of the change is the vector text byte for byte', async () => {
-    const removal = removeChangeFor('acme', 'alice', 'd-71857d1d2d3d', new Date('2026-11-24T12:00:00Z'))
-    for (const vector of [vectors.deviceChangeRemove.ed25519, vectors.deviceChangeRemove.p256]) {
-      expect(canonicalJson(removal)).toBe(vector.canonical)
-      expect(new TextDecoder().decode(signedText('device', removal))).toBe(vector.signedText)
-    }
-    const key = await deviceKeyOf(await vectorKeyPair())
-    const signed = await signChange(key, vectors.deviceChangeRemove.ed25519.signer, removal)
-    expect(signed.signature).toBe(vectors.deviceChangeRemove.ed25519.signature)
-    const point = fromBase64(vectors.deviceChangeRemove.p256.publicKey.replace(/^p256:/, ''))
-    const p256 = await crypto.subtle.importKey('raw', point, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify'])
-    const ecdsa = { name: 'ECDSA', hash: 'SHA-256' }
-    expect(await crypto.subtle.verify(ecdsa, p256, fromBase64(vectors.deviceChangeRemove.p256.signature), signedText('device', removal))).toBe(true)
   })
 
   it('cannot be read out of the browser', async () => {

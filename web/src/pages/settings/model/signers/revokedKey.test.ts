@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import fc from 'fast-check'
-import { createApiClient } from '../api/client'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
-import { ApiError } from '../api/errors'
+import { createApiClient } from '@/api/client'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { ApiError } from '@/api/errors'
 import { isKeyRevoked } from './revokedKey'
 
 /** The error a refused device request throws, for a body of the node's. */

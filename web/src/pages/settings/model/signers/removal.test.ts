@@ -1,4 +1,4 @@
-import type { DeviceList } from '../api/clientApi'
+import type { DeviceList } from '@/api/clientApi'
 import { isRemovable, removalPlanOf, removeChangeFor } from './removal'
 
 const device = (id: string, publicKey: string) => ({ id, label: id, publicKey, addedAt: '2026-11-20T09:00:00Z' })

@@ -1,5 +1,5 @@
-import { printable } from '../shared/printable'
-import { MAX_MESSAGE_CHARACTERS } from '../shared/messageLimit'
+import { printable } from './printable'
+import { MAX_MESSAGE_CHARACTERS } from './messageLimit'
 
 export { MAX_MESSAGE_CHARACTERS }
 

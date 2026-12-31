@@ -1,5 +1,5 @@
 import '@/i18n/areas/requestText'
-import { MAX_MESSAGE_CHARACTERS } from '@/device/messageText'
+import { MAX_MESSAGE_CHARACTERS } from '@/shared/messageText'
 import { DraftStorageNote, useDraftStorage } from '@/entities/draft'
 import { useI18n } from '@/i18n'
 import { FramedNotice } from '@/shared/ui/framed-notice'

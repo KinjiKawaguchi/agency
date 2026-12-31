@@ -4,10 +4,10 @@ import { devicesPoll, devicesQuery } from '../api/queries'
 import { useRead } from '@/shared/reading'
 import { useI18n } from '../i18n'
 import { useSaidByPage } from '../shared/saidByPage'
-import { enrollmentOf } from './enrollment'
+import { enrollmentOf } from '../device/enrollment'
 import { noticePollMs } from './noticePoll'
-import { useDeviceKey } from './useDeviceKey'
-import './device.css'
+import { useDeviceKey } from '../device/useDeviceKey'
+import './deviceNotice.css'
 
 /**
  * On any screen but the devices one: tells a person whose device is not added yet to add it, in one

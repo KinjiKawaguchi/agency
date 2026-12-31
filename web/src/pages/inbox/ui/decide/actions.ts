@@ -1,6 +1,6 @@
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
-import { charactersOver } from '@/device/messageText'
+import { charactersOver } from '@/shared/messageText'
 import { isRepliedTo } from '../../model/kinds'
 import { sentTextOf } from '../../model/placedComment'
 
