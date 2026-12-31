@@ -1,9 +1,23 @@
 # What a person or an agent may do
 
-**Proposed Client API read.** On the org page, the owner opens one member
+**Client API read, built in part.** On the org page, the owner opens one member
 or agent and sees which actions they may take, where they need the owner's
 approval and which actions the node refuses. This design adds no way to edit
 a role, make a delegation, approve a change or sign anything.
+
+## What is built
+
+The route, who reads it, the levels, the capability `orgPermissions` and the
+web client's page are built as described below. The tables under "Where the four
+groups come from" list more than the node gives. It leaves the other lines
+out, as it does any line it cannot decide.
+
+| Group | The node gives | Not built |
+| --- | --- | --- |
+| See | For a person, in each team this node runs: requests addressed to them, the team, its tasks and its token usage. | Any line for an agent. Private units. |
+| Requests and tasks | Every row of the table, for the teams this node runs. | |
+| Change a unit | For a unit key: why it may sign no version now, whether it may edit within its reach, and that it may not change the delegated unit itself. An agent's unit key also has removals by count, changes that let someone new act, and the weekly budget with its ceiling. For the root's owner: inviting a member. | A line for each row of the table: one line covers agents, subunits, targets and open seats together. The root's other rights over units. A member's own device changes. |
+| Run the org | For the root's owner: adding, changing and removing KPIs, the first recovery key, ending a delegation, and the held changes that no device may approve. | Changing a member's role, making a delegation, and approving a draft. Visibility. |
 
 ## Who reads it
 
@@ -202,7 +216,11 @@ to distinguish outcomes. A single favourable example never establishes
 the whole scope. In particular, no synthetic successor is signed or
 submitted to find out what the node would take.
 
-**Property to test when built.** Generate valid orgs and well-formed
+**Property to test.** Generated input compares the read with the real handler
+for messages by custody and team owner, and for the removal ranges of an agent's
+unit key. Single cases in `crates/agency-node/tests/org_permissions.rs` and
+its folder cover other lines. The whole property is not tested yet:
+generate valid orgs and well-formed
 calls spanning every supported line. Freeze the definition, clock,
 runtime view, grants, custody, suspension, counters and held changes.
 On one copy read the route. On another send the corresponding properly
@@ -235,11 +253,13 @@ give the production projection every possible decision, including an
 unknown scope. Assert that only a pass maps to `can`, only a hold maps
 to `needsApproval`, only a refusal maps to `cannot`, and unknown
 produces no line. This covers the translation. The handler property
-above checks that the right inputs reached it.
+above checks that the right inputs reached it. The unit tests of
+`crates/agency-proto/src/org_permissions.rs` go through every decision.
+There is no Kani harness.
 
 ## Compatibility
 
-Propose the additive feature capability `orgPermissions` in
+The additive feature capability `orgPermissions` is in
 `GET /api/about`. It announces the read and grants no access. Keep
 `clientApi`, the signed definition, signed texts, federation and
 existing responses unchanged. Follow [compatibility.md](compatibility.md).
