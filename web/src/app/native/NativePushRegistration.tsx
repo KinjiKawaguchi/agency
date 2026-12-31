@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useApi } from '../api/context'
+import { useApi } from '../../api/context'
 import { NATIVE_PUSH_EVENT, pushOfPage, readPush, type NativePush } from './push'
 
 /**

@@ -1,10 +1,10 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { openDecide } from '@/test/inboxMenus'
-import { createApiClient } from '../api/client'
-import { createTestNode } from '../test/testDevice'
-import { renderApp } from '../test/render'
-import { warmInbox } from '../test/warmPages'
+import { createApiClient } from '../../api/client'
+import { createTestNode } from '../../test/testDevice'
+import { renderApp } from '../../test/render'
+import { warmInbox } from '../../test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())
@@ -44,7 +44,7 @@ describe('the app icon’s badge', () => {
 
   it('does not count what waits on someone else', async () => {
     const native = installApp()
-    const { withRequestFor } = await import('../test/views')
+    const { withRequestFor } = await import('../../test/views')
     renderApp({ view: withRequestFor('frontend') })
     await screen.findByRole('listbox', { name: 'Inbox' })
     await waitFor(() => expect(counts(native).length).toBeGreaterThan(0))
