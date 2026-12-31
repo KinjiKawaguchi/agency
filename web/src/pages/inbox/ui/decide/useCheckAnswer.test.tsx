@@ -3,9 +3,12 @@ import { renderHook } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { createApiClient, type ApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
-import { meQuery } from '@/api/queries'
+import type { Move } from '@/api/moves'
+import { meQuery, TEAM_KEY } from '@/api/queries'
 import { sampleTeamView } from '@/api/teamview'
+import { requestKey } from '@/api/teams'
 import { openItems } from '@/entities/request'
+import * as outbox from '@/outbox/OutboxProvider'
 import { createTestNode } from '@/test/testDevice'
 import { teamOf } from '@/test/views'
 import { useCheckAnswer } from './useCheckAnswer'
@@ -48,4 +51,37 @@ it('lets the shown answer proceed after three seconds without a reply', async ()
   } finally {
     vi.useRealTimers()
   }
+})
+
+describe('a request that the viewer has just moved', () => {
+  afterEach(() => vi.restoreAllMocks())
+  const [, request] = sampleTeamView.requests
+  if (request === undefined) throw new Error('The sample team has a second request.')
+  const [item] = openItems([teamOf({ ...sampleTeamView, requests: [request] })])
+  if (item === undefined) throw new Error('The second request waits for the viewer.')
+
+  /** Checks an answer on a node that lists the request as put off, with what the viewer has done laid over it. */
+  async function checkOver(moves: readonly Move[]) {
+    const node = createTestNode({ requestHolds: true, held: { [request!.id]: { at: '2026-11-24T12:00:00Z' } } })
+    const api = createApiClient(node.handle)
+    const me = await api.me()
+    const client = new QueryClient()
+    client.setQueryData(meQuery(api).queryKey, me)
+    client.setQueryData([...TEAM_KEY, 'acme', 'app'], { status: 'ready', team: { ...teamOf(sampleTeamView), hasGroups: true }, began: 0 })
+    const empty = renderHook(() => outbox.useOutbox()).result.current
+    vi.spyOn(outbox, 'useOutbox').mockReturnValue({ ...empty, moves })
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}><ApiProvider client={api}>{children}</ApiProvider></QueryClientProvider>
+    )
+    const { result } = renderHook(() => useCheckAnswer()(item!, ({ held }) => held === undefined), { wrapper })
+    return result.current(me)
+  }
+
+  it('is checked where the viewer sees it: one that is being taken back can be answered', async () => {
+    await expect(checkOver([{ key: requestKey(sampleTeamView, request), to: {} }])).resolves.toBeUndefined()
+  })
+
+  it('is checked as the node says where nothing is on its way', async () => {
+    await expect(checkOver([])).rejects.toThrow('gone')
+  })
 })

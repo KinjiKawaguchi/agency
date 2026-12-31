@@ -1,14 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import type { DecisionEntry } from '../api/clientApi'
 import { useApi } from '../api/context'
+import { nextMoment, type Move } from '../api/moves'
 import { decisionsQuery, meQuery, TEAM_KEY, TICKETS_KEY } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
+import { isWordsKey } from '../api/teams'
 import { completeOf } from '../reading/reading'
 import { useRead } from '../reading/useRead'
 import { afterFailure, classify, dueEntries, expired, isExpiredDecision, isExpiredMessage, messageWindowEnded, nextDueAt, sendAgain, takenMessage, type KeptMessage, type OutboxEntry } from './entry'
-import { keptKey, loggedKey } from './hiddenKeys'
+import { keptKey, loggedKey, moveOfComment } from './hiddenKeys'
 import { behaviorOf } from './kinds'
 import { canGiveBackChoiceOnly, loggedAnswerRecovery } from './answerRefusal'
 import { useOutboxStore } from './useOutboxStore'
@@ -25,6 +27,10 @@ export interface Outbox {
   decisions: readonly DecisionEntry[]
   /** The requests decided and not yet done with, as the desk keys them: kept here, or queued at the node. They stay off the pile. */
   hiddenKeys: ReadonlySet<string>
+  /** Where the viewer has just moved requests to (put off, taken back, commented on), in the order they did it, a comment that is still on its way last: laid over every reading of the teams that may not have it (`withMoves`). */
+  moves: readonly Move[]
+  /** Moves a request at once, and says of the same move that the node took it (`takenAt`), or that it did not (none): it survives the button that was pressed, which leaves with its row. */
+  place: (id: string, move: Move | undefined) => void
   /** The messages the node has taken and whose conversation has not been read since: kept only in memory, so that a message stays where it was written until the node's own copy takes its place. */
   takenMessages: readonly KeptMessage[]
   /** Whether all sending waits for the person to sign in again. */
@@ -39,7 +45,7 @@ export interface Outbox {
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
 
-const NONE: Outbox = { entries: [], decisions: [], hiddenKeys: new Set(), takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
+const NONE: Outbox = { entries: [], decisions: [], hiddenKeys: new Set(), moves: [], place: () => undefined, takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
 
 const OutboxContext = createContext<Outbox>(NONE)
 
@@ -69,6 +75,8 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
   const [isPaused, setIsPaused] = useState(false)
   /** The requests of decisions the node has taken, while what it says of them is being read. */
   const [settling, setSettling] = useState<ReadonlyMap<string, { account: string; key: string }>>(() => new Map())
+  const [placed, setPlaced] = useState<ReadonlyMap<string, Move | undefined>>(() => new Map())
+  const place = useCallback((id: string, move: Move | undefined) => setPlaced((now) => new Map([...now, [id, move]])), [])
   /** The messages the node has taken, until the conversation that holds them has been read. */
   // stand-in-ok(device): the messages this device sent and the node took, drawn only until its own copy of each is read; no value of the node's
   const [takenMessages, setTakenMessages] = useState<readonly KeptMessage[]>([])
@@ -144,7 +152,12 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         // A message does not leave the screen with the outbox: it stays, as written, until the conversation read after this holds it.
         if (entry.kind === 'message') setTakenMessages((taken) => [...taken.filter((one) => one.id !== entry.id), takenMessage(entry)])
         setSettling((keys) => new Map([...keys, [entry.id, { account: accountOf(entry), key: keptKey(entry) }]]))
-        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => setSettling((keys) => new Map([...keys].filter(([id]) => id !== entry.id))))
+        const taken = moveOfComment(keptKey(entry), nextMoment())
+        void Promise.all(behaviorOf(entry).invalidates().map((queryKey) => queryClient.invalidateQueries({ queryKey }))).finally(() => {
+          setSettling((keys) => new Map([...keys].filter(([id]) => id !== entry.id)))
+          // From here on the readings say where the request of a comment is, those that began after the node took it. (While the log is read the node may still have it queued for another node.)
+          place(entry.id, taken)
+        })
       } catch (error) {
         update(entry.id, (current) => current.phase === 'failed' ? current : afterFailure(current, classify(failureOf(error)), now()))
       } finally {
@@ -152,7 +165,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         wake()
       }
     },
-    [activeAccount, api, now, queryClient, update],
+    [activeAccount, api, now, place, queryClient, update],
   )
 
   // Starts what is due, and wakes at the time the next waiting one is.
@@ -174,14 +187,20 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
     () => new Set(decisions.flatMap((entry) => entry.state.kind === 'queued' ? [loggedKey(entry)] : [])),
     [decisions],
   )
-  const hiddenKeys = useMemo(() => new Set([...entries.map(keptKey), ...[...settling.values()].filter((one) => one.account === account).map((one) => one.key), ...queuedKeys]), [account, entries, queuedKeys, settling])
+  /** What is under way, or taken and not read of yet. An entry that stopped is neither: it is kept until the person gives it up. */
+  const onWay = useMemo(() => [...entries.filter((entry) => entry.phase !== 'failed').map(keptKey), ...[...settling.values()].filter((one) => one.account === account).map((one) => one.key), ...queuedKeys], [account, entries, queuedKeys, settling])
+  const hiddenKeys = useMemo(() => new Set([...entries.map(keptKey), ...onWay]), [entries, onWay])
 
-  // A decision that was queued at the node and is not any more has ended: the team's view says what became of its request.
+  // A decision that was queued at the node and is not any more has ended: the team's view says what became of its request, once it is read after this moment. Before the page is drawn, so
+  // that the request of a comment is not seen anywhere else in between.
   const wasQueued = useRef<ReadonlySet<string>>(new Set())
-  useEffect(() => {
-    if ([...wasQueued.current].some((key) => !queuedKeys.has(key))) void Promise.all([queryClient.invalidateQueries({ queryKey: TEAM_KEY }), queryClient.invalidateQueries({ queryKey: TICKETS_KEY })])
+  useLayoutEffect(() => {
+    const ended = [...wasQueued.current].filter((key) => !queuedKeys.has(key))
     wasQueued.current = queuedKeys
-  }, [queryClient, queuedKeys])
+    for (const key of ended) place(key, moveOfComment(key, nextMoment()))
+    if (ended.length > 0) void Promise.all([queryClient.invalidateQueries({ queryKey: TEAM_KEY }), queryClient.invalidateQueries({ queryKey: TICKETS_KEY })])
+  }, [place, queryClient, queuedKeys])
+  const moves = useMemo(() => [...placed.values(), ...onWay.map((key) => moveOfComment(key))].filter((move): move is Move => move !== undefined && (move.to.inTalk === undefined || isWordsKey(move.key))), [onWay, placed])
 
   const settle = useCallback((ids: readonly string[]) => {
     setTakenMessages((taken) => (taken.some((one) => ids.includes(one.id)) ? taken.filter((one) => !ids.includes(one.id)) : taken))
@@ -193,6 +212,8 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
       entries,
       decisions,
       hiddenKeys,
+      moves,
+      place,
       takenMessages: takenMessages.filter((entry) => account !== undefined && accountOf(entry) === account),
       isPaused,
       enqueue: (entry) => {
@@ -228,7 +249,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
         return () => void listeners.current.delete(listener)
       },
     }),
-    [account, activeAccount, commit, decisions, entries, hiddenKeys, isPaused, now, settle, takenMessages, tellDiscard, update],
+    [account, activeAccount, commit, decisions, entries, hiddenKeys, isPaused, moves, now, place, settle, takenMessages, tellDiscard, update],
   )
   return <OutboxContext.Provider value={value}>{children}</OutboxContext.Provider>
 }

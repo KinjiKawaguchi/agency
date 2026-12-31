@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { useApi } from '@/api/context'
+import { nextMoment } from '@/api/moves'
 import { TEAM_FAILING_KEY, TEAM_KEY, type TeamResult } from '@/api/queries'
 import { toTeam } from '@/api/teams'
 import { hasReplicaNotice } from '@/shared/replicaNotice'
@@ -20,6 +21,7 @@ export function useCurrentRequestRead(org: string, team: string, onRead: () => v
     try {
       const previous = client.getQueryData<TeamResult>(queryKey)
       const hasGroups = previous?.status === 'ready' && previous.team.hasGroups === true
+      const began = nextMoment()
       const snapshot = await api.teamSnapshot(org, team, hasGroups)
       if (snapshot.source.kind === 'replica' && (snapshot.source.fetchedAt === undefined || hasReplicaNotice(snapshot.source))) {
         setState('failed')
@@ -27,7 +29,7 @@ export function useCurrentRequestRead(org: string, team: string, onRead: () => v
       }
       // A read that started earlier must not replace the result of the explicit read.
       await client.cancelQueries({ queryKey, exact: true })
-      client.setQueryData<TeamResult>(queryKey, { status: 'ready', team: toTeam(snapshot, hasGroups) })
+      client.setQueryData<TeamResult>(queryKey, { status: 'ready', team: toTeam(snapshot, hasGroups), began })
       client.setQueryData([...TEAM_FAILING_KEY, org, team], { error: null })
       setState('idle')
       onRead()

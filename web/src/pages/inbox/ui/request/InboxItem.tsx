@@ -1,6 +1,6 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/openRequest'
-import { type ReactNode, type Ref } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { SigningState } from '@/device/useDecide'
 import { charactersOver } from '@/device/messageText'
@@ -17,6 +17,7 @@ import { CannotSignLine, CannotSignMeanwhile } from '../decide/CannotSignLine'
 import { CommentsButton } from './CommentsButton'
 import { CommentsMissing } from './CommentsMissing'
 import { PutOff } from '../put-off/Offer'
+import type { PutOffProps } from '../put-off/PutOff'
 import { useMarkSeen } from '../put-off/useMarkSeen'
 import { HeldCard } from './HeldCard'
 import type { Conditions } from '../../model/conditions'
@@ -70,8 +71,8 @@ export interface InboxItemProps {
   isCovered?: boolean
   /** Draws what one can answer at the foot of the request, in place of the buttons of its head. */
   dock?: ((acts: DockActs) => ReactNode) | undefined
-  /** Told once the node has put the request off from its foot. */
-  onPutOff?: ((until: Date | undefined, takeBack: () => void) => void) | undefined
+  /** Told as the request is put off from its foot. */
+  onPutOff?: PutOffProps['onPutOff']
   /** Goes back to the list, where the list and the open request are not side by side (a phone). */
   onBack?: (() => void) | undefined
 }
@@ -99,17 +100,18 @@ function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = f
 
 interface ToolsProps extends TalkProps, Pick<InboxItemProps, 'signing' | 'isHeld' | 'onChange' | 'onSend' | 'whole'> {
   menuId: string
+  later: Pick<PutOffProps, 'isFollowing' | 'onPutOff'>
 }
 
 /** The buttons of the head: the whole window, a comment on a part of the page, the comments, and to decide. */
-function Tools({ whole, menuId, ...props }: ToolsProps) {
+function Tools({ whole, menuId, later, ...props }: ToolsProps) {
   const { t } = useI18n()
   const text = t.openRequest
   const { item, draft, signing, isHeld, onChange, onSend, open, links } = props
   return (
     <>
       <WholeButton isWhole={whole.whole === 'page'} words={{ enter: text.whole, leave: text.leaveWhole }} className="request-icon is-quiet" onToggle={() => whole.toggle('page')} />
-      <PutOff item={item} look="head" />
+      <PutOff item={item} look="head" {...later} />
       <Talk {...props} />
       {canDecide(item) ? <RequestDecide id={menuId} item={item} draft={draft} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} isOpen={open.isDeciding} onOpenChange={open.setDeciding} links={links} /> : null}
     </>
@@ -155,15 +157,18 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
     open.startComment()
   }
   const wholeTitle = useWholeTitle(request.title)
+  // The request that was put off or taken back here: the button that did it is gone, and the one that comes for it has the focus.
+  const [isFollowing, setFollowing] = useState(false)
+  const follow = (): void => setFollowing(true)
   const over = (
     <>
-      {item.held === undefined ? null : <HeldCard item={item} held={item.held} onNext={onNext} />}
+      {item.held === undefined ? null : <HeldCard item={item} held={item.held} onNext={onNext} isFollowing={isFollowing} onTakeBack={follow} />}
       {wholeTitle.line}
     </>
   )
   const placed = hasPage ? placedPostsOf(item, me.account.id) : []
   const talk = { item, draft, open, links, drawerId, canComment }
-  return { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk }
+  return { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk, later: { isFollowing, onPutOff: follow } }
 }
 
 /**
@@ -174,7 +179,7 @@ function InboxDocument(props: InboxItemProps) {
   const { me, item, draft, signing, conditions, onConditionsChange, onChange, onSend, isHeld, onReadExplanation, whole, onBack, dock, onPutOff } = props
   const { t } = useI18n()
   const { request } = item
-  const { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk } = useDocument(props)
+  const { titleId, bodyId, menuId, composerId, isAtPlace, wholeTitle, over, placed, author, hasPage, commentOn, talk, later } = useDocument(props)
   const { open, links, drawerId, canComment } = talk
   const { pageLinks, isDrawn, setDrawn, marked, setMarked } = open
   const prepareQuote: PrepareQuote | undefined = canComment && dock === undefined && !props.isCovered && !isAtPlace && !isDrawn && !open.isDeciding && !open.isCommentMode
@@ -199,7 +204,7 @@ function InboxDocument(props: InboxItemProps) {
     <article className="inbox-item is-request" aria-labelledby={titleId}>
       <div className="request-mid">
         <RequestHead me={me} item={item} titleId={titleId} titleRef={wholeTitle.heading} conditions={conditions} onConditionsChange={onConditionsChange} isHeld={isHeld} onReadExplanation={onReadExplanation} onBack={onBack}>
-          {dock === undefined ? <Tools {...talk} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} menuId={menuId} /> : null}
+          {dock === undefined ? <Tools {...talk} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} menuId={menuId} later={later} /> : null}
         </RequestHead>
         <CannotSignLine item={item} draft={draft} signing={signing} isDeciding={open.isDeciding} isDrawn={open.isDrawn} />
         {open.isCommentMode ? <p className="request-pointing" role="status">{t.openRequest.commentModeIsOn}</p> : null}

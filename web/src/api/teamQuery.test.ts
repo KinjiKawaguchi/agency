@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { sampleTeamView } from './teamview'
 import type { TeamSnapshot } from './clientApi'
 import { ApiError, type ApiClient } from './client'
+import { nextMoment } from './moves'
 import { POLL_MS, TEAM_FAILING_KEY, TEAM_KEY, teamQuery, type TeamResult } from './queries'
 import { createQueryClient } from './queryClient'
 
@@ -29,6 +30,21 @@ describe('a team read', () => {
     const result = await read(createQueryClient([0, 0, 0]), api)
     expect(result.status).toBe('ready')
     expect(calls()).toBe(3)
+  })
+
+  it('keeps the moment the call that was answered was made, not the moment of the first try, nor of the answer', async () => {
+    const { api } = apiAnswering([503, 'ok'])
+    let made = 0
+    const answer = api.teamSnapshot
+    api.teamSnapshot = (...asked) => {
+      made = nextMoment()
+      return answer(...asked)
+    }
+    const before = nextMoment()
+    const result = await read(createQueryClient([0]), api)
+    if (result.status !== 'ready') throw new Error('expected a readable team')
+    // One moment for each of the two tries, and one that the script takes as each call is made.
+    expect([before, made, result.began]).toEqual([before, before + 4, before + 3])
   })
 
   it('is a failure, in the team’s place, only when the tries are used up', async () => {
