@@ -510,6 +510,8 @@ describe('whether this browser keeps its key', () => {
     expect(persist).not.toHaveBeenCalled()
     await user.click(ask)
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
+    // Once the node has the request, the page draws these words anew beside the wait for it.
+    expect(await screen.findByText('Waiting for you to approve this device')).toBeInTheDocument()
     expect(await screen.findByText(/keeps this device’s key until you clear its site data/)).toBeInTheDocument()
   })
 
