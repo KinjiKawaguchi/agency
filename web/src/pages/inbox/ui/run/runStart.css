@@ -20,6 +20,13 @@
   }
 }
 
+/* In a list beside an open request the words just fit: closer to the ends of the button, they do in a wide font as well, and the heading is not cut. */
+@container (min-width: 224.02px) and (max-width: 260px) {
+  .run-start[data-slot='button']:not(:lang(ja)) {
+    padding-inline: var(--space-8);
+  }
+}
+
 /* Where the heading and the words of the button do not fit on one line, the words are only read out. The Japanese ones are longer. */
 @container (max-width: 224px) {
   .run-start > span {
