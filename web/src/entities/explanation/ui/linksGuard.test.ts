@@ -20,7 +20,7 @@ describe('the links of an explanation', () => {
   })
 
   it('come from LinkedText in the parts and the background, and not in the mock’s frame', () => {
-    const importers = sources.filter(({ text }) => text.includes("from '@/links/LinkedText'")).map(({ name }) => name)
+    const importers = sources.filter(({ text }) => text.includes("from '@/shared/ui/links'")).map(({ name }) => name)
     expect(importers.sort()).toEqual(['ExplanationView.tsx', 'PartViews.tsx'])
     const mock = sources.find(({ name }) => name === 'MockFrame.tsx')?.text
     expect(mock).toContain('sandbox')
