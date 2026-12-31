@@ -9,6 +9,7 @@ const fetchAhead = (): Promise<unknown> => fetchInbox().catch(() => undefined)
 /**
  * Asks for the inbox before the app is drawn. Where the address opens it, at once, so that its files come while the viewer and the teams are read. Elsewhere, once the page has loaded:
  * a tab that is open can then show the inbox, and take a decision, though the connection is gone by the time it is opened there.
+ * Ends when the files the address opens with are there, or could not be fetched; at once for another page.
  */
 export function askForInbox(): Promise<unknown> {
   if (opensInbox(window.location.pathname) || document.readyState === 'complete') return fetchAhead()
