@@ -2,10 +2,9 @@ import type { QueryKey, UseQueryOptions } from '@tanstack/react-query'
 import type { ApiClient } from '@/api/client'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
-import { guestOf } from '@/guest/provisional'
+import { guestOf, isNotTheOwner } from '@/entities/viewer'
 import { completeOf, errorOf } from '@/reading/reading'
 import { useCapability } from '@/reading/useCapability'
-import { isNotTheOwner } from '@/reading/useOwnerAccess'
 import { useRead, useReadDetail } from '@/reading/useRead'
 
 /**

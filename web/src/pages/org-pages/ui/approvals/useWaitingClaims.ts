@@ -2,10 +2,9 @@ import type { WaitingClaim } from '@/api/calls/seatClaims'
 import { useApi } from '@/api/context'
 import { waitingClaimsQuery } from '@/api/lazyQueries/members'
 import { meQuery, POLL_MS } from '@/api/queries'
-import { guestOf } from '@/guest/provisional'
+import { guestOf, isNotTheOwner } from '@/entities/viewer'
 import { completeOf, errorOf } from '@/reading/reading'
 import { useCapability } from '@/reading/useCapability'
-import { isNotTheOwner } from '@/reading/useOwnerAccess'
 import { useRead, useReadDetail } from '@/reading/useRead'
 
 /**

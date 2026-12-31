@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
-import { guestOf } from '@/guest/provisional'
+import { guestOf } from '@/entities/viewer'
 import { useRead } from '@/reading/useRead'
 import { useCapability } from '@/reading/useCapability'
 import { askAgain } from '@/shared/lib/loading'

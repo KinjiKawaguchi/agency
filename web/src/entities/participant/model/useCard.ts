@@ -12,7 +12,7 @@ import { awaitedBy, membershipsOf, namesOfAgent, namesOfPerson, placesOf, readAg
 import { completeOf } from '@/reading/reading'
 import { readAgain } from '@/reading/readAgain'
 import { useCapability } from '@/reading/useCapability'
-import { isNotTheOwner } from '@/reading/useOwnerAccess'
+import { isNotTheOwner } from '@/entities/viewer/@x/participant'
 import { useReadDetail, type ReadDetail } from '@/reading/useRead'
 import { useTeamStates, type OrgStates } from '@/teams/useTeams'
 import { memberOf, participantOf, type Named } from './named'

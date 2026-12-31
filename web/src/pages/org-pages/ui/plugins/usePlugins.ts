@@ -3,7 +3,7 @@ import { ApiError } from '@/api/errors'
 import { useApi } from '@/api/context'
 import { aboutQuery, meQuery } from '@/api/queries'
 import type { ShownPlugin } from '@/api/pluginsAnswers'
-import { guestOf } from '@/guest/provisional'
+import { guestOf } from '@/entities/viewer'
 import { useRead } from '@/reading/useRead'
 import { pluginsCalls } from '@/api/calls/plugins'
 

@@ -1,6 +1,6 @@
-import { useApi } from '../api/context'
-import { meQuery } from '../api/queries'
-import { useRead } from '../reading/useRead'
+import { useApi } from '@/api/context'
+import { meQuery } from '@/api/queries'
+import { useRead } from '@/reading/useRead'
 import { guestOf } from './provisional'
 
 /**
