@@ -6,7 +6,7 @@ import { nextMoment, withMoves } from '@/api/moves'
 import { meQuery, TEAM_FAILING_KEY, TEAM_KEY, type TeamResult } from '@/api/queries'
 import { toTeam } from '@/api/teams'
 import { canDecide, openItems, type DeskItem } from '@/entities/request'
-import { useOutbox } from '@/outbox/OutboxProvider'
+import { useOutbox } from '@/entities/outbox'
 import { requestWords } from '../../model/requestWords'
 
 export class AnswerCheckError extends Error {

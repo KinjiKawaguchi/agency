@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useApi } from '@/api/context'
 import { decisionsQuery } from '@/api/queries'
-import { useOutbox } from '@/outbox/OutboxProvider'
+import { useOutbox } from '@/entities/outbox'
 import { completeOf, useRead } from '@/shared/reading'
 
 /** A task the owner asked for that the node's tickets answer does not hold yet. */

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import { currentQueryClient, refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { OUTBOX_STORAGE_KEY } from '@/outbox/storage'
+import { OUTBOX_STORAGE_KEY } from '@/entities/outbox'
 
 const PATH = '/talk/acme/app/lead'
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })

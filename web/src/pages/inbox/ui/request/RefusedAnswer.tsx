@@ -1,7 +1,7 @@
 import '@/i18n/areas/requestParts'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
-import type { AnswerRecovery } from '@/outbox/answerRefusal'
+import type { AnswerRecovery } from '@/entities/outbox'
 import { FramedNotice } from '@/shared/ui/framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { useCurrentRequestRead } from './useCurrentRequestRead'

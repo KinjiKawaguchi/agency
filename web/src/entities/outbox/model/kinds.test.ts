@@ -1,5 +1,5 @@
-import type { ApiClient } from '../api/client'
-import type { Envelope, Message, Signed } from '../api/clientApi'
+import type { ApiClient } from '@/api/client'
+import type { Envelope, Message, Signed } from '@/api/clientApi'
 import type { KeptDecision, KeptMessage } from './entry'
 import { behaviorOf, KIND_BEHAVIORS } from './kinds'
 import { ENTRY_KINDS } from './entry'
