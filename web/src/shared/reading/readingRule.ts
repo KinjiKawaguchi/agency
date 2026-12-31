@@ -1,13 +1,13 @@
 // The rule that keeps a screen's reads from skipping the reading type (#1733): a file under `web/src` does not import `useQuery`, `useQueries` or `useInfiniteQuery`
 // from `@tanstack/react-query` (those results hold `data` that is `undefined` while loading and while failed, and a count or an empty line drawn from it says "none"
-// for a read that has not finished). A screen reads with `useRead` (src/reading/useRead.ts), whose result is a `Reading`. It is plain text work, not a linter: the web
+// for a read that has not finished). A screen reads with `useRead` (src/shared/reading/useRead.ts), whose result is a `Reading`. It is plain text work, not a linter: the web
 // client's TypeScript 7 has no compiler API for typescript-eslint to stand on, and the family of source tests of this folder (`shared/standInValues.test.ts`) is how
 // the other rules of the client run, in `npm test`. No file is excepted: `ALLOWED` names the only places, and the test pins it.
 
 /** The hooks that give a result whose `data` is `undefined` before the answer. */
 const HOOKS = ['useQuery', 'useQueries', 'useInfiniteQuery'] as const
 /** The places that may read with the query hooks: the reading type itself, and the module that reads every team of the viewer. */
-export const ALLOWED = ['src/reading/', 'src/teams/useTeams.ts'] as const
+export const ALLOWED = ['src/shared/reading/', 'src/teams/useTeams.ts'] as const
 
 export interface RawRead {
   line: number
@@ -44,5 +44,5 @@ const isAllowed = (file: string): boolean => ALLOWED.some((place) => file === pl
 /** What is wrong in a source: each read with a query hook outside the allowed places. `file` is the path from `web/` (`src/…`). */
 export function judge(source: string, file: string): string[] {
   if (isAllowed(file)) return []
-  return rawReads(source).map((hit) => `${file}:${hit.line} reads with ${hit.name} outside the reading type: read with useRead (src/reading/useRead.ts)`)
+  return rawReads(source).map((hit) => `${file}:${hit.line} reads with ${hit.name} outside the reading type: read with useRead (src/shared/reading/useRead.ts)`)
 }

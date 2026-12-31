@@ -3,9 +3,7 @@ import { useApi } from '@/api/context'
 import { waitingClaimsQuery } from '@/api/lazyQueries/members'
 import { meQuery, POLL_MS } from '@/api/queries'
 import { guestOf, isNotTheOwner } from '@/entities/viewer'
-import { completeOf, errorOf } from '@/reading/reading'
-import { useCapability } from '@/reading/useCapability'
-import { useRead, useReadDetail } from '@/reading/useRead'
+import { completeOf, errorOf, useCapability, useRead, useReadDetail } from '@/shared/reading'
 
 /**
  * The people who wait for this owner's approval. A claim is kept where the org's root key is, so the node is asked only where it says that it holds one, and never for a member it hosts. `none` is

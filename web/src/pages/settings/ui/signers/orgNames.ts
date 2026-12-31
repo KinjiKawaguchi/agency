@@ -1,8 +1,7 @@
 import type { Me } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { meQuery } from '@/api/queries'
-import { completeOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { completeOf, useRead } from '@/shared/reading'
 
 /** Only for display. A name shared by two orgs still needs its id to identify the one in the confirmation. */
 export function orgNames(me: Me | undefined) {

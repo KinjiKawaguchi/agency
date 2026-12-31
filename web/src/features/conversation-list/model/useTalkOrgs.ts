@@ -2,8 +2,7 @@ import { useApi } from '@/api/context'
 import type { Me } from '@/api/clientApi'
 import type { ShownAgent } from '@/api/conversationAnswers'
 import { meQuery } from '@/api/queries'
-import { completeOf } from '@/reading/reading'
-import { useRead } from '@/reading/useRead'
+import { completeOf, useRead } from '@/shared/reading'
 import { useOrgChoice, type OrgChoice } from '@/shared/orgChoice'
 
 export interface TalkOrgs {

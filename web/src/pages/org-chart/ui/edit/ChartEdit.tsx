@@ -1,7 +1,6 @@
 import { useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { completeOf } from '@/reading/reading'
-import { useReadDetail } from '@/reading/useRead'
+import { completeOf, useReadDetail } from '@/shared/reading'
 import { useBlocker } from '@tanstack/react-router'
 import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import type { OrgChart } from '@/api/clientApi'

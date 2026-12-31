@@ -3,7 +3,7 @@ import type { Target } from '../../../../../../../bindings/Target'
 import type { Me } from '@/api/clientApi'
 import { ApiError } from '@/api/errors'
 import { POLL_MS } from '@/api/queries'
-import type { Reading } from '@/reading/reading'
+import type { Reading } from '@/shared/reading'
 import { heldTargetsOf, type HeldTarget } from './heldTargets'
 
 /** An answer that says the viewer is not the one to ask: the same at every read. */

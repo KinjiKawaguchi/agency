@@ -66,7 +66,7 @@ const IS_RETRY = /\bon(?:Retry|TryAgain)=|\.(?:tryAgain|readAgain|retry)\b/
 const asksAgainToRetry = (line: string): boolean => ASKS_AGAIN.test(line) && IS_RETRY.test(line)
 
 describe('the screens that read with useRead', () => {
-  const readers = sources(SOURCE).filter((file) => /from '(?:[./]*\/?|@\/)reading\/useRead'|from '\.\/useRead'/.test(readFileSync(file, 'utf8')) && !file.startsWith(join(SOURCE, 'reading')))
+  const readers = sources(SOURCE).filter((file) => /import \{[^}]*\buseRead(?:Detail)?\b[^}]*\} from '@\/shared\/reading'/.test(readFileSync(file, 'utf8')) && !file.startsWith(join(SOURCE, 'shared', 'reading')))
 
   it('are found: the rule below is not empty', () => {
     const found = readers.map((file) => relative(SOURCE, file))
