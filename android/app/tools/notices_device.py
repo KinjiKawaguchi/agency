@@ -18,6 +18,8 @@ PIN_PAD = "com.android.systemui:id/key"
 JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
 JOB_WORKER = "agency.android.app.notices.NoticeWorker"
 JOB_TRIES = 3
+SCREEN_TREE = "/data/local/tmp/ui.xml"
+DUMP_TIMED_OUT = "Screen dump reached its device timeout"
 # Past the 15 minutes of the periodic job: WorkManager does not run one before its time, whoever asks it to.
 PERIOD_SECONDS = 16 * 60
 
@@ -73,6 +75,7 @@ class Device:
         self.output = output
         self.last_tree = ""
         self.dump_failures = 0
+        self.dump_timeouts = 0
         self.last_dump_error = ""
 
     def run(self, *arguments: str, timeout: int = 90) -> str:
@@ -88,9 +91,19 @@ class Device:
         try:
             # Not on the shared storage, which is closed until the first unlock after a restart, when the lock screen has to be read.
             # Some uiautomator failures only write to stderr and still exit successfully.
-            result = self.shell("rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml 2>&1")
-            expect("error:" not in result.lower(), result.strip())
-            tree = self.run("exec-out", "cat", "/data/local/tmp/ui.xml")
+            # The dump may finish writing before the timeout sends TERM or KILL.
+            result = self.shell(
+                f"rm -f {SCREEN_TREE} && "
+                f"{{ timeout -k 2s 15s uiautomator dump {SCREEN_TREE} 2>&1; dump_status=$?; "
+                f"case $dump_status in 124|137) printf '\\n%s\\n' '{DUMP_TIMED_OUT}' ;; "
+                '*) exit "$dump_status" ;; esac; }'
+            )
+            if DUMP_TIMED_OUT in result.splitlines():
+                self.dump_timeouts += 1
+                print(f"{DUMP_TIMED_OUT} ({self.dump_timeouts} so far)", flush=True)
+            else:
+                expect("error:" not in result.lower(), result.strip())
+            tree = self.run("exec-out", "cat", SCREEN_TREE)
             root = ElementTree.fromstring(tree)
             self.last_tree = tree
             return [node.attrib for node in root.iter("node")]
