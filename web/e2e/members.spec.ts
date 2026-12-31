@@ -117,3 +117,34 @@ test('prefers a named chart path and shows and searches departments when the cha
   await expect(named).toBeVisible()
   await expect(planner).toHaveCount(0)
 })
+
+test('keeps a space over and under the search while the list goes by under it', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  await page.setViewportSize({ width: 390, height: 500 })
+  await page.goto('/org?page=members&lang=en')
+  const search = page.getByRole('searchbox')
+  await expect(search).toBeVisible()
+  const spaces = await search.evaluate((field) => {
+    const box = field.closest('.find-box') as HTMLElement
+    box.scrollIntoView({ block: 'start' })
+    const [inner, outer] = [field.getBoundingClientRect(), box.getBoundingClientRect()]
+    const icon = (box.querySelector('.icon') as Element).getBoundingClientRect()
+    return { over: inner.top - outer.top, under: outer.bottom - inner.bottom, offCentre: Math.abs(icon.top + icon.height / 2 - (inner.top + inner.height / 2)) }
+  })
+  expect(spaces.over).toBe(12)
+  expect(spaces.under).toBe(8)
+  expect(spaces.offCentre).toBeLessThan(1)
+})
+
+test('sets what went wrong with an invitation in bold, and the line beside its mark not', async ({ page, request }) => {
+  await resetNode(request, { members: true })
+  await page.goto('/org?page=members&lang=en')
+  await page.getByRole('button', { name: /^Invite / }).first().click()
+  const form = page.locator('form.mb-invite')
+  await form.getByRole('textbox').fill('not an address')
+  await form.getByRole('button').click()
+  const weightOf = (selector: string) => page.locator(selector).first().evaluate((one) => Number(getComputedStyle(one).fontWeight))
+  await expect(form.getByRole('alert')).toBeVisible()
+  expect(await weightOf('.invite-wrong')).toBeGreaterThanOrEqual(600)
+  expect(await weightOf('.mb-waits [data-slot="info"]')).toBe(400)
+})

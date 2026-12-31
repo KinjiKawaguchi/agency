@@ -148,9 +148,11 @@ function Answer({ claim, outcome, isHeld, answers }: { claim: WaitingClaim; outc
     <>
       {isWaitingForRoot ? (
         <span className="claim-waits" role="status">
-          <Icon name="clock" />
           {isAsking ? (
-            text.claims.checkPrompt
+            <>
+              <Icon name="clock" />
+              {text.claims.checkPrompt}
+            </>
           ) : (
             <Info label={text.aboutHeld} said={text.held}>{text.claims.thenJoins}</Info>
           )}
