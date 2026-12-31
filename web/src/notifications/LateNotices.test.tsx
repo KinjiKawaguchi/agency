@@ -1,57 +1,55 @@
 import { act, render, screen } from '@testing-library/react'
+import type { ComponentType } from 'react'
 import { POLL_MS } from '../api/queries'
+import { onDemand } from '../shared/lib/loading'
 import { LateNotices } from './LateNotices'
 
-// The files are asked for through the getter: each look at it is one try.
-const arrival = vi.hoisted(() => ({ fails: true, tries: 0 }))
-vi.mock('./Notices', () => ({
-  get Notices() {
-    arrival.tries += 1
-    if (arrival.fails) throw new Error('the notices did not arrive')
-    return () => <p>the notices are here</p>
-  },
-}))
+// The files are stood in for: a real import takes its own time, which the stopped clock of these tests does not pass. That the frame brings the real ones is in Notices.test.tsx, and that
+// a browser asks for them again in e2e/notices-again.spec.ts.
+const Said = () => <p>the notices are here</p>
+const gone = () => Promise.reject(new Error('the notices did not arrive'))
 
-/** Past the tries that one asking makes by itself (askAgain.test.ts). */
+/** Past the tries that one asking makes by itself, and how many they are (askAgain.test.ts). */
 const ONE_ASKING_MS = 2_000
+const TRIES = 3
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
-/** How many tries were made while `ms` passed. */
-async function triesIn(ms: number): Promise<number> {
-  const before = arrival.tries
-  await pass(ms)
-  return arrival.tries - before
-}
 
-// Files that came once stay for the life of the page, so the tests in which they do not come are first.
 describe('the notices, whose files come after the frame', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
-  it('are not asked for any more once the frame is gone', async () => {
-    const { unmount } = render(<LateNotices />)
-    expect(await triesIn(ONE_ASKING_MS)).toBeGreaterThan(0)
-    unmount()
-    expect(await triesIn(3 * POLL_MS)).toBe(0)
-  })
-
   it('are asked for again as often as the node is read, until they are here, and not after that', async () => {
-    const { container } = render(<LateNotices />)
-    expect(await triesIn(ONE_ASKING_MS)).toBeGreaterThan(0)
+    const load = vi.fn<() => Promise<ComponentType>>(gone)
+    const { container } = render(<LateNotices source={onDemand(load)} />)
+    await pass(ONE_ASKING_MS)
+    expect(load).toHaveBeenCalledTimes(TRIES)
     // Between two askings nothing is asked for, and the page shows nothing of it.
-    expect(await triesIn(POLL_MS - ONE_ASKING_MS - 1)).toBe(0)
+    await pass(POLL_MS - ONE_ASKING_MS - 1)
+    expect(load).toHaveBeenCalledTimes(TRIES)
     expect(container).toBeEmptyDOMElement()
-    expect(await triesIn(ONE_ASKING_MS)).toBeGreaterThan(0)
-    expect(await triesIn(POLL_MS)).toBeGreaterThan(0)
-    arrival.fails = false
+    await pass(1 + ONE_ASKING_MS)
+    expect(load).toHaveBeenCalledTimes(2 * TRIES)
+    load.mockResolvedValue(Said)
     await pass(POLL_MS)
     expect(screen.getByText('the notices are here')).toBeInTheDocument()
-    expect(await triesIn(3 * POLL_MS)).toBe(0)
+    expect(load).toHaveBeenCalledTimes(2 * TRIES + 1)
     // No timer is left that would go on for nothing.
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('are there from the first draw of a later frame', () => {
-    render(<LateNotices />)
+  it('are not asked for any more once the frame is gone', async () => {
+    const load = vi.fn<() => Promise<ComponentType>>(gone)
+    const { unmount } = render(<LateNotices source={onDemand(load)} />)
+    await pass(ONE_ASKING_MS)
+    unmount()
+    await pass(3 * POLL_MS)
+    expect(load).toHaveBeenCalledTimes(TRIES)
+  })
+
+  it('are there from the first draw of a later frame', async () => {
+    const source = onDemand<ComponentType>(() => Promise.resolve(Said))
+    await source.load()
+    render(<LateNotices source={source} />)
     expect(screen.getByText('the notices are here')).toBeInTheDocument()
   })
 })
