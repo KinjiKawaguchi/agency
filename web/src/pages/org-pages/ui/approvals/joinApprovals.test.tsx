@@ -290,7 +290,7 @@ describe('who waits for the owner, on a page of their own', () => {
     expect(await screen.findByText('The people waiting for approval could not be read.')).toBeInTheDocument()
     expect(inviteButton()).not.toBeInTheDocument()
     isDown = false
-    await userEvent.click(screen.getByRole('button', { name: 'Read again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Load again' }))
     expect(await screen.findByRole('button', { name: 'Invite Dan (finance)' })).toBeInTheDocument()
   })
 

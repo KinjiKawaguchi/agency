@@ -153,7 +153,7 @@ function PeopleOf({ org, orgLabel, looked, onKeep }: { org: string; orgLabel: st
             {t.members.claims.unread}
           </span>
           <Button variant="outline" size="sm" onClick={() => void queries.invalidateQueries({ queryKey: ['claims'] })}>
-            {t.settingsScreen.failed.retry}
+            {t.app.pageLoad.again}
           </Button>
         </p>
       ) : null}
