@@ -2,12 +2,12 @@
 // here and that the node has not finished with. Every list and count of requests is made of these, so that all of them say the same at any moment.
 
 import { skipToken, useQueries, useQuery } from '@tanstack/react-query'
-import type { Me, OrgRef, TeamRef } from '../api/clientApi'
-import { useApi } from '../api/context'
-import { FAILING_FROM, meQuery, TEAM_FAILING_KEY, teamQuery, type TeamResult, type TeamState } from '../api/queries'
-import { withMoves, type Move } from '../api/moves'
-import { named, withoutDecided, type Team } from '../api/teams'
-import { useOutbox } from '../outbox/OutboxProvider'
+import type { Me, OrgRef, TeamRef } from '@/api/clientApi'
+import { useApi } from '@/api/context'
+import { FAILING_FROM, meQuery, TEAM_FAILING_KEY, teamQuery, type TeamResult, type TeamState } from '@/api/queries'
+import { withMoves, type Move } from '@/api/moves'
+import { named, withoutDecided, type Team } from '@/api/teams'
+import { useOutbox } from '@/outbox/OutboxProvider'
 
 /** A team whose read ended in a failure: which team, and why and when it gave up. */
 export interface UnreadTeam {
