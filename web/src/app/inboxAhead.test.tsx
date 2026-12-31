@@ -13,7 +13,11 @@ const openAt = (path: string, readyState: DocumentReadyState): void => {
 beforeEach(() => {
   asked.mockClear()
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  // A test that asked for the inbox on another page left a listener for this, which would answer the load of the next test.
+  window.dispatchEvent(new Event('load'))
+  vi.restoreAllMocks()
+})
 
 describe('the addresses that open the inbox', () => {
   it.each(['/', '/desk', '/desk/'])('%s does', (path) => expect(opensInbox(path)).toBe(true))

@@ -73,7 +73,8 @@ describe('the number of those who wait to join, on the entry of the organization
     await screen.findByRole('navigation', { name: 'Main menu' })
     await new Promise((resolve) => setTimeout(resolve, 400))
     await isStill()
+    // The part that says there is nothing to count comes in a file of its own.
+    await waitFor(() => expect(document.querySelector('.skeleton-count')).toBeNull())
     expect(asked).not.toContain('/api/claims')
-    expect(document.querySelector('.skeleton-count')).toBeNull()
   })
 })
