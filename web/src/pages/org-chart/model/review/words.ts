@@ -1,4 +1,4 @@
-import type { DraftBase } from '../../../../bindings/DraftBase'
+import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import type { OrgDefinition } from '@/api/clientApi'
 import { canonicalJson, type Json } from '@/device/canonical'
 import { printable } from '@/shared/printable'

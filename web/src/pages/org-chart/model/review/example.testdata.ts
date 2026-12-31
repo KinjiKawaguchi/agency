@@ -1,4 +1,4 @@
-import type { DraftBase } from '../../../../bindings/DraftBase'
+import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import { draftOrg, type OrgChange } from '../draft'
 
 export const base: DraftBase = {

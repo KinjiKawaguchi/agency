@@ -1,7 +1,7 @@
-import type { DraftApprovalTerms } from '../../../../bindings/DraftApprovalTerms'
-import type { DraftAsked } from '../../../../bindings/DraftAsked'
-import type { RootApproval } from '../../../../bindings/RootApproval'
-import vectors from '../../../../testdata/vectors.json' with { type: 'json' }
+import type { DraftApprovalTerms } from '../../../../../../bindings/DraftApprovalTerms'
+import type { DraftAsked } from '../../../../../../bindings/DraftAsked'
+import type { RootApproval } from '../../../../../../bindings/RootApproval'
+import vectors from '../../../../../../testdata/vectors.json' with { type: 'json' }
 import { fromBase64 } from '@/device/bytes'
 import { signedText } from '@/device/signing'
 import { approvalOf, checkTerms, digestOf, draftCode, resultOf, sameBase } from './verify'

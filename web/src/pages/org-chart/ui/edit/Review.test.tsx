@@ -5,7 +5,7 @@ import type { DraftAsked } from '../../../../../../bindings/DraftAsked'
 import type { DraftBase } from '../../../../../../bindings/DraftBase'
 import { createApiClient } from '@/api/client'
 import type { OrgDefinition } from '@/api/clientApi'
-import { canonical, digestOf, draftCode } from '@/rootchange/review'
+import { canonical, digestOf, draftCode } from '../../model/review'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode, TEST_DEVICE_ID } from '@/test/testDevice'
 

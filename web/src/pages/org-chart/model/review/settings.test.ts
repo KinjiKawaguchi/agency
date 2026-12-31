@@ -1,4 +1,4 @@
-import vectors from '../../../../testdata/settings-approval.vectors.json' with { type: 'json' }
+import vectors from '../../../../../../testdata/settings-approval.vectors.json' with { type: 'json' }
 import type { OrgDefinition } from '@/api/clientApi'
 import { draftOrg, type OrgChange } from '../draft'
 import { canonical, expectedWords, matchWords } from './words'

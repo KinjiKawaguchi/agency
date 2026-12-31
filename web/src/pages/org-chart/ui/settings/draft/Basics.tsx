@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { above, entriesOf, runningNode, runningNodes } from '@/rootchange/draft'
+import { above, entriesOf, runningNode, runningNodes } from '../../../model/draft'
 import { Part } from '@/shared/Part'
 import { PartAbout } from '@/shared/PartAbout'
 import { printable } from '@/shared/printable'

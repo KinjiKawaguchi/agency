@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import vectors from '../../../../../../testdata/settings-approval.vectors.json' with { type: 'json' }
 import type { OrgDefinition } from '@/api/clientApi'
 import { I18nProvider } from '@/i18n'
-import type { OrgChange } from '@/rootchange/draft'
+import type { OrgChange } from '../../model/draft'
 import { Changes } from './Changes'
 import { Context, useLocalDraft } from './localDraft'
 

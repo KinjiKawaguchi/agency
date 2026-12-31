@@ -11,7 +11,7 @@
     // What several tests of one folder share.
     "src/pages/org-chart/ui/tabs/tasks/TabProviders.tsx",
     "src/pages/org-chart/ui/tabs/tasks/tasksViewFixture.tsx",
-    "src/rootchange/review/example.testdata.ts",
+    "src/pages/org-chart/model/review/example.testdata.ts",
     // Words that the tools and tests of the Android, Apple and desktop apps read.
     "src/i18n/en/convergence.ts",
     "src/i18n/ja/convergence.ts",
