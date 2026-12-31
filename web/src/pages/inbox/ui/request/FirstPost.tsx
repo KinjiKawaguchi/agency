@@ -5,7 +5,7 @@ import { FirstPostBody } from './explanation/FirstPostBody'
 import { askAgain } from '@/shared/lib/loading'
 
 /** The Markdown renderer is large and only needed once a document body is opened. */
-const Markdown = lazy(() => askAgain(() => import('@/markdown/Markdown')).then((module) => ({ default: module.Markdown })))
+const Markdown = lazy(() => askAgain(() => import('@/shared/ui/Markdown')).then((module) => ({ default: module.Markdown })))
 
 /** What the author wrote to be read before deciding: the explanation, and the document that came with it. */
 export function FirstPost({ request, author, isPageApart }: { request: TeamRequest; author: string; isPageApart?: boolean | undefined }) {
