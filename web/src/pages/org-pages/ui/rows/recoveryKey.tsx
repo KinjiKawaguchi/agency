@@ -1,5 +1,5 @@
 import { useI18n } from '@/i18n'
-import { loadRecoveryKeyPane, useRecoveryKeys, useStartedRecoveries } from '@/recovery'
+import { loadRecoveryKeyPane, useRecoveryKeys, useStartedRecoveries } from '@/features/recovery'
 import type { Reading } from '@/shared/reading'
 import { lazyPage } from '@/shared/lib/lazyPage'
 import { Skeleton } from '@/shared/Skeleton'

@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { createApiClient } from '../api/client'
-import { createMockNode } from '../mock/node'
-import { createFormatters } from '../i18n/format'
-import { heldNode } from '../test/heldNode'
-import { refreshQueries, renderApp } from '../test/render'
-import { isId, recoveriesOf } from './recoveries'
-import { warmInbox } from '../test/warmPages'
+import { createApiClient } from '@/api/client'
+import { createMockNode } from '@/mock/node'
+import { createFormatters } from '@/i18n/format'
+import { heldNode } from '@/test/heldNode'
+import { refreshQueries, renderApp } from '@/test/render'
+import { isId, recoveriesOf } from '../model/recoveries'
+import { warmInbox } from '@/test/warmPages'
 
 beforeAll(() => warmInbox())
 

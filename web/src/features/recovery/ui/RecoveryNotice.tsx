@@ -1,6 +1,6 @@
-import type { Me } from '../api/clientApi'
-import { useI18n } from '../i18n'
-import { cancelCommandOf, isId, recoveriesOf } from './recoveries'
+import type { Me } from '@/api/clientApi'
+import { useI18n } from '@/i18n'
+import { cancelCommandOf, isId, recoveriesOf } from '../model/recoveries'
 import './recovery.css'
 
 /**

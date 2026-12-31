@@ -1,4 +1,4 @@
-import type { Me } from '../api/clientApi'
+import type { Me } from '@/api/clientApi'
 import { cancelCommandOf } from './recoveries'
 import { commandOf, dayMade, finishCommandOf, keysOfRootOrgs } from './recoveryKeys'
 
