@@ -144,6 +144,13 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
       <DraftNotice text={text} storage={storage} />
       <div id="talk-composer-note" className="talk-composer-note"><TextNotice text={shown} change={change} /></div>
       <WriteBox
+        onKeyDown={(event) => {
+          // The notice of the microphone is drawn above the box, and React hands its keys on to here.
+          if (!isSendKey(event.nativeEvent) || !event.currentTarget.contains(event.target as Node)) return
+          event.preventDefault()
+          // A key held down repeats itself: that is no second press.
+          if (!event.repeat) void submit()
+        }}
         voice={<ComposerMic place={draft.key} onWords={(words, language) => change(cursor.put(words, language))} onInterim={setPreview} notice={notice} />}
         send={<WriteSend type="submit" label={isSigning ? words.sending : words.sendWith(sendKeyOf())} disabled={!canSign || problem !== null} aria-busy={isSigning} {...press} onClick={(event) => { event.preventDefault(); void submit(textAtClick(event)) }} />}
       >
@@ -156,7 +163,6 @@ function Writing({ org, label, draft }: Props & { draft: Draft }) {
           onBlur={() => setEditing(false)}
           onChange={(event) => { cursor.onTyped(event.target.selectionStart); change(event.target.value) }}
           onSelect={cursor.onSelect}
-          onKeyDown={(event) => { if (isSendKey(event.nativeEvent)) { event.preventDefault(); void submit() } }}
           aria-invalid={problem === 'tooLong' || problem === 'hidden'}
           aria-describedby="talk-composer-note"
         />

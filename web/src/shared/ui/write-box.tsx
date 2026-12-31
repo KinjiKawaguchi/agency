@@ -11,15 +11,17 @@ interface WriteBoxProps {
   voice: ReactNode
   /** The button that sends (`WriteSend`); none where nothing can be sent from. */
   send: ReactNode
+  /** Hears the keys of every control in the box, and of what these draw elsewhere on the page. */
+  onKeyDown?: ComponentProps<'div'>['onKeyDown']
 }
 
 /**
  * The box where one writes: the field, the microphone and the button that sends, in one frame that takes the focus of the field as its own. It draws them and hands on what is pressed. What may be
  * sent, and what is sent, the page that draws it decides.
  */
-function WriteBox({ children, voice, send }: WriteBoxProps) {
+function WriteBox({ children, voice, send, onKeyDown }: WriteBoxProps) {
   return (
-    <div data-slot="write-box">
+    <div data-slot="write-box" onKeyDown={onKeyDown}>
       {children}
       {voice}
       {send}

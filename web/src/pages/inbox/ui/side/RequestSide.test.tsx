@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { FakeRecognition, installRecognition } from '@/test/fakeRecognition'
@@ -142,6 +142,76 @@ describe('one request beside a page', () => {
     } finally {
       uninstall()
     }
+  })
+
+  describe('the key that sends', () => {
+    const SEND = '{Control>}{Enter}{/Control}'
+
+    /** The proposal beside the talk, with Approve picked and words written. */
+    async function written() {
+      const user = userEvent.setup()
+      const { node } = renderApp({ path: address(proposal), confirmBefore: false })
+      const aside = await panel()
+      const side = within(aside)
+      await user.click(await side.findByRole('checkbox', { name: /Approve/ }))
+      await user.type(side.getByRole('textbox', { name: /^Comment/ }), 'Start next week.')
+      return { user, node, aside, side, decide: side.getByRole('button', { name: 'Decide with “Approve”' }) }
+    }
+
+    it('sends from the open request outside its box, once for a key held down', async () => {
+      const { node, aside, user, side } = await written()
+      await user.click(side.getByRole('heading', { name: title }))
+      expect(aside).toHaveFocus()
+      const pressed = vi.fn()
+      side.getByRole('button', { name: 'Decide with “Approve”' }).addEventListener('click', pressed)
+      fireEvent.keyDown(aside, { key: 'Enter', ctrlKey: true, repeat: true })
+      expect(pressed).not.toHaveBeenCalled()
+      fireEvent.keyDown(aside, { key: 'Enter', ctrlKey: true })
+      expect(pressed).toHaveBeenCalledTimes(1)
+      fireEvent.keyDown(aside, { key: 'Enter', ctrlKey: true, repeat: true })
+      fireEvent.keyDown(aside, { key: 'Enter', ctrlKey: true })
+      await waitFor(() => expect(node.decisions()).toHaveLength(1))
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(node.decisions().map((one) => one.text)).toEqual(['Start next week.'])
+    })
+
+    it('sends nothing from the page beside', async () => {
+      const { node, user, decide } = await written()
+      act(() => (document.activeElement as HTMLElement).blur())
+      await user.keyboard(SEND)
+      const link = document.querySelector<HTMLElement>('nav a')
+      expect(link).not.toBeNull()
+      fireEvent.keyDown(link as HTMLElement, { key: 'Enter', ctrlKey: true })
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(node.decisions()).toHaveLength(0)
+      expect(decide).toBeEnabled()
+    })
+
+    it('does nothing while the button cannot be pressed', async () => {
+      const { node, aside, user, side } = await written()
+      await user.click(side.getByRole('checkbox', { name: /Approve/ }))
+      await user.clear(side.getByRole('textbox', { name: /^Comment/ }))
+      expect(aside.querySelector('button[data-inbox-send]')).toBeDisabled()
+      act(() => aside.focus())
+      await user.keyboard(SEND)
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(node.decisions()).toHaveLength(0)
+    })
+
+    it('brings a button that is out of view there and sends nothing yet, except from its own box', async () => {
+      const { node, aside, user, side, decide } = await written()
+      const scrolled = vi.fn()
+      decide.scrollIntoView = scrolled
+      decide.getBoundingClientRect = () => new DOMRect(0, 900, 100, 40)
+      act(() => aside.focus())
+      await user.keyboard(SEND)
+      expect(scrolled).toHaveBeenCalledTimes(1)
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)))
+      expect(node.decisions()).toHaveLength(0)
+      act(() => side.getByRole('textbox', { name: /^Comment/ }).focus())
+      await user.keyboard(SEND)
+      await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    })
   })
 
   it('opens the inbox request alone even if the address names another beside it', async () => {
