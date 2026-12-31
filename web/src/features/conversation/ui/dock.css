@@ -6,8 +6,10 @@
 .talk-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 32px; gap: 4px 6px; padding: 0 var(--space-4) 0 var(--space-12); color: var(--ink-2); font-size: 13px; line-height: 1.5; animation: talk-come var(--time-change) var(--ease-move); }
 .talk-notice-line { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .talk-notice strong { min-width: 0; font-weight: var(--weight-normal); }
-.talk-notice.is-trouble strong { color: var(--destructive-text); font-weight: var(--weight-strong); }
-.talk-cannot > :is(a, button):not([data-slot='info']) { margin-inline-start: auto; }
+.talk-notice.is-trouble .talk-notice-line { color: var(--destructive-text); }
+.talk-notice.is-trouble strong { font-weight: var(--weight-strong); }
+/* The way on stands at the end, on a second row too. */
+.talk-notice > :is(a, button):not([data-slot='info']) { margin-inline-start: auto; }
 @keyframes talk-come { from { opacity: 0; transform: translateY(4px); } }
 
 .talk-composer { display: flex; flex-direction: column; gap: var(--space-8); }

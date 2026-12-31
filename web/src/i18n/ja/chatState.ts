@@ -30,6 +30,7 @@ export const chatState: Messages['chatState'] = {
   register: 'ブラウザを登録する',
   registerAgain: 'ブラウザを登録し直す',
   registrationFailed: '署名に使ったブラウザまたはアプリの登録を確認できませんでした。',
+  signatureNotVerified: '署名を確認できませんでした。',
   apps: (team) => `${team}のエージェントには、iPhoneかMacのアプリから送れます。`,
   closed: (team) => `${team}のエージェントには、いまメッセージを送れません。`,
   closedWhy: 'このチームは、どのブラウザやアプリからもメッセージを受け取らない設定です。',

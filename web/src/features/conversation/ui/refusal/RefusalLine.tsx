@@ -36,7 +36,8 @@ function useRefusalSentence(refusal: Refusal): string {
   if (refusal.kind === 'custody') return `${words.custodySheet.why} ${words.custodySheet.keep}`
   if (refusal.kind !== 'runtime' || !('reason' in refusal)) return words.lines[refusal.kind]
   if (refusal.reason === 'device') return t.chatState.registrationFailed
-  return words.runtimeBecause(words.runtimeReasons[refusal.reason])
+  if (refusal.reason === 'signature') return t.chatState.signatureNotVerified
+  return words.lines.node
 }
 
 /** A node-held message stays in the thread. The next step never discards it. */

@@ -2,13 +2,11 @@ import '@/i18n/areas/chatState'
 import { useCallback, useEffect, useState } from 'react'
 import { SignInExpiredError } from '@/api/session'
 import { writeFailureText } from '@/api/writeFailure'
-import { CannotSignError } from '@/device/signingState'
+import { CannotSignError, SignatureFailedError } from '@/device/signingState'
 import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '@/device/messageText'
 import { draftOf, withDraft, withoutDraft, useStoredDrafts, type DraftStorage } from '@/entities/draft'
 import { useI18n } from '@/i18n'
 import { IconButton } from '@/icons/IconButton'
-import { isMessageIn } from '@/outbox/entry'
-import { useOutbox } from '@/outbox/OutboxProvider'
 import { withoutHidden } from '@/shared/printable'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -33,7 +31,6 @@ interface Props {
 
 function useDraft({ org, team, talkWith }: Props) {
   const key = `talk:${org}:${team}:${talkWith}`
-  const outbox = useOutbox()
   const [drafts, setDrafts, storage] = useStoredDrafts()
   const text = draftOf(drafts, key).text
   const cursor = useSpokenCursor(text, key)
@@ -51,17 +48,11 @@ function useDraft({ org, team, talkWith }: Props) {
   )
   useEffect(
     () =>
-      outbox.onDiscard((entry) => {
-        if (isMessageIn(entry, org, team, talkWith)) putBack(entry.signed.body.text)
-      }),
-    [outbox, org, team, talkWith, putBack],
-  )
-  useEffect(
-    () =>
       onWriteAgain((again) => {
-        if (again.org !== org || again.team !== team || again.talkWith !== talkWith) return
+        if (again.org !== org || again.team !== team || again.talkWith !== talkWith) return false
         putBack(again.text)
         field.current?.focus()
+        return true
       }),
     [org, team, talkWith, putBack],
   )
@@ -89,7 +80,7 @@ function SigningNotice({ org, shown, submit }: { org: string; shown: string; sub
     return <CannotSignNote signing={failed?.error instanceof CannotSignError ? failed.error.reason : signing} org={org} />
   }
   if (!failed) return null
-  const why = writeFailureText(t, t.talk.composer.notSent, failed.error)
+  const why = failed.error instanceof SignatureFailedError ? undefined : writeFailureText(t, t.talk.composer.notSent, failed.error)
   return (
     <DockNotice what={t.chatState.signature} why={why} isTrouble>
       <PlainButton look="outline" disabled={!canSign} {...press} onClick={(event) => {
