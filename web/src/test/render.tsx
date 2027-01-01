@@ -11,6 +11,10 @@ import type { TeamView } from '../api/teamview'
 import type { KeyStore } from '../device/deviceKey'
 import type { Locale } from '../i18n/locale'
 import type { WebPushBrowser } from '../shared/web-push'
+import { partInfo } from '../shared/partInfo'
+
+// What opens at an ⓘ has a file that comes later than the page. It is here before the first draw, so that no test hangs on when it comes; `shared/LaterInfo.test.tsx` looks at the time before.
+await partInfo.load()
 
 interface Options {
   path?: string

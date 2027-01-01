@@ -10,6 +10,10 @@ import type { UnitBudgets } from '@/api/clientApi'
 import type { BudgetFunding } from './fundingAnswers'
 import { POLL_MS } from '@/api/queries'
 import BudgetTab from './BudgetTab'
+import { partInfo } from '@/shared/partInfo'
+
+// What is behind the ⓘ is read here, and its file comes later than the page.
+beforeAll(() => partInfo.load())
 
 const moduleLoad = vi.hoisted(() => ({ failFirst: false, attempts: 0 }))
 vi.mock('./parts', async (original) => {
