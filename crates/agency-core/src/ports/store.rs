@@ -2,6 +2,7 @@
 use super::{ConfigStore, SuspendedKey, UnitMark};
 use crate::clients_seen::ClientsSeen;
 use crate::decisions::DecisionRecord;
+use crate::device_clients::DeviceClients;
 use crate::devices::DeviceRequestRecord;
 use crate::error::Result;
 use crate::invites::InviteRecord;
@@ -455,6 +456,13 @@ pub trait ClientsSeenStore {
     fn save_clients_seen(&self, seen: &ClientsSeen) -> Result<()>;
 }
 
+/// What kind of client asked for a device (`device_clients`): none when nothing is kept, and an error naming the file when
+/// what is kept cannot be read, so that it is never written over. Written under `lock_device_requests`.
+pub trait DeviceClientStore {
+    fn device_clients(&self) -> Result<DeviceClients>;
+    fn save_device_clients(&self, clients: &DeviceClients) -> Result<()>;
+}
+
 pub trait ReplicaStore {
     /// What this node last read of a team on another node: none when it has read none, and an error when the file is
     /// there and cannot be read, so that a replica that cannot be read is never taken for one that was never made.
@@ -572,6 +580,7 @@ pub trait Store:
     + ReplicaStore
     + DecisionLogStore
     + DeviceRequestStore
+    + DeviceClientStore
     + AgentKeyStore
     + PushStore
     + OutcomeStore
@@ -603,6 +612,7 @@ impl<
             + ReplicaStore
             + DecisionLogStore
             + DeviceRequestStore
+            + DeviceClientStore
             + AgentKeyStore
             + PushStore
             + OutcomeStore

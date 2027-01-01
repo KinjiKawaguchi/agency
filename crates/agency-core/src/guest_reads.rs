@@ -2,6 +2,7 @@
 //! own org and the teams on this node that address it, only the requests it answers, its own devices, and
 //! none of the owner's: no funding, home nodes, held root changes, recovery, or other orgs.
 use crate::client::{membership_of, relayed_for, team_ref};
+use crate::device_clients::KnownClients;
 use crate::devices::my_devices;
 use crate::error::{Error, Result};
 use crate::guests::{Caller, Guest};
@@ -160,9 +161,11 @@ fn view_names_library(view: &TeamView, library: &LibraryUrl) -> bool {
 pub fn device_list(node: &Node, guest: &Guest) -> Result<DeviceList> {
     let caller = Caller::Guest(guest.clone());
     let (doc, _) = membership_of(node, &caller, &guest.org)?;
+    let devices = my_devices(&doc.body, &guest.member);
     Ok(DeviceList {
+        clients: KnownClients::read(node).of_all(devices),
         orgs: vec![OrgDevices {
-            devices: my_devices(&doc.body, &guest.member).to_vec(),
+            devices: devices.to_vec(),
             org: doc.body.org,
         }],
         requests: crate::devices::guest_requests(

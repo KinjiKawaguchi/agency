@@ -2,6 +2,7 @@
 //! seats"): from the org's definition, with whether a hosted member has a sign-in on this node and the changes
 //! that wait for the root key. Nothing is changed here; people change by the root's signed versions.
 use crate::client::membership;
+use crate::device_clients::KnownClients;
 use crate::error::{Error, ErrorKind, Result};
 use crate::guests::Guest;
 use crate::node::Node;
@@ -13,7 +14,7 @@ use agency_proto::org_members::{
 };
 use agency_proto::{Id, OrgDefinition, Person};
 
-fn device(device: &Device) -> MemberDevice {
+fn device(device: &Device, clients: &KnownClients) -> MemberDevice {
     MemberDevice {
         id: device.id.clone(),
         label: device.label.clone(),
@@ -23,12 +24,19 @@ fn device(device: &Device) -> MemberDevice {
             KeyKind::P256
         },
         added_at: device.added_at.clone(),
+        client: clients.of(device),
     }
 }
 
 /// A member as the owner reads it. A guest's address is in the guest records and goes no further than
 /// whether one is set.
-fn member(body: &OrgDefinition, person: &Person, guests: &[Guest], org: &Id) -> OrgMember {
+fn member(
+    body: &OrgDefinition,
+    person: &Person,
+    guests: &[Guest],
+    org: &Id,
+    clients: &KnownClients,
+) -> OrgMember {
     let has_sign_in = person.is_hosted().then(|| {
         guests
             .iter()
@@ -42,7 +50,11 @@ fn member(body: &OrgDefinition, person: &Person, guests: &[Guest], org: &Id) -> 
         unit: body.placed_unit_of(person),
         is_hosted: person.is_hosted(),
         has_sign_in,
-        devices: person.devices.iter().map(device).collect(),
+        devices: person
+            .devices
+            .iter()
+            .map(|one| device(one, clients))
+            .collect(),
     }
 }
 
@@ -91,6 +103,7 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
         ));
     }
     let guests = node.store().guests()?;
+    let clients = KnownClients::read(node);
     let held = pending_root::waiting(node)?
         .iter()
         .filter(|change| &change.org == org)
@@ -103,7 +116,7 @@ pub fn org_members(node: &Node, org: &Id) -> Result<OrgMembers> {
             .people
             .iter()
             .filter(|person| !person.is_node())
-            .map(|person| member(&doc.body, person, &guests, org))
+            .map(|person| member(&doc.body, person, &guests, org, &clients))
             .collect(),
         nodes: doc
             .body

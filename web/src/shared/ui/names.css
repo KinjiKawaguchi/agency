@@ -12,6 +12,7 @@
   }
 }
 
+/* --destructive, its two companions and --thumb have no other name in the app: theme/tokens.css gives them their colours. */
 :root {
   --background: var(--panel);
   --foreground: var(--ink);
@@ -21,14 +22,7 @@
   --secondary-foreground: var(--ink);
   --muted: var(--hover);
   --muted-foreground: var(--ink-2);
-  /* A deep red, apart from the vermilion of --seal, which marks what waits for a decision. */
-  --destructive: light-dark(#ba1a3c, #d12f55);
-  --destructive-foreground: #ffffff;
-  /* The same red as words on the page, light enough to read in the dark theme. */
-  --destructive-text: light-dark(#ba1a3c, #ff8098);
   --input: var(--border-strong);
-  /* What slides over a muted ground. */
-  --thumb: light-dark(#ffffff, #464b57);
   --ring: var(--ink);
 }
 

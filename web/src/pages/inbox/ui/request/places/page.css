@@ -58,8 +58,8 @@
   border: 2px solid var(--panel);
   border-radius: 50% 50% 50% 4px;
   background: var(--ok);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  color: #fff;
+  box-shadow: var(--shadow-float);
+  color: var(--on-hue);
   font-size: var(--text-note);
   font-weight: var(--weight-heading);
   font-variant-numeric: tabular-nums;

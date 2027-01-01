@@ -39,10 +39,10 @@ pub use sources::{
 };
 pub use store::{
     AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
-    ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore,
-    HoldStore, InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore, OwnOriginStore,
-    PendingRootStore, PluginStore, PushStore, ReleaseStore, ReplicaStore, ShipLedger, ShipRecord,
-    Store, TimelineAgents, TimelineStore, TimelineTeams,
+    ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceClientStore, DeviceRequestStore,
+    GuestStore, HoldStore, InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore,
+    OwnOriginStore, PendingRootStore, PluginStore, PushStore, ReleaseStore, ReplicaStore,
+    ShipLedger, ShipRecord, Store, TimelineAgents, TimelineStore, TimelineTeams,
 };
 
 pub trait Clock: Send + Sync {
