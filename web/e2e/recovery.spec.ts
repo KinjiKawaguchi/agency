@@ -74,7 +74,10 @@ for (const viewport of VIEWPORTS) {
     await expect(notice.getByRole('alert')).toContainText('Recoveries of 40 orgs were started.')
     expect(await height()).toBe(ofThree)
     await expect(notice.getByText(/^The first can be finished from .+\.$/)).toBeVisible()
-    expect(ofThree).toBeLessThan(190)
+    // The sentences may take a second line, with the time and the font of the machine; the rows take the same room, and around both there is only the padding.
+    const [said, rows] = await notice.evaluate((one) => ['.recovery-body', '.recovery-list'].map((part) => one.querySelector(part)!.getBoundingClientRect().height))
+    expect(rows).toBeLessThanOrEqual(104)
+    expect(ofThree - said! - rows!).toBeLessThanOrEqual(32)
 
     const acme = notice.getByRole('button', { name: 'Acme How to cancel it' })
     await acme.click()
