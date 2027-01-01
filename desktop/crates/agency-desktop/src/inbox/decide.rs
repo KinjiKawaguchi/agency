@@ -1,5 +1,5 @@
 //! Where the open request is decided: the box that takes a decision, as the web's `DecideBox`
-//! (`web/src/desk/inbox/DecideBox.tsx`), under the request's head and above its posts. The options and the words are
+//! (`web/src/pages/inbox/ui/decide/DecideBox.tsx`), under the request's head and above its posts. The options and the words are
 //! drawn and written wherever the app is; the buttons are drawn only where a key can sign, and where none can the
 //! reason stands in their place.
 use super::InboxView;

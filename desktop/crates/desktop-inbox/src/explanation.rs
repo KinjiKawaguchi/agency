@@ -1,5 +1,5 @@
 //! What the item screen draws of a request's `explanation` (protocol.md, "Rich requests"), as the web's `modelOf`
-//! (`web/src/desk/inbox/explanation/model.ts`). The explanation is read as the node gave it, untrusted: a part of a type
+//! (`web/src/entities/explanation/model/model.ts`). The explanation is read as the node gave it, untrusted: a part of a type
 //! this app does not know, or that lacks what it is drawn from, is left out, and so is a text with nothing in it, so that
 //! one part never takes the open request down with it.
 use desktop_client::{printable, printable_text};

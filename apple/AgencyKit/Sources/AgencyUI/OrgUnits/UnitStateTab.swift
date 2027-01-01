@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The 状態 tab of a unit's page: what is happening in the unit now (`web/src/pages/org-chart/ui/tabs/state/StateTab.tsx`). This part is the participants of the unit's teams by what they are doing,
+/// The 状態 tab of a unit's page: what is happening in the unit now. This part is the participants of the unit's teams by what they are doing,
 /// the teams it could not read as they are and the work that cannot move, from the teams' views; the stream of what happened comes with its own slice.
 struct UnitStateTab: View {
     let participants: UnitParticipants

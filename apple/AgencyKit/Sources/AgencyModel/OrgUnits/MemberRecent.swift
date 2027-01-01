@@ -11,7 +11,7 @@ extension ActivityStreamStore.Options {
     }
 }
 
-/// What the recent activity on the page of a member is made of (`web/src/pages/org-chart/ui/person/recent.ts`, `heldRefs.ts`, and `RecentActivity` of `PersonPage.tsx`).
+/// What the recent activity on the page of a member is made of.
 public enum MemberRecent {
     /// How many of a member's latest events show, and how far back they go.
     public static let shown = 8

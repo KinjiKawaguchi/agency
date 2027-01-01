@@ -13,7 +13,7 @@ struct TalkCustodyScope: Sendable {
     let onChartStale: @MainActor @Sendable () -> Void
 }
 
-/// Above 「いまの動き」, for the owner of the org's root key on a team's unit (`web/src/pages/org-chart/ui/tabs/state/talk/OwnerTalkCustody.tsx`): who may write to the team's agents, and the button
+/// Above 「いまの動き」, for the owner of the org's root key on a team's unit (`web/src/pages/org-chart/ui/settings/OwnerTalkCustody.tsx`): who may write to the team's agents, and the button
 /// that asks for it to change. A change that waits for the signature is approved in the inbox. Nothing is drawn for anyone else.
 struct UnitTalkCustody: View {
     let scope: TalkCustodyScope

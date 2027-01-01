@@ -1,4 +1,4 @@
-//! An opened item, as the web's open request says it (`web/src/desk/inbox/InboxItem.tsx`, `Feed.tsx` and
+//! An opened item, as the web's open request says it (`web/src/pages/inbox/ui/request/InboxItem.tsx`, `Feed.tsx` and
 //! `SignDetail.tsx`). Read-only: the box that decides comes with deciding.
 use crate::{Content, Explanation, InboxData, ItemKey, Row};
 use desktop_client::inbox::{Request, RootChange};

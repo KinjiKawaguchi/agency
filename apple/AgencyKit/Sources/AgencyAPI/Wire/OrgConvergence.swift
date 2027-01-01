@@ -2,8 +2,8 @@ import AgencyProtocol
 import Foundation
 
 /// `GET /api/orgs/<org>/convergence` (`docs/protocol.md`, "Convergence"): the newest version of the org's definition that any node holds, and for each node which version it holds, or why
-/// that is not known, and how far each of its teams is. The node worked all of it out, lateness included: the app works out nothing. It is read as the web reads it
-/// (`web/src/api/convergenceAnswers.ts`): an answer that is not what the route promises is a failed read, never a version the app made up.
+/// that is not known, and how far each of its teams is. The node worked all of it out, lateness included: the app works out nothing. An
+/// answer that is not what the route promises is a failed read, never a version the app made up.
 public struct OrgConvergence: Decodable, Equatable, Sendable {
     /// The largest whole number a version can be: the web reads a JSON number as a safe integer, and so does this.
     public static let largestVersion = 9_007_199_254_740_991
