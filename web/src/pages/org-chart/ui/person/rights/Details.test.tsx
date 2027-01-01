@@ -89,6 +89,14 @@ describe('the owner reads one member’s permissions', () => {
     expect(asked.mock.calls).toEqual([['GET ' + path]])
   })
 
+  it('draws permissions as a shield with a check, and what a member may see as an eye', async () => {
+    open()
+    await screen.findByRole('button', { name: /Team changes/ })
+    const drawn = [...screen.getByRole('region', { name: 'Permissions' }).querySelectorAll('use')].map((use) => use.getAttribute('href'))
+    expect(drawn[0]).toBe('#i-permissions')
+    expect(drawn).toContain('#i-view')
+  })
+
   it('uses the Japanese groups and marks a hold separately', async () => {
     open({ locale: 'ja' })
     expect(await screen.findByRole('button', { name: /チームの変更.*一部は承認が必要/ })).toBeVisible()

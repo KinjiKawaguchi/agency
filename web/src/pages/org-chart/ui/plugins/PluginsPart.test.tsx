@@ -15,7 +15,7 @@ const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, 
 }
 /** The row of a plugin, folded as it is given. */
 const row = async (name: string, index = 0) => within((await screen.findAllByRole('listitem', { name }))[index] as HTMLElement)
-/** The same row, opened by a press on the plugin's name. */
+/** The same row, opened by a press on the plugin's name. What the plugin shows itself comes with files of its own, after the press: look for the first of it with `findBy`. */
 const opened = async (name: string, index = 0) => {
   const found = await row(name, index)
   await userEvent.click(found.getByRole('button', { name }))
@@ -117,7 +117,7 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('See https://status.example.com for more')).toBeInTheDocument()
+    expect(await uptime.findByText('See https://status.example.com for more')).toBeInTheDocument()
     expect(uptime.queryByRole('link')).not.toBeInTheDocument()
     expect(uptime.queryByText('A page')).not.toBeInTheDocument()
   })
@@ -126,7 +126,7 @@ describe('a unit’s plugins on its page', () => {
     const parts = [{ type: 'table', columns: ['Repository', 'Alerts', 'Updates'], rows: [['acme-py', 'off', '5 open']] }]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('off')).toHaveAttribute('data-label', 'Alerts')
+    expect(await uptime.findByText('off')).toHaveAttribute('data-label', 'Alerts')
     expect(uptime.getByText('5 open')).toHaveAttribute('data-label', 'Updates')
   })
 
@@ -138,7 +138,7 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('3 break a rule.')).toHaveClass('is-warn')
+    expect(await uptime.findByText('3 break a rule.')).toHaveClass('is-warn')
     expect(uptime.getByText('All is read.')).not.toHaveClass('is-warn', 'is-good')
     expect(uptime.getByText('off')).toHaveClass('is-warn')
     expect(uptime.getByText('none')).toHaveClass('is-good')
