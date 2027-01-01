@@ -33,13 +33,13 @@ class HistoryPaneTest {
 
     @Test fun theVersionsAreListedNewestFirst() {
         show(page("acme", kept(1), gap(2), kept(3, compared = 1)))
-        val tops = listOf(1, 2, 3).map { compose.onNodeWithText("Version $it").fetchSemanticsNode().boundsInRoot.top }
+        val tops = listOf(1, 2, 3).map { compose.onNodeWithText("#$it").fetchSemanticsNode().boundsInRoot.top }
         assertTrue("version 3 above 2 above 1: $tops", tops[2] < tops[1] && tops[1] < tops[0])
     }
 
     @Test fun aKeptVersionSaysWhenItWasSignedByWhichKeyWhatTheSignatureShowedAndWhatItChanged() {
         show(page("acme", kept(1, changes = listOf("add member carol", "set budget"))))
-        compose.onNodeWithText("Version 1").assertExists()
+        compose.onNodeWithText("#1").assertExists()
         compose.onNodeWithText("signed 3 hours ago").assertExists()
         compose.onNodeWithText("by root key ab12").assertExists()
         compose.onNodeWithText("The signature is valid").assertExists()
@@ -50,8 +50,8 @@ class HistoryPaneTest {
 
     @Test fun theVerdictIsTheNodesWordAndAKeyIsNamedBesideAValidSignatureOnly() {
         show(page("acme", kept(1, SignatureCheck.INVALID, signedBy = "root key cd34", follows = null), kept(2, SignatureCheck.NOT_CHECKED, signedBy = "root key ef56", follows = null)))
-        compose.onNodeWithText("The signature is not valid: the version was changed after it was signed, or was never signed by the org’s root").assertExists()
-        compose.onNodeWithText("The signature was not checked: the version before it is not kept here").assertExists()
+        compose.onNodeWithText("The signature is not valid: the change was altered after it was signed, or was never signed by the org’s root").assertExists()
+        compose.onNodeWithText("The signature was not checked: the change before it is not kept here").assertExists()
         compose.onNodeWithText("The signature is valid").assertDoesNotExist()
         compose.onNodeWithText("by root key cd34").assertDoesNotExist()
         compose.onNodeWithText("by root key ef56").assertDoesNotExist()
@@ -83,15 +83,15 @@ class HistoryPaneTest {
         compose.onNodeWithTag("fork-2").assertExists()
         compose.onNodeWithTag("fork-3").assertDoesNotExist()
         compose.onNodeWithTag("fork-4").assertDoesNotExist()
-        compose.onAllNodesWithText("It does not follow the version before it: the history forks here.").assertCountEquals(2)
+        compose.onAllNodesWithText("It does not follow the change before it: the history forks here.").assertCountEquals(2)
     }
 
     @Test fun aVersionTheNodeDoesNotKeepIsListedAsAGapAndSaysNothingOfASignature() {
         show(page("acme", kept(1), gap(2), kept(3, compared = 1)))
-        compose.onNodeWithText("Version 2").assertExists()
-        compose.onNodeWithText("This node does not keep this version.").assertExists()
+        compose.onNodeWithText("#2").assertExists()
+        compose.onNodeWithText("This node does not keep this record.").assertExists()
         compose.onNodeWithTag("signature-2").assertDoesNotExist()
-        compose.onNodeWithText("Its changes are counted from version 1, since the versions between are not kept here.").assertExists()
+        compose.onNodeWithText("Its changes are counted from #1, since the changes between are not kept here.").assertExists()
     }
 
     @Test fun aVersionWithNoChangeSaysSoAndAnOrgWithNoVersionSaysSo() {
@@ -101,7 +101,7 @@ class HistoryPaneTest {
 
     @Test fun anEmptyOrgSaysTheNodeKeepsNoVersion() {
         show(page("acme"))
-        compose.onNodeWithText("The node keeps no version of this org.").assertExists()
+        compose.onNodeWithText("The node keeps no change of this org.").assertExists()
     }
 
     @Test fun theChangesAreDrawnAsPlainTextWithNoLink() {
@@ -113,7 +113,7 @@ class HistoryPaneTest {
 
     @Test fun aVersionTheNodeDoesNotKeepDrawsNothingOfASignatureAFlagOrChangesWhateverItCarries() {
         show(page("acme", gap(1), HistoryEntry(2, false, signed, SignatureCheck.VALID, "root key zz", false, 1, listOf("a change"))))
-        compose.onAllNodesWithText("This node does not keep this version.").assertCountEquals(2)
+        compose.onAllNodesWithText("This node does not keep this record.").assertCountEquals(2)
         compose.onNodeWithTag("signature-1").assertDoesNotExist()
         compose.onNodeWithTag("signature-2").assertDoesNotExist()
         compose.onNodeWithTag("fork-2").assertDoesNotExist()
@@ -131,9 +131,9 @@ class HistoryPaneTest {
     @Test fun theOrgIsChosenAmongTheOnesTheOwnerCanRead() {
         show(page("acme", kept(1)), page("globex"))
         compose.onNodeWithTag("history-org-acme").assertExists()
-        compose.onNodeWithText("Version 1").assertExists()
+        compose.onNodeWithText("#1").assertExists()
         compose.onNodeWithTag("history-org-globex").performClick()
-        compose.onNodeWithText("Version 1").assertDoesNotExist()
-        compose.onNodeWithText("The node keeps no version of this org.").assertExists()
+        compose.onNodeWithText("#1").assertDoesNotExist()
+        compose.onNodeWithText("The node keeps no change of this org.").assertExists()
     }
 }
