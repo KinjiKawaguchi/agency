@@ -18,9 +18,9 @@ const definition = (...seats: Seat[]): Response => new Response(JSON.stringify({
 const failed = (): Response => new Response('{"error":"no"}', { status: 403, headers: { 'content-type': 'application/json' } })
 
 /** The inbox with the seat's change open; `answer` is the node's definition of the org. The orgs whose definition was asked for are kept. */
-async function opened(answer: Answer, locale: 'en' | 'ja' = 'ja') {
+async function opened(answer: Answer, locale: 'en' | 'ja' = 'ja', change: object = CLAIM) {
   const asked: string[] = []
-  const node = createTestNode({ rootChanges: [CLAIM] as never, rootApprovals: true, deviceCustody: 'hardware', moreOrgs: true })
+  const node = createTestNode({ rootChanges: [change] as never, rootApprovals: true, deviceCustody: 'hardware', moreOrgs: true })
   const client = createApiClient((request) => {
     const org = /^\/api\/orgs\/([^/]+)$/.exec(new URL(request.url, 'http://mock.local').pathname)?.[1]
     if (org === undefined) return node.handle(request)
@@ -91,6 +91,16 @@ describe('the seat in a change that waits for the signature (agency#5562)', () =
     await refreshQueries(['org-definition'])
     expect(await within(detail).findByText(BY_NAME.replace('Dana', 'Erin'), { selector: 'p' })).toBeInTheDocument()
     expect(sentenceOf(sheet)).toBe(BY_NAME)
+  })
+
+  it('leaves the sentence of another kind to the definition, which it waits for as before', async () => {
+    let arrive: (answer: Response) => void = () => undefined
+    const clearTarget = { id: 'held-1', org: 'acme', kind: 'clearTarget', member: 'alice', unit: 'app', kpi: 'k-1', what: 'take the target off', receivedAt: CLAIM.receivedAt }
+    const { user } = await opened(() => new Promise((resolve) => { arrive = resolve }), 'ja', clearTarget)
+    const sheet = await openSheet(user)
+    expect(sentenceOf(sheet)).toBeUndefined()
+    arrive(new Response(JSON.stringify({ org: 'acme', people: [], teams: [], kpis: [{ id: 'k-1', label: 'Sign-ups' }] }), { headers: { 'content-type': 'application/json' } }))
+    await waitFor(() => expect(sentenceOf(sheet)).toBe('チーム「app」から、KPI「Sign-ups」の目標を外す'))
   })
 
   it('is said in English by the node’s own sentence, and the sheet has the fields alone', async () => {
