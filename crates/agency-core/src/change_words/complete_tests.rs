@@ -432,7 +432,10 @@ fn what_leads_is_named_however_many_other_changes_stand_beside_it() {
     assert!(at("set a weekly budget of 10 USD for unit qa") < at("change seat seat-0"));
     assert!(said.contains("and 5 other changes: seat"), "{said}");
     // The list of a held version's changes is in the same order, with none counted.
-    let listed = every_change_leading_first(&before, &read(&base));
+    let listed: Vec<String> = every_change_leading_first(&before, &read(&base))
+        .into_iter()
+        .map(|(words, _)| words)
+        .collect();
     assert_eq!(listed.len(), 12, "{listed:?}");
     assert_eq!(listed[0], "revoke 1 key(s)");
     assert!(

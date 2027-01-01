@@ -46,6 +46,7 @@
     "fundingForecast",
     "fundingReads",
     "heldApprovals",
+    "heldChangeDetails",
     "history",
     "hostedMembers",
     "kpiChanges",

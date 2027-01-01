@@ -14,8 +14,11 @@ export type HeldTerms = Omit<HeldApprovalTerms, 'change'> & { change: ReadChange
 /** The kinds the page reads: every one but a new KPI, which no device approves (`rank_needed`) and whose `newKpi` the sheet does not show. */
 export type ReadKind = Exclude<RootChangeKind, 'addKpi'>
 
-/** A held change as the page reads it, every field of which the sheet shows. */
-export type ReadChange = Omit<RootChangeRef, 'kind' | 'newKpi'> & { kind: ReadKind }
+/**
+ * A held change as the page reads it, every field of which the sheet shows. Without `changeDetails`, which the digest leaves out: no device approves a change that has them, so terms that carry
+ * them are refused as a field the page does not read.
+ */
+export type ReadChange = Omit<RootChangeRef, 'kind' | 'newKpi' | 'changeDetails'> & { kind: ReadKind }
 
 /** Every kind the page reads: a kind added to the protocol is a compile error here until it is read or left out by name. */
 const KINDS: Record<ReadKind, true> = {

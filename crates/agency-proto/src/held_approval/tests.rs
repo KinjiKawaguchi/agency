@@ -2,6 +2,7 @@
 //! one test for each field it binds and each device that may not approve, and one for each row of the node's table.
 use super::*;
 use crate::clock;
+use crate::history::{ChangeKind, ChangeSubject, HistoryChange};
 use crate::org::{Person, Root};
 use crate::outcome::{GoodWhen, Kpi, KpiKind, KpiUnit};
 use crate::root_approval::{RootApproval, MOST_APPROVAL_SECONDS};
@@ -104,6 +105,7 @@ fn held_of(kind: RootChangeKind) -> RootChangeRef {
         weekly_budget_usd: None,
         after: None,
         changes: vec![],
+        change_details: None,
         custody: None,
         new_kpi: None,
         what: "take the target for \"Activation\" off unit \"App\"".into(),
@@ -403,6 +405,32 @@ fn the_digest_is_the_canonical_text_of_the_fields() {
     );
 }
 
+/// The lines of a held version as fields are not in the digest, which stays the one of the same change without them; its
+/// sentences are, each of them.
+#[test]
+fn the_digest_binds_each_sentence_of_a_held_version_and_not_their_fields() {
+    let plain = RootChangeRef {
+        changes: vec!["add member bob (Bob)".into(), "remove seat dan".into()],
+        ..held_of(RootChangeKind::UnitChange)
+    };
+    let with_fields = RootChangeRef {
+        change_details: Some(vec![
+            HistoryChange::new(ChangeKind::Added, ChangeSubject::Member),
+            HistoryChange::new(ChangeKind::Removed, ChangeSubject::Seat),
+        ]),
+        ..plain.clone()
+    };
+    assert_eq!(
+        held_change_text(&with_fields).unwrap(),
+        held_change_text(&plain).unwrap()
+    );
+    for left_out in 0..plain.changes.len() {
+        let mut fewer = with_fields.clone();
+        fewer.changes.remove(left_out);
+        assert_ne!(held_change_digest(&fewer), held_change_digest(&plain));
+    }
+}
+
 /// Every row of the node's table.
 #[test]
 fn the_table_says_what_custody_approves_each_kind() {
@@ -586,6 +614,15 @@ fn every_kind_is_in_the_table_and_none_arms_below_the_hardware() {
                     custody: custody.clone(),
                     ..held_of(kind)
                 };
+                let unbound = RootChangeRef {
+                    change_details: Some(vec![]),
+                    ..change.clone()
+                };
+                assert_eq!(
+                    rank_needed(&current, &unbound),
+                    None,
+                    "{kind:?} with fields that no approval binds"
+                );
                 let needed = rank_needed(&current, &change);
                 if matches!(kind, RootChangeKind::UnitChange | RootChangeKind::AddKpi) {
                     assert_eq!(needed, None, "{kind:?}");
