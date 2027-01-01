@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useI18n } from '@/i18n'
+import { PlainButton } from '../ui/plain-button'
 import './sheet.css'
 
 interface DecideSheetProps {
@@ -62,9 +63,9 @@ export function DecideSheet({ children, onClose, title, hasCloseWord = true }: D
         <div className="inbox-sheet-top">
           <h2>{heading}</h2>
           {hasCloseWord ? (
-            <button type="button" className="btn quiet" onClick={onClose}>
+            <PlainButton look="outline" className="min-h-9" onClick={onClose}>
               {t.desk.inbox.bar.close}
-            </button>
+            </PlainButton>
           ) : null}
         </div>
         {children}
