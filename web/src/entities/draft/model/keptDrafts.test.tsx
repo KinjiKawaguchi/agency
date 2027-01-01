@@ -111,3 +111,16 @@ it('keeps the drafts on the page while the store takes none, each account’s ap
   expect(isKept).toBe(false)
   expect(keptDrafts('dave').drafts.size).toBe(0)
 })
+
+describe('one test after another, as a page that is loaded anew', () => {
+  const refuse = () => vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError') })
+
+  // Each of the two leaves behind what the other one must not find, whichever runs first.
+  it.each(['first', 'second'])('has nothing of a draft that the store did not take (%s)', (words) => {
+    expect(keptDrafts('alice')).toMatchObject({ isKept: true, drafts: new Map() })
+    refuse()
+    write('request', words)
+    expect(keptDrafts('alice').isKept).toBe(false)
+    expect(wordsOf('request')).toBe(words)
+  })
+})

@@ -94,3 +94,9 @@ export function changeDrafts(account: string, how: (drafts: Drafts) => Drafts): 
   known.set(account, { drafts, raw: isKept ? raw : now.raw, isKept, isUnreadable: now.isUnreadable && !isKept })
   for (const listener of listeners) listener()
 }
+
+/**
+ * What loading the page anew does to `known`: a draft that the store did not take ends with the page. One test after another has the same page, so their setup (`src/test/setup.ts`) does this
+ * where it clears the store. The app never does: it would lose what somebody wrote. So the folder's index does not give it, and a test looks through the sources for it.
+ */
+export const forgetAsOnANewPage = (): void => known.clear()
