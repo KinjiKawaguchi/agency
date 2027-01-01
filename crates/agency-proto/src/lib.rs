@@ -20,6 +20,7 @@ pub mod conversation;
 pub mod conversation_answers;
 pub mod create_ticket;
 pub mod device;
+pub mod device_client;
 pub mod device_reset;
 pub mod diagnostics;
 pub mod digest;

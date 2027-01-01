@@ -79,6 +79,19 @@ fn a_device_with_more_fields_is_read_and_one_with_no_key_is_left_out() {
     );
 }
 
+/// The node's own sample, which tells the kind of client a device is (`clients`): the app reads the same devices with it
+/// and without it.
+#[test]
+fn the_kinds_of_clients_a_node_tells_change_nothing_the_app_reads() {
+    let sample = include_str!("../../../../testdata/client/device-list-p256.json");
+    let mut without: serde_json::Value = serde_json::from_str(sample).unwrap();
+    let told = without.as_object_mut().unwrap().remove("clients");
+    assert!(told.is_some(), "the sample tells the kinds");
+    let read = listing(sample).unwrap();
+    assert!(read.orgs.iter().any(|org| !org.keys.is_empty()), "{read:?}");
+    assert_eq!(Ok(read), listing(&without.to_string()));
+}
+
 #[test]
 fn an_answer_that_is_not_a_device_list_is_not_read() {
     for body in [

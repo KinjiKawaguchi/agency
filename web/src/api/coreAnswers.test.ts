@@ -229,6 +229,12 @@ describe('the devices', () => {
     expect(isRefused(readDeviceList, fixture(file))).toBe(false)
   })
 
+  it('keeps the kind of client of each device as the node names it, one of a newer node too', () => {
+    expect(readDeviceList(fixture('client/device-list-p256.json')).clients).toEqual({ 'd-506ef1879d74': 'ios' })
+    expect(readDeviceList(changed('client/device-list-p256.json', (list) => (list.clients = { 'd-506ef1879d74': 'watch' }))).clients).toEqual({ 'd-506ef1879d74': 'watch' })
+    expect(readDeviceList(fixture('client/device-list.json'))).not.toHaveProperty('clients')
+  })
+
   it('refuses a list whose orgs, devices or requests are not lists, a device or a request without what is shown of it', () => {
     expect(isRefused(readDeviceList, {})).toBe(true)
     expect(isRefused(readDeviceList, changed('client/device-list.json', (list) => (list.orgs = null)))).toBe(true)

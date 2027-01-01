@@ -282,7 +282,11 @@ async fn alice_answers(alice: &Running, bob: &Running) -> Answers {
     let entry = read(alice, &format!("/api/decisions/{}", envelope_id)).await;
     let phone = AccountKey::from_seed([10; 32]).public();
     let request = json!({ "label": "iPhone", "publicKey": phone });
-    let requested = write(alice, "/api/devices/requests", &request).await;
+    let asking = post(alice, "/api/devices/requests", &request)
+        .header("x-agency-token", TOKEN)
+        .header("x-agency-client", "ios/0.3.0 (12)");
+    let (status, requested) = body(asking.send().await.unwrap()).await;
+    assert_eq!(status, StatusCode::OK, "{requested}");
     let token =
         json!({ "token": "ab12".repeat(16), "environment": "production", "label": "iPhone" });
     let registered = write(alice, "/api/push/tokens", &token).await;

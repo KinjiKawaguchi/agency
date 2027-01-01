@@ -1,6 +1,7 @@
 //! Device keys (docs/protocol.md, "Devices"). A new device asks to be added; the person compares pairing
 //! codes, and an existing device (or, for the first device, the node's terminal with the account key)
 //! signs the change. The home node relays it to the org's root node, which writes the next version.
+use crate::device_clients::{self, KnownClients};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::orgs::{is_root, load, publish, sign};
@@ -13,6 +14,7 @@ use agency_proto::client::{
     DeviceChangeOutcome, DeviceChangeResult, DeviceList, DeviceRequest, DeviceRequestInput,
     GuestRef, OrgDevices, RequestVia,
 };
+use agency_proto::client_version::Platform;
 use agency_proto::clock::OffsetDateTime;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{check_device_change, custody_needs_presence, device_change_key};
@@ -209,18 +211,21 @@ pub fn request_device(node: &Node, input: DeviceRequestInput) -> Result<DeviceRe
         &crate::guests::Caller::Owner,
         input,
         Some(RequestVia::Local),
+        None,
     )
 }
 
 /// `request_device` for the account the caller acts as: the node's own, or the hosted member a guest is.
 /// Each has its own requests, at most `MAX_REQUESTS` for an hour, and never sees another's. A new request
 /// for a key that already waits in the same scope keeps the first request's via and the lower of the two
-/// custodies (`lower_custody`).
+/// custodies (`lower_custody`). `platform` is what the asking app said it runs on: kept for the icon in the lists of
+/// devices (`device_clients`), and no part of the request.
 pub fn request_device_as(
     node: &Node,
     caller: &crate::guests::Caller,
     input: DeviceRequestInput,
     via: Option<RequestVia>,
+    platform: Option<Platform>,
 ) -> Result<DeviceRequest> {
     let scope = caller.guest_of();
     let label = input.label.trim().to_owned();
@@ -270,6 +275,9 @@ pub fn request_device_as(
     let start = mine.len().saturating_sub(MAX_REQUESTS);
     let kept: Vec<DeviceRequestRecord> = elsewhere.into_iter().chain(mine.drain(start..)).collect();
     node.store().save_device_requests(&kept)?;
+    if let Some(platform) = platform {
+        device_clients::note(node, &record.public_key, scope, platform);
+    }
     to_request(record)
 }
 
@@ -278,13 +286,14 @@ pub fn request_device_as(
 /// fails: the orgs that cannot be read are an error, never a list that leaves one out.
 pub fn device_list(node: &Node) -> Result<DeviceList> {
     let account = node.account();
-    let orgs = my_orgs(node)?
+    let orgs: Vec<OrgDevices> = my_orgs(node)?
         .into_iter()
         .map(|doc| OrgDevices {
             devices: my_devices(&doc.body, &account).to_vec(),
             org: doc.body.org,
         })
         .collect();
+    let clients = KnownClients::read(node).of_all(orgs.iter().flat_map(|one| &one.devices));
     let requests = open_requests(node, &None)?
         .into_iter()
         .map(to_request)
@@ -292,6 +301,7 @@ pub fn device_list(node: &Node) -> Result<DeviceList> {
     Ok(DeviceList {
         orgs,
         requests,
+        clients,
         node: None,
     })
 }

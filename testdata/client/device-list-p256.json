@@ -1,4 +1,7 @@
 {
+  "clients": {
+    "d-506ef1879d74": "ios"
+  },
   "node": {
     "command": "/opt/agency/bin/agency --dir /var/lib/agency device-add",
     "dataDir": "/var/lib/agency",

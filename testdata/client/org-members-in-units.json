@@ -35,6 +35,7 @@
         },
         {
           "addedAt": "2026-11-24T12:00:00Z",
+          "client": "ios",
           "id": "d-506ef1879d74",
           "keyKind": "ed25519",
           "label": "iPhone"
