@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Me, RootChangeRef, UnitBudgets } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
@@ -129,6 +129,22 @@ describe('the budget change sheet', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull()
     expect(await screen.findByText(signed ? '/ $40' : '/ $50')).toBeInTheDocument()
+  })
+  it('goes on Escape, but stays while the node has not answered what was sent', async () => {
+    let release!: () => void
+    show({ wait: new Promise<void>(resolve => { release = resolve }) })
+    const escape = (dialog: HTMLElement) => fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    const first = await open()
+    escape(first.dialog)
+    expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull()
+    const { user, dialog, input, submit } = await open()
+    try {
+      await user.clear(input); await user.type(input, '80'); await user.click(submit)
+      escape(dialog)
+      expect(screen.getByRole('dialog', { name: /調査/ })).toBeInTheDocument()
+      expect(input).toHaveValue('80')
+    } finally { await act(async () => { release() }) }
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /調査/ })).toBeNull())
   })
   it('sends clear with an empty body and keeps the budget until signed', async () => {
     const { writes } = show()

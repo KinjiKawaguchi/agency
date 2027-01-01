@@ -6,10 +6,11 @@ import { unitPluginsKeyOf } from '@/api/lazyQueries/unitPlugins'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainDialog } from '@/shared/ui/plain-dialog'
 import { PlainRadio } from '@/shared/ui/plain-radio'
 import { attachableSpecs, isAttachedTo } from './attachable'
-import { PluginSheet } from './PluginSheet'
 import '@/i18n/areas/unitPlugins'
+import './pluginSheet.css'
 
 interface Props {
   org: string
@@ -38,28 +39,30 @@ export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose, initial
     retry: false,
   })
   return (
-    <PluginSheet title={text.title} onClose={onClose} onSubmit={(event) => { event.preventDefault(); if (chosen !== undefined && !mutation.isPending) mutation.mutate(chosen) }}>
-      <p className="muted">{text.scope(unitLabel)}</p>
-      <fieldset className="plugin-sheet-list" aria-label={text.title}>
-        {listed.map((plugin) => {
-          const isTaken = isAttachedTo(plugin, org, unit)
-          return (
-            <label key={plugin.id} className={`plugin-sheet-choice${isTaken ? ' is-taken' : ''}`}>
-              <PlainRadio name={name} value={plugin.id} disabled={isTaken || mutation.isPending} checked={chosen === plugin.id} onChange={() => setChosen(plugin.id)} />
-              <span className="plugin-sheet-choice-text">
-                <strong>{isTaken ? text.taken(plugin.label) : plugin.label}</strong>{' '}
-                <span className="muted">{plugin.reads}</span>
-              </span>
-            </label>
-          )
-        })}
-      </fieldset>
-      <p className="muted">{text.notAvailable}</p>
-      {mutation.error === null ? null : <p role="alert">{writeFailureText(t, text.failed, mutation.error)}</p>}
-      <div className="plugin-sheet-buttons">
-        <PlainButton look="primaryLarge" type="submit" disabled={chosen === undefined || mutation.isPending}>{text.submit}</PlainButton>
-        <PlainButton look="outlineLarge" className="disabled:pointer-events-none disabled:opacity-50" onClick={onClose} disabled={mutation.isPending}>{text.cancel}</PlainButton>
-      </div>
-    </PluginSheet>
+    <PlainDialog title={text.title} onLeave={onClose}>
+      <form className="plugin-sheet" onSubmit={(event) => { event.preventDefault(); if (chosen !== undefined && !mutation.isPending) mutation.mutate(chosen) }}>
+        <p className="muted">{text.scope(unitLabel)}</p>
+        <fieldset className="plugin-sheet-list" aria-label={text.title}>
+          {listed.map((plugin) => {
+            const isTaken = isAttachedTo(plugin, org, unit)
+            return (
+              <label key={plugin.id} className={`plugin-sheet-choice${isTaken ? ' is-taken' : ''}`}>
+                <PlainRadio name={name} value={plugin.id} disabled={isTaken || mutation.isPending} checked={chosen === plugin.id} onChange={() => setChosen(plugin.id)} />
+                <span className="plugin-sheet-choice-text">
+                  <strong>{isTaken ? text.taken(plugin.label) : plugin.label}</strong>{' '}
+                  <span className="muted">{plugin.reads}</span>
+                </span>
+              </label>
+            )
+          })}
+        </fieldset>
+        <p className="muted">{text.notAvailable}</p>
+        {mutation.error === null ? null : <p role="alert">{writeFailureText(t, text.failed, mutation.error)}</p>}
+        <div className="plugin-sheet-buttons">
+          <PlainButton look="primaryLarge" type="submit" disabled={chosen === undefined || mutation.isPending}>{text.submit}</PlainButton>
+          <PlainButton look="outlineLarge" className="disabled:pointer-events-none disabled:opacity-50" onClick={onClose} disabled={mutation.isPending}>{text.cancel}</PlainButton>
+        </div>
+      </form>
+    </PlainDialog>
   )
 }

@@ -21,7 +21,7 @@ interface Props {
   onBack: () => void
 }
 
-/** The second step of a new target: the value the number should reach and by when, with the number's own course above them. */
+/** The second step of a new target: the value the number should reach and by when, with the number's own course above them and the value drawn across it while it is typed. */
 export function NewTarget({ kpi, numbers, request, onBack }: Props) {
   const { t, locale } = useI18n()
   const text = t.unitGoalAdd
@@ -38,7 +38,7 @@ export function NewTarget({ kpi, numbers, request, onBack }: Props) {
         <h3>{kpi.label}</h3>
         {last === undefined || series === undefined ? null : <small>{text.now(formatGoalValue(last.value, series.kpi, locale, t.durationUnits))}</small>}
       </div>
-      {series === undefined ? null : <KpiTrend series={series} />}
+      {series === undefined ? null : <KpiTrend series={series} target={draft.stated === undefined ? undefined : Number(draft.stated)} />}
       <div className="goal-new-fields">
         <TargetFields draft={draft} valueLabel={text.target} after={kpi.goodWhen === 'lower' ? text.atMost(unit) : text.atLeast(unit)}
           placeholder={isDuration ? t.unitTargetEditor.durationHint : undefined} isLocked={request.isLocked} isRequired />
