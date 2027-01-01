@@ -44,3 +44,37 @@ for (const isFolded of [false, true]) {
     }
   })
 }
+
+test.describe('while one team does not answer', () => {
+  // A worker would ask for the team by itself, past the address that is held here.
+  test.use({ serviceWorkers: 'block' })
+
+  test('has the requests of the other teams at once, as the inbox has', async ({ page, request }) => {
+    await resetNode(request)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    let asked = 0
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/orgs/acme/teams/site/view', async (route) => {
+      asked += 1
+      await held
+      await route.continue()
+    })
+    await watchMenu(page)
+    await page.goto('/desk')
+    const rows = page.getByRole('navigation', { name: 'Main menu' }).getByRole('list', { name: /^Inbox/ }).getByRole('link')
+    const titles = page.locator('.inbox').getByRole('option')
+    await expect(titles.first()).toBeVisible()
+    await expect(rows.first()).toBeVisible()
+    expect(asked).toBe(1)
+    const shown = await rows.evaluateAll((links) => links.map((link) => link.getAttribute('title')))
+    expect(shown.length).toBeGreaterThan(0)
+    await page.waitForTimeout(600)
+    expect(await menuShifts(page)).toEqual([])
+    release()
+    await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('list', { name: /waiting for you/ })).toBeVisible()
+    expect(await rows.evaluateAll((links) => links.map((link) => link.getAttribute('title')))).toEqual(shown)
+  })
+})
