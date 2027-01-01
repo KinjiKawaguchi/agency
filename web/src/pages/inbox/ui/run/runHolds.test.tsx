@@ -185,10 +185,11 @@ describe('the confirmation after a changed request was read', () => {
     await user.click((await run()).getByRole('button', { name: 'Send a comment' }))
     const asked = await screen.findByRole('alertdialog', { name: 'Send this?' })
     expect(node.decisions()).toHaveLength(0)
+    const sentAt = Date.now()
     await user.click(within(asked).getByRole('button', { name: 'Send a comment' }))
-    // A comment goes at once: it is not held back as an answer is.
-    await pass(PRESSED)
-    expect(node.decisions()).toHaveLength(1)
+    // A comment goes as soon as it is signed: it is not held back as an answer is.
+    await waitFor(() => expect(node.decisions()).toHaveLength(1))
+    expect(Date.now() - sentAt).toBeLessThan(HELD_MS)
     expect(node.decisions()[0]).toMatchObject({ text: 'A question.' })
     expect(node.decisions()[0]).not.toHaveProperty('choice')
   })
