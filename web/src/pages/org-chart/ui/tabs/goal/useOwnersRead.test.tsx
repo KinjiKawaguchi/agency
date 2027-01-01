@@ -15,7 +15,12 @@ function probe(first: () => Promise<string[]>) {
     source.next = next
     return act(async () => { await queries.refetchQueries({ queryKey: ['numbers'] }) })
   }
-  return { result, readAgain, readAt: () => queries.getQueryState(['numbers'])?.dataUpdatedAt }
+  /** Asks once more and does not wait, for an answer that does not come. */
+  const askAgain = () => {
+    source.next = () => new Promise(() => undefined)
+    act(() => void queries.refetchQueries({ queryKey: ['numbers'] }))
+  }
+  return { result, readAgain, askAgain, isAsking: () => queries.isFetching() > 0, readAt: () => queries.getQueryState(['numbers'])?.dataUpdatedAt }
 }
 const gives = (...answer: string[]) => () => Promise.resolve(answer)
 const fails = (error: Error) => () => Promise.reject(error)
@@ -35,6 +40,15 @@ describe('a read of numbers that are the owner’s alone', () => {
     await waitFor(() => expect(later.result.current.reading.status).toBe('complete'))
     await later.readAgain(fails(refusal))
     await waitFor(() => expect(later.result.current).toMatchObject({ isRefused: true, keptFrom: undefined }))
+  })
+
+  it('stays refused while a read that was refused with no answer before is asked again', async () => {
+    const { result, askAgain, isAsking } = probe(fails(new ApiError('not yours', 403)))
+    await waitFor(() => expect(result.current.isRefused).toBe(true))
+    askAgain()
+    await waitFor(() => expect(isAsking()).toBe(true))
+    await act(() => new Promise((settle) => setTimeout(settle, 30)))
+    expect(result.current.isRefused).toBe(true)
   })
 
   it('has nothing kept when it failed for another reason with no answer before', async () => {

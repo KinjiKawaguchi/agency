@@ -12,6 +12,7 @@ const NOW = new Date('2026-11-24T12:00:00Z')
 const KEPT = /^This was read .+\. It cannot be read now\.$/
 const TARGETS = 'Targets'
 const BELOW = 'Targets of the units below'
+const KPIS = 'KPIs'
 const PROGRESS = 'Progress'
 const READINGS = 'Readings'
 
@@ -98,15 +99,30 @@ describe('a later read that fails for another reason', () => {
     expect(screen.queryByText(KEPT)).not.toBeInTheDocument()
   })
 
-  it.each<Read>(['the org’s numbers', 'the units’ own numbers'])('keeps the numbers of the cards and says once when they were read, when it is of %s', async (read) => {
+  it.each([['the org’s numbers', [TARGETS, KPIS]], ['the units’ own numbers', [TARGETS]]] as const)('keeps the numbers of the cards and says once in each part when they were read, when it is of %s', async (read, parts) => {
     const { failNext } = await open()
     await failNext([read], 500)
-    await waitFor(() => expect(notes(TARGETS)).toHaveLength(1))
+    await waitFor(() => expect(parts.map((name) => notes(name).length)).toEqual(parts.map(() => 1)))
     expect(screen.getByRole('article', { name: 'Activation' })).toHaveTextContent('47.2%')
     expect(part(BELOW)).toHaveTextContent('Met 1')
-    expect(screen.getAllByText(KEPT)).toHaveLength(1)
+    expect(part(KPIS)).toHaveTextContent('Lead time of a feature')
+    expect(screen.getAllByText(KEPT)).toHaveLength(parts.length)
     await failNext([], 200)
     await waitFor(() => expect(screen.queryByText(KEPT)).not.toBeInTheDocument())
+  })
+
+  it.each([403, 404])('keeps nothing any longer once the node refuses with %s', async (status) => {
+    const { failNext } = await open()
+    const all = Object.keys(READS) as Read[]
+    await failNext(all, 500)
+    await waitFor(() => expect([TARGETS, KPIS, PROGRESS, READINGS].map((name) => notes(name).length)).toEqual([1, 1, 1, 1]))
+    await failNext(all, status)
+    await waitFor(() => expect(screen.queryByText(KEPT)).not.toBeInTheDocument())
+    expect([KPIS, PROGRESS, READINGS].map(part)).toEqual([null, null, null])
+    const card = screen.getByRole('article', { name: 'Activation' })
+    expect(card).toHaveTextContent('Target 50%, by Jun 30, 2027')
+    expect(card).not.toHaveTextContent('47.2%')
+    expect(card.querySelector('.unit-goal-trend, .unit-goal-course, .skeleton')).toBeNull()
   })
 
   it('says the older time where two of the reads behind the cards stopped working one after the other', async () => {
