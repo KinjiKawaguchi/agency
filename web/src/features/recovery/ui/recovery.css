@@ -28,10 +28,10 @@
   font-size: var(--text-support);
 }
 
-/* Two rows are in sight, and the others scroll. An unfolded one is what the person asked for, with the command that cancels it, so it has room. */
+/* Two rows are in sight with the upper part of a third name, which shows that more follow; the others scroll. An unfolded one is what the person asked for, with the command that cancels it, so it has room. */
 .recovery-list {
   grid-column: 1 / -1;
-  max-height: 94px;
+  max-height: 104px;
   margin: 0;
   padding: 0;
   overflow-y: auto;

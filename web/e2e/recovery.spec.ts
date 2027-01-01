@@ -61,6 +61,13 @@ for (const viewport of VIEWPORTS) {
     await page.goto('/desk')
     await expect(notice.getByRole('alert')).toContainText('Recoveries of 3 orgs were started.')
     const ofThree = await height()
+    // That a third one follows is seen, and not only counted: the upper part of its name stands over the edge of the list.
+    const third = await notice.locator('.recovery-list').evaluate((list) => {
+      const name = list.querySelector('li:nth-child(3) .notice-thing > span')!.getBoundingClientRect()
+      return (list.getBoundingClientRect().bottom - name.top) / name.height
+    })
+    expect(third).toBeGreaterThan(0.55)
+    expect(third).toBeLessThan(0.8)
     await page.unroute('**/api/me')
     await withRecoveries(page, 40)
     await page.reload()
