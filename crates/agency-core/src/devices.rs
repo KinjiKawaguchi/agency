@@ -276,7 +276,7 @@ pub fn request_device_as(
     let kept: Vec<DeviceRequestRecord> = elsewhere.into_iter().chain(mine.drain(start..)).collect();
     node.store().save_device_requests(&kept)?;
     if let Some(platform) = platform {
-        device_clients::note(node, &record.public_key, platform);
+        device_clients::note(node, &record.public_key, scope, platform);
     }
     to_request(record)
 }

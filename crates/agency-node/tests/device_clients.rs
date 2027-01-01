@@ -4,7 +4,7 @@
 mod common;
 
 use agency_adapters::files::DataDir;
-use agency_core::device_clients::{DeviceClients, MAX_UNLISTED, UNLISTED_DAYS};
+use agency_core::device_clients::{ClientWord, DeviceClients, MAX_UNLISTED, UNLISTED_DAYS};
 use agency_core::devices::request_device_as;
 use agency_core::guests::Caller;
 use agency_core::ports::DeviceRequestStore;
@@ -12,7 +12,7 @@ use agency_proto::client::DeviceRequestInput;
 use agency_proto::client_version::Platform;
 use agency_proto::clock::Duration;
 use agency_proto::device_client::DeviceClient;
-use agency_proto::{AccountKey, Custody};
+use agency_proto::{AccountKey, Custody, Device, DeviceChange, DeviceOp, Kind, Signed, Timestamp};
 use common::access::{access_token, PUBLIC_HOST};
 use common::drafts::{add_device, OWNER};
 use common::guests::{with_guest, CAROL};
@@ -79,7 +79,10 @@ fn noted(running: &Running) -> DeviceClients {
 fn kind_of(running: &Running, key: &AccountKey) -> Option<DeviceClient> {
     noted(running)
         .get(&key.public().device_id())
-        .map(|one| one.client)
+        .and_then(|one| match one.client {
+            ClientWord::Known(client) => Some(client),
+            ClientWord::Later(_) => None,
+        })
 }
 
 /// The kinds `GET /api/devices` tells `email`.
@@ -166,8 +169,9 @@ async fn a_guest_is_told_the_kinds_of_its_own_devices_only() {
     let all = [(
         carols.public().device_id(),
         agency_core::device_clients::NotedClient {
-            client: DeviceClient::Linux,
+            client: ClientWord::Known(DeviceClient::Linux),
             requested_at: alice.node.now_text(),
+            guest: None,
         },
     )];
     let all = noted(&alice).into_iter().chain(all).collect();
@@ -178,64 +182,88 @@ async fn a_guest_is_told_the_kinds_of_its_own_devices_only() {
     );
 }
 
+/// How a device comes in: the custody of the one that signs, the custody it says of itself, and whether the root key
+/// asks for presence. Then whether the change waits for the root key.
+type Case = (Custody, Custody, bool, bool);
+
 /// What a node answers, keeps and decides about one device that asks with `app`.
-async fn whole_way(app: Option<&str>, custody: Custody) -> Value {
+async fn whole_way(app: Option<&str>, (by, custody, presence, _): Case) -> Value {
     let (alice, _) = with_guest().await;
     let (first, device) = (key(1), key(2));
-    add_device(&alice, &first, Custody::Hardware, None).await;
+    add_device(&alice, &first, by, None).await;
     let body = json!({ "label": "Device", "publicKey": device.public(), "custody": custody });
     let asked = call(&alice, "/api/devices/requests", OWNER, Some(&body), app).await;
     let kept = std::fs::read_to_string(alice.data_dir().join("device-requests.json")).unwrap();
 
-    alice.root_keys.ask_presence(true);
-    let change = agency_proto::DeviceChange {
+    alice.root_keys.ask_presence(presence);
+    let now = Timestamp::parse(&alice.node.now_text()).unwrap();
+    let public = device.public();
+    let added = Device::new(public.device_id(), "Device".into(), public, now.clone());
+    let change = DeviceChange {
         org: id("acme"),
         account: id("alice"),
-        op: agency_proto::DeviceOp::Add {
-            device: Box::new(
-                agency_proto::Device::new(
-                    device.public().device_id(),
-                    "Device".into(),
-                    device.public(),
-                    agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
-                )
-                .with_custody(custody),
-            ),
+        op: DeviceOp::Add {
+            device: Box::new(added.with_custody(custody)),
         },
-        at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
+        at: now,
     };
-    let by = first.public().device_id();
-    let signed =
-        agency_proto::Signed::sign(agency_proto::Kind::Device, change, by, &first).unwrap();
+    let signed = Signed::sign(Kind::Device, change, first.public().device_id(), &first).unwrap();
     let signed = serde_json::to_value(signed).unwrap();
     let outcome = call(&alice, "/api/devices/changes", OWNER, Some(&signed), app).await;
-    let held = agency_core::pending_root::waiting(&alice.node)
+    // The handle of a held change is random; all else of it is compared.
+    let held: Vec<Value> = agency_core::pending_root::waiting(&alice.node)
         .unwrap()
-        .len();
+        .into_iter()
+        .map(|one| {
+            let mut held = serde_json::to_value(one).unwrap();
+            held.as_object_mut().unwrap().remove("id").unwrap();
+            held
+        })
+        .collect();
     let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let devices = &doc.body.member(&id("alice")).unwrap().devices;
     json!({
         "asked": asked.1, "askedStatus": asked.0, "kept": kept,
         "outcome": outcome.1["outcome"], "outcomeStatus": outcome.0,
-        "held": held, "devices": devices,
+        "held": held, "version": doc.body.version, "devices": devices,
     })
 }
 
 /// The rule this feature stands on: the word an app says of itself changes an icon and nothing else.
 #[tokio::test]
 async fn no_rule_reads_the_kind() {
-    for custody in [Custody::Hardware, Custody::File, Custody::Browser] {
-        let silent = whole_way(None, custody).await;
+    use Custody::{Browser, File, Hardware};
+    let cases: [Case; 9] = [
+        (Hardware, Hardware, true, true),
+        (Hardware, File, true, true),
+        // Without presence a change waits where it adds a key kept better than the one that signs it.
+        (File, Hardware, false, true),
+        (Browser, Hardware, false, true),
+        (File, Browser, false, true),
+        (Hardware, Hardware, false, false),
+        (Hardware, Browser, false, false),
+        (Browser, Browser, false, false),
+        (File, File, false, false),
+    ];
+    for case in cases {
+        let (_, custody, _, waits) = case;
+        let silent = whole_way(None, case).await;
         assert_eq!(silent["askedStatus"], 200, "{silent}");
-        assert_eq!(
-            silent["asked"]["pairingCode"],
-            key(2).public().pairing_code()
-        );
-        assert_eq!(silent["asked"]["custody"], json!(custody));
-        assert_eq!(silent["outcome"], "pending", "the root key is asked for");
-        assert_eq!(silent["held"], 1);
+        let asked = &silent["asked"];
+        assert_eq!(asked["pairingCode"], key(2).public().pairing_code());
+        assert_eq!(asked["custody"], json!(custody));
+        let (outcome, held) = if waits {
+            ("pending", 1)
+        } else {
+            ("applied", 0)
+        };
+        assert_eq!(silent["outcome"], outcome, "{case:?}");
+        assert_eq!(silent["held"].as_array().unwrap().len(), held, "{case:?}");
+        let id = key(2).public().device_id();
+        let is_listed = silent["devices"].to_string().contains(id.as_str());
+        assert_eq!(is_listed, !waits, "{case:?}");
         for app in PLATFORMS {
-            assert_eq!(whole_way(app, custody).await, silent, "{app:?} {custody:?}");
+            assert_eq!(whole_way(app, case).await, silent, "{app:?} {case:?}");
         }
     }
 }
@@ -321,6 +349,50 @@ async fn the_oldest_entries_of_devices_no_org_lists_make_room() {
     assert_eq!(kind_of(&alice, &listed), Some(DeviceClient::Ios));
 }
 
+/// The places are counted for the owner and for each guest apart, so that nobody's asking takes another's word away.
+#[tokio::test]
+async fn what_a_guest_asks_takes_no_place_of_the_owner() {
+    let (alice, _) = with_guest().await;
+    let owners = key(200);
+    ask(&alice, OWNER, &owners, Some("ios/0.3.0")).await;
+    let count = u8::try_from(MAX_UNLISTED).unwrap();
+    for seed in 1..=count + 1 {
+        alice.clock.advance(Duration::seconds(1));
+        ask(&alice, CAROL, &key(seed), Some("linux/0.1.0")).await;
+    }
+    assert_eq!(kind_of(&alice, &owners), Some(DeviceClient::Ios));
+    assert_eq!(kind_of(&alice, &key(1)), None, "the guest's own oldest");
+    assert_eq!(noted(&alice).len(), MAX_UNLISTED + 1);
+    let guest = noted(&alice)[&key(2).public().device_id()].guest.clone();
+    assert_eq!(guest.map(|one| one.member), Some(id("carol")));
+}
+
+/// A node that went back to this version finds a word it does not know: the others are still told, and it stays.
+#[tokio::test]
+async fn a_word_of_a_later_version_is_kept_and_not_told() {
+    let (alice, _) = with_guest().await;
+    let (phone, watch) = (key(1), key(2));
+    add_device(&alice, &phone, Custody::Hardware, None).await;
+    add_device(&alice, &watch, Custody::Hardware, Some(&phone)).await;
+    let (phone, watch) = (phone.public().device_id(), watch.public().device_id());
+    let at = alice.node.now_text();
+    let kept = json!({
+        phone.as_str(): { "client": "ios", "requestedAt": at },
+        watch.as_str(): { "client": "watch", "requestedAt": at },
+    });
+    std::fs::write(file(&alice), kept.to_string()).unwrap();
+    assert_eq!(
+        clients(&alice, OWNER).await,
+        json!({ phone.as_str(): "ios" })
+    );
+
+    ask(&alice, OWNER, &key(3), Some("linux/0.1.0")).await;
+    let after: Value =
+        serde_json::from_str(&std::fs::read_to_string(file(&alice)).unwrap()).unwrap();
+    assert_eq!(after[watch.as_str()], kept[watch.as_str()]);
+    assert_eq!(kind_of(&alice, &key(3)), Some(DeviceClient::Linux));
+}
+
 #[tokio::test]
 async fn a_file_that_cannot_be_read_stops_nothing_and_is_not_written_over() {
     let (alice, _) = with_guest().await;
@@ -335,6 +407,10 @@ async fn a_file_that_cannot_be_read_stops_nothing_and_is_not_written_over() {
         std::fs::read_to_string(file(&alice)).unwrap(),
         "{ not clients"
     );
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
+    let said = "could not note what kind of client asked to be added (device-clients.json of this node could not be read";
+    assert_eq!(log.matches(said).count(), 1, "{log}");
+    assert!(!log.contains("not clients"), "not what the file holds");
     let browser_id = browser.public().device_id();
     assert_eq!(
         clients(&alice, OWNER).await,
