@@ -12,6 +12,7 @@ import { ReadFailed } from '../shared/ui/read-failed'
 import { Loading, Skeleton } from '../shared/Skeleton'
 import { useSignOut } from '@/features/sign-out'
 import { inOrder } from './limits'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '../i18n/areas/accountMenu'
 import '../i18n/areas/claim'
 import '../shared/ui/theme.css'
@@ -80,9 +81,9 @@ function Plans({ sources }: { sources: readonly Funding[] }) {
       {rest.length === 0 ? null : (
         <>
           <Fold isOpen={isWhole}>{plans(rest)}</Fold>
-          <button type="button" className="account-rest" aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>
+          <PlainButton look="bare" className="account-rest" aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>
             {isWhole ? t.accountMenu.fold : t.accountMenu.more(fmt.integer(rest.length))}
-          </button>
+          </PlainButton>
         </>
       )}
     </>

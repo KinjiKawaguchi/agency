@@ -5,6 +5,7 @@ import { place, rowsOf } from './rows'
 import { Icon } from '@/icons/Icon'
 import type { Labels } from './labels'
 import { Limits } from './Limits'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/orgPermissions'
 
 function GroupIcon({ group }: { group: PermissionGroup['id'] }) {
@@ -67,14 +68,14 @@ export function Rights({ group, labels, initial }: { group: PermissionGroup; lab
   }
   return (
     <li className="may-group">
-      <button type="button" className="may-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <PlainButton look="bare" className="may-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         {head}
         <span className="may-reach">
           {group.id === 'org' ? text.orgWide : places.length === 1 ? places[0] : `${places[0]} +${places.length - 1}`}
           {group.lines.some((line) => line.level === 'needsApproval') && <small className="may-level" data-level="needsApproval"><Icon name="person-check" />{text.some}</small>}
         </span>
         <Icon name="open" />
-      </button>
+      </PlainButton>
       <div id={id} className="may-fold" data-open={open || undefined} inert={!open} aria-hidden={!open}>
         <Rows group={group} labels={labels} />
       </div>

@@ -41,12 +41,12 @@ export function OnlyWay({ org, tree, root, onShow, onWhole, isAmongOthers }: Onl
   return (
     <nav className="unit-way" aria-label={text.way}>
       <span>
-        {root === undefined ? <b aria-current="true">{org}</b> : <button type="button" onClick={() => onShow(undefined)}>{org}</button>}
+        {root === undefined ? <b aria-current="true">{org}</b> : <PlainButton look="bare" onClick={() => onShow(undefined)}>{org}</PlainButton>}
       </span>
       {above.slice(0, -1).map((unit) => (
         <span key={unit.id}>
           <i aria-hidden="true">›</i>
-          <button type="button" onClick={() => onShow(unit.id)}>{unit.label}</button>
+          <PlainButton look="bare" onClick={() => onShow(unit.id)}>{unit.label}</PlainButton>
         </span>
       ))}
       {own && <span>

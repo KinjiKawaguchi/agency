@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { holderNamed, WhoCard } from '@/entities/participant'
 import { useI18n } from '@/i18n'
 import { Face } from '@/entities/person'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { SeatCircle } from '../SeatCircle'
 import type { BlockedRow } from './blockedOf'
 import '@/i18n/areas/unitParticipants'
@@ -45,9 +46,9 @@ export function BlockedWork({ rows }: { rows: readonly BlockedRow[] }) {
         })}
       </ul>
       {rows.length > shown.length ? (
-        <button className="fold-more" type="button" onClick={() => setIsExpanded(true)}>
+        <PlainButton look="outline" onClick={() => setIsExpanded(true)}>
           {words.more(rows.length - shown.length)}
-        </button>
+        </PlainButton>
       ) : null}
     </>
   )

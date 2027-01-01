@@ -83,8 +83,8 @@ describe('the add sheet', () => {
     open()
     const dialog = within(screen.getByRole('dialog', { name: 'Add a plugin' }))
     expect(dialog.getByText('It is attached to App. It shows on the units below too.')).toBeInTheDocument()
-    expect(dialog.getByRole('radio', { name: /^A\b/ })).toBeEnabled()
-    expect(dialog.getByRole('radio', { name: /B \(attached\)/ })).toBeDisabled()
+    expect(dialog.getByRole('radio', { name: /^A\b/ })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(dialog.getByRole('radio', { name: /B \(attached\)/ })).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('says that a plugin the node does not have yet is added on the node’s machine, and that deciding an agent’s request does not add it', () => {
@@ -123,7 +123,7 @@ describe('the add sheet', () => {
     open({ locale: 'ja' })
     expect(screen.getByRole('dialog', { name: 'プラグインを追加' })).toBeInTheDocument()
     expect(screen.getByText('App に付けます。下のチームにも出ます。')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /B（付いています）/ })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: /B（付いています）/ })).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: '追加' })).toBeInTheDocument()
     expect(screen.getByText('このノードにまだないプラグインは、ここでは追加できません。ノードのマシンで config.json の「plugins」に追加し、ノードを起動し直すと、組織の「プラグイン」ページに出ます。エージェントが書いたプラグインはリクエストで届きますが、決めても追加されません。')).toBeInTheDocument()
   })

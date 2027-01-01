@@ -1,5 +1,4 @@
-import { OrgChip } from './OrgChip'
-import './orgChip.css'
+import { Toggle } from './ui/toggle'
 
 export interface OrgOption {
   id: string
@@ -20,15 +19,15 @@ interface OrgFilterProps {
 
 const toggled = (list: readonly string[], value: string): string[] => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value])
 
-/** The orgs of a screen as the chips of the inbox's place filter: any number may be pressed, and none pressed shows every org. */
+/** The orgs of a screen , each to be pressed: any number may be pressed, and none pressed shows every org. */
 export function OrgFilter({ orgs, chosen, label, onChoose, className }: OrgFilterProps) {
   if (orgs.length < 2) return null
   return (
-    <div className={className === undefined ? 'org-filter' : `org-filter ${className}`} role="group" aria-label={label}>
+    <div className={`my-3 flex flex-wrap gap-2${className === undefined ? '' : ` ${className}`}`} role="group" aria-label={label}>
       {orgs.map((org) => (
-        <OrgChip key={org.id} isOrg isPressed={chosen.includes(org.id)} onToggle={() => onChoose(toggled(chosen, org.id))}>
+        <Toggle key={org.id} variant="outline" pressed={chosen.includes(org.id)} onPressedChange={() => onChoose(toggled(chosen, org.id))}>
           {org.label}
-        </OrgChip>
+        </Toggle>
       ))}
     </div>
   )
