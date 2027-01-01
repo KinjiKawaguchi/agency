@@ -1,1 +1,1 @@
-export { useOutbox } from '../model/OutboxProvider'
+export { useOutbox, type Outbox } from '../model/OutboxProvider'
