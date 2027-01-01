@@ -31,9 +31,20 @@ case "$*" in
     ;;
   'shell getprop sys.boot_completed') echo 1 ;;
   'shell iptables -t nat -C OUTPUT '*) [[ "$REDIRECT_VERIFIES" == 1 ]] ;;
+  *'iptables -t nat -nvxL OUTPUT'*) # the counter before the measurement, and after it
+    packets=0
+    if [[ -e "$STAND_IN_STATE/measured" ]]; then packets="$PACKETS_SENT"; fi
+    echo "       $packets        0 REDIRECT   17   --  *      *       0.0.0.0/0            0.0.0.0/0            udp dpt:53 redir ports 5301"
+    ;;
+  *'dumpsys network_stack'*) echo 'the addresses, the routes and the network stack' ;;
+  'logcat -d') printf '%s' "$DEVICE_LOG" ;;
+  'shell am instrument '*measureWhatAPageCanReach*)
+    touch "$STAND_IN_STATE/measured"
+    if [[ "$LOOKUP_COMES" == 1 ]]; then echo 'OK (1 test)'; else echo "the test's resolver on UDP port 5301 received no device DNS lookup for x in 10s"; fi
+    ;;
   'shell am instrument '*DiscardedRunsTest*) echo 'OK (12 tests)' ;;
   'shell am instrument '*SinksPortsTest*) echo 'OK (3 tests)' ;;
-  'shell am instrument '*NameSinkTest*) echo 'OK (4 tests)' ;;
+  'shell am instrument '*NameSinkTest*) echo 'OK (5 tests)' ;;
   'shell am instrument '*StallTimerTest*) echo 'OK (5 tests)' ;;
   'shell am instrument '*) echo 'OK (1 test)' ;;
 esac
@@ -48,7 +59,7 @@ def write_executable(path: Path, script: str) -> None:
 
 class MockEmulatorRedirect(unittest.TestCase):
     def run_emulator(
-        self, *, root_always_closed: bool = False, redirect_verifies: bool = True
+        self, *, root_always_closed: bool = False, redirect_verifies: bool = True, lookup_comes: bool = True, packets_sent: int = 0, device_log: str = '',
     ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp)
@@ -66,12 +77,16 @@ class MockEmulatorRedirect(unittest.TestCase):
                     'ANDROID_HOME': str(sdk),
                     'ANDROID_OUTPUT_DIR': str(state / 'output'),
                     'BASH_ENV': str(clock),
+                    'DEVICE_LOG': device_log,
+                    'LOOKUP_COMES': str(int(lookup_comes)),
+                    'PACKETS_SENT': str(packets_sent),
                     'MOCK_TESTS_BUILT_FILE': '',
                     'REDIRECT_VERIFIES': str(int(redirect_verifies)),
                     'ROOT_ALWAYS_CLOSED': str(int(root_always_closed)),
                     'STAND_IN_STATE': str(state),
                 },
             )
+            self.kept = {path.name: path.read_text() for path in (state / 'output/mock-runtime').glob('*.txt')}
             return result, (state / 'calls').read_text().splitlines()
 
     def test_a_closed_root_request_reconnects_and_checks_the_uid_before_measuring(self) -> None:
@@ -106,6 +121,41 @@ class MockEmulatorRedirect(unittest.TestCase):
         self.assertIn(REDIRECT_FAILURE, result.stderr)
         self.assertTrue(any('iptables -t nat -C OUTPUT' in call for call in calls), calls)
         self.assertFalse(any(REACH_TEST in call for call in calls), calls)
+
+    UNREACHABLE = '01-01 10:00:00.000   354  4447 I resolv  : res_nsend: used send_dg 0 terrno: 101\n'
+
+    def test_a_lookup_that_the_device_could_not_send_is_said_to_be_lost(self) -> None:
+        result, _ = self.run_emulator(lookup_comes=False, device_log=self.UNREACHABLE * 3)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("The lookup was lost, not late: the device had no way out (3 lookups ended with 'network is unreachable') and sent none", result.stderr)
+
+    def test_a_device_that_sent_lookups_leaves_it_to_the_test_whether_its_own_came_late(self) -> None:
+        for log in ('', self.UNREACHABLE):
+            with self.subTest(log=log):
+                result, _ = self.run_emulator(lookup_comes=False, packets_sent=4, device_log=log)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn('The device sent lookups (4 packets were redirected', result.stderr)
+                self.assertNotIn('lost', result.stderr)
+
+    def test_a_device_that_sent_nothing_and_named_no_reason_is_not_explained(self) -> None:
+        result, _ = self.run_emulator(lookup_comes=False, device_log=self.UNREACHABLE.replace('101', '110'))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('The device sent no lookup, and its log does not say why', result.stderr)
+
+    def test_nothing_is_said_of_a_lookup_that_came_or_was_never_asked_for(self) -> None:
+        for name, asked in (('it came', {}), ('never asked', {'redirect_verifies': False})):
+            with self.subTest(name):
+                result, _ = self.run_emulator(device_log=self.UNREACHABLE, **asked)
+                self.assertNotIn('The device', result.stderr)
+                self.assertNotIn('The lookup', result.stderr)
+
+    def test_the_devices_network_is_kept_before_and_after_the_measurement(self) -> None:
+        _, calls = self.run_emulator(lookup_comes=False)
+        measure = next(index for index, call in enumerate(calls) if REACH_TEST in call)
+        kept = [index for index, call in enumerate(calls) if 'dumpsys network_stack' in call]
+        self.assertEqual([index < measure for index in kept], [True, False])
+        for when in ('before', 'after'):
+            self.assertIn('the routes', self.kept[f'device-network-{when}.txt'])
 
 
 if __name__ == '__main__':
