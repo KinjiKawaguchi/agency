@@ -3,6 +3,7 @@ import '@/i18n/areas/requestParts'
 import type { ReactNode } from 'react'
 import type { DecisionEntry, Me } from '@/api/clientApi'
 import { answerKey, requestKey } from '@/api/teams'
+import { waitOf } from '@/api/waitsOn'
 import { writeTail } from '@/api/writeFailure'
 import type { Draft } from '@/entities/draft'
 import { useI18n } from '@/i18n'
@@ -53,7 +54,7 @@ function loggedCard(t: ReturnType<typeof useI18n>['t'], { me, entry, itemKey, on
       {forWhom === undefined ? null : <p>{forWhom}</p>}
     </RefusedAnswer>
   )
-  if (state.kind === 'queued') return waitingCard(t, { title: text.receipt.queued, reason: text.receipt.queuedWhy, choice: option, note: entry.text, action, forWhom })
+  if (state.kind === 'queued') return waitingCard(t, { title: text.receipt.queued, reason: waitOf(state.waitsOn)?.part === 'teamNode' ? text.receipt.teamNodeSilent : text.receipt.queuedWhy, choice: option, note: entry.text, action, forWhom })
   const sent = option !== undefined ? text.decidedOn(option) : entry.kind === 'answer' ? text.replied : text.commented
   const refused = option !== undefined ? text.notDecidedOn(option) : text.notSent
   return (

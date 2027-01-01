@@ -128,6 +128,26 @@ describe('recently decided', () => {
     expect(within(opened).queryByRole('button', { name: /^Decide/ })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['the team’s node is silent', { part: 'teamNode', since: '2026-11-25T09:00:00Z' }, 'The home node has the answer. The team’s node has not answered yet.'],
+    ['the agent has not taken it', { part: 'agent', since: '2026-11-25T09:00:00Z' }, 'The home node has the answer. The team has yet to confirm it.'],
+    ['the node names a part this client does not know', { part: 'satellite', since: '2026-11-25T09:00:00Z' }, 'The home node has the answer. The team has yet to confirm it.'],
+    ['the node does not say', undefined, 'The home node has the answer. The team has yet to confirm it.'],
+  ])('says what a queued decision waits for: %s', async (_case, waitsOn, words) => {
+    const node = createTestNode({})
+    const client = createApiClient(async (request) => {
+      const response = await node.handle(request)
+      if (!new URL(request.url, 'http://mock.local').pathname.startsWith('/api/decisions')) return response
+      const withWait = (key: string, value: unknown): unknown => (key === 'state' && (value as { kind: string }).kind === 'queued' ? { ...(value as object), waitsOn } : value)
+      return Response.json(JSON.parse(await response.text(), withWait))
+    })
+    const user = userEvent.setup()
+    renderApp({ node, client })
+    await user.click((await recent()).getByRole('button', { name: 'Which hosting plan should the landing page use?' }))
+    const opened = await screen.findByRole('article', { name: 'Which hosting plan should the landing page use?' })
+    expect(within(opened).getByRole('status')).toHaveTextContent(words)
+  })
+
   it('opens a decision the node kept no request for with what was decided, and says why the rest is not there', async () => {
     const user = userEvent.setup()
     renderApp()
