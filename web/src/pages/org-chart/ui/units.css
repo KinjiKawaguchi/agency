@@ -4,7 +4,7 @@
 /* The page begins at the window's edge, and what is only read aloud must not lie past it. */
 .units-page > .sr-only { margin: 0; }
 .units-list > .org-head { display: flex; align-items: center; min-height: 36px; padding-inline: 12px; margin-bottom: 8px; }
-.org-head > h2.org-page-word { margin: 0; font-size: 20px; line-height: 1.4; }
+.org-head > h2.org-page-word { margin: 0; font-size: var(--text-heading); line-height: 1.4; }
 /* While the tree is read: a face and a bar for a name on each row. */
 .units-wait { display: flex; align-items: center; gap: 12px; min-height: 40px; }
 .units-wait > .skeleton.box { flex: none; width: 28px; height: 28px; border-radius: 28%; }
@@ -165,10 +165,10 @@
 .unit-marks { display: inline-flex; flex: none; align-items: center; gap: var(--space-8); }
 /* At the end of its row, where the numbers of all rows stand under each other. */
 .unit-person .unit-waiting-count { margin-left: auto; }
-.unit-waiting-count { flex: none; display: inline-grid; min-width: 18px; min-height: 18px; place-items: center; padding-inline: 4px; border-radius: 999px; background: var(--seal); color: white; font-size: 11px; font-weight: var(--weight-strong); }
+.unit-waiting-count { flex: none; display: inline-grid; min-width: 18px; min-height: 18px; place-items: center; padding-inline: 4px; border-radius: 999px; background: var(--seal); color: white; font-size: var(--text-note); font-weight: var(--weight-strong); }
 .unit-mates { display: inline-flex; align-items: center; gap: var(--space-2); }
 .unit-mates > .face { width: 18px; height: 18px; font-size: 8px; }
-.unit-mates > small { color: var(--ink-2); font-size: 11px; }
+.unit-mates > small { color: var(--ink-2); font-size: var(--text-note); }
 .unit-marks > .unit-broken { display: inline-grid; width: 18px; height: 18px; color: var(--destructive-text); }
 .unit-level { flex: none; font-size: var(--text-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
