@@ -1,1 +1,1 @@
-export { useSignDecision } from './model/useDecide'
+export { type LastCheck, useSignDecision } from './model/useDecide'
