@@ -64,7 +64,7 @@
 .unit-goal-when > svg { flex: none; width: 16px; height: 16px; }
 .unit-goal-when[data-stand='met'] { color: var(--ok); font-weight: var(--weight-strong); }
 .unit-goal-when[data-stand='late'] { color: var(--destructive-text); font-weight: var(--weight-strong); }
-.unit-goal-when > .muted { margin-left: auto; font-weight: 400; }
+.unit-goal-when > .muted { margin-left: auto; color: var(--ink-2); font-weight: 400; }
 .unit-goal-since { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4) var(--space-8); margin-top: var(--space-8); }
 .unit-goal-moved-by { display: inline-flex; align-items: baseline; gap: var(--space-4); font-weight: var(--weight-strong); white-space: nowrap; }
 .unit-goal-moved-by small { font-weight: 400; }

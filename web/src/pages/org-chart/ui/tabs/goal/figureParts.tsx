@@ -48,7 +48,7 @@ export function Way({ kpi, target, figure, today, above, onCard = false }: { kpi
         {stand === 'late' ? <><AlertMark />{t.unitFigures.late(-left)}<time className="sr-only" dateTime={target.by}> {deadline}</time></> : null}
         {stand === undefined ? deadline : null}
         {stand === undefined && left >= 0 && left <= NEAR_DAYS ? t.unitFigures.left(left) : null}
-        {above === undefined ? null : <span>{above}</span>}
+        {above === undefined ? null : <span className="muted">{above}</span>}
       </span>
     </>
   )
