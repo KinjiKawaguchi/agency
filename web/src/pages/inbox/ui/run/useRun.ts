@@ -168,7 +168,7 @@ type Order = ReturnType<typeof useOrder>
 type SendAnswer = ReturnType<typeof useSendAnswer>
 
 /** Only after five seconds can an answer be signed. Check the request again against the current inbox. */
-function useAnswers({ items, onSent }: RunInput, account: string, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
+function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const words = t.oneByOne
   const toast = useToast()
@@ -181,7 +181,7 @@ function useAnswers({ items, onSent }: RunInput, account: string, { settle, unse
       return { isSent: false, why: words[standing], canSendAgain: false }
     }
     try {
-      const kept = await whileSigning(account, choice, () => sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer))
+      const kept = await whileSigning(choice, () => sendAnswer(choice.item, choice.draft, choice.draft, { account: choice.account, canAnswer: isToAnswer }))
       settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: kept.id })
       forgetHeld(titleOf(choice))
       onSent(choice.key, choice.draft)
@@ -203,7 +203,7 @@ function useAnswers({ items, onSent }: RunInput, account: string, { settle, unse
     onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
   })
   const { held, sending } = back
-  useLayoutEffect(() => keepHeld([...held, ...signingNow().map(({ choice }) => choice)].map(titleOf)), [held, sending])
+  useLayoutEffect(() => keepHeld([...held, ...signingNow()].map(titleOf)), [held, sending])
   return back
 }
 
@@ -233,7 +233,7 @@ function usePutOff({ settle, unsettle, comeBack, reopen }: Order, say: Say, sayN
 }
 
 /** A comment starts a discussion immediately. */
-function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, say: Say, sendAnswer: SendAnswer) {
+function useComment({ draftOf, onSent, onDraft }: RunInput, account: string, { settle }: Order, say: Say, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const toast = useToast()
   const commenting = useRef(new Set<string>())
@@ -244,7 +244,7 @@ function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, s
     const kept = shownText === undefined ? saved : { ...saved, text: shownText }
     if (shownText !== undefined) onDraft(item.key, { text: shownText })
     try {
-      const answer = await sendAnswer(item, { ...kept, choice: null }, kept)
+      const answer = await sendAnswer(item, { ...kept, choice: null }, kept, { account })
       onSent(item.key, kept)
       settle(item.key, { is: 'inTalk', freed: 0, answerId: answer.id })
       say(t.oneByOne.commented(item.drafter?.label ?? printable(item.request.from)))
@@ -274,10 +274,10 @@ export function useRun(input: RunInput, account: string): Run {
   const { open, takenBack, settled, total, settle, skip } = order
   const [said, say, sayNothing] = useSaid()
   const sendAnswer = useSendAnswer()
-  const back = useAnswers(input, account, order, sendAnswer)
+  const back = useAnswers(input, order, sendAnswer)
   const { held } = back
   const { putOff, isOnWay } = usePutOff(order, say, sayNothing)
-  const comment = useComment(input, order, say, sendAnswer)
+  const comment = useComment(input, account, order, say, sendAnswer)
   const outcomes = useAnswerOutcomes(settled, outbox)
   const results = [...settled.values()].map((result) => resultOf(result, outbox, outcomes))
   return {
@@ -294,7 +294,7 @@ export function useRun(input: RunInput, account: string): Run {
       sayNothing()
       input.onDraft(item.key, { choice: draft.choice })
       settle(item.key, { is: 'decided', freed: freedBy(item), answerId: null })
-      back.hold(choiceOf(item, draft))
+      back.hold(choiceOf(item, draft, account))
     },
     comment: (item, shownText) => void comment(item, shownText),
     putOff,

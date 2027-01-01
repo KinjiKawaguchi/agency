@@ -6,7 +6,7 @@ import { choiceOf, standingOf } from './choice'
 const view = sampleTeamView
 const [first] = view.requests
 const item = (change: Partial<TeamRequest> = {}, rest: Partial<DeskItem> = {}): DeskItem => ({ key: 'acme:app:1', group: 'proposal', request: { ...(first as TeamRequest), ...change }, view, drafter: undefined, decider: undefined, isMine: true, relayedFor: undefined, ...rest })
-const choice = choiceOf(item(), { ...EMPTY_DRAFT, choice: (first as TeamRequest).options[0]?.key ?? null })
+const choice = choiceOf(item(), { ...EMPTY_DRAFT, choice: (first as TeamRequest).options[0]?.key ?? null }, 'alice')
 
 describe('whether a held answer may still be signed', () => {
   it('is so while its request waits and says what it said', () => {

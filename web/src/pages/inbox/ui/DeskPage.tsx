@@ -109,7 +109,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const shownAnswer = failure !== undefined && failedItem !== undefined ? { item: failedItem, id: failure.id, choice: failure.chosenLabel, note: failure.text } : (answer ?? restored)
   const current = shownAnswer === undefined ? listed : undefined
   const keepAnswer = (item: DeskItem, kept: KeptDecision): void => setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account })
-  const decision = useDecision(current, (item, _draft, kept, asComment) => {
+  const decision = useDecision(current, me?.account.id, (item, _draft, kept, asComment) => {
     if (!asComment) keepAnswer(item, kept)
   })
   const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching } = decision
