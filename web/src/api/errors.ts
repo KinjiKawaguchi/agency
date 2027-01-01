@@ -23,3 +23,14 @@ export class ApiError extends Error {
     this.code = code
   }
 }
+
+/**
+ * A file of the page that did not come, such as the one that reads an answer: it says nothing of the node. It is a `TypeError`, as a failed `import()` and a failed `fetch` are, so that what is
+ * tried again after those is tried again after this.
+ */
+export class FilesLostError extends TypeError {
+  constructor(message = 'A file of the page did not come', options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'FilesLostError'
+  }
+}
