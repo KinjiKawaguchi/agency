@@ -13,3 +13,11 @@
 .device-notice p {
   margin: 0;
 }
+
+/* The way to add the browser is a link whose words wrap before it is wider than the notice. */
+.device-notice > a {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--height-small);
+  white-space: normal;
+}
