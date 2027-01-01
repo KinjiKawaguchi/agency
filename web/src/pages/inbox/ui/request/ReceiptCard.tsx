@@ -81,9 +81,9 @@ interface Waiting {
   isHeldUp?: boolean
 }
 
-function waitingCard(t: ReturnType<typeof useI18n>['t'], { title, reason, choice, note, action, forWhom, isHeldUp }: Waiting) {
+function waitingCard(t: ReturnType<typeof useI18n>['t'], { title, reason, choice, note, action, forWhom, isHeldUp = false }: Waiting) {
   return (
-    <SentCard title={title} isWaiting isHeldUp={isHeldUp ?? false} action={action}>
+    <SentCard title={title} isWaiting isHeldUp={isHeldUp} action={action}>
       <small>{reason}</small>
       {choice === undefined ? null : <small>{t.requestParts.receipt.choice(choice)}</small>}
       {note === '' ? null : <small>{note}</small>}
