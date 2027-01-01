@@ -142,6 +142,27 @@ test('keeps the nearest team and both states at 390px', async ({ page, request }
   expect(await pageScrollsSideways(page)).toBe(false)
 })
 
+for (const locale of ['en', 'ja'] as const)
+  test(`names the nearest unit whole beside one state on a phone, and cuts the names above it, in ${locale}`, async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+    await atWorkWithAChat(page, 'app-lead', 'App lead')
+    await page.goto(`/org/acme/app?person=app-lead&lang=${locale}`)
+    await expect(page.locator('.person-state')).toHaveCount(1)
+    await page.evaluate(() => document.fonts.ready)
+    const line = page.locator('.place-line')
+    await expect(line.locator('.place-end')).toHaveText('App')
+    for (const width of [390, 430]) {
+      await page.setViewportSize({ width, height: 844 })
+      // The end of the line is drawn whole: neither cut in itself nor past the edge of the line.
+      expect(await line.evaluate((button) => {
+        const end = button.querySelector('.place-end')!
+        return end.scrollWidth <= end.clientWidth && end.getBoundingClientRect().right <= button.getBoundingClientRect().right + 0.5
+      })).toBe(true)
+      expect(await isStateWhole(page)).toBe(true)
+      expect(await pageScrollsSideways(page)).toBe(false)
+    }
+  })
+
 test('the end of an agent’s page can scroll above the floating chat button', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true, activity: true })
   await enrolBrowser(page, request)
@@ -221,10 +242,12 @@ for (const one of CASES) {
       await expect(page.locator('.person-also')).toBeHidden()
       expect(await overlaps(page)).toEqual([])
       expect(await isStateWhole(page)).toBe(true)
-      const first = page.locator('.person-where .place-name').first()
-      await expect(first).toHaveText('Product')
-      expect(await first.evaluate((name) => name.scrollWidth <= name.clientWidth &&
-        name.getBoundingClientRect().right <= name.parentElement!.getBoundingClientRect().right + 0.5)).toBe(true)
+      // The nearest unit is cut only once the names above it have given up all they can.
+      const way = await page.locator('.place-line').evaluate((line) => {
+        const [above, end] = ['.place-above', '.place-end'].map((part) => line.querySelector(part)!)
+        return { isEndWhole: end!.scrollWidth <= end!.clientWidth, above: above!.clientWidth, least: parseFloat(getComputedStyle(above!).minWidth) }
+      })
+      expect(way.isEndWhole || way.above <= way.least + 1).toBe(true)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/person-bar-${one.id}-${locale}.png`, animations: 'disabled' })
       await page.setViewportSize({ width: 320, height: 740 })
