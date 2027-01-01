@@ -212,7 +212,7 @@
   width: 20px;
   height: 20px;
   background: conic-gradient(var(--border-strong) var(--run-time-elapsed, 0%), var(--ok) 0);
-  mask-image: radial-gradient(circle, transparent 6px, #000 6.5px 8.5px, transparent 9px);
+  mask-image: radial-gradient(circle, transparent 6px, var(--ink) 6.5px 8.5px, transparent 9px);
   animation-name: run-count;
   animation-timing-function: linear;
   animation-fill-mode: forwards;

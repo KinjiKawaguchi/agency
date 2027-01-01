@@ -142,9 +142,19 @@
   --backdrop: rgb(0 0 0 / 35%);
 }
 
-/* The shade at the edge of a list that goes on past it. */
 :root {
+  /* The shade at the edge of a list that goes on past it. */
   --scroll-shade: rgb(0 0 0 / 0.16);
+  /* Words on a face's hue, and on the green or blue of a pin. */
+  --on-hue: #ffffff;
+  /* The ground of a picture that an author drew: a browser's own white, in the dark theme too, since its words are dark unless it says otherwise. */
+  --author-ground: #ffffff;
+  /* A deep red, apart from the vermilion of --seal, which marks what waits for a decision; the words on it; and the same red as words on the page, light enough to read in the dark theme. */
+  --destructive: light-dark(#ba1a3c, #d12f55);
+  --destructive-foreground: #ffffff;
+  --destructive-text: light-dark(#ba1a3c, #ff8098);
+  /* What slides over a muted ground, in a switch or a choice. */
+  --thumb: light-dark(#ffffff, #464b57);
 }
 
 :root[data-theme='light'] {
