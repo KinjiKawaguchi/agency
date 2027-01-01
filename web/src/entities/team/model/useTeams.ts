@@ -43,10 +43,10 @@ const failingOf = (results: ReadonlyArray<{ data: unknown }>): Error | null => {
 }
 
 /**
- * The viewer, once the outbox knows what it keeps for them: before that, a request that was answered here would be offered for a decision again. The reads of the teams do not
- * wait for it.
+ * Whether the teams may be shown to this viewer: once the outbox knows what it keeps for them too, which can be a moment later than the page knows the viewer. Before that, a
+ * request that was answered here would be offered for a decision again. Nothing that is read waits for it.
  */
-const viewerOf = (me: Me | undefined, { isReadFor }: Pick<Outbox, 'isReadFor'>): Me | undefined => (me !== undefined && isReadFor(me.account.id) ? me : undefined)
+const isOutboxRead = (me: Me | undefined, { isReadFor }: Pick<Outbox, 'isReadFor'>): boolean => me === undefined || isReadFor(me.account.id)
 
 /** The viewer and every team they can reach, loaded together. A team that could not be read is left out and named in `error`. */
 export function useTeams(): Teams {
@@ -54,19 +54,19 @@ export function useTeams(): Teams {
   const outbox = useOutbox()
   const { hiddenKeys, moves } = outbox
   const me = useQuery(meQuery(api))
-  const viewer = viewerOf(me.data, outbox)
+  const canShow = isOutboxRead(me.data, outbox)
   const refs = (me.data?.orgs ?? [] /* stand-in-ok(routing): the list of team reads to make once the viewer is read; the loading flag of the hook says they are not there yet */).flatMap((org) => org.teams.map((team) => ({ org: org.id, team: team.id, label: team.label })))
   const results = useQueries({ queries: refs.map(({ org, team }) => teamQuery(api, org, team)) })
   const failed = results.find((result) => result.data?.status === 'failed')?.data
   const failing = useQueries({ queries: refs.map(({ org, team }) => ({ queryKey: [...TEAM_FAILING_KEY, org, team], queryFn: skipToken, staleTime: Infinity })) })
-  const isLoading = me.isPending || (me.data !== undefined && viewer === undefined) || results.some((result) => result.isPending)
+  const isLoading = me.isPending || !canShow || results.some((result) => result.isPending)
   const error = me.error ?? results.find((result) => result.error !== null)?.error ?? (failed?.status === 'failed' ? failed.error : null)
-  const reported = viewer === undefined ? [] : results.flatMap((result, index) => {
+  const reported = !canShow ? [] : results.flatMap((result, index) => {
     const ref = refs[index]
     return ref !== undefined && result.data?.status === 'ready' ? [named(withMoves(result.data.team, result.data.began, moves), ref.label)] : []
   })
   return {
-    me: viewer,
+    me: me.data,
     // The viewer's read, or a team's, that has failed more than once and is still being tried again: said while the tries go on, so that waiting is not the only thing shown for half a minute.
     failing: (me.failureCount > FAILING_FROM ? me.failureReason : null) ?? failingOf(failing),
     // What the owner decided and the node has not finished with is not waiting on anyone: it is off the pile, and off every count.
@@ -119,7 +119,6 @@ export function useTeamStates({ inBackground = false }: { inBackground?: boolean
   const me = useQuery(meQuery(api))
   const outbox = useOutbox()
   const { hiddenKeys, moves } = outbox
-  const viewer = viewerOf(me.data, outbox)
   const results = useQueries({ queries: refsOf(me.data).map(({ org, team }) => ({ ...teamQuery(api, org, team), refetchIntervalInBackground: inBackground })) })
-  return { me: viewer, orgs: statesOf(viewer, results, hiddenKeys, moves), error: me.error }
+  return { me: me.data, orgs: statesOf(me.data, isOutboxRead(me.data, outbox) ? results : [], hiddenKeys, moves), error: me.error }
 }

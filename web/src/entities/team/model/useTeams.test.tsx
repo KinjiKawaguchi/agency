@@ -38,8 +38,10 @@ describe('the teams of a viewer', () => {
     const { result, rerender, areRead } = show()
     await waitFor(() => expect(areRead()).toBe(true))
     rerender()
-    expect(result.current.teams).toMatchObject({ me: undefined, teams: [], reported: [], isLoading: true, error: null })
-    expect(result.current.states).toEqual({ me: undefined, orgs: [], error: null })
+    expect(result.current.teams).toMatchObject({ teams: [], reported: [], isLoading: true, error: null })
+    const states = result.current.states.orgs.flatMap(({ teams }) => teams.map(({ state }) => state.status))
+    expect(states.length).toBeGreaterThan(0)
+    expect(new Set(states)).toEqual(new Set(['loading']))
   })
 
   it('are given, with no read more, once the outbox knows it for this very account', async () => {
@@ -52,7 +54,7 @@ describe('the teams of a viewer', () => {
     await waitFor(() => expect(areRead()).toBe(true))
     await waitFor(() => expect(result.current.teams.isLoading).toBe(false))
     expect(result.current.teams.teams.length).toBeGreaterThan(0)
-    expect(result.current.states.orgs.length).toBeGreaterThan(0)
+    expect(result.current.states.orgs.flatMap(({ teams }) => teams.map(({ state }) => state.status))).not.toContain('loading')
     expect(new Set(asked)).toEqual(new Set([result.current.teams.me?.account.id]))
   })
 })

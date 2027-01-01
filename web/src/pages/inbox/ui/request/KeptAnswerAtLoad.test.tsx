@@ -125,8 +125,10 @@ describe('a request with an answer that this browser keeps, after the page is lo
     const card = within(await screen.findByRole('article', { name: TITLE }))
     const words = card.getByText(NOTE)
     expect(card.getByText('The delivery result is still unknown.')).toBeVisible()
+    expect(words.closest('.sent-card')).not.toHaveClass('is-held-up')
     act(() => refuse())
-    expect(await card.findByText('Your sign-in expired. Sign in again and this decision is sent.')).toBeVisible()
+    // This node refuses only what is sent, so the page tries again after each read that it answers, and the reason goes and comes back.
+    await waitFor(() => expect(card.getByText('Your sign-in expired. Sign in again and this decision is sent.').closest('.sent-card')).toHaveClass('is-held-up'))
     expect(card.getByText(NOTE)).toBe(words)
     expect(words).toBeVisible()
   })
