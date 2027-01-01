@@ -9,11 +9,11 @@ beforeAll(() => warmInbox())
 
 beforeAll(warmTalkPages)
 
-// All the drafts of a tab sit under one key. A value there that cannot be read (not one that is missing) is said by an empty field, quietly: the stored value is left as it is until the
+// All the drafts of an account sit under one key of the tab. A value there that cannot be read (not one that is missing) is said by an empty field, quietly: the stored value is left as it is until the
 // person writes, and the first write that works replaces it and takes the line away. Typing and sending are never held back.
 const UNREADABLE_EN = 'The draft kept in this browser could not be read. Writing a new one replaces it.'
 const UNREADABLE_JA = 'このブラウザに残した下書きを読めませんでした。新しく書くと、置き換わります。'
-const DRAFTS_KEY = 'agency.drafts'
+const DRAFTS_KEY = 'agency.drafts.alice'
 const NOT_JSON = '{"drafts": [oops'
 const WRONG_SHAPE = JSON.stringify([['acme:app:r-1', { text: 5, choice: null }]])
 const NOT_A_LIST = '{"not":"a list"}'

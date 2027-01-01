@@ -11,7 +11,7 @@ beforeAll(() => warmInbox())
 // field says so, quietly, while it holds text: nothing is said while storage works or the field is empty, and sending is never held back by it.
 const NOT_KEPT_EN = 'This draft is not kept in this browser. If you close this tab, what you wrote is lost.'
 const NOT_KEPT_JA = '下書きをこのブラウザに残せていません。このタブを閉じると、書いた内容は消えます。'
-const DRAFTS_KEY = 'agency.drafts'
+const DRAFTS_KEY = 'agency.drafts.alice'
 
 /** Session storage that refuses to write the drafts while `failing.on` is set, and keeps everything else (the outbox is in local storage, other keys are not drafts). */
 function storageThatFails() {

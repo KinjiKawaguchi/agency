@@ -47,7 +47,7 @@ describe('one request beside a page', () => {
   })
 
   it('shows the section heading beside its drafted comment before sending', async () => {
-    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[proposal, { text: 'Add the budget.', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
+    window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([[proposal, { text: 'Add the budget.', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
     renderApp({ path: address(proposal) })
     expect(await within(await panel()).findByText('Cost breakdown')).toBeVisible()
   })
@@ -55,7 +55,7 @@ describe('one request beside a page', () => {
   it('shows the saved section beside the words being dictated', async () => {
     const uninstall = installRecognition({ onDevice: 'available' })
     try {
-      window.sessionStorage.setItem('agency.drafts', JSON.stringify([[proposal, { text: '', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
+      window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([[proposal, { text: '', choice: 'approve', place: { id: 'cost', heading: 'Cost breakdown' } }]]))
       renderApp({ path: address(proposal) })
       const side = within(await panel())
       const note = await side.findByRole('textbox', { name: /^Comment/ })

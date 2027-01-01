@@ -189,9 +189,10 @@ describe('the comment mode', () => {
     const composer = await boxAbout('Cost per month')
     await user.type(within(composer).getByRole('textbox', { name: 'Comment' }), 'Too high.')
     await user.click(within(composer).getByRole('button', { name: 'Send a comment' }))
-    await waitFor(() => expect(tools().queryByRole('button', { name: 'Comment mode' })).not.toBeInTheDocument())
+    // The button goes with the answer, and the pick ends right after that draw.
+    await waitFor(() => expect(sent().at(-1)).toEqual({ kind: 'pick-end' }))
+    expect(tools().queryByRole('button', { name: 'Comment mode' })).not.toBeInTheDocument()
     expect(screen.queryByText(HOW)).not.toBeInTheDocument()
-    expect(sent().at(-1)).toEqual({ kind: 'pick-end' })
   })
 
   it('does not let the page move an open box to another section', async () => {

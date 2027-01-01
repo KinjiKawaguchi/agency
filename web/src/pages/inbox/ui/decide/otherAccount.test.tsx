@@ -28,6 +28,8 @@ const BESIDE = `/talk?request=${encodeURIComponent('acme:app:r-20261124-113000-c
 const ASKED = 'Decide on “Approve”?'
 /** Longer than an option that was pressed needs to be the answer. */
 const PRESSED = 300
+/** Long enough for the page to be drawn for the account that was read. */
+const DRAWN = 50
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
 /** The page of alice, on which another account can sign in, over a node whose reading of the team can be held back. */
@@ -64,6 +66,7 @@ async function open(path: string, confirmBefore = false) {
     signInAs: async (account: string): Promise<void> => {
       viewer = account
       await refreshQueries(['me'])
+      await pass(DRAWN)
     },
     changeRequest: async (): Promise<void> => {
       context = 'It costs twice as much.'
@@ -170,8 +173,8 @@ describe('an answer, with another account on the page before it is signed', () =
     await reading.began()
     await page.signInAs('bob')
     await reading.end()
-    // That it was not sent is said, and not that the request waits no longer: it may wait for the other account.
-    expect(await screen.findByText(/Could not send\./)).toBeInTheDocument()
+    // That it was not sent is said, and not that the request waits no longer: it may wait for the other account. What was given one by one is kept to be told to its own account.
+    if (held === 0) expect(await screen.findByText(/Could not send\./)).toBeInTheDocument()
     expect(screen.queryByText(/no longer waits/)).not.toBeInTheDocument()
     await expectNothingSigned(page)
   })
@@ -189,13 +192,14 @@ describe('an answer, with another account on the page before it is signed', () =
     expect(page.sign.mock.calls.map(([, , { account }]) => account)).toEqual(['alice'])
   })
 
-  it('is not signed where the account changes in the five seconds of one by one, and the request is open again', async () => {
+  it('is not signed where the account changes in the five seconds of one by one, which end with the page of its account', async () => {
     const page = await open('/desk')
     const press = await (WAYS['a decision one by one'] as Way).prepare(page)
     await press()
     await page.signInAs('bob')
     await expectNothingSigned(page)
-    expect((await oneByOne()).getByText('3 left')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'One by one' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
   })
 
   it('is not signed where the account changes while the option is drawn as pressed', async () => {
@@ -203,9 +207,8 @@ describe('an answer, with another account on the page before it is signed', () =
     const run = await startOneByOne(page.user)
     await page.user.click(run.getByRole('button', { name: /Approve/ }))
     await page.signInAs('bob')
-    expect(run.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
     await expectNothingSigned(page)
-    expect(run.getByRole('heading', { level: 2, name: PROPOSAL })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
   })
 
   it('waits for its own account where that had signed it already, and goes out once it is back', async () => {
@@ -229,16 +232,16 @@ describe('an answer, with another account on the page before it is signed', () =
     expect(page.sign.mock.calls.map(([, , { account }]) => account)).toEqual(['alice'])
   })
 
-  it('is not signed by “Send again” one by one, pressed by another account', async () => {
+  it('is not offered to another account to be sent again one by one', async () => {
     const page = await open('/desk')
     const press = await (WAYS['a decision one by one'] as Way).prepare(page)
     page.sign.mockRejectedValueOnce(new Error('Declined'))
     await press()
     await pass(HELD_MS)
-    const again = await (await oneByOne()).findByRole('button', { name: 'Send again' })
+    await (await oneByOne()).findByRole('button', { name: 'Send again' })
     page.sign.mockClear()
     await page.signInAs('bob')
-    await page.user.click(again)
+    expect(screen.queryByRole('button', { name: 'Send again' })).not.toBeInTheDocument()
     await expectNothingSigned(page)
   })
 })

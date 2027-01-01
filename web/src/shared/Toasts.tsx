@@ -11,7 +11,12 @@ interface Toast {
 
 const LIFETIME_MS: Record<ToastTone, number> = { info: 4500, error: 8000 }
 
-const ToastContext = createContext<((message: string, tone?: ToastTone) => void) | null>(null)
+interface Toasts {
+  show: (message: string, tone?: ToastTone) => void
+  forget: () => void
+}
+
+const ToastContext = createContext<Toasts | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<readonly Toast[]>([]) /* stand-in-ok(device): the notices shown by this page */
@@ -36,7 +41,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     timers.current.add(timer)
   }, [])
 
-  const value = useMemo(() => show, [show])
+  const value = useMemo(() => ({ show, forget: () => setToasts([]) }), [show])
   return (
     <ToastContext.Provider value={value}>
       {children}
@@ -51,8 +56,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function useToast(): (message: string, tone?: ToastTone) => void {
-  const show = useContext(ToastContext)
-  if (show === null) throw new Error('useToast must be used inside ToastProvider')
-  return show
+function useToasts(): Toasts {
+  const toasts = useContext(ToastContext)
+  if (toasts === null) throw new Error('useToast must be used inside ToastProvider')
+  return toasts
 }
+
+export const useToast = (): Toasts['show'] => useToasts().show
+
+/** Takes every notice away that is up: they were for the account that was on the page. */
+export const useForgetToasts = (): Toasts['forget'] => useToasts().forget

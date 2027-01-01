@@ -7,8 +7,9 @@ import { createMockNode } from '../mock/node'
 
 // For the tests of the entities and the pages, which may not reach into a feature or into another entity.
 export { buildEnvelope, deviceKeyOf, generateKeyPair, newEnvelopeId, signEnvelope }
-/** The module itself, for a test that puts another signing in its place. */
+/** The modules themselves, for a test that puts another signing in its place: of a decision, and of a message. */
 export * as envelope from '../features/sign-decision/model/envelope'
+export * as message from '../features/conversation/model/message'
 
 /** One device key for the whole test file: making a key is cheap, but each test should not have to. */
 const pair = await generateKeyPair()
