@@ -7,6 +7,7 @@ import { refreshQueries, renderApp } from '@/test/render'
 import { createMockNode } from '@/mock/node'
 import { createTestNode } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
+import { playPopovers } from '@/test/popovers'
 
 beforeAll(() => warmInbox())
 
@@ -75,14 +76,86 @@ describe('the agents one can talk to', () => {
     const user = userEvent.setup()
     const available = listSample.agents.filter((agent) => agent.team !== 'app')
     let restore = false
-    const { node, client } = answering(() => json(restore ? { ...listSample, unavailable: [] } : { agents: available, unavailable: [{ org: 'acme', team: 'app' }] }))
+    let answer = (): void => undefined
+    const { node, client } = answering(async () => {
+      if (!restore) return json({ agents: available, unavailable: [{ org: 'acme', team: 'app' }] })
+      await new Promise<void>((resolve) => (answer = resolve))
+      return json({ ...listSample, unavailable: [] })
+    })
     renderApp({ path: '/talk', node, client, enrolled: true })
     expect(await screen.findByText('Could not read agents from App')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open the conversation with Designer' })).toBeInTheDocument()
     restore = true
     await user.click(screen.getByRole('button', { name: 'Read again' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Read again' })).toBeDisabled())
+    answer()
     expect(await screen.findByRole('link', { name: 'Open the conversation with Lead' })).toBeInTheDocument()
     expect(screen.queryByText('Could not read agents from App')).not.toBeInTheDocument()
+  })
+
+  describe('with many teams that could not be read', () => {
+    beforeEach(playPopovers)
+
+    const teams = (count: number) => Array.from({ length: count }, (_, n) => ({ id: `t${n}`, label: `Team ${n}` }))
+    /** The chat of an owner of `named` teams more, whose node could read none of them, nor `unnamed` others that it does not name. */
+    function show(named: number, unnamed = 0, locale: 'en' | 'ja' = 'en') {
+      const missing = [...teams(named).map(({ id }) => id), ...Array.from({ length: unnamed }, (_, n) => `u${n}`)]
+      const { node, client } = answering(() => json({ agents: listSample.agents, unavailable: missing.map((team) => ({ org: 'acme', team })) }))
+      const handle = node.handle
+      vi.spyOn(node, 'handle').mockImplementation(async (request) => {
+        const response = await handle(request)
+        if (new URL(request.url).pathname !== '/api/me') return response
+        const me = await response.json()
+        return json({ ...me, orgs: me.orgs.map((org: { teams: object[] }) => ({ ...org, teams: [...org.teams, ...teams(named).map((team) => ({ ...org.teams[0], ...team }))] })) })
+      })
+      renderApp({ path: '/talk', node, client, enrolled: true, locale })
+    }
+    /** The names in the list, which opens at the line. */
+    const rowsOf = async (notice: HTMLElement) => {
+      await userEvent.setup().click(within(notice).getAllByRole('button')[0]!)
+      return within(await within(notice).findByRole('dialog')).getAllByRole('listitem').map((row) => row.textContent)
+    }
+    const noticeOf = async () => (await screen.findByText(/agents from|エージェントを読み込めませんでした/)).closest('.talk-missing') as HTMLElement
+
+    it.each([2, 40])('says %i teams in one line with one button, and names each in the list behind it', async (count) => {
+      show(count)
+      const notice = await noticeOf()
+      expect(within(notice).getAllByRole('button').map((one) => one.textContent)).toEqual([`Could not read agents from ${count} teams`, 'Read again'])
+      expect(await rowsOf(notice)).toEqual(teams(count).map(({ label }) => label))
+    })
+
+    it.each([
+      [1, '1 team whose name is not known'],
+      [3, '3 teams whose names are not known'],
+    ])('counts %i that have no known name in the last row, and shows no name of the node’s own for them', async (unnamed, last) => {
+      show(2, unnamed)
+      const notice = await noticeOf()
+      expect(notice).toHaveTextContent(`Could not read agents from ${2 + unnamed} teams`)
+      expect(await rowsOf(notice)).toEqual(['Team 0', 'Team 1', last])
+      expect(notice).not.toHaveTextContent(/u0/)
+    })
+
+    it('names one alone in the line itself, with no list behind it', async () => {
+      show(1)
+      const notice = await noticeOf()
+      expect(notice.textContent).toBe('Could not read agents from Team 0Read again')
+      expect(within(notice).getAllByRole('button')).toHaveLength(1)
+    })
+
+    it('has no list where none of them has a known name', async () => {
+      show(0, 3)
+      const notice = await noticeOf()
+      expect(notice).toHaveTextContent('Could not read agents from 3 teams')
+      expect(within(notice).getAllByRole('button')).toHaveLength(1)
+      expect(notice.querySelector('li')).toBeNull()
+    })
+
+    it('says it in Japanese', async () => {
+      show(2, 1, 'ja')
+      const notice = await noticeOf()
+      expect(notice).toHaveTextContent('3 チームのエージェントを読み込めませんでした')
+      expect(await rowsOf(notice)).toEqual(['Team 0', 'Team 1', '名前がわからない 1 チーム'])
+    })
   })
 
   it('says who turns messages on and where, in Japanese too, and names no settings screen', async () => {

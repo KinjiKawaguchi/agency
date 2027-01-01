@@ -24,6 +24,8 @@ interface LaterInfoProps {
   said?: string
   /** The words say that something does not work. */
   isTrouble?: boolean
+  /** What it opens is a list with a height and edges of its own. */
+  isList?: boolean
   children: ReactNode
 }
 
@@ -32,7 +34,7 @@ interface LaterInfoProps {
  * here: it may stand in a line that is read out as it changes. The mouse that comes to it puts the real one in its place, which opens as the mouse rests there; a press puts it there open and
  * with the focus. Where the file does not come, the press says so, and the next one asks again.
  */
-export function LaterInfo({ label, said, isTrouble = false, children }: LaterInfoProps) {
+export function LaterInfo({ label, said, isTrouble = false, isList = false, children }: LaterInfoProps) {
   const { part, failures, ask } = useOnDemand(partInfo)
   // Where the file is here at the first draw, the real one is drawn at once.
   const [isReal, setReal] = useState(part !== undefined)
@@ -75,7 +77,7 @@ export function LaterInfo({ label, said, isTrouble = false, children }: LaterInf
   )
   return (
     <span ref={place} className="later-info-place">
-      {Info === undefined ? standIn : <Info label={label} isTrouble={isTrouble} {...(said === undefined ? {} : { said })}>{children}</Info>}
+      {Info === undefined ? standIn : <Info label={label} isTrouble={isTrouble} isList={isList} {...(said === undefined ? {} : { said })}>{children}</Info>}
       {isPressed && failures > 0 ? <SaysFailed /> : null}
     </span>
   )
