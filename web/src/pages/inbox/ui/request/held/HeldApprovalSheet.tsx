@@ -1,10 +1,10 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/deviceCustody'
 import '@/i18n/areas/heldApproval'
 import '@/i18n/areas/rootChanges'
 import type { ShownField } from '@/i18n/en/heldApproval'
-import { pageWordsOf, useHeldNames } from '@/entities/root-change-wording'
+import { pageWordsOf, useHeldNames, type HeldNames } from '@/entities/root-change-wording'
 import type { HeldTerms, ReadChange } from '@/api/heldTerms'
 import { printable } from '@/shared/printable'
 import { DecideSheet } from '@/shared/sheet'
@@ -22,13 +22,23 @@ interface HeldApprovalSheetProps {
 }
 
 /**
+ * The names for the sentence over the fields. A seat is said as it was when the sheet opened, by its name or, where that was not known yet, by its id: what the owner reads before they
+ * approve does not change under them.
+ */
+function useNamesOnSheet(change: ReadChange): HeldNames {
+  const names = useHeldNames([change])
+  const [atOpening] = useState(names)
+  return change.kind === 'claimSeat' ? { ...atOpening, isReading: () => false } : names
+}
+
+/**
  * The change as the root's node holds it, drawn from the very object whose digest the approval names: every field, as it came (made printable), and above them the page's own
  * sentence for the kind when it has one. The node's English words are not shown here: they are not what is approved.
  */
 export function HeldApprovalSheet({ terms, orgLabel, isSending, onConfirm, onCancel }: HeldApprovalSheetProps) {
   const { t } = useI18n()
   const text = t.heldApproval
-  const names = useHeldNames([terms.change])
+  const names = useNamesOnSheet(terms.change)
   const sentence = pageWordsOf(terms.change, t.rootChanges, names)
   return (
     <DecideSheet title={text.sheetTitle} onClose={onCancel}>

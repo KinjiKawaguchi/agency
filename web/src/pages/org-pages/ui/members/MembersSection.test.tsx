@@ -308,7 +308,7 @@ describe('the owner’s members, on a page of the organization', () => {
     const devicesOf = (...listed: ReadonlyArray<readonly [string, string]>) => listed.map(([id, label]) => ({ id, label, keyKind: 'ed25519', addedAt: at }))
     const member = (id: string, label: string, devices: ReturnType<typeof devicesOf> = []) => ({ id, label, role: 'member', isHosted: false, devices })
     const removal = (id: string, account: string, device: string) => ({ id, org: 'acme', kind: 'removeDevice', member: account, device, what: `remove ${device}`, receivedAt: at })
-    /** Opens the page where the org's definition has these people, or cannot be read. */
+    /** Opens the page where the org's definition has these people and the seats of the list, or cannot be read. */
     const openWith = (answer: { members: ReturnType<typeof member>[]; seats?: unknown[]; held: unknown[] }, people?: ReadonlyArray<{ id: string; account: string }>, locale: 'en' | 'ja' = 'en') => {
       const node = createTestNode({ members: true })
       const client = createApiClient(async (request) => {
@@ -316,7 +316,7 @@ describe('the owner’s members, on a page of the organization', () => {
         if (pathname === '/api/orgs/acme/members') return Response.json({ org: 'acme', seats: [], externals: [], ...answer })
         if (pathname !== '/api/orgs/acme') return node.handle(request)
         if (people === undefined) return refused(500)()
-        return Response.json({ ...ORG_DEFINITION, people: people.map(({ id, account }) => ({ id, account, label: id, department: null, role: 'member' })) })
+        return Response.json({ ...ORG_DEFINITION, seats: answer.seats, people: people.map(({ id, account }) => ({ id, account, label: id, department: null, role: 'member' })) })
       })
       renderApp({ path: '/org?page=members', node, client, enrolled: true, locale })
     }
@@ -375,6 +375,13 @@ describe('the owner’s members, on a page of the organization', () => {
       await waitFor(async () => expect((await lines())[0]).toContain('Dan (finance)'))
       expect((await lines())[0]).not.toContain('Daniel')
       expect(marks()).toEqual(['added', 'added', 'changed'])
+    })
+
+    it('names a seat once, also where its name reads as the id of another seat', async () => {
+      const claim = { id: 'h1', org: 'acme', kind: 'claimSeat', member: 'dan', label: 'Firefox', device: 'd-7', what: 'claim', receivedAt: at }
+      const seats = [{ id: 'dan', label: 'eve', askAbout: [], answeredBy: [] }, { id: 'eve', label: 'Eve (legal)', askAbout: [], answeredBy: [] }]
+      openWith({ members: [], seats, held: [claim] }, [], 'ja')
+      await waitFor(async () => expect(await lines()).toEqual(['まだ参加していない人 eve を、組織のメンバーにする（ブラウザやアプリ「Firefox」で参加）']))
     })
   })
 

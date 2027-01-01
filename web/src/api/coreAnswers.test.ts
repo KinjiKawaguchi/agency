@@ -326,7 +326,7 @@ describe('the org’s definition', () => {
     expect(isRefused(readOrgDefinition, { people: [], teams: [{ id: 'app' }] })).toBe(false)
   })
 
-  it('refuses what the screens would index into: people, a person without an id or an account, teams, a team without its id, a plan without what it holds, aims and KPIs that are not lists', () => {
+  it('refuses what the screens would index into: people, a person without an id or an account, teams, a team without its id, a plan without what it holds, aims, KPIs and seats that are not lists', () => {
     const plan = { allocation: { build: 100 }, weeklyBudgetUsd: 100 }
     const refused = (definition: object): boolean => isRefused(readOrgDefinition, { people: [], ...definition })
     expect(isRefused(readOrgDefinition, { teams: [] })).toBe(true)
@@ -341,6 +341,8 @@ describe('the org’s definition', () => {
     expect(refused({ teams: [{ id: 'app', plan: { ...plan, aims: [{ epic: 'e' }] } }] })).toBe(true)
     expect(refused({ teams: [], kpis: {} })).toBe(true)
     expect(refused({ teams: [], kpis: [{ label: 'no id' }] })).toBe(true)
+    expect(refused({ teams: [], seats: [{ id: 's1', label: 'Dana' }] })).toBe(false)
+    for (const seats of [{}, [{ id: 's1' }], [{ label: 'Dana' }]]) expect(refused({ teams: [], seats })).toBe(true)
     expect(refused({ teams: [{ id: 'app', plan: null }] })).toBe(true)
   })
 })

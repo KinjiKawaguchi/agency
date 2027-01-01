@@ -48,7 +48,7 @@ function deviceChange({ org, kind, member, device, label }: RootChangeRef, { mem
 
 /**
  * The change with the names that the page has for whom it is about. A change of a device carries the person's account, which only the org's definition ties to their id: without it the change
- * stays as the node sent it, since another person's id may read the same. A seat is named among the seats, and every other kind says whom it is about by itself.
+ * stays as the node sent it, since another person's id may read the same. A seat is named among the seats of the list, and so not again from the definition, and every other kind says whom it is about by itself.
  */
 function named(change: RootChangeRef, { members, seats }: OrgMembers, names: HeldNames): RootChangeRef {
   if (change.kind === 'claimSeat') return { ...change, member: nameIn(seats, change.member) }
@@ -71,7 +71,7 @@ export function HeldChanges({ members, orgLabel, claims }: { members: OrgMembers
       {listed.map((change) => (
         <li key={change.id}>
           <KindIcon kind={markOf(change)} />
-          <span className="mb-change">{deviceChange(change, members, names, text.heldDevice) ?? describeChange(named(change, members, names), t.rootChanges, names)}</span>
+          <span className="mb-change">{deviceChange(change, members, names, text.heldDevice) ?? describeChange(named(change, members, names), t.rootChanges, { ...names, seat: () => undefined })}</span>
           <span className="mb-waits">
             <Info label={text.aboutHeld} said={text.heldWaits}>
               {text.heldWhy(orgLabel, fmt.relative(change.receivedAt, t.time.justNow))}

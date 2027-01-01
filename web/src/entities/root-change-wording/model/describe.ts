@@ -1,7 +1,7 @@
 import type { Messages } from '@/i18n/en'
 import { printable } from '@/shared/printable'
 import type { HeldChange, HeldKpi } from '@/entities/root-change/@x/root-change-wording'
-import { NO_NAMES, type HeldNames } from './names'
+import { NO_NAMES, type HeldNames, type SeatName } from './names'
 
 type Words = Messages['rootChanges']
 
@@ -9,7 +9,7 @@ type Words = Messages['rootChanges']
  * What a change does, in the page's words from its kind and fields; the node's English `what` for a kind that is not known, for a language that does not word it, or for a change that has
  * lost a field its sentence needs, and a plain line when it has none either. A change is never hidden for being one the page cannot word.
  *
- * A name (a unit, a team, a KPI) is said as the org's definition gives it, or by its id when the definition could not be read or does not hold it; a project and a label are somebody's text,
+ * A name (a unit, a team, a KPI, a seat) is said as the org's definition gives it, or by its id when the definition could not be read or does not hold it; a project and a label are somebody's text,
  * made printable. The present value of a target or a budget is said only when the definition holds it.
  */
 export function describeChange(change: HeldChange, text: Words, names: HeldNames = NO_NAMES): string {
@@ -40,6 +40,12 @@ function kpiUnit(kpi: HeldKpi, words: NonNullable<Words['held']>): string {
   return kpi.currency === 'USD' ? words.kpiUnits.usd : printable(kpi.currency)
 }
 
+/** A seat that becomes a member: by its name, with its id where another seat could be meant by the name, or by its id alone. */
+function claimWords(id: string, label: string, words: NonNullable<Words['held']>, seat: SeatName | undefined): string {
+  if (seat === undefined) return words.claimSeat(printable(id), printable(label))
+  return words.claimNamedSeat(seat.name, seat.isAlone ? undefined : printable(id), printable(label))
+}
+
 function heldWords(change: HeldChange, words: NonNullable<Words['held']>, names: HeldNames): string | undefined {
   const { org, kind, member, label, team, epic, kpi, replaces, unit, value, by, weeklyBudgetUsd, custody, changes, newKpi } = change
   const teamName = team === undefined ? undefined : printable(names.team(org, team) ?? team)
@@ -48,7 +54,7 @@ function heldWords(change: HeldChange, words: NonNullable<Words['held']>, names:
   const present = unit === undefined || kpi === undefined ? undefined : names.target(org, unit, kpi)
   switch (kind) {
     case 'claimSeat':
-      return member !== undefined && label !== undefined ? words.claimSeat(printable(member), printable(label)) : undefined
+      return member !== undefined && label !== undefined ? claimWords(member, label, words, names.seat(org, member)) : undefined
     case 'addKpi':
       return newKpi === undefined ? undefined : words.addKpi(printable(newKpi.label), kpiUnit(newKpi, words), words.kpiBetter[newKpi.goodWhen])
     case 'setAim':
