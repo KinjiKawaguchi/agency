@@ -283,6 +283,14 @@ async fn a_message_refused_for_good_late_is_not_handed_over_again() {
     memory.lock().unwrap().refuses_message = None;
     let copy = first_try(&bob, &signed).await.unwrap();
     assert_eq!((copy, taken(&memory)), (StatusCode::OK, 0));
+
+    // Its entry may leave the conversation by the limits, before its id does.
+    let store = bob.node.store();
+    store
+        .save_conversation(&id("acme"), &id("web"), &[])
+        .unwrap();
+    let copy = first_try(&bob, &signed).await.unwrap();
+    assert_eq!((copy, taken(&memory)), (StatusCode::OK, 0));
 }
 
 #[tokio::test]
