@@ -99,7 +99,7 @@ interface Asked {
   isComment: boolean
 }
 
-function useRequestActions(item: DeskItem, draft: Draft, watches: Watches, run: Run) {
+function useRequestActions(account: string, item: DeskItem, draft: Draft, watches: Watches, run: Run) {
   const { t } = useI18n()
   const toast = useToast()
   const signing = useSigningState(item.view.org)
@@ -107,26 +107,27 @@ function useRequestActions(item: DeskItem, draft: Draft, watches: Watches, run: 
   // Only what is sent first after a changed request was read is asked back: every other answer can be taken back for a while instead.
   const [asked, setAsked] = useState<Asked>()
   const changed = asked !== undefined && standingOf(asked.choice, [item]) !== 'same'
+  const isOver = changed || (asked !== undefined && asked.choice.account !== account)
   useEffect(() => {
-    if (asked === undefined || (!watching.isHeld && !changed)) return
+    if (asked === undefined || (!watching.isHeld && !isOver)) return
     setAsked(undefined)
     if (changed && !watching.isHeld) toast(t.oneByOne.changed, 'error')
-  }, [asked, changed, t, toast, watching.isHeld])
+  }, [asked, changed, isOver, t, toast, watching.isHeld])
   const sendOrAsk = (next: Draft, isComment: boolean, send: () => void): void => {
     stopListening()
     if (watching.isHeld) return
-    if (shouldConfirm(false, watching.isConfirmationForced)) setAsked({ choice: choiceOf(item, next), isComment })
+    if (shouldConfirm(false, watching.isConfirmationForced)) setAsked({ choice: choiceOf(item, next, account), isComment })
     else send()
   }
   const answer = (next: Draft): void => sendOrAsk(next, false, () => run.answer(item, next))
   const comment = (_asComment: boolean, shownText = draft.text): void => sendOrAsk({ ...draft, choice: null, text: shownText }, true, () => run.comment(item, shownText))
   const isOff = watching.isHeld || signing === 'not-added' || signing === 'unsupported'
-  return { signing, watching, asked: changed ? undefined : asked, setAsked, answer, comment, isOff }
+  return { signing, watching, asked: isOver ? undefined : asked, setAsked, answer, comment, isOff }
 }
 
 /** One request, with what can be done with it at its foot. */
 function OneRequest({ me, item, draft, conditions, watches, run, onDraft }: { me: Me; item: DeskItem; draft: Draft; conditions: Conditions; watches: Watches; run: Run; onDraft: RunInput['onDraft'] }) {
-  const { signing, watching, asked, setAsked, answer, comment, isOff } = useRequestActions(item, draft, watches, run)
+  const { signing, watching, asked, setAsked, answer, comment, isOff } = useRequestActions(me.account.id, item, draft, watches, run)
   const change = (next: Partial<Draft>): void => onDraft(item.key, next)
   const confirm: ConfirmSendProps | null = asked === undefined || watching.isHeld ? null : {
     item,
@@ -161,7 +162,7 @@ function OneRequest({ me, item, draft, conditions, watches, run, onDraft }: { me
           whole={NOT_WHOLE}
           sendPlaces={null}
           onPutOff={(until, asked) => run.putOff(item, until, asked)}
-          dock={(acts) => <Dock {...acts} item={item} draft={draft} isOff={isOff} onChange={change} onAnswer={answer} onSkip={run.skip} />}
+          dock={(acts) => <Dock {...acts} account={me.account.id} item={item} draft={draft} isOff={isOff} onChange={change} onAnswer={answer} onSkip={run.skip} />}
         />
       )}
     </OnDemandPart>

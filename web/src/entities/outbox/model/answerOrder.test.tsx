@@ -4,6 +4,7 @@ import { act, render, waitFor } from '@testing-library/react'
 import { createApiClient } from '@/api/client'
 import type { Envelope, Signed } from '@/api/clientApi'
 import { ApiProvider } from '@/api/context'
+import { meQuery } from '@/api/queries'
 import { createQueryClient } from '@/api/queryClient'
 import { createMockNode } from '@/mock/node'
 import { dueEntries, nextDueAt, type KeptDecision } from './entry'
@@ -57,8 +58,9 @@ function overANodeAnsweringByHand() {
     current.outbox = useOutbox()
     return null
   }
+  const queryClient = createQueryClient([])
   render(
-    <QueryClientProvider client={createQueryClient([])}>
+    <QueryClientProvider client={queryClient}>
       <ApiProvider client={client}>
         <OutboxProvider>
           <Probe />
@@ -66,7 +68,10 @@ function overANodeAnsweringByHand() {
       </ApiProvider>
     </QueryClientProvider>,
   )
-  return { outbox: (): Outbox => current.outbox as Outbox, posts }
+  const signInAs = (account: string): void => {
+    queryClient.setQueryData(meQuery(client).queryKey, (me) => (me === undefined ? me : { ...me, account: { ...me.account, id: account } }))
+  }
+  return { outbox: (): Outbox => current.outbox as Outbox, posts, signInAs }
 }
 
 describe('the outbox', () => {
@@ -85,6 +90,23 @@ describe('the outbox', () => {
     expect(outbox().entries.map((entry) => entry.id)).toEqual(['mine'])
     act(() => outbox().discard(stopped.id))
     expect(loadOutbox().slice(0, 2)).toEqual([other, stopped])
+  })
+
+  it('leaves an answer that waits for its next try while another account is on the page, also when it is sent again by hand', async () => {
+    const { outbox, posts, signInAs } = overANodeAnsweringByHand()
+    act(() => outbox().enqueue(answer('mine')))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    act(() => posts[0]?.take(503))
+    await waitFor(() => expect(outbox().entries[0]?.phase).toBe('retrying'))
+    const ofAlice = outbox()
+    act(() => signInAs('bob'))
+    await waitFor(() => expect(outbox().entries).toEqual([]))
+    act(() => ofAlice.sendAgain('mine'))
+    act(() => outbox().sendAgain('mine'))
+    expect(loadOutbox().map(({ id, phase }) => [id, phase])).toEqual([['mine', 'retrying']])
+    expect(posts).toHaveLength(1)
+    act(() => signInAs('alice'))
+    await waitFor(() => expect(posts.map((post) => post.id)).toEqual(['mine', 'mine']))
   })
 
   it('keeps an answer another tab wrote before its storage event arrived', async () => {

@@ -1,16 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import type { Me, TeamSnapshot } from '@/api/clientApi'
+import type { TeamSnapshot } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { nextMoment, withMoves } from '@/api/moves'
 import { meQuery, TEAM_FAILING_KEY, TEAM_KEY, type TeamResult } from '@/api/queries'
 import { toTeam } from '@/api/teams'
+import type { LastCheck } from '@/device/useDecide'
 import { canDecide, openItems, type DeskItem } from '@/entities/request'
 import { useOutbox } from '@/entities/outbox'
 import { requestWords } from '../../model/requestWords'
 
 export class AnswerCheckError extends Error {
-  constructor(readonly reason: 'changed' | 'gone') {
+  constructor(readonly reason: 'changed' | 'gone' | 'otherAccount') {
     super(reason)
   }
 }
@@ -36,17 +37,15 @@ async function readBeforeAnswer(read: (signal: AbortSignal) => Promise<TeamSnaps
   }
 }
 
-/** Verify the shown request when the node answers, after signing prerequisites have settled. */
+/** Verify the shown request when the node answers, after signing prerequisites have settled, and that the page still has the account that gave the answer. */
 export function useCheckAnswer() {
   const api = useApi()
   const client = useQueryClient()
   const { moves } = useOutbox()
-  return useCallback((item: DeskItem, canAnswer = canDecide) => {
-    const account = client.getQueryData(meQuery(api).queryKey)?.account.id
+  return useCallback((item: DeskItem, account: string | undefined, canAnswer = canDecide): LastCheck => {
     const { org, team } = item.view
     const key = [...TEAM_KEY, org, team]
-    return async (me: Me): Promise<void> => {
-      if (account !== me.account.id) throw new AnswerCheckError('gone')
+    const read = async (): Promise<void> => {
       const previous = client.getQueryData<TeamResult>(key)
       const hasGroups = previous?.status === 'ready' && previous.team.hasGroups === true
       const began = nextMoment()
@@ -62,6 +61,13 @@ export function useCheckAnswer() {
       client.setQueryData<TeamResult>(key, { status: 'ready', team: fresh, began })
       client.setQueryData([...TEAM_FAILING_KEY, org, team], { error: null })
       throw new AnswerCheckError(result)
+    }
+    return {
+      read,
+      account: () => {
+        if (account === undefined || client.getQueryData(meQuery(api).queryKey)?.account.id !== account) throw new AnswerCheckError('otherAccount')
+        return account
+      },
     }
   }, [api, client, moves])
 }
