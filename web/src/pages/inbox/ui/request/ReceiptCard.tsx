@@ -53,7 +53,7 @@ function loggedCard(t: ReturnType<typeof useI18n>['t'], { me, entry, itemKey, on
       {forWhom === undefined ? null : <p>{forWhom}</p>}
     </RefusedAnswer>
   )
-  if (state.kind === 'queued') return waitingCard(t, text.receipt.queued, text.receipt.queuedWhy, option, entry.text, action, forWhom)
+  if (state.kind === 'queued') return waitingCard(t, { title: text.receipt.queued, reason: text.receipt.queuedWhy, choice: option, note: entry.text, action, forWhom })
   const sent = option !== undefined ? text.decidedOn(option) : entry.kind === 'answer' ? text.replied : text.commented
   const refused = option !== undefined ? text.notDecidedOn(option) : text.notSent
   return (
@@ -71,9 +71,19 @@ function loggedRequestKey(entry: DecisionEntry): string {
   return answerKey(entry, entry)
 }
 
-function waitingCard(t: ReturnType<typeof useI18n>['t'], title: string, reason: string, choice: string | undefined, note: string, action?: ReactNode, forWhom?: string) {
+interface Waiting {
+  title: string
+  reason: string
+  choice: string | undefined
+  note: string
+  action?: ReactNode
+  forWhom?: string | undefined
+  isHeldUp?: boolean
+}
+
+function waitingCard(t: ReturnType<typeof useI18n>['t'], { title, reason, choice, note, action, forWhom, isHeldUp = false }: Waiting) {
   return (
-    <SentCard title={title} isWaiting action={action}>
+    <SentCard title={title} isWaiting isHeldUp={isHeldUp} action={action}>
       <small>{reason}</small>
       {choice === undefined ? null : <small>{t.requestParts.receipt.choice(choice)}</small>}
       {note === '' ? null : <small>{note}</small>}
@@ -105,7 +115,11 @@ export function ReceiptCard({ me, id, itemKey, choice, note, teamLabel, onRecove
     return loggedCard(t, { entry, me, itemKey, onRecover, onDiscard: kept === undefined ? undefined : discard, action })
   }
   const words = t.requestParts.receipt
-  if (kept === undefined) return waitingCard(t, words.unconfirmed, words.unconfirmedWhy, choice, note, action)
-  if (kept.phase === 'sending' && kept.attempts === 0 && !outbox.isPaused) return waitingCard(t, words.sending, words.unconfirmedWhy, choice, note, action)
+  if (kept === undefined) return waitingCard(t, { title: words.unconfirmed, reason: words.unconfirmedWhy, choice, note, action })
+  // An ended sign-in counts as no try. The card that says it is being sent stays, with the reason it waits for now, so that a selection or the keyboard's place in it is not lost.
+  if (kept.phase === 'sending' && kept.attempts === 0) {
+    const isHeldUp = outbox.isPaused
+    return waitingCard(t, { title: words.sending, reason: isHeldUp ? t.inboxPage.decided.signInEnded : words.unconfirmedWhy, choice, note, action, isHeldUp })
+  }
   return <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={teamLabel} isPaused={outbox.isPaused} recordedRefusal={entry?.state.kind === 'refused' ? entry.state.message : undefined} answeredFor={answeredFor(t, entry)} nextRequest={recovery === undefined ? undefined : action} onRetry={() => outbox.sendAgain(id)} onDiscard={discard} />
 }

@@ -19,6 +19,8 @@ const MOST_IN_FLIGHT = 3
 const WATCH_MS = 3_000
 
 export interface Outbox {
+  /** Whether what is kept here is known for this account. A page can learn who the viewer is before the outbox does; until both know, no request may be taken for one without a kept answer. */
+  isReadFor: (account: string) => boolean
   /** Every decision kept until the node has it, oldest first. */
   entries: readonly OutboxEntry[]
   /** Entries the node reports for the current account. */
@@ -43,7 +45,7 @@ export interface Outbox {
   onDiscard: (listener: (entry: OutboxEntry) => void) => () => void
 }
 
-const NONE: Outbox = { entries: [], decisions: [], hiddenKeys: new Set(), moves: [], place: () => undefined, takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
+const NONE: Outbox = { isReadFor: () => true, entries: [], decisions: [], hiddenKeys: new Set(), moves: [], place: () => undefined, takenMessages: [], isPaused: false, enqueue: () => undefined, settle: () => undefined, sendAgain: () => undefined, discard: () => undefined, onDiscard: () => () => undefined }
 
 const OutboxContext = createContext<Outbox>(NONE)
 
@@ -209,6 +211,7 @@ export function OutboxProvider({ children, now = Date.now }: { children: ReactNo
 
   const value = useMemo<Outbox>(
     () => ({
+      isReadFor: (id) => id === account,
       entries,
       decisions,
       hiddenKeys,
