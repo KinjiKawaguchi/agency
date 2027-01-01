@@ -3,12 +3,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useApi } from '@/api/context'
 import { pageLibraryCalls } from '@/api/calls/pageLibraries'
 import { useI18n } from '@/i18n'
-import { Button } from '@/shared/ui/button'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { PageBinding } from '../../model/binding'
 import { fingerprintOf } from '../MockFrame'
 import { RELOAD_EVERY_MS } from './pageLimits'
 import { RELAY_PATH } from './relayWords'
 import { usePageSession, type PagePhase } from './usePageSession'
+import './page.css'
 
 // A request's page (docs/protocol.md, "Request pages"): the author's HTML with its own scripts, drawn where nothing of it can reach the app. It is not drawn in this page: the node serves a page of its
 // own for it, with a policy of its own (public/frame/page.js), and this puts that page in an iframe whose sandbox is `allow-scripts` and nothing else and which has no `allow`, so that it has an opaque
@@ -84,9 +85,9 @@ function Relay({ author, html, fallback, binding, isMain = false, overlay }: Pag
   if (phase.name === 'ended') {
     return (
       <PageWords author={author} fallback={fallback} note={{ hung: text.pageEnded, moved: text.pageMoved, slow: text.pageSlow }[phase.reason]} isMain={isMain}>
-        <Button
-          variant="outline"
-          className="mt-2"
+        <PlainButton
+          look="outline"
+          className="inbox-exp-page-again min-h-9 disabled:pointer-events-none disabled:opacity-50"
           disabled={secondsLeft > 0}
           onClick={() => {
             setStartedAt(Date.now())
@@ -94,7 +95,7 @@ function Relay({ author, html, fallback, binding, isMain = false, overlay }: Pag
           }}
         >
           {secondsLeft > 0 ? text.pageLoadAgainIn(secondsLeft) : text.pageLoadAgain}
-        </Button>
+        </PlainButton>
       </PageWords>
     )
   }

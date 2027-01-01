@@ -1,0 +1,4 @@
+/* A request's page: the frame is the mock's (a fixed height, a border and its own scroll, set by this screen and never by the page). Here is only where the button that loads it again stands. */
+.inbox-exp-page-again {
+  margin-top: 8px;
+}

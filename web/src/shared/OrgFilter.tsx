@@ -1,4 +1,5 @@
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
+import { PlainButton } from './ui/plain-button'
+import './orgFilter.css'
 
 export interface OrgOption {
   id: string
@@ -16,14 +17,18 @@ interface OrgFilterProps {
   onChoose: (orgs: readonly string[]) => void
 }
 
+const toggled = (list: readonly string[], value: string): string[] => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value])
+
 /** The orgs of a screen side by side: any number may be pressed, and none pressed shows every org. */
 export function OrgFilter({ orgs, chosen, label, onChoose }: OrgFilterProps) {
   if (orgs.length < 2) return null
   return (
-    <ToggleGroup multiple variant="outline" className="my-3 flex-wrap" aria-label={label} value={chosen} onValueChange={onChoose}>
+    <div className="org-filter" role="group" aria-label={label}>
       {orgs.map((org) => (
-        <ToggleGroupItem key={org.id} value={org.id}>{org.label}</ToggleGroupItem>
+        <PlainButton key={org.id} look="outline" className="min-h-9 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:text-primary-foreground" aria-pressed={chosen.includes(org.id)} onClick={() => onChoose(toggled(chosen, org.id))}>
+          {org.label}
+        </PlainButton>
       ))}
-    </ToggleGroup>
+    </div>
   )
 }

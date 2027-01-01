@@ -2,9 +2,9 @@
 .plugin-sheet::backdrop { background: rgb(0 0 0 / 35%); }
 .plugin-sheet h2 { font-size: 20px; margin: 0 0 8px; }
 .plugin-sheet p { margin: 8px 0; }
-.plugin-sheet-list { gap: 0; margin-top: 16px; }
+.plugin-sheet-list { margin: 16px 0 0; padding: 0; border: none; }
 .plugin-sheet-choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); min-width: 0; }
-.plugin-sheet-choice [data-slot='radio-group-item'] { margin-top: 4px; }
+.plugin-sheet-choice input { margin-top: 4px; }
 .plugin-sheet-choice.is-taken { color: var(--ink-3); }
 .plugin-sheet-choice-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .plugin-sheet-choice-text strong { font-weight: 650; }
