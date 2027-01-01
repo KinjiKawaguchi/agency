@@ -3,6 +3,7 @@ import type { DeviceList, DeviceRequest } from '@/api/clientApi'
 import type { DeviceKey } from '@/device/deviceKey'
 import { requestsFromOthers } from '@/device/enrollment'
 import { useI18n } from '@/i18n'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { followed, NO_LINES, pressed, requestKey, type RequestLine, type RequestLines } from '../../model/signers/requestLines'
 import { MovingPart, MovingRows } from '../parts/MovingRows'
 import { Section } from '../parts/Section'
@@ -43,11 +44,11 @@ function Line({ line: { request, isGone }, isOpen, controls, onPress }: LineProp
   const { t, fmt } = useI18n()
   return (
     <li>
-      <button type="button" className="signers-line" aria-expanded={isOpen} aria-controls={controls} aria-disabled={isGone || undefined} onClick={onPress}>
+      <PlainButton look="bare" className="signers-line" aria-expanded={isOpen} aria-controls={controls} aria-disabled={isGone || undefined} onClick={onPress}>
         <span className="signers-line-name">{request.label}</span>
         <span className="signers-line-at">{fmt.relative(request.requestedAt, t.time.justNow)}</span>
         <span className="signers-line-turn" aria-hidden="true" />
-      </button>
+      </PlainButton>
     </li>
   )
 }
