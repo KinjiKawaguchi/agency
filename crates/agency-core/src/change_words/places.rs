@@ -1,4 +1,5 @@
 //! Where something was put or moved to, by the name the version itself gives it, for the history's fields.
+use super::says::Says;
 use agency_proto::history::{ChangeOutcome, HistoryChange};
 use agency_proto::{Id, OrgDefinition};
 
@@ -22,21 +23,14 @@ pub(super) fn put_in(
     }
 }
 
-/// `fields` of something that differs from what it was by its unit alone (`is_only_move`), with the unit it is in now.
+/// What became of something that differs from what it was by its unit alone (`is_only_move`): the unit it is in now.
 /// One that is in no unit any more, or that changed in something else too, is only said to have changed.
-pub(super) fn moved_to(
-    fields: HistoryChange,
-    definition: &OrgDefinition,
-    unit: Option<&Id>,
-    is_only_move: bool,
-) -> HistoryChange {
-    let name = unit
-        .filter(|_| is_only_move)
-        .and_then(|id| unit_name(definition, id));
-    match name {
-        Some(name) => fields.with_outcome(ChangeOutcome::unit(&name)),
-        None => fields,
-    }
+pub(super) fn moved_to(definition: &OrgDefinition, unit: Option<&Id>, is_only_move: bool) -> Says {
+    unit.filter(|_| is_only_move)
+        .and_then(|id| unit_name(definition, id))
+        .map_or(Says::InFields, |name| {
+            Says::Value(ChangeOutcome::unit(&name))
+        })
 }
 
 /// The node at `origin` as `after` names it, where that name can mean no other node; its origin otherwise. Nothing keeps
@@ -77,10 +71,6 @@ fn is_name_of_one(label: &str, versions: [&OrgDefinition; 2], origin: &str) -> b
     !label.trim().is_empty() && !label.contains("://") && !versions.into_iter().any(is_taken)
 }
 
-pub(super) fn node_outcome(
-    before: &OrgDefinition,
-    after: &OrgDefinition,
-    origin: &str,
-) -> ChangeOutcome {
-    ChangeOutcome::node(node_name(before, after, origin))
+pub(super) fn node_outcome(before: &OrgDefinition, after: &OrgDefinition, origin: &str) -> Says {
+    Says::Value(ChangeOutcome::node(node_name(before, after, origin)))
 }

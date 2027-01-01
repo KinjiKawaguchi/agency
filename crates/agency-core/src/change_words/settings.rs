@@ -4,6 +4,7 @@
 //!
 //! A team's working settings (agency#5253) are named by section: which sections a version sets, changes or takes away,
 //! never their values, which the node does not read.
+use super::says::Says;
 use super::{change, changed, Change};
 use agency_proto::agent_settings::RunsOn;
 use agency_proto::history::ChangeSubject;
@@ -34,7 +35,8 @@ pub(super) fn settings_changes(
                 || format!("clear the job of agent {id}"),
                 |job| format!("make agent {id} {}", printable(job)),
             );
-            changes.push(change(SETTINGS, of(), words));
+            let says = Says::SentenceOnly("it says the job");
+            changes.push(change(SETTINGS, of(), says, words));
         }
         if old.brief != agent.brief {
             let verb = if agent.brief.is_some() {
@@ -43,14 +45,16 @@ pub(super) fn settings_changes(
                 "clear"
             };
             let words = format!("{verb} the brief of agent {id}");
-            changes.push(change(SETTINGS, of(), words));
+            let says = Says::SentenceOnly("it says that the brief changed or was cleared");
+            changes.push(change(SETTINGS, of(), says, words));
         }
         if old.runs_on != agent.runs_on {
             let words = agent.runs_on.as_ref().map_or_else(
                 || format!("clear what agent {id} runs on"),
                 |runs_on| format!("run agent {id} on {}", runs_on_words(runs_on)),
             );
-            changes.push(change(SETTINGS, of(), words));
+            let says = Says::SentenceOnly("it says what the agent runs on");
+            changes.push(change(SETTINGS, of(), says, words));
         }
     }
     for unit in after.units().filter(|unit| unit.team.is_some()) {
@@ -66,7 +70,8 @@ pub(super) fn settings_changes(
         if old != new {
             let verb = if new.is_some() { "change" } else { "clear" };
             let words = format!("{verb} the practices of team {}", unit.id);
-            changes.push(change(SETTINGS, of(), words));
+            let says = Says::SentenceOnly("it says that the practices changed or were cleared");
+            changes.push(change(SETTINGS, of(), says, words));
         }
         let (old, new) = (
             before.team_working_settings(&unit.id),
@@ -79,7 +84,8 @@ pub(super) fn settings_changes(
                 unit.id,
                 sections.join(", ")
             );
-            changes.push(change(SETTINGS, of(), words));
+            let says = Says::SentenceOnly("it names the sections that changed");
+            changes.push(change(SETTINGS, of(), says, words));
         }
     }
 }

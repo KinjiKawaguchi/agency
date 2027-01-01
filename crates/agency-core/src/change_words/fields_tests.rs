@@ -1,7 +1,9 @@
 //! Each change's fields: what was done, what it is about, and its id, name and member, beside the sentence.
 use crate::change_words::every_change_with_fields;
 use agency_proto::agent_settings::RunsOn;
-use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, RootStep};
+use agency_proto::history::{
+    ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, NamedId, RootStep,
+};
 use agency_proto::org::{Device, Person, Role, Root};
 use agency_proto::org_nodes::OrgNode;
 use agency_proto::org_units::{Agent, OrgUnit};
@@ -60,8 +62,14 @@ fn fields(before: &OrgDefinition, after: &OrgDefinition) -> Vec<(String, History
     every_change_with_fields(before, after)
 }
 
+/// The fields of a line that say all that its sentence says.
 fn one(kind: ChangeKind, about: ChangeSubject) -> HistoryChange {
-    HistoryChange::new(kind, about)
+    HistoryChange::new(kind, about).with_says_all(true)
+}
+
+/// The fields of a line whose sentence says more than they do.
+fn less(kind: ChangeKind, about: ChangeSubject) -> HistoryChange {
+    HistoryChange::new(kind, about).with_says_all(false)
 }
 
 fn said(words: impl Into<String>, fields: HistoryChange) -> (String, HistoryChange) {
@@ -107,7 +115,11 @@ fn members_their_devices_their_claims_and_seats_are_named_with_what_was_done() {
                 of_bob(Changed, &laptop, "Desk")
             ),
             said("add device Phone for bob", of_bob(Added, &phone, "Phone")),
-            said("bob takes seat dan (Dan)", bob(Changed)),
+            said(
+                "bob takes seat dan (Dan)",
+                bob(Changed)
+                    .with_outcome(ChangeOutcome::Takes(NamedId::new(id("dan"), Some("Dan"))))
+            ),
             said(
                 "add member carol (Carol)",
                 one(Added, About::Member)
@@ -186,7 +198,7 @@ fn what_the_root_sets_is_added_changed_and_removed() {
         body.root.delegations.clear();
     });
     let unit_key = |kind| one(kind, About::UnitKey).with_id("app").with_name("App");
-    let held = |kind| unit_key(kind).with_member(id("bob"));
+    let held = |kind| unit_key(kind).with_member(id("bob")).with_says_all(false);
     assert_eq!(
         fields(&before, &set),
         [
@@ -240,7 +252,7 @@ fn a_new_root_names_who_it_is_and_a_revoked_key_is_a_removal() {
             .with_member(id("bob"))
             .with_name("Bob"),
     );
-    assert_fields_of(&all, "revoke 1 key(s)", one(Removed, About::RevokedKeys));
+    assert_fields_of(&all, "revoke 1 key(s)", less(Removed, About::RevokedKeys));
 }
 
 #[test]
@@ -268,7 +280,11 @@ fn the_org_its_units_and_their_budgets() {
     };
     let all = fields(&before, &set);
     let org = || one(Changed, About::Org).with_name("Acme Inc");
-    assert_fields_of(&all, "rename the org to Acme Inc", org());
+    assert_fields_of(
+        &all,
+        "rename the org to Acme Inc",
+        org().with_outcome(ChangeOutcome::name("Acme Inc")),
+    );
     assert_fields_of(
         &all,
         "add department ops (Ops)",
@@ -314,7 +330,7 @@ fn nodes_and_the_settings_of_agents_and_teams() {
         fields(&added, &renamed),
         [said(
             format!("rename node {origin} to Second"),
-            node(Changed, "Second")
+            node(Changed, "Second").with_says_all(false)
         )]
     );
     let gone = next(&renamed, |body| *body = body.clone().with_nodes(vec![]));
@@ -346,11 +362,13 @@ fn nodes_and_the_settings_of_agents_and_teams() {
     assert_fields_of(
         &all,
         "run agent lead on claude-code",
-        one(Changed, About::Agent).with_id("lead").with_name("Lead"),
+        less(Changed, About::Agent)
+            .with_id("lead")
+            .with_name("Lead"),
     );
     assert_fields_of(
         &all,
         "change the practices of team app",
-        one(Changed, About::Team).with_id("app").with_name("App"),
+        less(Changed, About::Team).with_id("app").with_name("App"),
     );
 }

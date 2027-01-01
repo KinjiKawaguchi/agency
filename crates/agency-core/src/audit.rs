@@ -141,7 +141,8 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
         None => (
             vec![format!("create the org {}", printable(&doc.body.label))],
             vec![HistoryChange::new(ChangeKind::Added, ChangeSubject::Org)
-                .with_name(&doc.body.label)],
+                .with_name(&doc.body.label)
+                .with_says_all(true)],
         ),
     };
     let agent = just_before.and_then(|before| agent_version(before, doc));

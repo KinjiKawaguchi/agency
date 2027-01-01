@@ -2,7 +2,8 @@
 //! signed it, and what it changed. `agency audit --json` prints one `HistoryEntry` per line and
 //! `GET /api/orgs/<org>/history` answers them as `OrgHistory`; both are worked out by the same function of the
 //! node, so the two never disagree.
-use crate::org::{printable, Role};
+use crate::org::{printable, Custody, Role};
+use crate::org_nodes::NodeProofMode;
 use crate::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -73,6 +74,53 @@ pub enum RootStep {
     RecoveryCancelled,
 }
 
+/// What a change did that needs no value beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ChangeStep {
+    /// The org is written in units from this version on.
+    MovedToUnits,
+    /// The version differs in something the node has no words for.
+    Unnamed,
+    /// The member or the device has another key.
+    NewKey,
+    /// The member is an account that only hosts teams.
+    HostsTeams,
+    /// The member is a person, and no longer an account that only hosts teams.
+    Person,
+    /// No one heads the org or the unit.
+    NoHead,
+    /// No member owns the team.
+    NoOwner,
+    /// No agent is said to have added the unit.
+    NoAdder,
+    /// No rule says who may write to the team's agents.
+    NoTalkCustody,
+    /// The team is no longer asked for a node's proof.
+    NoNodeProof,
+}
+
+/// A person, an agent or a seat of the org, by its id and the name the later version gives it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct NamedId {
+    pub id: Id,
+    /// Made printable. Absent where the org has no one thing of this id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+impl NamedId {
+    pub fn new(id: Id, name: Option<&str>) -> Self {
+        Self {
+            id,
+            name: name.map(printable),
+        }
+    }
+}
+
 /// What a change made of what it is about, where one value says the whole of the sentence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -88,6 +136,26 @@ pub enum ChangeOutcome {
     /// What the member is now, or was added as.
     Role(Role),
     Root(RootStep),
+    Step(ChangeStep),
+    /// The name it has now, when the sentence says that it was renamed.
+    Name(String),
+    /// Who heads the org or the unit now.
+    Head(NamedId),
+    /// The member who owns the team now.
+    Owner(NamedId),
+    /// The agent that is said to have added the unit.
+    AddedBy(NamedId),
+    /// The custodies whose keys may write to the team's agents.
+    TalkCustody(Vec<Custody>),
+    /// The id a member takes: what was addressed to it reaches that member. Its name is that of the seat it was, and is
+    /// absent where the id is no seat.
+    Takes(NamedId),
+    /// The id a member gives up.
+    GivesUp(NamedId),
+    /// The team is asked for its node's proof, and was not before.
+    NodeProof(NodeProofMode),
+    /// The proof asked of the team changed: its mode, its keys or its node. This is the mode now.
+    NodeProofChanged(NodeProofMode),
 }
 
 impl ChangeOutcome {
@@ -97,6 +165,10 @@ impl ChangeOutcome {
 
     pub fn node(name: &str) -> Self {
         Self::Node(printable(name))
+    }
+
+    pub fn name(name: &str) -> Self {
+        Self::Name(printable(name))
     }
 }
 
@@ -124,6 +196,10 @@ pub struct HistoryChange {
     /// What it became. Absent where one value does not say the whole of the change: its sentence says it then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub became: Option<ChangeOutcome>,
+    /// Whether these fields say all that the sentence says. Where it is `false`, the sentence says more, and a reader
+    /// shows it. Absent from a node older than the field, of whose lines this is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says_all: Option<bool>,
 }
 
 impl HistoryChange {
@@ -136,6 +212,7 @@ impl HistoryChange {
             member: None,
             place: None,
             became: None,
+            says_all: None,
         }
     }
 
@@ -161,6 +238,11 @@ impl HistoryChange {
 
     pub fn with_outcome(mut self, became: ChangeOutcome) -> Self {
         self.became = Some(became);
+        self
+    }
+
+    pub fn with_says_all(mut self, says_all: bool) -> Self {
+        self.says_all = Some(says_all);
         self
     }
 }
@@ -328,6 +410,10 @@ mod tests {
                 "name": printable("Lap\ntop"), "member": "bob"
             })
         );
+        for says_all in [true, false] {
+            let marked = serde_json::to_value(change.clone().with_says_all(says_all)).unwrap();
+            assert_eq!(marked["saysAll"], says_all, "written whichever it is");
+        }
         let bare = HistoryChange::new(ChangeKind::Added, ChangeSubject::RecoveryKey);
         assert_eq!(
             serde_json::to_value(&bare).unwrap(),
@@ -378,6 +464,30 @@ mod tests {
             (
                 ChangeOutcome::Root(RootStep::RecoveryStarted),
                 serde_json::json!({ "root": "recoveryStarted" }),
+            ),
+            (
+                ChangeOutcome::Step(ChangeStep::HostsTeams),
+                serde_json::json!({ "step": "hostsTeams" }),
+            ),
+            (
+                ChangeOutcome::name("Ac\nme"),
+                serde_json::json!({ "name": printable("Ac\nme") }),
+            ),
+            (
+                ChangeOutcome::Head(NamedId::new(Id::parse("bob").unwrap(), Some("B\nob"))),
+                serde_json::json!({ "head": { "id": "bob", "name": printable("B\nob") } }),
+            ),
+            (
+                ChangeOutcome::GivesUp(NamedId::new(Id::parse("dan").unwrap(), None)),
+                serde_json::json!({ "givesUp": { "id": "dan" } }),
+            ),
+            (
+                ChangeOutcome::TalkCustody(vec![Custody::Hardware]),
+                serde_json::json!({ "talkCustody": ["hardware"] }),
+            ),
+            (
+                ChangeOutcome::NodeProofChanged(NodeProofMode::Require),
+                serde_json::json!({ "nodeProofChanged": "require" }),
             ),
         ] {
             assert_eq!(written(became), expected);
