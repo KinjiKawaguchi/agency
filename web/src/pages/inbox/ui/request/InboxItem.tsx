@@ -1,6 +1,6 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/openRequest'
-import { useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
 import type { SigningState } from '@/device/useDecide'
 import { charactersOver } from '@/shared/messageText'
@@ -152,6 +152,12 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment
+  // It is the team's turn once it has a comment: the button that ends the mode goes then, and the mode with it.
+  const isStranded = open.isCommentMode && !canComment
+  const { leaveCommentMode } = open
+  useEffect(() => {
+    if (isStranded) leaveCommentMode()
+  }, [isStranded, leaveCommentMode])
   const commentOn = (words: string): void => {
     onChange({ text: withQuote(t.openRequest.quoted(words), draft.text) })
     open.startComment()
@@ -207,7 +213,7 @@ function InboxDocument(props: InboxItemProps) {
           {dock === undefined ? <Tools {...talk} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} menuId={menuId} later={later} /> : null}
         </RequestHead>
         <CannotSignLine item={item} draft={draft} signing={signing} isDeciding={open.isDeciding} isDrawn={open.isDrawn} />
-        {open.isCommentMode ? <p className="request-pointing" role="status">{t.openRequest.commentModeIsOn}</p> : null}
+        {open.isCommentMode && pageLinks.isPicking ? <p className="request-pointing" role="status">{t.openRequest.commentModeIsOn}</p> : null}
         {hasPage ? (
           <div className="page-pane">
             {over}

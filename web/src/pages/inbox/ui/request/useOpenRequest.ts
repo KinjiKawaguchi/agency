@@ -20,8 +20,10 @@ interface CommentStart {
   isQuoteOnly: boolean
   startQuoteAt: (id: string, quotePrefix: string) => void
   closeCommentAt: () => void
-  /** Whether presses in the page choose what a comment is about, asked for from the head. */
+  /** Whether the head asked for comments on parts of the page. It lasts from one comment to the next, until it is ended. */
   isCommentMode: boolean
+  /** Ends the comment mode, and closes the box beside a section. */
+  leaveCommentMode: () => void
   toggleCommentMode: () => void
 }
 
@@ -74,12 +76,19 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draft: Draf
     [onChange, isDeciding, isModeAsked, startComment],
   )
   const pageLinks = usePageLinks(onPicked, endCommentMode)
-  const { isPicking, pick, stopPicking } = pageLinks
+  const { isPicking, canPickInPage, pick, stopPicking } = pageLinks
   const closeCommentAt = useCallback(() => {
     if (isQuoteOnly) onChange({ text: '' })
+    setComment(undefined)
+  }, [isQuoteOnly, onChange])
+  const leaveCommentMode = useCallback(() => {
+    closeCommentAt()
     if (isModeAsked) stopPicking()
-    else endCommentMode()
-  }, [endCommentMode, isModeAsked, isQuoteOnly, onChange, stopPicking])
+  }, [closeCommentAt, isModeAsked, stopPicking])
+  // The next section is asked for only once no box is open: the page says which one was pressed, and must not move words to another section while they are written.
+  useEffect(() => {
+    if (isModeAsked && canPickInPage && commentPlace === undefined) pick()
+  }, [isModeAsked, canPickInPage, commentPlace, pick])
   // Sending clears the saved draft only after the comment is kept. A failed send leaves the section and its words open.
   useEffect(() => {
     if (commentPlace !== undefined && draftPlace !== commentPlace) closeCommentAt()
@@ -89,18 +98,17 @@ function useCommentStart(onChange: (change: Partial<Draft>) => void, draft: Draf
     if (!isDrawn && !isDeciding && isPicking && !isModeAsked) stopPicking()
   }, [isDrawn, isDeciding, isPicking, isModeAsked, stopPicking])
   const toggleCommentMode = (): void => {
-    if (isPicking) return stopPicking()
-    closeCommentAt()
+    leaveCommentMode()
+    if (isModeAsked) return
     // Where the comments cover the page, they go, so that its parts can be pressed.
     if (isPhone) setDrawn(false)
     setIsModeAsked(true)
-    pick()
   }
   return {
-    pageLinks, focusAsked, startComment, closeCommentAt, toggleCommentMode,
+    pageLinks, focusAsked, startComment, closeCommentAt, leaveCommentMode, toggleCommentMode,
     commentPlace, quotePrefix: comment?.quotePrefix, isQuoteOnly,
     startQuoteAt: (id, quotePrefix) => setComment({ id, quotePrefix }),
-    isCommentMode: isModeAsked && isPicking,
+    isCommentMode: isModeAsked,
   }
 }
 
@@ -112,20 +120,20 @@ export function useOpenRequest(onChange: (change: Partial<Draft>) => void, draft
   const [marked, setMarked] = useState<string | undefined>(undefined)
   const [markedPlace, setMarkedPlace] = useState<string>()
   const start = useCommentStart(onChange, draft, drawer, isDeciding)
-  const { closeCommentAt } = start
+  const { leaveCommentMode } = start
   const setDrawn = useCallback((isOpen: boolean) => {
-    if (isOpen) closeCommentAt()
+    if (isOpen) leaveCommentMode()
     else setMarkedPlace(undefined)
     setDrawer(isOpen)
-  }, [closeCommentAt, setDrawer])
+  }, [leaveCommentMode, setDrawer])
   // On a phone the comments and the menu both cover the page: one is open at a time.
   const setDeciding = useCallback(
     (isOpen: boolean) => {
       setIsDeciding(isOpen)
-      if (isOpen) closeCommentAt()
+      if (isOpen) leaveCommentMode()
       if (isOpen && isPhone) setDrawn(false)
     },
-    [closeCommentAt, isPhone, setDrawn],
+    [leaveCommentMode, isPhone, setDrawn],
   )
   const openComment = useCallback(
     (comment: string, place: string) => {
