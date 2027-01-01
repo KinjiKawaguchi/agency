@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { enrolBrowser, resetNode } from '../e2e/helpers'
 
 // The client itself, built, against the mock node: a screen, and a read of the node's answers, whose shared file was lost while the connection dropped for a moment.
@@ -47,17 +47,45 @@ test('the first press brings a screen whose shared files were lost, and the page
   expect(await isSame()).toBe(true)
 })
 
-test('the plugins that can be added come once the file that reads them can be had again', async ({ page, request }) => {
-  test.setTimeout(60_000)
+/** Opens the targets of a unit that offers a plugin, with the file lost that reads the list of plugins. */
+async function openWithoutPlugins(page: Page, request: APIRequestContext) {
   await resetNode(request, { chart: 'sample', plugins: 'sample' })
   await enrolBrowser(page, request)
   await page.route('**/api/plugins', (route) => route.fulfill({ json: { plugins: [UPTIME] } }))
   await page.route('**/api/orgs/acme/units/*/plugins*', (route) => route.fulfill({ json: { org: 'acme', unit: 'app', panels: [] } }))
-  const { lost, mend } = await dropping(page, (path) => path.includes('/pluginsAnswers-'))
+  const dropped = await dropping(page, (path) => path.includes('/pluginsAnswers-'))
   await page.goto('/org/acme/app?tab=goal')
-  await expect.poll(() => lost.size).toBeGreaterThan(0)
-  await expect(page.getByText('Cannot connect to the home node.')).toHaveCount(0)
+  await expect.poll(() => dropped.lost.size).toBeGreaterThan(0)
+  return { ...dropped, list: page.getByRole('heading', { name: 'Add a plugin', exact: true }) }
+}
+
+const expectReachable = async (page: Page): Promise<void> => {
+  for (const words of ['Cannot connect to the home node.', 'The node cannot be reached. Try again in a moment.']) await expect(page.getByText(words)).toHaveCount(0)
+}
+
+test('the plugins that can be added come by themselves once the file that reads them can be had again', async ({ page, request }) => {
+  const { list, mend } = await openWithoutPlugins(page, request)
+  await expectReachable(page)
   mend()
-  await expect(page.getByRole('heading', { name: 'Add a plugin', exact: true })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Cannot connect to the home node.')).toHaveCount(0)
+  await expect(list).toBeVisible({ timeout: 15_000 })
+  await expectReachable(page)
+})
+
+test('where the file that reads the plugins stays lost, the page says so and not that the node is out of reach, and one press brings them', async ({ page, request }) => {
+  // The page tries again by itself for half a minute before it says so: its clock is run ahead.
+  await page.clock.install()
+  const { list, mend } = await openWithoutPlugins(page, request)
+  const notice = page.getByRole('region', { name: 'Plugins', exact: true }).getByRole('alert')
+  await expect(async () => {
+    await page.clock.runFor(5_000)
+    await expect(notice).toBeVisible({ timeout: 200 })
+  }).toPass({ timeout: 20_000 })
+  await expect(notice).toContainText('This part could not be loaded.')
+  await expectReachable(page)
+  const isSame = await markOpen(page)
+  mend()
+  await notice.getByRole('button', { name: 'Load again' }).click()
+  await expect(list).toBeVisible()
+  await expect(notice).toHaveCount(0)
+  expect(await isSame()).toBe(true)
 })
