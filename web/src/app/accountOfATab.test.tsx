@@ -1,12 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Me } from '@/api/clientApi'
-import * as envelope from '@/device/envelope'
-import * as message from '@/device/message'
 import { openDecide } from '@/test/inboxMenus'
 import { playPopovers } from '@/test/popovers'
 import { refreshQueries, renderApp } from '@/test/render'
-import { createTestNode, testKeyStore } from '@/test/testDevice'
+import { createTestNode, envelope, message, testKeyStore } from '@/test/testDevice'
 import { PROPOSAL_OPEN } from '@/test/views'
 import { warmInbox, warmTalkPages } from '@/test/warmPages'
 
