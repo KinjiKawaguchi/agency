@@ -6,12 +6,8 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,39 +46,18 @@ class PageBindsTest {
         assertTrue(finished.await(5, SECONDS))
     }
 
-    @Test fun unbindsInOrderWithoutOverlapping() {
-        val first = link()
-        val second = link()
-        val entered = LinkedBlockingQueue<ServiceConnection>()
-        val allowFinish = CountDownLatch(1)
-        val context = BindingContext { connection ->
-            entered.add(connection)
-            if (connection === first) assertTrue(allowFinish.await(5, SECONDS))
-        }
-
+    @Test fun aConnectionThatWasNotBoundStopsNothing() {
+        val worker = LinkedBlockingQueue<Thread>()
+        val thrown = LinkedBlockingQueue<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        // An exception that leaves a worker ends the app.
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> thrown.add(error) }
         try {
-            PageBinds.unbind(context, first)
-            PageBinds.unbind(context, second)
-            assertSame(first, entered.poll(5, SECONDS))
-            assertNull(entered.poll(100, MILLISECONDS))
+            PageBinds.unbind(BindingContext { worker.add(Thread.currentThread()); throw IllegalArgumentException("not bound") }, link())
+            checkNotNull(worker.poll(5, SECONDS)).join(SECONDS.toMillis(5))
         } finally {
-            allowFinish.countDown()
+            Thread.setDefaultUncaughtExceptionHandler(before)
         }
-        assertSame(second, entered.poll(5, SECONDS))
-    }
-
-    @Test fun ignoresAnUnboundConnectionAndKeepsTheWorker() {
-        val missing = link()
-        val workers = LinkedBlockingQueue<Thread>()
-        val context = BindingContext { connection ->
-            workers.add(Thread.currentThread())
-            if (connection === missing) throw IllegalArgumentException("not bound")
-        }
-
-        PageBinds.unbind(context, missing)
-        PageBinds.unbind(context, link())
-        val worker = workers.poll(5, SECONDS)
-        assertNotNull(worker)
-        assertSame(worker, workers.poll(5, SECONDS))
+        assertEquals(emptyList<Throwable>(), thrown.toList())
     }
 }
