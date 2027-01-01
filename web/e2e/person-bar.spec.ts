@@ -187,6 +187,26 @@ test('the path gives way to both states in the English agent bar at 320px', asyn
   await expect(page.locator('.place-card:popover-open')).toBeVisible()
 })
 
+test('the place gives way to one state too in the English agent bar at 320px, and the state wraps before it is cut', async ({ page, request }) => {
+  await resetNode(request, { chart: 'sample', conversations: true, activity: true })
+  await atWorkWithAChat(page, 'app-lead', 'App lead')
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/org/acme/app?person=app-lead&lang=en')
+  const line = page.locator('.person-where')
+  await expect(line.locator('.person-state')).toHaveText(/^Agent · Working since /)
+  await expect(page.locator('.person-talk')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  // The words are as wide as the hour and the font make them: 10:06 is wider than 9:06. Larger letters are too wide at every hour and in every font.
+  for (const size of ['12px', '16px']) {
+    await line.evaluate((node: HTMLElement, value) => node.style.setProperty('--text-note', value), size)
+    expect(await isStateWhole(page)).toBe(true)
+    expect(await overlaps(page)).toEqual([])
+    expect(await pageScrollsSideways(page)).toBe(false)
+  }
+  await line.locator('.place-line').click()
+  await expect(page.locator('.place-card:popover-open')).toBeVisible()
+})
+
 for (const one of CASES) {
   for (const locale of ['en', 'ja'] as const) {
     test(`nothing in the bar lies over anything else on a phone, for ${one.who} that is at work and has a chat, in ${locale}`, async ({ page, request }) => {
