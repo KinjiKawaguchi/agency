@@ -62,12 +62,15 @@ for (const view of VIEWS) {
     await otherDeviceAsks(page, 'Phone', 'hardware')
     await otherDeviceAsks(page, 'Tablet', 'browser')
     await page.reload()
+    // Two that ask are two lines, and one at a time is open.
+    await page.getByRole('button', { name: /^Phone / }).click()
     const phone = page.getByLabel('Pairing code of Phone').locator('xpath=ancestor::li')
     await expect(phone.getByText('It also needs the signature of the root key’s node.')).toBeVisible()
     await behindInfo(page, 'Why the root key’s node has to sign too', phone.getByText('This browser’s key counts as “browser”, which ranks below the requesting device’s “hardware”. Registration waits for the node holding the organization’s key to sign.'))
     await behindInfo(page, 'About the request of Phone', phone.getByText('This device says its key is kept in “hardware”. Agency cannot check this.'))
     // How a request reached the node is weighed before it is approved, so it is not behind the ⓘ.
     await expect(phone.getByText('How this request reached the node was not recorded.')).toBeVisible()
+    await page.getByRole('button', { name: /^Tablet / }).click()
     await behindInfo(page, 'About the request of Tablet', page.getByText('This device says its key is kept in “browser”. Agency cannot check this.'))
     expect(await pageScrollsSideways(page)).toBe(false)
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(view.theme)
