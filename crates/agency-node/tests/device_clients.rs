@@ -199,10 +199,13 @@ async fn whole_way(app: Option<&str>, custody: Custody) -> Value {
         at: agency_proto::Timestamp::parse(&alice.node.now_text()).unwrap(),
     };
     let by = first.public().device_id();
-    let signed = agency_proto::Signed::sign(agency_proto::Kind::Device, change, by, &first).unwrap();
+    let signed =
+        agency_proto::Signed::sign(agency_proto::Kind::Device, change, by, &first).unwrap();
     let signed = serde_json::to_value(signed).unwrap();
     let outcome = call(&alice, "/api/devices/changes", OWNER, Some(&signed), app).await;
-    let held = agency_core::pending_root::waiting(&alice.node).unwrap().len();
+    let held = agency_core::pending_root::waiting(&alice.node)
+        .unwrap()
+        .len();
     let doc = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let devices = &doc.body.member(&id("alice")).unwrap().devices;
     json!({
@@ -238,7 +241,14 @@ async fn a_request_that_is_not_admitted_or_not_kept_notes_nothing() {
     let stranger = ask(&alice, "mallory@example.com", &key(1), app).await;
     assert!(stranger.0 >= 400, "{stranger:?}");
     let unlabelled = json!({ "label": " ", "publicKey": key(1).public() });
-    let refused = call(&alice, "/api/devices/requests", OWNER, Some(&unlabelled), app).await;
+    let refused = call(
+        &alice,
+        "/api/devices/requests",
+        OWNER,
+        Some(&unlabelled),
+        app,
+    )
+    .await;
     assert_eq!(refused.0, 400, "{refused:?}");
     // Another request of the same app, which is noted for the app's version alone.
     clients(&alice, OWNER).await;
