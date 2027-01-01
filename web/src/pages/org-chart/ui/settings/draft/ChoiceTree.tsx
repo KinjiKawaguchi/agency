@@ -23,7 +23,7 @@ export function ChoiceTree({ units, options, row }: {
     const members = people.filter(one => one.unit === unit.id).map(one => <li key={one.id}>{row(one)}</li>)
     if (!choice && below.length + members.length === 0) return null
     return <li key={unit.id}>
-      {choice ? row(choice) : <span className="team-picker-branch"><Icon name="org-chart" />{printable(unit.label)}</span>}
+      {choice ? row(choice) : <span className="team-picker-branch"><Icon name="org" />{printable(unit.label)}</span>}
       {below.length + members.length > 0 && <ul>{members}{below}</ul>}
     </li>
   }

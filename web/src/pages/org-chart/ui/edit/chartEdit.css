@@ -2,11 +2,12 @@
 .chart-tools > .unit-row, .chart-tools > .org-row { flex:1; min-width:0; }
 .chart-tools > .icon-button { flex:none; width:36px; min-width:36px; min-height:36px; height:36px; color:var(--ink-2); }
 .chart-tools .icon, .chart-menu .icon { width:18px; height:18px; flex:none; }
+.chart-tools .unit-fold > .icon { width:14px; height:14px; }
 .chart-tools[data-over] { background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent); border-radius:10px; }
-.chart-grip { flex:none; display:grid; place-items:center; width:24px; height:36px; color:var(--ink-3); cursor:grab; border-radius:8px; }
+.chart-grip { flex:none; display:grid; place-items:center; width:20px; height:36px; color:var(--ink-3); cursor:grab; border-radius:8px; }
 .chart-grip:hover { background:var(--hover); color:var(--ink); }
 .chart-grip:active { cursor:grabbing; }
-.grip-dots { width:12px; height:18px; background:radial-gradient(circle,currentColor 1.3px,transparent 1.6px) 0 0 / 6px 6px; }
+.grip-dots { width:8px; height:12px; background:radial-gradient(circle,currentColor 1px,transparent 1.3px) 0 0 / 4px 4px; }
 .chart-tools[data-gone] .unit-person, .chart-tools:has(> .chart-mark[data-gone]) .unit-node { opacity:.55; }
 .chart-tools[data-gone] .unit-name, .chart-tools:has(> .chart-mark[data-gone]) .unit-name { text-decoration:line-through; }
 .chart-future { display:flex; flex:1; align-items:center; min-width:0; gap:8px; min-height:40px; padding-left:min(calc(var(--d)*var(--ind) + 6px),var(--cap)); font-size:var(--text-body); }
@@ -15,7 +16,7 @@
 .chart-mark, .chart-future small { flex:none; max-width:30%; color:var(--hold); font-size:var(--text-note); font-weight:600; }
 .chart-hardware { display:inline-flex; color:var(--hold); vertical-align:middle; }
 .chart-menu { overflow:auto; overscroll-behavior:contain; color:var(--ink); }
-.chart-menu > button { justify-content:flex-start; font-weight:600; }
+.chart-menu > button { justify-content:flex-start; padding-inline:14px; font-weight:400; }
 .chart-menu > button > span { overflow-wrap:anywhere; }
 .chart-menu small, .chart-menu dd { display:block; font-weight:400; color:var(--ink-2); font-size:var(--text-note); }
 .chart-menu form { display:grid; gap:8px; padding:8px; }
@@ -26,6 +27,9 @@
 .chart-menu input { width:100%; font-weight:400; }
 .chart-menu button[type='submit'] { justify-self:end; }
 .chart-menu button:disabled { opacity:.5; }
+.chart-form-head { display:flex; align-items:center; gap:8px; font-size:var(--text-body); }
+.chart-menu .chart-problem { display:flex; align-items:center; gap:4px; font-size:var(--text-note); }
+.chart-problem > svg { flex:none; width:16px; height:16px; }
 .chart-menu [role='alert'], .chart-issue { color:var(--destructive-text); }
 .chart-issue { font-size:var(--text-support); margin:0 0 8px; }
 body:has(.tw-frame:is(.is-closed, .tw-sheet.is-minimized)) .units-page { --org-draft-clearance: calc(var(--height-large) + var(--space-24)); }
@@ -38,8 +42,9 @@ body:has(.tw-frame:is(.is-closed, .tw-sheet.is-minimized)) .units-page { --org-d
   .units-of-org:has(.chart-draft) .unit-tree { max-height:calc(100dvh - 236px); }
   .chart-draft { bottom:calc(var(--tabbar-h) + var(--space-12) + var(--org-draft-clearance, 0px)); }
   .chart-tools > .icon-button { width:40px; height:44px; }
-  .chart-grip { width:32px; height:44px; }
+  .chart-grip { height:44px; }
 }
+@media (pointer:coarse) { .chart-grip { width:32px; } }
 @media (prefers-reduced-motion:no-preference) {
   .chart-future, .chart-grip { animation:chart-come var(--time-change) var(--ease-move); }
   @keyframes chart-come { from { opacity:0; transform:translateY(4px); } }

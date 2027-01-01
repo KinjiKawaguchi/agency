@@ -8,7 +8,7 @@
 .place-mark { flex: none; }
 .place-end { flex: none; max-width: 100%; }
 
-.place-card { position: fixed; inset: auto; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); margin: 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--bg); box-shadow: var(--shadow-float); color: var(--ink); opacity: 0; transition: opacity var(--time-change) var(--ease-move), display var(--time-change) allow-discrete, overlay var(--time-change) allow-discrete; }
+.place-card { position: fixed; inset: auto; box-sizing: border-box; width: max-content; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); margin: 0; padding: var(--space-12) var(--space-16); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--bg); box-shadow: var(--shadow-float); color: var(--ink); opacity: 0; transition: opacity var(--time-change) var(--ease-move), display var(--time-change) allow-discrete, overlay var(--time-change) allow-discrete; }
 .place-card:popover-open { opacity: 1; }
 @starting-style { .place-card:popover-open { opacity: 0; } }
 

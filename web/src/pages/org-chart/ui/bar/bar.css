@@ -1,8 +1,8 @@
 /* The bar over the page of what is open on the chart (PageBar.tsx): it stays at the top of what scrolls, which is the page on a phone and the pane on a wide screen. */
 .unit-top { position: sticky; top: 0; z-index: var(--layer-header); background: var(--bg); container-type: inline-size; }
 .unit-head { display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; min-height: 60px; padding: 0 var(--space-16) 0 var(--space-24); border-bottom: 1px solid var(--border); }
-/* The name gives way before what stands after it does, down to a third of the bar. */
-.unit-title { flex: 0 1 auto; min-width: 33%; }
+/* As wide as its words, so that the gear stands right after them. It gives way before what stands after it does, down to a third of the bar. */
+.unit-title { flex: 1 0 33%; min-width: 0; max-width: max-content; }
 .unit-title h2 { margin: 0; overflow: hidden; font-size: 18px; line-height: var(--leading-heading); text-overflow: ellipsis; white-space: nowrap; }
 .unit-head-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-12); min-width: 0; margin-left: auto; }
 .unit-head-end > .icon-button { flex: none; }
@@ -42,7 +42,7 @@ html:has(.unit-top) { scroll-padding-top: 120px; }
   .unit-back.icon-button { margin-right: calc(var(--space-8) * -1); }
   .unit-gear { width: 44px; }
   /* As low as its words, so that the bar stays as high as a bar; a finger has the room around it. */
-  .unit-title .place-line { position: relative; min-height: 24px; }
+  .unit-title .place-line { position: relative; min-height: 24px; margin-block: -2px; }
   .unit-title .place-line::after { content: ''; position: absolute; inset: -16px 0 -4px; }
   .unit-tabbar { padding-inline: var(--space-4); }
   .unit-tabs a { min-height: 44px; }
