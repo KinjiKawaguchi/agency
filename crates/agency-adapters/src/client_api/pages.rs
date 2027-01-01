@@ -2,7 +2,7 @@
 use super::{refuse, ClientApi, Shared};
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{HeaderValue, StatusCode, Uri};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 
 /// The attribute of `<meta name="agency-token">` that the web client's build leaves for the node to fill in.
@@ -90,6 +90,65 @@ fn file_response(path: &str, body: Body) -> Response {
     }
 }
 
+/// What the web client's build adds to the name of a file for its compressed twin (`web/vite/compressed.ts`).
+const COMPRESSED_END: &str = ".gz";
+
+/// Whether the build writes a compressed twin of this file: a script or a style sheet under `assets/`, which is the
+/// same for everybody. What carries a token or anything of an account is never compressed, since the length of a
+/// compressed answer tells about its content: neither the page's HTML nor an answer of the API comes this way.
+fn has_twin(path: &str) -> bool {
+    path.starts_with("assets/") && (path.ends_with(".js") || path.ends_with(".css"))
+}
+
+/// Whether the client says that it reads gzip: it names it, and not with a weight of 0 (RFC 9110, 12.5.3).
+fn reads_gzip(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::ACCEPT_ENCODING)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|coding| {
+            let mut parts = coding.split(';').map(str::trim);
+            let is_gzip = parts
+                .next()
+                .is_some_and(|name| name.eq_ignore_ascii_case("gzip"));
+            let is_refused = parts
+                .filter_map(|part| part.split_once('='))
+                .filter(|(name, _)| name.trim().eq_ignore_ascii_case("q"))
+                .any(|(_, weight)| {
+                    weight
+                        .trim()
+                        .parse::<f32>()
+                        .is_ok_and(|weight| weight <= 0.0)
+                });
+            is_gzip && !is_refused
+        })
+}
+
+/// A built file, compressed where it has a twin and the client reads it. Either way a file with a twin says that its
+/// answer depends on what the client reads, so that a cache between them keeps the two apart.
+fn built_file(api: &ClientApi, path: &str, headers: &HeaderMap) -> Option<Response> {
+    // A twin has no address of its own.
+    if path.ends_with(COMPRESSED_END) {
+        return None;
+    }
+    let plain = api.assets.get(path)?;
+    if !has_twin(path) {
+        return Some(file_response(path, Body::from(plain.into_owned())));
+    }
+    let twin = reads_gzip(headers)
+        .then(|| api.assets.get(&format!("{path}{COMPRESSED_END}")))
+        .flatten();
+    let is_compressed = twin.is_some();
+    let mut response = file_response(path, Body::from(twin.unwrap_or(plain).into_owned()));
+    let answer = response.headers_mut();
+    answer.insert(header::VARY, HeaderValue::from_static("accept-encoding"));
+    if is_compressed {
+        answer.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+    }
+    Some(response)
+}
+
 /// `index.html` with the write token in place of the built page's placeholder meta tag.
 fn index_page(api: &ClientApi) -> Response {
     let Some(index) = api.assets.get("index.html") else {
@@ -130,12 +189,13 @@ fn is_file_path(path: &str) -> bool {
 /// A file of the built client, the page for one of its routes, or 404. A missing file is 404 and never
 /// the page: the page carries the write token, and a cache that keeps answers by path (a service worker
 /// asking for a file of an older build) must not keep it under a file's name.
-pub(super) async fn page(State(api): Shared, uri: Uri) -> Response {
+pub(super) async fn page(State(api): Shared, uri: Uri, headers: HeaderMap) -> Response {
     let path = uri.path().trim_start_matches('/');
     let is_file =
         !path.is_empty() && path != "index.html" && !path.split('/').any(|part| part == "..");
-    match api.assets.get(path).filter(|_| is_file) {
-        Some(bytes) => file_response(path, Body::from(bytes.into_owned())),
+    let file = is_file.then(|| built_file(&api, path, &headers)).flatten();
+    match file {
+        Some(response) => response,
         None if path.starts_with("api/") || path == "api" => {
             refuse(StatusCode::NOT_FOUND, "no such route")
         }
@@ -150,7 +210,8 @@ pub(super) async fn page(State(api): Shared, uri: Uri) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::content_type;
+    use super::{content_type, has_twin, reads_gzip};
+    use axum::http::{header, HeaderMap, HeaderValue};
 
     #[test]
     fn serves_the_app_manifest_as_a_manifest() {
@@ -172,5 +233,57 @@ mod tests {
         assert_eq!(content_type("icons/icon-192.png"), "image/png");
         assert_eq!(content_type("icons/seal.svg"), "image/svg+xml");
         assert_eq!(content_type("unknown.bin"), "application/octet-stream");
+    }
+
+    /// The headers of a request whose client says this of what it reads, each on a line of its own.
+    fn saying(lines: &[&'static str]) -> HeaderMap {
+        lines
+            .iter()
+            .map(|line| (header::ACCEPT_ENCODING, HeaderValue::from_static(line)))
+            .collect()
+    }
+
+    #[test]
+    fn a_client_reads_gzip_only_when_it_names_it() {
+        for lines in [
+            &["gzip"] as &[&str],
+            &["gzip, deflate, br, zstd"],
+            &["br;q=1.0, GZIP ; q=0.5"],
+            &["br", "gzip"],
+            &["gzip;q=0.001"],
+        ] {
+            assert!(reads_gzip(&saying(lines)), "{lines:?}");
+        }
+        for lines in [
+            &[] as &[&str],
+            &[""],
+            &["identity"],
+            &["br, zstd"],
+            &["*"],
+            &["gzip;q=0"],
+            &["gzip; Q=0.000, br"],
+            &["xgzip"],
+        ] {
+            assert!(!reads_gzip(&saying(lines)), "{lines:?}");
+        }
+    }
+
+    #[test]
+    fn only_scripts_and_style_sheets_of_the_build_have_a_twin() {
+        for path in ["assets/index-abc.js", "assets/index-abc.css"] {
+            assert!(has_twin(path), "{path}");
+        }
+        for path in [
+            "index.html",
+            "assets/index.html",
+            "assets/mark.svg",
+            "sw.js",
+            "offline.css",
+            "frame/page.js",
+            "icons/icon-192.png",
+            "api/me",
+        ] {
+            assert!(!has_twin(path), "{path}");
+        }
     }
 }
