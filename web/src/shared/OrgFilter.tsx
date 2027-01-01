@@ -1,4 +1,4 @@
-import { Toggle } from './ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
 
 export interface OrgOption {
   id: string
@@ -14,21 +14,16 @@ interface OrgFilterProps {
   label: string
   /** The orgs chosen after the tap; none goes back to every org. */
   onChoose: (orgs: readonly string[]) => void
-  className?: string
 }
 
-const toggled = (list: readonly string[], value: string): string[] => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value])
-
-/** The orgs of a screen , each to be pressed: any number may be pressed, and none pressed shows every org. */
-export function OrgFilter({ orgs, chosen, label, onChoose, className }: OrgFilterProps) {
+/** The orgs of a screen side by side: any number may be pressed, and none pressed shows every org. */
+export function OrgFilter({ orgs, chosen, label, onChoose }: OrgFilterProps) {
   if (orgs.length < 2) return null
   return (
-    <div className={`my-3 flex flex-wrap gap-2${className === undefined ? '' : ` ${className}`}`} role="group" aria-label={label}>
+    <ToggleGroup multiple variant="outline" className="my-3 flex-wrap" aria-label={label} value={chosen} onValueChange={onChoose}>
       {orgs.map((org) => (
-        <Toggle key={org.id} variant="outline" pressed={chosen.includes(org.id)} onPressedChange={() => onChoose(toggled(chosen, org.id))}>
-          {org.label}
-        </Toggle>
+        <ToggleGroupItem key={org.id} value={org.id}>{org.label}</ToggleGroupItem>
       ))}
-    </div>
+    </ToggleGroup>
   )
 }
