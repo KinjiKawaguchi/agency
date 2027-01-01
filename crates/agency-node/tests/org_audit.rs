@@ -62,7 +62,8 @@ async fn every_version_is_listed_with_its_signer_and_every_change() {
             ChangeKind::Added,
             ChangeSubject::Org
         )
-        .with_name("Acme")])
+        .with_name("Acme")
+        .with_says_all(true)])
     );
     let all: Vec<String> = changes_of(&alice)
         .into_iter()
