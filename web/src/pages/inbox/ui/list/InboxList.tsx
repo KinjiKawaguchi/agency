@@ -4,6 +4,7 @@ import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { Me } from '@/api/clientApi'
 import type { UnreadTeam } from '@/entities/team'
+import { guestOf } from '@/entities/viewer'
 import { SignInExpiredError } from '@/api/session'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
@@ -216,7 +217,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
       {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
-        <InboxNotices isSeen={isSeen} teams={troubled} unsentCount={failed.size + disclosures.length} onShowUnsent={showUnsent} isShort={me.orgs.some((org) => org.recovery !== undefined)} />
+        <InboxNotices isSeen={isSeen} teams={troubled} unsentCount={failed.size + disclosures.length} onShowUnsent={showUnsent} isShort={me.orgs.some((org) => org.recovery !== undefined)} hasNodes={guestOf(me) === undefined} />
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} isListLost={isListLost} />
       )}

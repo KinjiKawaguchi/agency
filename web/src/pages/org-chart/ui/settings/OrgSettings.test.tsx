@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { OrgChart } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
 import { partInfo } from '@/shared/partInfo'
+import { convergenceWith, manyLate } from '@/test/nodesBehind'
 import { playPopovers } from '@/test/popovers'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -17,18 +18,21 @@ interface How {
   /** What the draft waits for before the node gives it. */
   draftAfter?: Promise<void>
   moreOrgs?: true
+  /** How many nodes of the organization are behind. */
+  lateCount?: number
 }
 
 const PATH = '/org/acme?settings=true'
 
-function show(path: string, { viewer = 'owner', locale = 'en', chart = (one) => one, draftStatus, draftAfter, moreOrgs }: How = {}) {
-  const node = createTestNode({ chart: 'sample', ...(moreOrgs && { moreOrgs }) })
+function show(path: string, { viewer = 'owner', locale = 'en', chart = (one) => one, draftStatus, draftAfter, moreOrgs, lateCount }: How = {}) {
+  const node = createTestNode({ chart: 'sample', ...(lateCount !== undefined && { convergence: true }), ...(moreOrgs && { moreOrgs }) })
   const drafts: string[] = []
   const client = createApiClient(async (request) => {
     const endpoint = new URL(request.url).pathname
     if (endpoint.includes('/draft')) drafts.push(request.method + ' ' + endpoint)
     if (endpoint.endsWith('/draft')) await draftAfter
     if (draftStatus !== undefined && endpoint.endsWith('/draft')) return Response.json({ error: 'approvals are off' }, { status: draftStatus })
+    if (endpoint === '/api/orgs/acme/convergence') return Response.json(convergenceWith(manyLate(lateCount ?? 0)))
     const response = await node.handle(request)
     if (endpoint === '/api/orgs/acme/chart') return Response.json(chart(await response.json() as OrgChart))
     if (endpoint !== '/api/me' || viewer === 'owner') return response
@@ -271,5 +275,34 @@ describe('a team that the owner adds at the top', () => {
     await user.click(page.getByRole('button', { name: 'Back to chart' }))
     expect(await page.findByRole('button', { name: 'Add a team' })).toBeInTheDocument()
     expect(page.getByText('Product', { selector: 'li span' })).toBeInTheDocument()
+  })
+})
+
+describe('the nodes that are behind, in the settings of the organization', () => {
+  it.each([
+    [1, /^Node 1 has been behind on the organization’s changes since /],
+    [3, /^3 nodes are behind on the organization’s changes$/],
+    [40, /^40 nodes are behind on the organization’s changes$/],
+  ])('are said to the owner in one line (%i)', async (lateCount, said) => {
+    const { user } = show(PATH, { lateCount })
+    const page = await settings()
+    const line = within(await page.findByRole('status')).getAllByRole('button')
+    expect(line[0]).toHaveTextContent(said)
+    await user.click(line[0]!)
+    expect(await screen.findByRole('dialog', { name: 'About the nodes' })).toHaveTextContent(/teams run by the older members and permissions\./)
+  })
+
+  it('are those of the organization alone, where the owner has several', async () => {
+    show(PATH, { lateCount: 1, moreOrgs: true })
+    expect(await (await settings()).findByText(/^Node 1 has been behind/)).toBeInTheDocument()
+  })
+
+  it('are not said while every node is up to date', async () => {
+    show(PATH, { lateCount: 0 })
+    const page = await settings()
+    await page.findByText('Product', { selector: 'li span' })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+    expect(page.queryByText(/behind on the organization/)).toBeNull()
+    expect(page.queryByRole('status')).toBeNull()
   })
 })

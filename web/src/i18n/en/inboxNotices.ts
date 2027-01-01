@@ -6,6 +6,8 @@ export const inboxNotices = {
   show: 'Show',
   /** In place of the lines, when there is room for one only. */
   kinds: (count: number) => `${count} kinds of notice`,
+  /** After the first line, when there is no room for the others. */
+  moreKinds: (count: number) => `${count} more kinds of notice`,
   about: 'Notices',
 } as const
 
