@@ -123,7 +123,11 @@ impl<P> TimedPeers<P> {
                         5 => "5xx",
                         _ => "error",
                     },
-                    Err(PeerError::Unreachable(_)) => failure(elapsed, timeout),
+                    Err(
+                        PeerError::Unreachable(_)
+                        | PeerError::Unread(_)
+                        | PeerError::NotConnected(_),
+                    ) => failure(elapsed, timeout),
                 })
             },
         )

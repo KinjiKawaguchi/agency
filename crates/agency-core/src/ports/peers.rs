@@ -19,11 +19,33 @@ use async_trait::async_trait;
 pub enum PeerError {
     /// The node answered with this HTTP status.
     Status { status: u16, message: String },
-    /// The node could not be reached, or its answer could not be read.
+    /// Nothing came back of the node's own.
     Unreachable(String),
+    /// An answer came that this node could not read: too long, broken off, or not what was asked for.
+    Unread(String),
+    /// This node did not connect: it has no address for the node that it may connect to.
+    NotConnected(String),
+}
+
+/// What a try says of the node it went to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sign {
+    Answered,
+    Silent,
+    /// Nothing, since the node was not asked.
+    Nothing,
 }
 
 impl PeerError {
+    /// What this failure says of the node: only one that gave no answer at all is silent.
+    pub fn sign(&self) -> Sign {
+        match self {
+            Self::Status { .. } | Self::Unread(_) => Sign::Answered,
+            Self::Unreachable(_) => Sign::Silent,
+            Self::NotConnected(_) => Sign::Nothing,
+        }
+    }
+
     /// The reason code of this failure, set from what this node saw (a status, a read that failed), never from the words
     /// of the other node. A `404` is what a node answers for a route it does not serve.
     pub fn code(&self) -> agency_proto::reason::ReasonCode {
@@ -31,7 +53,9 @@ impl PeerError {
         match self {
             Self::Status { status: 404, .. } => ReasonCode::NotServed,
             Self::Status { .. } => ReasonCode::Refused,
-            Self::Unreachable(_) => ReasonCode::CouldNotReach,
+            Self::Unreachable(_) | Self::Unread(_) | Self::NotConnected(_) => {
+                ReasonCode::CouldNotReach
+            }
         }
     }
 }
@@ -40,7 +64,9 @@ impl std::fmt::Display for PeerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Status { status, message } => write!(f, "{message} ({status})"),
-            Self::Unreachable(message) => f.write_str(message),
+            Self::Unreachable(message) | Self::Unread(message) | Self::NotConnected(message) => {
+                f.write_str(message)
+            }
         }
     }
 }

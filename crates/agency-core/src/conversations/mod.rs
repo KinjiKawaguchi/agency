@@ -61,6 +61,20 @@ pub struct ConversationRecord {
     /// a reader's cursor counts. Never reused, so a reader that asks after a number misses nothing kept since.
     #[serde(default)]
     pub seq: u64,
+    /// On the home node, for a message: which node took it for the team, and when. Left out while it is on its way, for
+    /// every other entry, and for a message kept by a release that did not write it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handed: Option<Handed>,
+}
+
+/// That a team's node took a message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Handed {
+    /// That node's origin: the org may have placed the team elsewhere since.
+    pub node: String,
+    /// When, by this node's clock.
+    pub at: String,
 }
 
 impl ConversationRecord {
@@ -242,6 +256,7 @@ mod tests {
                 reason: None,
             },
             seq: 0,
+            handed: None,
         }
     }
 

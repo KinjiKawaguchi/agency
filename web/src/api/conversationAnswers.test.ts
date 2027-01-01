@@ -138,6 +138,15 @@ describe('one conversation', () => {
     expect(read.entries).toHaveLength(conversationSample.entries.length)
   })
 
+  it('keeps what a message waits for only while it is queued, and keeps the message when it cannot be said', () => {
+    const waitsOn = { part: 'agent', since: '2026-11-29T12:04:30Z' }
+    const message = { kind: 'message', id: '0123456789abcdef0123456789abcdef', at: '2026-11-29T12:05:00Z', text: 'Hello' }
+    const first = (extra: Record<string, unknown>) => readConversation({ ...conversation(), entries: [{ ...message, ...extra }] }).entries[0]
+    expect(first({ state: 'queued', waitsOn })).toEqual({ ...message, state: 'queued', waitsOn })
+    expect(first({ state: 'queued', waitsOn: { ...waitsOn, part: 'satellite' } })).toEqual({ ...message, state: 'queued' })
+    expect(first({ state: 'delivered', waitsOn })).toEqual({ ...message, state: 'delivered' })
+  })
+
   it('keeps a reply the agent wrote again after a held one, and takes anything but true as none, keeping the thread', () => {
     const reply = { kind: 'reply', id: 'c-1', at: '2026-11-29T12:01:30Z', text: 'Again.', inReplyTo: [] }
     const entriesOf = (extra: Record<string, unknown>) => readConversation({ ...conversation(), entries: [{ ...reply, ...extra }, { kind: 'held', id: 'c-2', at: '2026-11-29T12:02:00Z', inReplyTo: [] }] }).entries

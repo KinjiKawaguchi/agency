@@ -218,7 +218,9 @@ fn refused(root_node: &str, error: PeerError) -> Error {
             };
             Error::new(kind, format!("{root_node}: {message}"))
         }
-        PeerError::Unreachable(message) => {
+        PeerError::Unreachable(message)
+        | PeerError::Unread(message)
+        | PeerError::NotConnected(message) => {
             Error::new(ErrorKind::Unavailable, format!("{root_node}: {message}"))
         }
     }

@@ -30,7 +30,7 @@ pub use node_numbers_source::{
 };
 pub use notices::{Journal, Notifier};
 pub use partial_runtime::PartialRuntime;
-pub use peers::{DefinitionAccess, PeerError, Peers, ViewRead};
+pub use peers::{DefinitionAccess, PeerError, Peers, Sign, ViewRead};
 pub use plugin_runner::{PluginFailure, PluginRunner};
 pub use runtime::{not_offered, NodeWriteError, TeamRuntime};
 pub use sources::{

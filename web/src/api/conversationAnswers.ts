@@ -6,6 +6,7 @@ import type { Custody } from '../../../bindings/Custody'
 import type { MessageState } from '../../../bindings/MessageState'
 import { MalformedAnswer } from './malformedAnswer'
 import { isTalkTarget } from './talkTarget'
+import { waitOf, type ShownWait } from './waitsOn'
 import { printable, printableText } from '../shared/printable'
 
 type Raw = Record<string, unknown>
@@ -41,7 +42,8 @@ export interface ConversationListAnswer {
 }
 
 export type ShownItem =
-  | { kind: 'message'; id: string; at: string; text: string; state: ShownMessageState; reason?: string; code?: 'agentGone' }
+  /** `waitsOn`: only of a queued message, and left out when the node does not say. */
+  | { kind: 'message'; id: string; at: string; text: string; state: ShownMessageState; reason?: string; code?: 'agentGone'; waitsOn?: ShownWait }
   /** `isWrittenAgain`: the agent wrote it after a held reply answered one of the owner's messages; left out when it did not. */
   | { kind: 'reply'; id: string; at: string; text: string; inReplyTo: readonly string[]; isWrittenAgain?: true }
   | { kind: 'held'; id: string; at: string; inReplyTo: readonly string[] }
@@ -170,10 +172,12 @@ function item(raw: unknown): ShownItem | undefined {
   if (given.kind === 'message') {
     const reason = given.reason === undefined ? undefined : printable(text(given.reason, 'refusal'))
     const state = MESSAGE_STATES.find((one) => one === given.state) ?? 'unknown'
+    const waitsOn = state === 'queued' ? waitOf(given.waitsOn) : undefined
     return {
       kind: 'message', id, at, text: printableText(text(given.text, 'message')), state,
       ...(reason === undefined ? {} : { reason }),
       ...(state === 'refused' && given.code === 'agentGone' ? { code: given.code } : {}),
+      ...(waitsOn === undefined ? {} : { waitsOn }),
     }
   }
   // Only `true` says it; any other value is no say, and the thread is kept.

@@ -120,6 +120,7 @@ fn record(participant: &str, at: &str, entry: RecordEntry) -> ConversationRecord
         taken_at: at.into(),
         entry,
         seq: 0,
+        handed: None,
     }
 }
 
