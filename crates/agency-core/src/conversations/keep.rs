@@ -3,8 +3,10 @@
 //! runtime (a team on this node) or to the team's node. For a team on another node, the home node keeps its own copy of
 //! what its member signed, so that the member's record is never the team node's word (RED-73).
 use super::{
-    accept_message, gone, refusal, store, with_state, ConversationRecord, MessageState, RecordEntry,
+    accept_message, gone, refusal, store, with_state, ConversationRecord, Handed, MessageState,
+    RecordEntry,
 };
+use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
@@ -230,7 +232,7 @@ fn record_of(
             reason,
         },
         seq: 0,
-        handed_at: None,
+        handed: None,
     })
 }
 
@@ -261,7 +263,14 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     )
     .await
     {
-        Ok(_) => Outcome::Delivered,
+        Ok(accepted) => {
+            // A duplicate says only that this node had begun with it, not that the runtime took it.
+            if accepted == Accepted::Applied {
+                let _guard = node.write_lock().lock().await;
+                note_handed(node, message, &node.url());
+            }
+            Outcome::Delivered
+        }
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)
         }
@@ -279,17 +288,36 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     }
 }
 
-/// The team's node took the message: the member's copy says since when it waits for the agent (`waits_on`). It is no
-/// change of the entry, which keeps its place in the order. A message that is sent again keeps its first time.
-fn note_handed(node: &Node, message: &Message) -> Result<()> {
+/// The team's node at `origin` took the message, this node too once its runtime did. The message is where it was sent: a
+/// copy that cannot be written only leaves out since when it waits there.
+fn note_handed(node: &Node, message: &Message, origin: &str) {
+    if let Err(error) = keep_handed(node, message, origin) {
+        let line = format!(
+            "when the node of {}/{} took a message could not be written down: {error}",
+            message.org, message.team
+        );
+        node.journal().warn("conversations", &line);
+    }
+}
+
+/// The member's copy says which node took the message, and when (`waits_on`). It is no change of the entry, which keeps
+/// its place in the order. A message that is sent to the same node again keeps its first time.
+fn keep_handed(node: &Node, message: &Message, origin: &str) -> Result<()> {
     let _intake = node.intake();
     let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
-    let now = node.now_text();
+    let handed = Handed {
+        node: origin.to_owned(),
+        at: node.now_text(),
+    };
+    let is_noted = |one: &Handed| crate::team_moves::is_same_origin(&one.node, origin);
     let records = kept
         .into_iter()
         .map(|record| match record.is_message(&message.id) {
             true => ConversationRecord {
-                handed_at: record.handed_at.or_else(|| Some(now.clone())),
+                handed: record
+                    .handed
+                    .filter(is_noted)
+                    .or_else(|| Some(handed.clone())),
                 ..record
             },
             false => record,
@@ -323,7 +351,7 @@ pub(crate) async fn refused_here(
 }
 
 /// After the outbox settled a message for a team on another node: a refusal or an expiry is said on the member's own
-/// copy. A delivery changes nothing here: the team's node says what became of it next. A team on this node is
+/// copy. After a delivery only which node took it is noted: that node says what became of it next. A team on this node is
 /// `refused_here`'s, under the write lock.
 pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<()> {
     let ParcelBody::Message(signed) = &parcel.body else {
@@ -336,8 +364,7 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
     let reason = match outcome {
         Outcome::Refused(reason) => reason,
         Outcome::Delivered => {
-            // The message is where it was sent. A copy that cannot be written only leaves out since when it waits there.
-            let _ = note_handed(node, message);
+            note_handed(node, message, &parcel.to);
             return Ok(());
         }
         Outcome::Unreachable(_) => return Ok(()),

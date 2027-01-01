@@ -113,51 +113,48 @@ fn is_applied_here(node: &Node, parcel: &Parcel) -> bool {
 }
 
 async fn send(node: &Node, parcel: &Parcel) -> Outcome {
-    let sent = match &parcel.body {
+    match &parcel.body {
         ParcelBody::Envelope(signed) if is_applied_here(node, parcel) => {
             return apply_here(node, signed).await;
         }
-        ParcelBody::Envelope(signed) => {
-            node.peers()
-                .post_envelope(
-                    &parcel.to,
-                    &routes::envelopes(&signed.body.org, &signed.body.team),
-                    signed,
-                )
-                .await
-        }
-        ParcelBody::Org(doc) => {
-            node.peers()
-                .post_definition(&parcel.to, &routes::definition(&doc.body.org), doc)
-                .await
-        }
-        ParcelBody::Device(change) => node
-            .peers()
-            .post_device_change(&parcel.to, &routes::devices(&change.body.org), change)
-            .await
-            .map(|_| ()),
         ParcelBody::Message(signed) if is_applied_here(node, parcel) => {
             return crate::conversations::apply_here(node, signed).await;
         }
-        ParcelBody::Message(signed) => {
-            let sent = node
-                .peers()
-                .post_message(
-                    &parcel.to,
-                    &routes::messages(&signed.body.org, &signed.body.team),
-                    signed,
-                )
-                .await;
-            // The team's node is another machine: its refusal is kept and shown in this node's own words only.
-            return match outcome_of(sent) {
-                Outcome::Refused(said) => {
-                    Outcome::Refused(crate::conversations::refusal::in_own_words(&said))
-                }
-                other => other,
-            };
+        _ => {}
+    }
+    match (&parcel.body, outcome_of(post(node, parcel).await)) {
+        // The team's node is another machine: its refusal is kept and shown in this node's own words only.
+        (ParcelBody::Message(_), Outcome::Refused(said)) => {
+            Outcome::Refused(crate::conversations::refusal::in_own_words(&said))
         }
-    };
-    outcome_of(sent)
+        (_, outcome) => outcome,
+    }
+}
+
+/// Sends the parcel to the node it is for.
+async fn post(node: &Node, parcel: &Parcel) -> Result<(), PeerError> {
+    let (peers, to) = (node.peers(), &parcel.to);
+    match &parcel.body {
+        ParcelBody::Envelope(signed) => {
+            let path = routes::envelopes(&signed.body.org, &signed.body.team);
+            peers.post_envelope(to, &path, signed).await
+        }
+        ParcelBody::Org(doc) => {
+            let path = routes::definition(&doc.body.org);
+            peers.post_definition(to, &path, doc).await
+        }
+        ParcelBody::Device(change) => {
+            let path = routes::devices(&change.body.org);
+            peers
+                .post_device_change(to, &path, change)
+                .await
+                .map(|_| ())
+        }
+        ParcelBody::Message(signed) => {
+            let path = routes::messages(&signed.body.org, &signed.body.team);
+            peers.post_message(to, &path, signed).await
+        }
+    }
 }
 
 pub(crate) fn outcome_of<T>(sent: Result<T, PeerError>) -> Outcome {

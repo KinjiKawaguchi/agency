@@ -47,7 +47,7 @@ async fn a_name_that_resolves_to_a_local_address_is_not_connected_to() {
     )
     .await;
     assert!(!is_connected, "no connection was made");
-    assert!(matches!(failure, PeerError::Unreachable(_)), "{failure:?}");
+    assert!(matches!(failure, PeerError::NotConnected(_)), "{failure:?}");
 }
 
 #[tokio::test]
@@ -61,7 +61,7 @@ async fn an_origin_that_spells_a_local_address_is_refused_before_a_request() {
     ] {
         let (is_connected, failure) = is_connected(&peers, &origin, &listener).await;
         assert!(!is_connected, "{origin}");
-        let PeerError::Unreachable(said) = failure else {
+        let PeerError::NotConnected(said) = failure else {
             panic!("{origin}: {failure:?}")
         };
         assert!(

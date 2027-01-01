@@ -100,6 +100,13 @@ pub async fn send(alice: &Running, path: &str, signed: &Signed<Message>) -> (Sta
 /// The org places `web` on `node`, which alice's node has read as one of this release (so the org's devices' custody
 /// can be signed for it).
 pub fn place_web_at(alice: &Running, node: &str) {
+    knows_as_of_this_release(alice, node);
+    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", node);
+    agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
+}
+
+/// Alice's node has read `node` as one of this release.
+pub fn knows_as_of_this_release(alice: &Running, node: &str) {
     let now = alice.node.now_text();
     let read = agency_core::peer_about::PeerAbout {
         about: Some(agency_proto::about::About::of_release("0.0.0")),
@@ -114,8 +121,6 @@ pub fn place_web_at(alice: &Running, node: &str) {
         .store()
         .save_peer_abouts(&id("acme"), &abouts)
         .unwrap();
-    let web = agency_proto::org::TeamPlace::new(id("web"), "Web", node);
-    agency_core::orgs::add_team(&alice.node, &id("acme"), web).unwrap();
 }
 
 /// Alice's node, and bob's, which runs `web` for her (she owns it), with the agent `lead`; the org's latest version is

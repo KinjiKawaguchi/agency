@@ -26,6 +26,6 @@ pub enum SilentPart {
 #[ts(export)]
 pub struct WaitsOn {
     pub part: SilentPart,
-    /// Since when, by the clock of the node that says it.
+    /// Since when, by the clock of the node that says it. To a guest it is when that node queued their decision.
     pub since: Timestamp,
 }

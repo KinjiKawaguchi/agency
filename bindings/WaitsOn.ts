@@ -8,6 +8,6 @@ import type { Timestamp } from "./Timestamp.js";
  */
 export type WaitsOn = { part: SilentPart, 
 /**
- * Since when, by the clock of the node that says it.
+ * Since when, by the clock of the node that says it. To a guest it is when that node queued their decision.
  */
 since: Timestamp, };

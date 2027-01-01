@@ -1,7 +1,7 @@
 //! Other nodes over HTTP (`/fed/v1`). Signed reads travel in the `x-agency-*` headers.
 use crate::peer_routes::PeerRoutes;
 use crate::public_address::{direct, system_lookup, Lookup};
-use crate::web_push::network::PublicOnly;
+use crate::web_push::network::{NoAddress, PublicOnly};
 use agency_core::funding_overview::PeerFunding;
 use agency_core::ports::{DefinitionAccess, PeerError, Peers, ViewRead};
 use agency_core::read_auth::ReadAuth;
@@ -85,7 +85,7 @@ impl HttpPeers {
     /// The address of `path` on `node`, or why this node does not connect to `node`.
     fn url(&self, node: &str, path: &str) -> Result<String, PeerError> {
         if !self.allows_local && names_a_local_place(node) {
-            return Err(PeerError::Unreachable(
+            return Err(PeerError::NotConnected(
                 "its origin is not an address on the public internet".to_owned(),
             ));
         }
@@ -100,7 +100,9 @@ impl reqwest::dns::Resolve for AnyAddress {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let lookup = self.0.clone();
         Box::pin(async move {
-            let addresses = lookup(name.as_str().to_owned(), 0).await?;
+            let addresses = lookup(name.as_str().to_owned(), 0)
+                .await
+                .map_err(|_| NoAddress("the name does not resolve"))?;
             let addresses: reqwest::dns::Addrs = Box::new(addresses.into_iter());
             Ok(addresses)
         })
@@ -109,8 +111,20 @@ impl reqwest::dns::Resolve for AnyAddress {
 
 /// A request that did not go through. The URL is left out of the words: it holds the org and the path, it is shown in
 /// a log, a command's message, and the last error of a parcel that a guest reads, and the caller already names the node.
-fn unreachable(error: reqwest::Error) -> PeerError {
-    PeerError::Unreachable(error.without_url().to_string())
+fn unsent(error: reqwest::Error) -> PeerError {
+    let has_no_address =
+        std::iter::successors(std::error::Error::source(&error), |one| one.source())
+            .any(|one| one.is::<NoAddress>());
+    let words = error.without_url().to_string();
+    match has_no_address {
+        true => PeerError::NotConnected(words),
+        false => PeerError::Unreachable(words),
+    }
+}
+
+/// An answer that began and broke off.
+fn broken_off(error: reqwest::Error) -> PeerError {
+    PeerError::Unread(error.without_url().to_string())
 }
 
 /// The most this node reads of another node's answer. Another node is chosen by others (an org's root
@@ -120,7 +134,7 @@ pub const MAX_ANSWER_BYTES: usize = 2 * 1024 * 1024;
 /// The answer's body, refused once it is longer than `MAX_ANSWER_BYTES`.
 async fn capped_body(mut response: reqwest::Response) -> Result<Vec<u8>, PeerError> {
     let too_long = || {
-        PeerError::Unreachable(format!(
+        PeerError::Unread(format!(
             "the answer is longer than {MAX_ANSWER_BYTES} bytes"
         ))
     };
@@ -131,7 +145,7 @@ async fn capped_body(mut response: reqwest::Response) -> Result<Vec<u8>, PeerErr
         return Err(too_long());
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(unreachable)? {
+    while let Some(chunk) = response.chunk().await.map_err(broken_off)? {
         if body.len() + chunk.len() > MAX_ANSWER_BYTES {
             return Err(too_long());
         }
@@ -177,12 +191,12 @@ fn unreadable(status: reqwest::StatusCode, error: &serde_json::Error) -> String 
 async fn answer<T: DeserializeOwned>(
     sent: reqwest::Result<reqwest::Response>,
 ) -> Result<T, PeerError> {
-    let response = sent.map_err(unreachable)?;
+    let response = sent.map_err(unsent)?;
     let status = response.status();
     let bytes = capped_body(response).await?;
     if status.is_success() {
         return serde_json::from_slice(&bytes)
-            .map_err(|error| PeerError::Unreachable(unreadable(status, &error)));
+            .map_err(|error| PeerError::Unread(unreadable(status, &error)));
     }
     Err(failure_of(status, &bytes))
 }
@@ -271,7 +285,7 @@ impl Peers for HttpPeers {
         if let Some(tag) = have.filter(|tag| is_tag(tag)) {
             request = request.header(reqwest::header::IF_NONE_MATCH, format!("\"{tag}\""));
         }
-        let response = request.send().await.map_err(unreachable)?;
+        let response = request.send().await.map_err(unsent)?;
         if response.status() == reqwest::StatusCode::NOT_MODIFIED {
             return Ok(ViewRead::Unchanged);
         }

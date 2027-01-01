@@ -338,6 +338,8 @@ async fn refresh_teams(node: &Node, due: Due) -> Result<()> {
                 .map(|place| (org.clone(), place.clone()))
         })
         .collect();
+    let places = orgs.iter().flat_map(|doc| doc.body.teams());
+    node.heard().keep_only(places.map(|place| place.node));
     let org_ids: Vec<Id> = orgs.iter().map(|doc| doc.body.org.clone()).collect();
     let replicas = stream::iter(elsewhere)
         .map(|(org, place)| async move { refresh_replica(node, &org, &place).await })
