@@ -95,4 +95,35 @@ test.describe('the ⓘ of a line whose card comes in a file of its own', () => {
     await page.mouse.move(5, 5)
     await expect(mark).toHaveAttribute('aria-expanded', 'false')
   })
+
+  test('says why a message did not go once the network is gone, in a chat that had no mark before', async ({ page, context, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    await enrolBrowser(page, request)
+    // Only what arrived: nothing in the chat has a mark.
+    await page.route('**/api/orgs/acme/teams/app/conversations/lead', async (route) => {
+      const response = await route.fetch()
+      const answer = (await response.json()) as { entries: { kind: string; state?: string }[] }
+      await route.fulfill({ response, json: { ...answer, entries: answer.entries.filter((entry) => entry.kind === 'reply' || entry.state === 'delivered') } })
+    })
+    // The inbox, which is fetched ahead on every page, brings the same file: here both its requests, the preload and the import, are dropped on their way, and the chat has to ask by itself.
+    let asked = 0
+    await page.route(/\/assets\/info-[^/]+\.js$/, (route) => {
+      asked += 1
+      return asked <= 2 ? route.abort('connectionreset') : route.continue()
+    })
+    const arrived = page.waitForResponse(/\/assets\/info-[^/]+\.js$/, { timeout: 10_000 })
+    await open(page)
+    const chat = page.locator('.talk-chat')
+    await expect(chat.getByRole('listitem')).toHaveCount(2)
+    await expect(chat.locator('[data-slot="info"]')).toHaveCount(0)
+    await (await arrived).finished()
+
+    await context.setOffline(true)
+    await page.getByRole('textbox', { name: 'Message to Lead' }).fill('Is the build green?')
+    await page.getByRole('button', { name: /^Send \(/ }).click()
+    const mark = chat.locator('.talk-own-mark').getByRole('button')
+    await mark.click()
+    await expect(mark).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator(`[id="${await mark.getAttribute('aria-controls')}"]`)).toContainText('It will be sent when the connection returns.')
+  })
 })
