@@ -12,29 +12,6 @@
   transform: scaleY(-1);
 }
 
-.narrow-menu:has(.pick-others, .sort-choice) .pick-row {
-  gap: 10px;
-  border-radius: 10px;
-}
-
-.narrow-menu:has(.pick-others, .sort-choice) .pick-row > .icon {
-  width: 18px;
-  height: 18px;
-}
-
-.pick-others ~ .pick li li::before {
-  border-bottom-left-radius: 8px;
-}
-
-.pick-others ~ .pick .pick-row:has(> .icon) {
-  font-weight: var(--weight-strong);
-}
-
-.pick-others ~ .pick .pick-row:not(:has(> .icon)) {
-  font-size: var(--text-support);
-  font-weight: var(--weight-heading);
-}
-
 /* The order in force is told by its weight and a check: the round button itself covers the line and is not drawn. */
 .sort-choice .pick-row > [data-slot='radio-group-item'] {
   position: absolute;

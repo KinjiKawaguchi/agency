@@ -94,7 +94,7 @@ function Waiting({ entry, label, rows, status, initialLines, onNamed }: RowsProp
           <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
         </Suspense>
       )}
-      {status === 'unreadable' && held > lines ? <SidebarMenuSubRoom lines={held - lines} /> : null}
+      {status === 'unreadable' && held > lines ? <SidebarMenuSubRoom lines={held - lines} isUnderRows={rows.length > 0} /> : null}
     </>
   )
 }
