@@ -106,6 +106,7 @@ export function ReceiptCard({ me, id, itemKey, choice, note, teamLabel, onRecove
   }
   const words = t.requestParts.receipt
   if (kept === undefined) return waitingCard(t, words.unconfirmed, words.unconfirmedWhy, choice, note, action)
-  if (kept.phase === 'sending' && kept.attempts === 0 && !outbox.isPaused) return waitingCard(t, words.sending, words.unconfirmedWhy, choice, note, action)
+  // An ended sign-in counts as no try. The card that says it is being sent stays, with the reason it waits for now, so that a selection or the keyboard's place in it is not lost.
+  if (kept.phase === 'sending' && kept.attempts === 0) return waitingCard(t, words.sending, outbox.isPaused ? t.inboxPage.decided.signInEnded : words.unconfirmedWhy, choice, note, action)
   return <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={teamLabel} isPaused={outbox.isPaused} recordedRefusal={entry?.state.kind === 'refused' ? entry.state.message : undefined} answeredFor={answeredFor(t, entry)} nextRequest={recovery === undefined ? undefined : action} onRetry={() => outbox.sendAgain(id)} onDiscard={discard} />
 }
