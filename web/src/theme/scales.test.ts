@@ -9,7 +9,7 @@ const stylesheets = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
 
 const SCALES = {
   space: { '2': '2px', '4': '4px', '8': '8px', '12': '12px', '16': '16px', '24': '24px', '32': '32px', '48': '48px' },
-  text: { note: '12px', support: '13px', body: '14px', read: '15px', title: '16px', heading: '20px', code: '24px', result: '24px', figure: '28px' },
+  text: { note: '12px', support: '13px', body: '14px', read: '15px', title: '16px', name: '18px', heading: '20px', code: '24px', result: '24px', figure: '28px' },
   leading: { heading: '1.4', row: '1.5', body: '1.7', read: '1.9' },
   weight: { normal: '400', medium: '500', strong: '600', heading: '700' },
   height: { small: '32px', normal: '36px', large: '44px' },

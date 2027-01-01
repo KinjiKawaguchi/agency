@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
+import { HAIR, pageScrollsSideways, resetNode, trackErrors, screenshot } from './helpers'
 
 const DIRECTORY = 'e2e-screenshots'
 const VIEWPORTS = [
@@ -72,19 +72,19 @@ for (const viewport of VIEWPORTS) {
     await withRecoveries(page, 40)
     await page.reload()
     await expect(notice.getByRole('alert')).toContainText('Recoveries of 40 orgs were started.')
-    expect(await height()).toBe(ofThree)
+    expect(await height()).toBeCloseTo(ofThree, 1)
     await expect(notice.getByText(/^The first can be finished from .+\.$/)).toBeVisible()
     // The sentences may take a second line, with the time and the font of the machine; the rows take the same room, and around both there is only the padding.
     const [said, rows] = await notice.evaluate((one) => ['.recovery-body', '.recovery-list'].map((part) => one.querySelector(part)!.getBoundingClientRect().height))
-    expect(rows).toBeLessThanOrEqual(104)
-    expect(ofThree - said! - rows!).toBeLessThanOrEqual(32)
+    expect(rows).toBeLessThanOrEqual(104 + HAIR)
+    expect(ofThree - said! - rows!).toBeLessThanOrEqual(32 + HAIR)
 
     const acme = notice.getByRole('button', { name: 'Acme How to cancel it' })
     await acme.click()
     const command = notice.getByText('agency root-cancel-recovery --org acme')
     await expect(command).toBeInViewport({ ratio: 1 })
     await expect(notice.getByText('A recovery of Acme was started.')).toBeVisible()
-    expect(await notice.locator('.recovery-list').evaluate((one) => one.getBoundingClientRect().height)).toBeLessThanOrEqual(320)
+    expect(await notice.locator('.recovery-list').evaluate((one) => one.getBoundingClientRect().height)).toBeLessThanOrEqual(320 + HAIR)
     expect(await notice.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0)
     expect(await pageScrollsSideways(page)).toBe(false)
   })

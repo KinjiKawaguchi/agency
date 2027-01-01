@@ -1,6 +1,6 @@
 .plugin-sheet { border: 1px solid var(--border); border-radius: 20px; padding: 24px; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; color: var(--ink); background: var(--panel); }
 .plugin-sheet::backdrop { background: rgb(0 0 0 / 35%); }
-.plugin-sheet h2 { font-size: 20px; margin: 0 0 8px; }
+.plugin-sheet h2 { font-size: var(--text-heading); margin: 0 0 8px; }
 .plugin-sheet p { margin: 8px 0; }
 .plugin-sheet-list { margin: 16px 0 0; padding: 0; border: none; }
 .plugin-sheet-choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); min-width: 0; }
