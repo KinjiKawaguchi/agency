@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import type { PropsWithChildren } from 'react'
 import { createApiClient, type ApiClient } from '@/api/client'
+import type { Me } from '@/api/clientApi'
 import { ApiProvider } from '@/api/context'
 import { holdKey, type Move } from '@/api/moves'
 import { meQuery, TEAM_KEY } from '@/api/queries'
@@ -25,8 +26,8 @@ async function answerCheck(read: ApiClient['teamSnapshot']) {
   )
   const [item] = openItems([teamOf(sampleTeamView)])
   if (item === undefined) throw new Error('No request in the sample team')
-  const { result } = renderHook(() => useCheckAnswer()(item), { wrapper })
-  return () => result.current(me)
+  const { result } = renderHook(() => useCheckAnswer()(item, me.account.id), { wrapper })
+  return () => result.current.read()
 }
 
 it('lets the shown answer proceed when the node cannot be read', async () => {
@@ -53,6 +54,32 @@ it('lets the shown answer proceed after three seconds without a reply', async ()
   }
 })
 
+describe('whom an answer is signed for', () => {
+  const [item] = openItems([teamOf(sampleTeamView)])
+  function accountFor(account: string | undefined, viewer: Me | undefined) {
+    const api = createApiClient(createTestNode().handle)
+    const client = new QueryClient()
+    client.setQueryData(meQuery(api).queryKey, viewer)
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}><ApiProvider client={api}>{children}</ApiProvider></QueryClientProvider>
+    )
+    return renderHook(() => useCheckAnswer()(item!, account), { wrapper }).result.current.account
+  }
+
+  it('is the account that gave it while the page has that one', async () => {
+    const me = await createApiClient(createTestNode().handle).me()
+    expect(accountFor('alice', me)()).toBe('alice')
+    expect(accountFor('bob', me)).toThrow('otherAccount')
+  })
+
+  it('is nobody where either is not known', async () => {
+    const me = await createApiClient(createTestNode().handle).me()
+    expect(accountFor('alice', undefined)).toThrow('otherAccount')
+    expect(accountFor(undefined, me)).toThrow('otherAccount')
+    expect(accountFor(undefined, undefined)).toThrow('otherAccount')
+  })
+})
+
 describe('a request that the viewer has just moved', () => {
   afterEach(() => vi.restoreAllMocks())
   const [, request] = sampleTeamView.requests
@@ -73,8 +100,8 @@ describe('a request that the viewer has just moved', () => {
     const wrapper = ({ children }: PropsWithChildren) => (
       <QueryClientProvider client={client}><ApiProvider client={api}>{children}</ApiProvider></QueryClientProvider>
     )
-    const { result } = renderHook(() => useCheckAnswer()(item!, ({ held }) => held === undefined), { wrapper })
-    return result.current(me)
+    const { result } = renderHook(() => useCheckAnswer()(item!, me.account.id, ({ held }) => held === undefined), { wrapper })
+    return result.current.read()
   }
 
   it('is checked where the viewer sees it: one that is being taken back can be answered', async () => {

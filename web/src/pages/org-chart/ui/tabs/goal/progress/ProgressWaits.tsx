@@ -8,7 +8,7 @@ import '@/i18n/areas/unitState'
 
 /**
  * The room of the buttons for the period, which come with the files of the section: their words in their size, unseen and unheard. Where the line is too narrow for the title and the
- * buttons, the title is broken and the line is higher, so that the room has to be as wide as the buttons are.
+ * buttons, the buttons go under the title, so that the room has to be as wide as the buttons are.
  */
 function PeriodRoom() {
   const { t } = useI18n()

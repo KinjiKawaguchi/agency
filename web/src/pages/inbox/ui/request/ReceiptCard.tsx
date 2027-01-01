@@ -98,13 +98,15 @@ interface ReceiptCardProps {
   itemKey: string
   choice: string | undefined
   note: string
+  /** The device still signs it: neither the outbox nor the log has it. */
+  isSigning?: boolean | undefined
   teamLabel: string
   onRecover: RecoverAnswer
   action?: ReactNode
 }
 
 /** Both open-request views read the same delivery evidence for an answer. */
-export function ReceiptCard({ me, id, itemKey, choice, note, teamLabel, onRecover, action }: ReceiptCardProps) {
+export function ReceiptCard({ me, id, itemKey, choice, note, isSigning = false, teamLabel, onRecover, action }: ReceiptCardProps) {
   const { t } = useI18n()
   const outbox = useOutbox()
   const kept = outbox.entries.find((entry) => entry.id === id && entry.kind === 'answer')
@@ -115,6 +117,7 @@ export function ReceiptCard({ me, id, itemKey, choice, note, teamLabel, onRecove
     return loggedCard(t, { entry, me, itemKey, onRecover, onDiscard: kept === undefined ? undefined : discard, action })
   }
   const words = t.requestParts.receipt
+  if (isSigning) return waitingCard(t, { title: words.sending, reason: words.unconfirmedWhy, choice, note, action })
   if (kept === undefined) return waitingCard(t, { title: words.unconfirmed, reason: words.unconfirmedWhy, choice, note, action })
   // An ended sign-in counts as no try. The card that says it is being sent stays, with the reason it waits for now, so that a selection or the keyboard's place in it is not lost.
   if (kept.phase === 'sending' && kept.attempts === 0) {

@@ -12,7 +12,7 @@ const open = (path: string, options: Parameters<typeof createTestNode>[0] = {}, 
 const region = () => screen.findByRole('region', { name: locale === 'ja' ? '進み' : 'Progress' })
 let locale: 'en' | 'ja' = 'en'
 
-// The section is drawn by its own files from the first draw: until they are here another one stands in its place, which a test would hold on to.
+// Until its file is here, the part's shape stands in its place: a test could find that one, and look for the numbers in it when it is gone.
 beforeAll(() => orgProgress.load())
 
 describe('the org progress on the goals tab of the top unit', () => {

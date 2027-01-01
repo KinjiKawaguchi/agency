@@ -14,8 +14,10 @@ import { sendFailureText, useSendAnswer } from '../decide/useSendAnswer'
 import type { PuttingOff } from '../put-off/useHold'
 import { heldWords } from '../put-off/words'
 import { choiceOf, standingOf, type Choice } from './choice'
+import { forgetHeld, keepHeld } from './heldNote'
 import { lastIn, nextAfter, openIn, queueOf, skipIn } from './queue'
-import { forgetHeld, keepHeld } from './unsent'
+import { signingNow } from './signing'
+import { whileSigning } from './whileSigning'
 import { AnswerCheckError } from '../decide/useCheckAnswer'
 import { unsentWords } from './UnsentNotice'
 import { HELD_MS, useHeldBack, type NotSent, type Sent } from './useHeldBack'
@@ -179,7 +181,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
       return { isSent: false, why: words[standing], canSendAgain: false }
     }
     try {
-      const kept = await sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer)
+      const kept = await whileSigning(choice, () => sendAnswer(choice.item, choice.draft, choice.draft, { account: choice.account, canAnswer: isToAnswer }))
       settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: kept.id })
       forgetHeld(titleOf(choice))
       onSent(choice.key, choice.draft)
@@ -201,7 +203,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
     onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
   })
   const { held, sending } = back
-  useLayoutEffect(() => keepHeld([...held, ...sending].map(titleOf)), [held, sending])
+  useLayoutEffect(() => keepHeld([...held, ...signingNow()].map(titleOf)), [held, sending])
   return back
 }
 
@@ -231,7 +233,7 @@ function usePutOff({ settle, unsettle, comeBack, reopen }: Order, say: Say, sayN
 }
 
 /** A comment starts a discussion immediately. */
-function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, say: Say, sendAnswer: SendAnswer) {
+function useComment({ draftOf, onSent, onDraft }: RunInput, account: string, { settle }: Order, say: Say, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const toast = useToast()
   const commenting = useRef(new Set<string>())
@@ -242,7 +244,7 @@ function useComment({ draftOf, onSent, onDraft }: RunInput, { settle }: Order, s
     const kept = shownText === undefined ? saved : { ...saved, text: shownText }
     if (shownText !== undefined) onDraft(item.key, { text: shownText })
     try {
-      const answer = await sendAnswer(item, { ...kept, choice: null }, kept)
+      const answer = await sendAnswer(item, { ...kept, choice: null }, kept, { account })
       onSent(item.key, kept)
       settle(item.key, { is: 'inTalk', freed: 0, answerId: answer.id })
       say(t.oneByOne.commented(item.drafter?.label ?? printable(item.request.from)))
@@ -265,7 +267,7 @@ function undoLast(said: Said | undefined, back: ReturnType<typeof useAnswers>, o
 }
 
 /** The queue advances immediately. Leaving cancels every answer still within its five seconds. */
-export function useRun(input: RunInput): Run {
+export function useRun(input: RunInput, account: string): Run {
   const { t } = useI18n()
   const outbox = useOutbox()
   const order = useOrder(input)
@@ -275,7 +277,7 @@ export function useRun(input: RunInput): Run {
   const back = useAnswers(input, order, sendAnswer)
   const { held } = back
   const { putOff, isOnWay } = usePutOff(order, say, sayNothing)
-  const comment = useComment(input, order, say, sendAnswer)
+  const comment = useComment(input, account, order, say, sendAnswer)
   const outcomes = useAnswerOutcomes(settled, outbox)
   const results = [...settled.values()].map((result) => resultOf(result, outbox, outcomes))
   return {
@@ -292,7 +294,7 @@ export function useRun(input: RunInput): Run {
       sayNothing()
       input.onDraft(item.key, { choice: draft.choice })
       settle(item.key, { is: 'decided', freed: freedBy(item), answerId: null })
-      back.hold(choiceOf(item, draft))
+      back.hold(choiceOf(item, draft, account))
     },
     comment: (item, shownText) => void comment(item, shownText),
     putOff,

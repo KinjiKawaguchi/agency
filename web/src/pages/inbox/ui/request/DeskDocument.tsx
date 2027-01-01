@@ -8,7 +8,9 @@ import { OnDemandPart } from '@/shared/lib/loading'
 import type { Whole } from '@/shared/whole'
 import type { Conditions } from '../../model/conditions'
 import type { SignEntry } from '../../model/entries'
+import { sentTextOf } from '../../model/placedComment'
 import type { useDecision } from '../decide/useDecision'
+import type { Choice } from '../run/choice'
 import { InboxItemSkeleton } from '../InboxSkeleton'
 import { decidedDetail, missingRequest, receipt } from './documentParts'
 import { openRequest, signDetail } from './parts'
@@ -21,6 +23,8 @@ interface DeskDocumentProps {
   me: Me
   current: DeskItem | undefined
   answer: { item: DeskItem; id: string; choice: string | undefined; note: string } | undefined
+  /** The answer to the open request that the device is signing now. */
+  signed: Choice | undefined
   selectedSign: SignEntry | undefined
   decidedId: string | undefined
   teams: readonly { view: TeamView }[]
@@ -39,7 +43,7 @@ interface DeskDocumentProps {
 }
 
 /** The open document is drawn beside the list or on its own screen. The desk holds decision state and keyboard guards. */
-export function DeskDocument({ me, selectedSign, decidedId, teams, answer, current, decision, conditions, onConditionsChange, whole, sendPlaces, isCovered, isLoading, requestRead, onNext, onBack, onRecover, isPhone }: DeskDocumentProps) {
+export function DeskDocument({ me, selectedSign, decidedId, teams, answer, signed, current, decision, conditions, onConditionsChange, whole, sendPlaces, isCovered, isLoading, requestRead, onNext, onBack, onRecover, isPhone }: DeskDocumentProps) {
   const phoneBack = isPhone ? onBack : undefined
   const skeleton = <InboxItemSkeleton />
   if (selectedSign !== undefined) return (
@@ -52,9 +56,10 @@ export function DeskDocument({ me, selectedSign, decidedId, teams, answer, curre
       {(DecidedDetail) => <DecidedDetail key={decidedId} me={me} id={decidedId} views={teams.map((team) => team.view)} whole={whole} onBack={phoneBack} onRecover={onRecover} />}
     </OnDemandPart>
   )
-  if (answer !== undefined) return (
+  const shown = signed === undefined ? answer : { item: signed.item, id: `signing:${signed.key}`, choice: signed.said, note: sentTextOf(signed.draft), isSigning: true }
+  if (shown !== undefined) return (
     <OnDemandPart key="receipt" source={receipt} shape={skeleton}>
-      {(Receipt) => <Receipt key={answer.id} {...answer} me={me} whole={whole} onNext={onNext} onBack={phoneBack} onRecover={onRecover} />}
+      {(Receipt) => <Receipt key={shown.id} {...shown} me={me} whole={whole} onNext={onNext} onBack={phoneBack} onRecover={onRecover} />}
     </OnDemandPart>
   )
   if (current === undefined) {

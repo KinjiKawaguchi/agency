@@ -1,7 +1,7 @@
 import '@/i18n/areas/talk'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { Info } from '@/shared/ui/info'
+import { LaterInfo } from '@/shared/LaterInfo'
 import type { CustodyNote } from '../../model/custodyNote'
 import { DockNotice } from '../DockNotice'
 import '@/i18n/areas/chatState'
@@ -21,7 +21,7 @@ export function CustodyNotice({ note, team }: { note: CustodyNote; team: string 
     <div className="talk-closed" role="note">
       <Icon name="devices" />
       <p>{what}</p>
-      <Info label={t.talk.more(what)}>{why}</Info>
+      <LaterInfo label={t.talk.more(what)}>{why}</LaterInfo>
     </div>
   )
 }

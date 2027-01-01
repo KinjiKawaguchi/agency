@@ -35,8 +35,8 @@ it('stands beside the title while its file does not come, only a press says so a
     </I18nProvider>,
   )
   expect(mark()).toBeInTheDocument()
+  await waitFor(() => expect(file.asked).toBe(1))
   await act(async () => undefined)
-  expect(file.asked).toBe(1)
   expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 

@@ -20,6 +20,7 @@ export const sharedParts: readonly SharedPart[] = [
       'pages/inbox/model/placedComment.ts',
       'pages/inbox/ui/decide/actions.ts',
       'pages/inbox/ui/request/explanation/useRichRequests.ts',
+      'features/confirm-before/index.ts',
       'features/confirm-before/model/confirmBefore.ts',
     ],
   },

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useState } from 'react'
 import { acknowledged, confirmationShown, isHeld, watchSeeing, type ExplanationWatch } from './watch'
 
 export interface ExplanationWatching {
@@ -12,14 +12,17 @@ export interface ExplanationWatching {
   confirmationAsked: () => void
 }
 
+/** What the owner was shown of each request, for every way to answer it: a page that has two of them gives both the same. */
+export type Watches = ReturnType<typeof useWatches>
+export const useWatches = () => useState<ReadonlyMap<string, ExplanationWatch>>(() => new Map())
+
 /**
- * What the owner has been shown of the open request's explanation. `id` names what is watched (the request, and whether its explanation is drawn at all): when it changes, the watch
- * starts from what is shown the first time. `key` is the explanation as it is shown now (`explanationKey`).
+ * What the owner has been shown of the open request. `id` names what is watched (the request, and whether its explanation is drawn at all): when it changes, the watch
+ * starts from what is shown the first time. `key` is what is shown now.
  */
-export function useExplanationWatch(id: string, key: string): ExplanationWatching {
-  const [state, setState] = useState<ReadonlyMap<string, ExplanationWatch>>(() => new Map())
+export function useExplanationWatch([state, setState]: Watches, id: string, key: string): ExplanationWatching {
   const watch = state.get(id) ?? watchSeeing(key)
-  if (!state.has(id)) setState(new Map([...state, [id, watch]]))
+  useLayoutEffect(() => setState((now) => (now.has(id) ? now : new Map([...now, [id, watchSeeing(key)]]))), [id])
   const update = useCallback((change: (now: ExplanationWatch) => ExplanationWatch) => setState((now) => {
     const previous = now.get(id)
     return previous === undefined ? now : new Map([...now, [id, change(previous)]])

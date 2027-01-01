@@ -1,5 +1,9 @@
 /* The progress of the org on the goals tab of its top unit (shared/part.css). Flat: hairlines between parts, a thin left rule for a failure, bars in the flow colour. */
 .op { gap: var(--space-12); }
+/* The title stays whole: where the buttons for the period do not fit beside it, they go under it. */
+.op > .part-head { flex-wrap: wrap; }
+.op > .part-head h3 { flex: 1 1 auto; }
+.op > .part-head .part-end { margin-left: 0; }
 
 /* As wide and as high as the buttons for the period (ui/toggle.tsx, `outline` and `sm`): a line of 1px and 12px on each side of a word. */
 .op-period-room { display: inline-flex; gap: var(--space-8); visibility: hidden; }

@@ -135,7 +135,7 @@ export default function RequestSide({ selected }: { selected: string }) {
   const kept = outbox.entries.find((entry) => entry.kind === 'answer' && entry.itemKey === selected && (item === undefined || keptKey(entry) === selected || item.request.options.length === 0))
   const answer = remembered ?? (kept?.kind === 'answer' ? { id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account } : undefined)
   useEffect(() => outbox.onDiscard(({ id }) => setAnswer((now) => now?.id === id ? undefined : now)), [outbox])
-  const decision = useDecision(answer === undefined ? current : undefined, (item, _draft, kept) => setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account }))
+  const decision = useDecision(answer === undefined ? current : undefined, read.me?.account.id, (item, _draft, kept) => setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account }))
   const recover = (key: string, draft: Draft, id: string): void => {
     decision.recoverDraft(key, draft, id)
     setAnswer(undefined)
