@@ -55,10 +55,10 @@ export function DecidedDetail({ me, id, views, whole, onBack, onRecover }: Decid
     return (
       <article className="inbox-item">
         {onBack === undefined ? null : (
-          <button type="button" className="inbox-back" onClick={onBack}>
+          <PlainButton look="back" className="inbox-back" onClick={onBack}>
             <span aria-hidden="true">‹ </span>
             {t.inboxPage.detail.back}
-          </button>
+          </PlainButton>
         )}
         <p className="inbox-others" role="alert">
           {error instanceof ApiError && error.status === 404 ? text.missing : text.unreadable(failureText(t, error))}

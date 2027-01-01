@@ -20,14 +20,7 @@
 
 .inbox-back {
   align-self: flex-start;
-  min-height: 44px;
-  margin: -8px 0 -4px -6px;
-  padding: 0 12px 0 6px;
-  border: none;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 600;
+  margin: -8px 0 -4px;
 }
 
 /* An open request is the whole screen of a phone, above the bar of the entries. */

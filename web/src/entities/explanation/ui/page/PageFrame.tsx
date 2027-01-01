@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useApi } from '@/api/context'
 import { pageLibraryCalls } from '@/api/calls/pageLibraries'
 import { useI18n } from '@/i18n'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { PageBinding } from '../../model/binding'
 import { fingerprintOf } from '../MockFrame'
 import { RELOAD_EVERY_MS } from './pageLimits'
@@ -84,9 +85,9 @@ function Relay({ author, html, fallback, binding, isMain = false, overlay }: Pag
   if (phase.name === 'ended') {
     return (
       <PageWords author={author} fallback={fallback} note={{ hung: text.pageEnded, moved: text.pageMoved, slow: text.pageSlow }[phase.reason]} isMain={isMain}>
-        <button
-          type="button"
-          className="inbox-exp-page-again"
+        <PlainButton
+          look="outline"
+          className="inbox-exp-page-again min-h-9 disabled:pointer-events-none disabled:opacity-50"
           disabled={secondsLeft > 0}
           onClick={() => {
             setStartedAt(Date.now())
@@ -94,7 +95,7 @@ function Relay({ author, html, fallback, binding, isMain = false, overlay }: Pag
           }}
         >
           {secondsLeft > 0 ? text.pageLoadAgainIn(secondsLeft) : text.pageLoadAgain}
-        </button>
+        </PlainButton>
       </PageWords>
     )
   }

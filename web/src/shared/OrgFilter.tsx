@@ -1,5 +1,5 @@
-import { OrgChip } from './OrgChip'
-import './orgChip.css'
+import { PlainButton } from './ui/plain-button'
+import './orgFilter.css'
 
 export interface OrgOption {
   id: string
@@ -15,20 +15,19 @@ interface OrgFilterProps {
   label: string
   /** The orgs chosen after the tap; none goes back to every org. */
   onChoose: (orgs: readonly string[]) => void
-  className?: string
 }
 
 const toggled = (list: readonly string[], value: string): string[] => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value])
 
-/** The orgs of a screen as the chips of the inbox's place filter: any number may be pressed, and none pressed shows every org. */
-export function OrgFilter({ orgs, chosen, label, onChoose, className }: OrgFilterProps) {
+/** The orgs of a screen side by side: any number may be pressed, and none pressed shows every org. */
+export function OrgFilter({ orgs, chosen, label, onChoose }: OrgFilterProps) {
   if (orgs.length < 2) return null
   return (
-    <div className={className === undefined ? 'org-filter' : `org-filter ${className}`} role="group" aria-label={label}>
+    <div className="org-filter" role="group" aria-label={label}>
       {orgs.map((org) => (
-        <OrgChip key={org.id} isOrg isPressed={chosen.includes(org.id)} onToggle={() => onChoose(toggled(chosen, org.id))}>
+        <PlainButton key={org.id} look="outline" className="min-h-9 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:text-primary-foreground" aria-pressed={chosen.includes(org.id)} onClick={() => onChoose(toggled(chosen, org.id))}>
           {org.label}
-        </OrgChip>
+        </PlainButton>
       ))}
     </div>
   )

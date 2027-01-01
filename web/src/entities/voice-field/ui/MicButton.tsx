@@ -1,5 +1,6 @@
 import { Icon } from '@/icons/Icon'
 import type { Voice } from '@/shared/voice-recognition'
+import { PlainButton } from '@/shared/ui/plain-button'
 import './voiceField.css'
 
 interface MicButtonProps {
@@ -17,8 +18,8 @@ export function MicButton({ state, label, onPress }: MicButtonProps) {
   const isListening = state === 'listening'
   const isStarting = state === 'starting'
   return (
-    <button type="button" className={isListening ? 'icon-button is-listening' : 'icon-button'} title={label} aria-label={label} aria-pressed={isListening} aria-disabled={isStarting} onClick={isStarting ? undefined : onPress}>
+    <PlainButton look="bare" data-slot="icon-button" className={isListening ? 'icon-button is-listening' : 'icon-button'} title={label} aria-label={label} aria-pressed={isListening} aria-disabled={isStarting} onClick={isStarting ? undefined : onPress}>
       {isListening ? <span className="voice-bars" aria-hidden="true"><i /><i /><i /><i /><i /></span> : <Icon name="mic" />}
-    </button>
+    </PlainButton>
   )
 }
