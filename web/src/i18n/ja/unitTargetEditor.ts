@@ -18,6 +18,7 @@ export const unitTargetEditor: Messages['unitTargetEditor'] = {
   waitingSetting: (kpi, value, date) => `${kpi} の目標を ${value}（${date}まで）にする変更が、組織の鍵の署名を待っています。`,
   waitingRemoving: kpi => `${kpi} の目標を外す変更が、組織の鍵の署名を待っています。`,
   waitingUnknown: '目標の変更が、組織の鍵の署名を待っています。',
+  waitingMany: count => `${count} 件の目標の変更が、組織の鍵の署名を待っています`,
   stays: value => `署名されるまで、今の ${value} のままです。`,
   staysUnset: '署名されるまで、今は目標がありません。',
   inInbox: 'インボックスに出ています。',

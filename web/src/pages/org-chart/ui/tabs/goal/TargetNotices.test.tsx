@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Kpi } from '../../../../../../../bindings/Kpi'
 import type { OrgChart } from '@/api/clientApi'
 import { I18nProvider } from '@/i18n'
 import type { HeldTarget } from './heldTargets'
-import { heldLineId, TargetNotices } from './TargetNotices'
+import { heldBy, heldLineId, TargetNotices } from './TargetNotices'
 
 const ACTIVATION: Kpi = { id: 'activation', label: 'Activation', kind: 'product', unit: 'percent', goodWhen: 'higher' }
 const REVENUE: Kpi = { id: 'revenue', label: 'Monthly revenue', kind: 'business', unit: 'money', currency: 'JPY', goodWhen: 'higher' }
@@ -33,9 +34,48 @@ describe('the lines that say a change waits', () => {
     expect(heldLineId('activation')).toBe('target-held-activation')
   })
 
-  it('has one line for each change, each with its own id', () => {
-    const lines = show([SET, { id: 'b', kind: 'clearTarget', kpi: 'revenue' }])
-    expect(lines.map((one) => one.id)).toEqual(['target-held-activation', 'target-held-revenue'])
+  describe('with more than one change', () => {
+    const many = (count: number): HeldTarget[] => Array.from({ length: count }, (_, n) => ({ id: `h${n}`, kind: 'setTarget', kpi: `kpi-${n}`, value: '10', by: '2027-02-01' }))
+    const rowsOf = (line: HTMLElement | undefined) => [...line!.querySelectorAll<HTMLElement>('.notice-thing')]
+
+    it.each([2, 40])('has one line for %i of them, and each in the list behind it', (count) => {
+      const lines = show(many(count))
+      expect(lines).toHaveLength(1)
+      expect(within(lines[0]!).getAllByRole('button')[0]).toHaveTextContent(`${count} changes of targets wait for the root key's signature`)
+      expect(rowsOf(lines[0]).map((row) => row.textContent)).toEqual(many(count).map(({ kpi }) => `${kpi}10`))
+      expect(within(lines[0]!).getAllByText('It is listed in the inbox.')).toHaveLength(1)
+    })
+
+    it('says of each what it asks and what stays until it is signed, as one alone does', async () => {
+      const [line] = show([SET, { id: 'b', kind: 'clearTarget', kpi: 'revenue' }, { id: 'c', kind: 'setTarget', kpi: 'churn' }])
+      const rows = rowsOf(line)
+      expect(rows.map((row) => row.textContent)).toEqual(['Activation45%', 'Monthly revenue', 'churn'])
+      const said = rows.map((row) => row.closest('li')?.querySelector('.notice-why')?.textContent)
+      expect(said).toEqual([
+        "A change of the target for Activation to 45% by Mar 31, 2027 waits for the root key's signature. Until it is signed, the target stays 40%.",
+        "Taking the target for Monthly revenue off waits for the root key's signature. Until it is signed, this unit has no target for this KPI.",
+        "A change of a target waits for the root key's signature. Until it is signed, this unit has no target for this KPI.",
+      ])
+      await userEvent.setup().click(rows[1]!)
+      expect(rows[1]).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it.each([1, 3])('gives the words of a KPI’s own change, and where it is signed, to what points at them (%i)', (count) => {
+      show([SET, ...many(count - 1)])
+      const says = heldBy('activation').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ')
+      expect(says).toMatch(/Activation to 45% by Mar 31, 2027 waits for the root key's signature\. Until it is signed, the target stays 40%\..*It is listed in the inbox\./)
+      expect(says).not.toContain('kpi-0')
+    })
+
+    it('gives no value to a removal, also where the node sends one with it', () => {
+      const [line] = show([SET, { id: 'b', kind: 'clearTarget', kpi: 'revenue', value: '5', by: '2027-02-01' }])
+      expect(rowsOf(line)[1]?.textContent).toBe('Monthly revenue')
+    })
+
+    it('says it in Japanese', () => {
+      const [line] = show(many(3), { locale: 'ja' })
+      expect(line).toHaveTextContent('3 件の目標の変更が、組織の鍵の署名を待っています')
+    })
   })
 
   it('says a removal waits, without a value', () => {

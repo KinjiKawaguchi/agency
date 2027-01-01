@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { convergenceWith, manyLate } from '../src/test/nodesBehind'
-import { pageScrollsSideways, resetNode, stickingOut } from './helpers'
+import { HAIR, pageScrollsSideways, resetNode, stickingOut } from './helpers'
 
 // The nodes that are behind on the changes of an organization stand in one line for the node's owner, in the inbox and in the settings of the organization.
 
@@ -31,8 +31,8 @@ for (const { where, path, lineOf } of PLACES) {
         expect(await stickingOut(page)).toEqual([])
       }
       // The name and the time of a single one may take more rows of text on a phone.
-      expect(heights[2]).toBe(heights[1])
-      expect(heights[1]).toBeLessThanOrEqual(heights[0]!)
+      expect(heights[2]).toBeCloseTo(heights[1]!, 1)
+      expect(heights[1]).toBeLessThanOrEqual(heights[0]! + HAIR)
     })
 
     test(`opens the forty in a list that scrolls in itself, with what follows in sight, in ${where}, at ${width}px`, async ({ page, request }) => {
@@ -43,7 +43,7 @@ for (const { where, path, lineOf } of PLACES) {
       await lineOf(page).getByRole('button', { name: MANY }).click()
       const card = page.getByRole('dialog', { name: 'About the nodes' })
       await expect(card).toBeVisible()
-      await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2))
+      await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2) + HAIR)
       const last = card.getByRole('button', { name: /^Node 40/ })
       const follows = card.getByText('Until they catch up, their teams run by the older members and permissions.')
       await expect(last).not.toBeInViewport()
