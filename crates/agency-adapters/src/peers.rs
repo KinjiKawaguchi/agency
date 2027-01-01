@@ -184,14 +184,26 @@ async fn answer<T: DeserializeOwned>(
         return serde_json::from_slice(&bytes)
             .map_err(|error| PeerError::Unreachable(unreadable(status, &error)));
     }
-    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
-    let message = body["error"]
-        .as_str()
-        .map_or_else(|| status.to_string(), shown);
-    Err(PeerError::Status {
+    Err(failure_of(status, &bytes))
+}
+
+/// What an answer that is not a 2xx says. A node writes `{ "error": <text> }` with each of its own 5xx
+/// (`server::own_errors`), so a 5xx without it is a proxy's, or a tunnel's, in front of a node that did not answer.
+/// Any other status is taken as the node's whatever its body is: a refusal ends what was asked, and waiting for
+/// another answer would not.
+fn failure_of(status: reqwest::StatusCode, bytes: &[u8]) -> PeerError {
+    let body: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
+    let said = body["error"].as_str();
+    if status.is_server_error() && said.is_none() {
+        return PeerError::Unreachable(format!(
+            "no answer of the node's own ({})",
+            status.as_u16()
+        ));
+    }
+    PeerError::Status {
         status: status.as_u16(),
-        message,
-    })
+        message: said.map_or_else(|| status.to_string(), shown),
+    }
 }
 
 /// The root's node's answer to a join or a device change: the version it signed (`200`), or the handle of
@@ -500,5 +512,41 @@ impl Peers for HttpPeers {
         answer::<RootWire>(self.http.get(self.url(node, path)?).send().await)
             .await
             .map(RootWire::into_answer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn status() -> impl Strategy<Value = reqwest::StatusCode> {
+        (300u16..600).prop_map(|status| reqwest::StatusCode::from_u16(status).unwrap())
+    }
+
+    proptest! {
+        /// Whatever stands in front of a node writes, a 5xx that is not a node's refusal is no answer of the node's, and
+        /// none of its text is kept.
+        #[test]
+        fn a_5xx_that_no_node_wrote_is_no_answer(status in status(), body in "[a-zA-Z<>{}\\[\\]\": ,]{0,80}") {
+            prop_assume!(serde_json::from_str::<serde_json::Value>(&body).map_or(true, |body| !body["error"].is_string()));
+            let failure = failure_of(status, body.as_bytes());
+            let code = status.as_u16();
+            if code >= 500 {
+                prop_assert_eq!(failure, PeerError::Unreachable(format!("no answer of the node's own ({code})")));
+            } else {
+                prop_assert_eq!(failure, PeerError::Status { status: code, message: status.to_string() });
+            }
+        }
+
+        /// A node's own refusal is its answer, by every status.
+        #[test]
+        fn a_refusal_with_words_is_the_node_s(status in status(), said in "[ -~]{0,80}") {
+            let body = serde_json::json!({ "error": said }).to_string();
+            prop_assert_eq!(
+                failure_of(status, body.as_bytes()),
+                PeerError::Status { status: status.as_u16(), message: said }
+            );
+        }
     }
 }
