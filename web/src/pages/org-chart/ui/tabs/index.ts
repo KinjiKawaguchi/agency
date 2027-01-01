@@ -1,6 +1,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { askAgain } from '@/shared/lib/loading'
+import { lazyPage } from '@/shared/lib/lazyPage'
 import { UNIT_TABS, type UnitTab } from '../../model/unitTabs'
 
 /** What a tab of a unit's page is given: the org, its chart (units and members, already read) and the unit whose page it is. */
@@ -30,7 +31,7 @@ export interface OpeningTask {
 export type TabAccess = 'loading' | 'available' | 'none' | 'unknown'
 
 export interface TabEntry {
-  view: LazyExoticComponent<ComponentType<TabProps>>
+  view: ComponentType<TabProps>
   /**
    * What the tab needs of the viewer and the node, said once here and decided by the page: a tab that is `none` is not in the row (nothing is said of it,
    * as the menu does for a page of the owner's), and the address that names it goes to the first tab that is. A hook, given the page's org, chart and unit (an access can depend on the unit: an org
@@ -60,6 +61,11 @@ export const accessOfView = (path: string, modules: Record<string, Record<string
   return typeof hook === 'function' ? (hook as NonNullable<TabEntry['useAccess']>) : undefined
 }
 
+/** The tabs that say in their own place that their files are on the way, or did not come. The file of another one that is lost is the whole page's to say. */
+const TELLS_IN_PLACE: ReadonlySet<UnitTab> = new Set(['goal'])
+
+const viewOf = (tab: UnitTab, load: TabLoader): ComponentType<TabProps> => (TELLS_IN_PLACE.has(tab) ? lazyPage(load) : lazy(() => askAgain(load)))
+
 /**
  * The view of each tab, found and not listed: one folder of this directory for each slice of the org screen, with its view in `<Name>Tab.tsx` (loaded with the tab it is for) and,
  * when the tab needs something of the viewer, its access in `use<Name>Access.ts`. A new tab is its own folder and edits nothing here. A tab with no folder is an empty frame, for everyone.
@@ -69,7 +75,7 @@ export const TAB_VIEWS: TabViews = Object.fromEntries(
     const tab = tabOfFile(path)
     if (tab === undefined) return []
     const useAccess = accessOfView(path, ACCESS_MODULES)
-    return [[tab, { view: lazy(() => askAgain(load)), ...(useAccess === undefined ? {} : { useAccess }) }] as const]
+    return [[tab, { view: viewOf(tab, load), ...(useAccess === undefined ? {} : { useAccess }) }] as const]
   }),
 )
 
