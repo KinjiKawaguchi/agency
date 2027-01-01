@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { OrgChart } from '@/api/clientApi'
 import { createApiClient } from '@/api/client'
+import { partInfo } from '@/shared/partInfo'
 import { playPopovers } from '@/test/popovers'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
@@ -45,6 +46,9 @@ async function behind(page: Awaited<ReturnType<typeof settings>>, user: ReturnTy
   await user.click(await page.findByRole('button', { name: label }))
   return screen.findByRole('dialog', { name: label })
 }
+
+// Until its file is here, another button stands in the place of a mark: a test could find that one, and press it when it is gone.
+beforeAll(() => partInfo.load())
 
 describe('the settings of the organization itself', () => {
   beforeEach(() => {
