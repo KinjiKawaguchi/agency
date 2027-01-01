@@ -68,8 +68,8 @@ describe('a recovery of an org that waits', () => {
 
   it('has a row for each org where there are more, the label for people and the id for the command', async () => {
     renderApp({ node: createMockNode({ moreOrgs: true, recoveries: { acme: {}, lab: { takesEffectAt: AT } } }), path: '/desk', enrolled: true })
-    expect((await notice()).textContent).toBe('Recoveries of 2 orgs were started.')
-    expect(rows().map((row) => row.textContent)).toEqual(['AcmeYou can cancel it', 'LabYou can cancel it'])
+    expect((await notice()).textContent).toBe(`Recoveries of 2 orgs were started.The first can be finished from ${createFormatters('en').dateTime(AT)}.`)
+    expect(rows().map((row) => row.textContent)).toEqual(['AcmeHow to cancel it', 'LabHow to cancel it'])
     expect(await unfolded('Lab')).toHaveTextContent('--org lab')
     expect(screen.getAllByRole('alert', { name: /Recovery of an org/ })).toHaveLength(1)
   })
@@ -188,7 +188,7 @@ describe('a recovery of an org whose root key is on another node', () => {
     const node = createMockNode({ moreOrgs: true, recoveries: { acme: {}, lab: {} } })
     renderApp({ node, client: heldByOthers(node, 'lab'), path: '/desk', enrolled: true })
     await notice()
-    expect(rows().map((row) => row.textContent)).toEqual(['AcmeYou can cancel it', 'Lab'])
+    expect(rows().map((row) => row.textContent)).toEqual(['AcmeHow to cancel it', 'Lab'])
     expect((await unfolded('Lab')).textContent).toBe('Lab’s root key is being recovered.Its owner can cancel it.')
     expect(await unfolded('Acme')).toHaveTextContent('--org acme')
     expect(screen.getAllByText(/root-cancel-recovery/)).toHaveLength(1)
@@ -239,7 +239,7 @@ describe('the recoveries of many orgs', () => {
   it.each([2, 3, 40])('are one warning with a row for each of %i', (count) => {
     drawn(upTo(count))
     expect(document.querySelectorAll('.recovery-notice')).toHaveLength(1)
-    expect(line().textContent).toBe(`Recoveries of ${count} orgs were started.`)
+    expect(line()).toHaveTextContent(`Recoveries of ${count} orgs were started.`)
     expect(rows()).toHaveLength(count)
   })
 
@@ -255,9 +255,20 @@ describe('the recoveries of many orgs', () => {
     expect(open.closest('[inert]')).toBeNull()
   })
 
+  it('say while closed from when the first of them can be finished, whoever can cancel it and wherever it stands', () => {
+    const at = (time: string) => ({ ...STARTED, takesEffectAt: time })
+    drawn([org(1, true, at('2026-12-03T00:00:00Z')), org(2, false, at('2026-12-02T00:00:00Z')), org(3, true, at('2026-12-02T08:00:00Z')), org(4, true, at('2026-12-01')), org(5, true, {})])
+    expect(line()).toHaveTextContent(`The first can be finished from ${createFormatters('en').dateTime('2026-12-02T00:00:00Z')}.`)
+  })
+
+  it('say no moment where the node gives none that is one', () => {
+    drawn([org(1, true, {}), org(2, true, { takesEffectAt: 'soon' })])
+    expect(line().textContent).toBe('Recoveries of 2 orgs were started.')
+  })
+
   it('name first those this viewer can cancel, each kind in the order of the node', () => {
     drawn([org(1, false), org(2), org(3, false), org(4)])
-    expect(rows().map((row) => row.textContent)).toEqual(['Org 2You can cancel it', 'Org 4You can cancel it', 'Org 1', 'Org 3'])
+    expect(rows().map((row) => row.textContent)).toEqual(['Org 2How to cancel it', 'Org 4How to cancel it', 'Org 1', 'Org 3'])
   })
 
   it('are told quietly where none of them is for this viewer to cancel', () => {
@@ -274,7 +285,7 @@ describe('the recoveries of many orgs', () => {
     expect(line()).toBe(before)
     again([org(1), org(3)])
     expect(line()).not.toBe(before)
-    expect(line().textContent).toBe('Recoveries of 2 orgs were started.')
+    expect(line()).toHaveTextContent('Recoveries of 2 orgs were started.')
   })
 
   it('have no way to be closed, and are one in full again once the others have ended', () => {
@@ -294,7 +305,7 @@ describe('the recoveries of many orgs', () => {
 
   it('are said in Japanese', () => {
     drawn([org(1), org(2, false)], 'ja')
-    expect(line().textContent).toBe('2 組織で、組織の鍵の復旧が始まりました。')
-    expect(rows().map((row) => row.textContent)).toEqual(['Org 1取り消せます', 'Org 2'])
+    expect(line().textContent).toBe(`2 組織で、組織の鍵の復旧が始まりました。最も早いものは、${createFormatters('ja').dateTime(AT)}から復旧の手続きを終えられます。`)
+    expect(rows().map((row) => row.textContent)).toEqual(['Org 1取り消し方', 'Org 2'])
   })
 })

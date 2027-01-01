@@ -40,21 +40,26 @@ function Said({ one }: { one: Recovery }) {
 
 const Mark = () => <span className="recovery-mark" aria-hidden="true">{'\u26A0\uFE0E'}</span>
 
-/** One warning for many recoveries: how many, and a row for each, which unfolds to what is said of one alone. Those this viewer can cancel come first, and say so while they are closed. */
+/** One warning for many recoveries: how many, from when the first can be finished, and a row for each, which unfolds to what is said of one alone. Those this viewer can cancel come first, and say while they are closed that a press shows how. */
 function Many({ all }: { all: readonly Recovery[] }) {
   const { t, fmt } = useI18n()
   const { recovery } = t.desk
   const own = all.filter((one) => one.isRoot)
   const sorted = [...own, ...all.filter((one) => !one.isRoot)]
+  // The wire has one form of a time, in which the text of an earlier one sorts first.
+  const [first] = all.flatMap(({ takesEffectAt }) => (takesEffectAt !== undefined && fmt.isTime(takesEffectAt) ? [takesEffectAt] : [])).sort()
   return (
     <section className="recovery-notice" aria-label={recovery.label}>
       <Mark />
-      {/* Only the line is the alert: with the rows in it, each one that unfolds would have all of them read aloud again. Another org makes it a new one, so that it is read then too. */}
-      <p key={JSON.stringify(sorted.map((one) => one.org.id))} className="recovery-body" role={own.length > 0 ? 'alert' : 'status'} aria-label={recovery.label}>
-        <strong>{recovery.startedMany(fmt.integer(all.length))}</strong>
-      </p>
+      {/* Only what is said of them all is the alert: with the rows in it, each one that unfolds would have all of them read aloud again. Another org makes it a new one, so that it is read then too. */}
+      <div key={JSON.stringify(sorted.map((one) => one.org.id))} className="recovery-body" role={own.length > 0 ? 'alert' : 'status'} aria-label={recovery.label}>
+        <p>
+          <strong>{recovery.startedMany(fmt.integer(all.length))}</strong>
+        </p>
+        {first === undefined ? null : <p>{recovery.firstCanFinishFrom(fmt.dateTime(first))}</p>}
+      </div>
       <ul className="recovery-list">
-        <NoticeThings things={sorted.map((one) => ({ key: one.org.id, name: one.org.label, at: one.isRoot ? recovery.canCancel : undefined, why: <Said one={one} /> }))} />
+        <NoticeThings things={sorted.map((one) => ({ key: one.org.id, name: one.org.label, at: one.isRoot ? recovery.howToCancel : undefined, why: <Said one={one} /> }))} />
       </ul>
     </section>
   )

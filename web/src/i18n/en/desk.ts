@@ -11,8 +11,10 @@ export const desk = {
     started: (org: string) => `A recovery of ${org} was started.`,
     /** More than one of them, in one line over the list of the orgs. */
     startedMany: (count: string) => `Recoveries of ${count} orgs were started.`,
-    /** At the end of the row of an org whose root key this node holds. */
-    canCancel: 'You can cancel it',
+    /** Under that line: from when the one that is the first to be over can be finished. */
+    firstCanFinishFrom: (time: string) => `The first can be finished from ${time}.`,
+    /** At the end of the row of an org whose root key this node holds, which unfolds to the command. */
+    howToCancel: 'How to cancel it',
     canFinishFrom: (time: string) => `The recovery can be finished from ${time}.`,
     ifNotYou: 'If this wasn’t you, cancel it on the root key’s node:',
     cancelByName: ['If this wasn’t you, cancel it on the root key’s node by running ', ' for this org.'] satisfies Around,
