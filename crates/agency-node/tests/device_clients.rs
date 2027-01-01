@@ -3,7 +3,13 @@
 //! read by no rule.
 mod common;
 
+use agency_adapters::files::DataDir;
 use agency_core::device_clients::{DeviceClients, MAX_UNLISTED, UNLISTED_DAYS};
+use agency_core::devices::request_device_as;
+use agency_core::guests::Caller;
+use agency_core::ports::DeviceRequestStore;
+use agency_proto::client::DeviceRequestInput;
+use agency_proto::client_version::Platform;
 use agency_proto::clock::Duration;
 use agency_proto::device_client::DeviceClient;
 use agency_proto::{AccountKey, Custody};
@@ -287,6 +293,13 @@ async fn an_entry_stays_while_an_org_lists_the_device_and_goes_after_its_days_wh
     // Past its days the key may ask again, and its word is the new one.
     ask(&alice, OWNER, &unlisted, Some("linux/0.1.0")).await;
     assert_eq!(kind_of(&alice, &unlisted), Some(DeviceClient::Linux));
+
+    // So is it when no other request took the old entry out in between.
+    alice
+        .clock
+        .advance(Duration::days(UNLISTED_DAYS) + Duration::seconds(1));
+    ask(&alice, OWNER, &unlisted, Some("macos/0.3.0")).await;
+    assert_eq!(kind_of(&alice, &unlisted), Some(DeviceClient::Macos));
 }
 
 #[tokio::test]
@@ -330,21 +343,52 @@ async fn a_file_that_cannot_be_read_stops_nothing_and_is_not_written_over() {
     assert_eq!(in_members(&alice, &phone).await, Value::Null);
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn two_devices_that_ask_at_once_are_both_noted() {
+/// The word is noted under the lock of the requests, or one that read the file before another wrote it would take the
+/// other's word away. The file is a pipe here, so that the node stands still in the middle of noting, and nobody else
+/// gets the lock until it has the file.
+#[cfg(unix)]
+#[tokio::test]
+async fn nobody_else_writes_while_a_word_is_noted() {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    use std::time::Duration as Wait;
     let (alice, _) = with_guest().await;
-    for round in 0..40u8 {
-        let _ = std::fs::remove_file(file(&alice));
-        let (one, other) = (key(10), key(11));
-        let asked = tokio::join!(
-            ask(&alice, OWNER, &one, Some("ios/0.3.0")),
-            ask(&alice, CAROL, &other, Some("linux/0.1.0")),
-        );
-        assert_eq!((asked.0 .0, asked.1 .0), (200, 200), "round {round}");
-        assert_eq!(
-            (kind_of(&alice, &one), kind_of(&alice, &other)),
-            (Some(DeviceClient::Ios), Some(DeviceClient::Linux)),
-            "round {round}: a word was noted and is gone"
-        );
-    }
+    let made = std::process::Command::new("mkfifo")
+        .arg(file(&alice))
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let node = alice.node.clone();
+    let asking = std::thread::spawn(move || {
+        let input = DeviceRequestInput {
+            label: "Device".into(),
+            public_key: key(1).public(),
+            custody: None,
+        };
+        request_device_as(&node, &Caller::Owner, input, None, Some(Platform::Linux)).unwrap();
+    });
+    // A pipe opens for writing without waiting only once somebody is reading it.
+    let flag = i32::try_from(rustix::fs::OFlags::NONBLOCK.bits()).unwrap();
+    let mut pipe = (0..500)
+        .find_map(|_| {
+            let opened = std::fs::OpenOptions::new()
+                .write(true)
+                .custom_flags(flag)
+                .open(file(&alice));
+            opened
+                .map_err(|_| std::thread::sleep(Wait::from_millis(20)))
+                .ok()
+        })
+        .expect("the node reads what is noted");
+
+    let store = DataDir::new(alice.data_dir());
+    assert!(
+        store.lock_device_requests(false).unwrap().is_none(),
+        "the lock is held while a word is noted"
+    );
+    pipe.write_all(b"{}").unwrap();
+    drop(pipe);
+    asking.join().unwrap();
+    assert_eq!(kind_of(&alice, &key(1)), Some(DeviceClient::Linux));
+    assert!(store.lock_device_requests(false).unwrap().is_some());
 }
