@@ -61,6 +61,7 @@
   height: calc(var(--height-normal) / 2 + var(--space-8));
   border: solid var(--border-strong);
   border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 8px;
 }
 
 .pick li li:not(:last-child)::after {
@@ -76,11 +77,11 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: 10px;
   box-sizing: border-box;
   min-height: var(--height-normal);
   padding: 0 var(--space-8);
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   font-size: var(--text-body);
   cursor: pointer;
 }
@@ -90,9 +91,20 @@
 }
 
 .pick-row .icon {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   color: var(--ink-2);
+}
+
+/* The names of the tree: a unit's, and, a little smaller, that of a person or an agent, who have a face. */
+.pick .pick-row {
+  font-size: var(--text-support);
+  font-weight: var(--weight-heading);
+}
+
+.pick .pick-row:has(> .icon) {
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
 }
 
 .pick-name {
@@ -123,4 +135,5 @@
 .pick-above {
   color: var(--ink-2);
   font-size: var(--text-support);
+  font-weight: var(--weight-normal);
 }
