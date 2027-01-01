@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { resetNode } from './helpers'
+import { resetNode, trackErrors } from './helpers'
 
 // The installed-app pieces, in a real browser against the built client under the node's security headers: the
 // manifest and the worker are served as what they are, the worker takes control, and it keeps built files and nothing else.
@@ -21,6 +21,13 @@ test('serves the manifest and the icons it names, as what they are', async ({ pa
   }
   await page.goto('/desk')
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('crossorigin', 'use-credentials')
+})
+
+test('a worker whose script is lost is an error of the page that names the file and the reason', async ({ page }) => {
+  const errors = trackErrors(page)
+  await page.context().route('**/sw.js', (route) => route.abort('connectionreset'))
+  await page.goto('/desk')
+  await expect.poll(errors).toEqual(['An unknown error occurred when fetching the script. /sw.js did not arrive: net::ERR_CONNECTION_RESET'])
 })
 
 test('registers the worker, which takes control and keeps built files only', async ({ page }) => {

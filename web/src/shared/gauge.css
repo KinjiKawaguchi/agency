@@ -30,7 +30,7 @@
 .gauge-top {
   position: relative;
   height: 16px;
-  font-size: 12px;
+  font-size: var(--text-note);
   color: var(--ink-2);
 }
 
@@ -47,7 +47,7 @@
   justify-content: space-between;
   gap: 8px;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--text-note);
   font-variant-numeric: tabular-nums;
 }
 

@@ -126,7 +126,7 @@ function Info({
         onPointerEnter={enter}
         onPointerLeave={leave}
         className={cn(
-          "fixed inset-auto m-0 box-border scale-95 rounded-xl bg-(--bg) p-3 text-[13px] leading-[1.7] font-normal text-foreground opacity-0 shadow-(--shadow-float) ring-1 ring-border transition-[scale,opacity,display,overlay] transition-discrete duration-(--time-change) ease-(--ease-move) motion-reduce:transition-none open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0",
+          "fixed inset-auto m-0 box-border scale-95 rounded-xl bg-(--bg) p-3 text-(length:--text-support) leading-[1.7] font-normal text-foreground opacity-0 shadow-(--shadow-float) ring-1 ring-border transition-[scale,opacity,display,overlay] transition-discrete duration-(--time-change) ease-(--ease-move) motion-reduce:transition-none open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0",
           isList ? "notice-card" : undefined,
           isWide ? "w-max max-w-[min(460px,calc(100%-16px))]" : "w-[min(300px,calc(100%-16px))]"
         )}

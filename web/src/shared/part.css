@@ -1,7 +1,7 @@
 /* The parts of a page, one under the other (Part.tsx): told apart by space alone. */
 .part { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .part-head { display: flex; align-items: center; gap: var(--space-8); min-height: 32px; }
-.part-head h3 { margin: 0; font-size: 15px; font-weight: var(--weight-heading); line-height: var(--leading-row); overflow-wrap: anywhere; }
+.part-head h3 { margin: 0; font-size: var(--text-read); font-weight: var(--weight-heading); line-height: var(--leading-row); overflow-wrap: anywhere; }
 .part-head > .icon { flex: none; width: 20px; height: 20px; color: var(--ink-2); }
 .part-end { display: inline-flex; align-items: center; gap: var(--space-8); margin-left: auto; font-size: var(--text-support); }
 .part-nothing { display: flex; align-items: center; gap: var(--space-12); min-height: 44px; color: var(--ink-2); font-size: var(--text-support); }

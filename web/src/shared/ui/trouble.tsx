@@ -23,7 +23,7 @@ function Trouble({
   children: React.ReactNode
 }) {
   return (
-    <div role="status" data-slot="trouble" className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-normal", className)}>
+    <div role="status" data-slot="trouble" className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-(length:--text-support) leading-normal", className)}>
       <Info label={label} said={what} isTrouble>
         {children}
       </Info>
