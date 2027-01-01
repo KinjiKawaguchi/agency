@@ -61,6 +61,10 @@ pub struct ConversationRecord {
     /// a reader's cursor counts. Never reused, so a reader that asks after a number misses nothing kept since.
     #[serde(default)]
     pub seq: u64,
+    /// On the home node, for a message to a team on another node: when that node took it, by this node's clock. Left
+    /// out while it is on its way, for every other entry, and for a message kept by a release that did not write it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handed_at: Option<String>,
 }
 
 impl ConversationRecord {
@@ -242,6 +246,7 @@ mod tests {
                 reason: None,
             },
             seq: 0,
+            handed_at: None,
         }
     }
 

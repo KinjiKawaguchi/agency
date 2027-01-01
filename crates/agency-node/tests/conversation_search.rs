@@ -20,6 +20,7 @@ fn record(participant: &str, at: &str, entry: RecordEntry) -> ConversationRecord
         taken_at: "2026-11-24T12:00:01Z".into(),
         entry,
         seq: 0,
+        handed_at: None,
     }
 }
 

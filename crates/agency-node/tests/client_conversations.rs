@@ -421,6 +421,7 @@ async fn each_state_of_a_message_is_read_as_it_is_kept_and_only_a_refused_one_ha
             reason: reason.map(str::to_owned),
         },
         seq: 0,
+        handed_at: None,
     };
     let records = vec![
         record(1, MessageState::Queued, None),

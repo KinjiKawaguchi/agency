@@ -42,6 +42,7 @@ fn keep_refused(alice: &Running, name: &str, reasons: &[&str]) {
                 reason: Some((*reason).to_owned()),
             },
             seq: 0,
+            handed_at: None,
         })
         .collect();
     store(&alice.node, &id("acme"), &id("app"), records).unwrap();

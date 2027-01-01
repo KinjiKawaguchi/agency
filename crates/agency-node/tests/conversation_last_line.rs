@@ -16,6 +16,7 @@ fn record(at: &str, entry: RecordEntry) -> ConversationRecord {
         taken_at: at.into(),
         entry,
         seq: 0,
+        handed_at: None,
     }
 }
 

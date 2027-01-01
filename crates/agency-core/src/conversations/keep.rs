@@ -230,6 +230,7 @@ fn record_of(
             reason,
         },
         seq: 0,
+        handed_at: None,
     })
 }
 
@@ -278,6 +279,25 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     }
 }
 
+/// The team's node took the message: the member's copy says since when it waits for the agent (`waits_on`). It is no
+/// change of the entry, which keeps its place in the order.
+fn note_handed(node: &Node, message: &Message) -> Result<()> {
+    let _intake = node.intake();
+    let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
+    let now = node.now_text();
+    let records = kept
+        .into_iter()
+        .map(|record| match record.is_message(&message.id) {
+            true => ConversationRecord {
+                handed_at: Some(now.clone()),
+                ..record
+            },
+            false => record,
+        })
+        .collect();
+    store(node, &message.org, &message.team, records)
+}
+
 /// For a team on this node: a message the team refused before keeping anything (RED-77), or one that waited out its
 /// hour in the outbox, is written into the conversation as `refused` with the node's reason, or as `expired`. A
 /// message the conversation already holds is left as it is: the runtime's own refusal of one the team took has its
@@ -306,13 +326,22 @@ pub(crate) async fn refused_here(
 /// copy. A delivery changes nothing here: the team's node says what became of it next. A team on this node is
 /// `refused_here`'s, under the write lock.
 pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<()> {
-    let (ParcelBody::Message(signed), Outcome::Refused(reason)) = (&parcel.body, outcome) else {
+    let ParcelBody::Message(signed) = &parcel.body else {
         return Ok(());
     };
     let message = &signed.body;
     if node.runs_here(&message.org, &message.team) {
         return Ok(());
     }
+    let reason = match outcome {
+        Outcome::Refused(reason) => reason,
+        Outcome::Delivered => {
+            // The message is where it was sent. A copy that cannot be written only leaves out since when it waits there.
+            let _ = note_handed(node, message);
+            return Ok(());
+        }
+        Outcome::Unreachable(_) => return Ok(()),
+    };
     let state = if message.is_expired(node.now()) {
         MessageState::Expired
     } else {

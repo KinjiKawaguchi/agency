@@ -136,6 +136,7 @@ pub mod unreached;
 pub mod unseen;
 pub mod usage;
 pub mod views;
+mod waits_on;
 pub mod web_push;
 
 pub use error::{Error, ErrorKind, Result};

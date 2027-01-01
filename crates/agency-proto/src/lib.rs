@@ -88,6 +88,7 @@ pub mod unit_reading;
 pub mod usage;
 pub mod verdict;
 pub mod view;
+pub mod waits_on;
 pub mod wire;
 pub mod work_parents;
 pub mod working_settings;

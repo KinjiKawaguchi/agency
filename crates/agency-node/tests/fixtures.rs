@@ -502,6 +502,8 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     agency_core::outbox::deliver_due(&bob.node).await.unwrap();
     let queued = write_answered(bob, ENVELOPES, &input, StatusCode::ACCEPTED).await;
     assert_eq!(queued["outcome"], "queued", "{queued}");
+    // A read of the team that gets no answer: the log then says which part of the way is silent.
+    refresh(&bob.node).await.unwrap();
     let phone = AccountKey::from_seed([13; 32]).public();
     let change = signed_add("bob", "iPhone", &phone, &key);
     let change_queued = write(bob, "/api/devices/changes", &change).await;

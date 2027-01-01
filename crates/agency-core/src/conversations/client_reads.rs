@@ -9,6 +9,7 @@ use super::{gone, refusal, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::views::{self, Replica};
+use crate::waits_on::{self, TeamNode};
 use agency_proto::conversation_answers::{
     Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, TalkableAgent,
     UnreadTeam,
@@ -333,7 +334,11 @@ pub async fn conversation(
         has_stopped_asking: super::has_stopped_asking(&theirs),
         unread,
         first_unread,
-        entries: items_of(&theirs, is_agent_gone),
+        entries: items_of(
+            &theirs,
+            is_agent_gone,
+            &waits_on::team_node(node, org, team),
+        ),
     })
 }
 
@@ -380,13 +385,17 @@ fn found_no_agent(record: &ConversationRecord) -> bool {
 
 /// The entries a client reads of one conversation, oldest first: each with the entries before it, and with whether the
 /// agent has left the org.
-fn items_of(theirs: &[&ConversationRecord], is_agent_gone: bool) -> Vec<ConversationItem> {
+fn items_of(
+    theirs: &[&ConversationRecord],
+    is_agent_gone: bool,
+    team_node: &TeamNode,
+) -> Vec<ConversationItem> {
     theirs
         .iter()
         .enumerate()
         .filter_map(|(at, record)| {
             let code = (is_agent_gone && found_no_agent(record)).then_some(RefusalCode::AgentGone);
-            item_of(record, &theirs[..at], code)
+            item_of(record, &theirs[..at], code, team_node)
         })
         .collect()
 }
@@ -405,6 +414,7 @@ fn item_of(
     record: &ConversationRecord,
     earlier: &[&ConversationRecord],
     code: Option<RefusalCode>,
+    team_node: &TeamNode,
 ) -> Option<ConversationItem> {
     let at = Timestamp::parse(&record.at).ok()?;
     Some(match &record.entry {
@@ -420,6 +430,9 @@ fn item_of(
             state: wire_state(*state),
             reason: reason.clone(),
             code: code.map(|code| code.as_str().to_owned()),
+            waits_on: (*state == MessageState::Queued)
+                .then(|| waits_on::of_message(team_node, record))
+                .flatten(),
         },
         RecordEntry::Reply {
             id,
@@ -509,6 +522,7 @@ mod tests {
                 in_reply_to: vec![one.clone()],
             },
             seq: 1,
+            handed_at: None,
         };
         assert!(is_written_again(std::slice::from_ref(&one), &[&held]));
         assert!(is_written_again(&[other.clone(), one.clone()], &[&held]));
@@ -525,7 +539,7 @@ mod tests {
             ..held.clone()
         };
         let marks = |records: &[&ConversationRecord]| -> Vec<bool> {
-            items_of(records, false)
+            items_of(records, false, &TeamNode::Unknown)
                 .into_iter()
                 .filter_map(|item| match item {
                     ConversationItem::Reply {

@@ -13,6 +13,7 @@ use crate::views::{
     addressed_party, mine, remote_addressed_party, runtime_view, viewer_name, waiting_on_viewer,
     Reader, Replica,
 };
+use crate::waits_on;
 use agency_proto::client::{
     home_node_origin, AccountRef, DecisionEntry, DecisionLog, DecisionOutcome, DecisionResult,
     DecisionState, Funding, HomeNode, Me, OrgRef, SignedDecisionInput, SnapshotSource,
@@ -22,6 +23,7 @@ use agency_proto::clock;
 use agency_proto::evaluation::is_repository;
 use agency_proto::org::{SignedOrg, TeamPlace};
 use agency_proto::view::AnswersFor;
+use agency_proto::waits_on::WaitsOn;
 use agency_proto::{Id, OrgDefinition, Person, PublicKey, TeamView, Timestamp};
 use std::collections::BTreeMap;
 
@@ -426,6 +428,7 @@ fn state_of(
     decided_at: &Timestamp,
     pending: &[Parcel],
     refused: &[Parcel],
+    waits_on: impl FnOnce(&Parcel) -> Option<WaitsOn>,
 ) -> DecisionState {
     let id = record.id.as_str();
     if let Some(parcel) = pending.iter().find(|parcel| parcel.id == id) {
@@ -434,6 +437,7 @@ fn state_of(
             attempts: parcel.attempts,
             next_at,
             last_error: parcel.last_error.clone(),
+            waits_on: waits_on(parcel),
         };
     }
     match refused.iter().find(|parcel| parcel.id == id) {
@@ -471,7 +475,7 @@ pub fn decision_log_of(node: &Node, caller: &Caller, limit: Option<usize>) -> Re
         .take(limit);
     Ok(DecisionLog {
         entries: visible
-            .filter_map(|record| entry_of(record, &pending, &refused))
+            .filter_map(|record| entry_of(node, caller, record, &pending, &refused))
             .collect(),
     })
 }
@@ -499,18 +503,25 @@ pub fn decision_entry_of(node: &Node, caller: &Caller, id: &str) -> Result<Decis
         })
         .and_then(|record| {
             let request = record.request.clone();
-            entry_of(record, &pending, &refused).map(|entry| DecisionEntry { request, ..entry })
+            entry_of(node, caller, record, &pending, &refused)
+                .map(|entry| DecisionEntry { request, ..entry })
         })
         .ok_or_else(|| Error::not_found("not found"))
 }
 
 fn entry_of(
+    node: &Node,
+    caller: &Caller,
     record: DecisionRecord,
     pending: &[Parcel],
     refused: &[Parcel],
 ) -> Option<DecisionEntry> {
     let decided_at = timestamp(Some(&record.at))?;
-    let state = state_of(&record, &decided_at, pending, refused);
+    let state = state_of(&record, &decided_at, pending, refused, |parcel| {
+        let not_before = matches!(caller, Caller::Guest(_)).then_some(&decided_at);
+        let team_node = waits_on::team_node(node, &record.org, &record.team);
+        waits_on::of_decision(&team_node, parcel, not_before)
+    });
     Some(DecisionEntry {
         id: record.id.as_str().to_owned(),
         org: record.org,

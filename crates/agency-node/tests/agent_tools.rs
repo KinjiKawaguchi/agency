@@ -68,6 +68,7 @@ fn delivered(alice: &Running, byte: u8, participant: &str) -> (EnvelopeId, Conve
             reason: None,
         },
         seq: 0,
+        handed_at: None,
     };
     (id, record)
 }
@@ -458,6 +459,7 @@ fn held_reply(
             in_reply_to: vec![message.clone()],
         },
         seq: 0,
+        handed_at: None,
     }
 }
 
