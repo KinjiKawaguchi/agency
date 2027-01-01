@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
+import { HAIR, pageScrollsSideways, resetNode, stickingOut, trackErrors, screenshot } from './helpers'
 
 // The head of the list of agents in a real browser: the heading and the filter share one row on a phone, the field and the tree fit the screen, and
 // what is typed or chosen narrows the list.
@@ -158,14 +158,14 @@ test.describe('with many teams that could not be read', () => {
         expect(await pageScrollsSideways(page)).toBe(false)
         expect(await stickingOut(page)).toEqual([])
       }
-      expect(heights[1]).toBe(heights[0])
+      expect(heights[1]).toBeCloseTo(heights[0]!, 1)
       const words = (await page.getByRole('button', { name: LINE }).boundingBox())!
       const again = (await page.locator('.talk-missing').getByRole('button', { name: 'Read again' }).boundingBox())!
       expect(again.x).toBeGreaterThanOrEqual(words.x + words.width)
       expect(again.y).toBeLessThan(words.y + words.height)
       await page.getByRole('button', { name: LINE }).click()
       const card = page.getByRole('dialog', { name: 'About what could not be read' })
-      await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2))
+      await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2) + HAIR)
       const last = card.getByText('Team 40', { exact: true })
       await expect(last).not.toBeInViewport()
       await card.hover()

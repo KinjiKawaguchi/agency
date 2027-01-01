@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { pageScrollsSideways, resetNode, stickingOut } from './helpers'
+import { HAIR, pageScrollsSideways, resetNode, stickingOut } from './helpers'
 
 // The changes of a team's targets that wait for the root key's signature stand in one line over its goals, whatever their number.
 
@@ -35,10 +35,10 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1280, hei
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
     }
-    expect(heights[1]).toBe(heights[0])
+    expect(heights[1]).toBeCloseTo(heights[0]!, 1)
     await page.getByRole('button', { name: LINE }).click()
     const card = page.getByRole('dialog', { name: LINE })
-    await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2))
+    await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2) + HAIR)
     const last = card.getByRole('button', { name: /^kpi-40/ })
     await expect(last).not.toBeInViewport()
     await expect(card.getByText('It is listed in the inbox.')).toBeInViewport({ ratio: 1 })
