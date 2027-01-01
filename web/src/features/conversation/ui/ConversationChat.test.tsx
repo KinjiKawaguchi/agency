@@ -249,6 +249,25 @@ describe('a conversation read as a chat', () => {
     expect(line).not.toHaveTextContent('expires')
   })
 
+  it('names the part of the way that is silent: the team’s node before the agent, whatever state the agent was last read in', async () => {
+    const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: 'Waiting one', state: 'queued' }
+    const said = async (state: string, part?: string): Promise<string | null | undefined> => {
+      const waitsOn = part === undefined ? {} : { waitsOn: { part, since: hours(1) } }
+      const { node, client } = answering(() => ({ ...sample, state, entries: [{ ...queued, ...waitsOn }] }))
+      const { unmount } = renderApp({ path: PATH, node, client, enrolled: true })
+      const line = (await screen.findByText('Waiting one')).closest('li') as HTMLElement
+      const told = within(line).getByRole('dialog', { hidden: true }).textContent
+      unmount()
+      return told
+    }
+    const silent = 'Checking deliveryThe team’s node has not answered yet.'
+    expect(await said('away', 'teamNode')).toContain(silent)
+    expect(await said('working', 'teamNode')).toContain(silent)
+    expect(await said('away', 'agent')).toContain('Waiting for LeadIt is delivered when the agent starts.')
+    const today = 'Checking deliveryDelivery has not been confirmed yet.'
+    for (const part of ['agent', 'satellite', undefined]) expect(await said('working', part), part).toContain(today)
+  })
+
   it('draws a message that is not taken yet paler, with its one ⓘ beside it, and a taken one with neither', async () => {
     const queued = { kind: 'message', id: 'a0b1c2d3e4f5061728394a5b6c7d8e9f', at: hours(1), text: 'Waiting one', state: 'queued' }
     const { node, client } = answering(() => ({ ...sample, entries: [...written(1), queued] }))

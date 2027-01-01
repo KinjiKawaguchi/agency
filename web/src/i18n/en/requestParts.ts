@@ -39,6 +39,7 @@ export const requestParts = {
     failed: 'The decision could not be sent',
     queued: 'Waiting for the team',
     queuedWhy: 'The home node has the answer. The team has yet to confirm it.',
+    teamNodeSilent: 'The home node has the answer. The team’s node has not answered yet.',
     unconfirmed: 'Waiting for a receipt',
     unconfirmedWhy: 'The delivery result is still unknown.',
     automaticRetry: 'It will be sent automatically once the home node is reachable.',
