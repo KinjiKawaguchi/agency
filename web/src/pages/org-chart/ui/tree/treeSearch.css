@@ -3,6 +3,6 @@
 .unit-seek { position: relative; margin: 0 0 var(--space-12); }
 .unit-seek > .icon { position: absolute; top: 50%; left: 12px; width: 18px; height: 18px; color: var(--ink-3); transform: translateY(-50%); pointer-events: none; }
 .unit-seek > .unit-search { box-sizing: border-box; height: 36px; padding-left: 38px; font-family: inherit; }
-.unit-found { margin: 0 0 var(--space-12); color: var(--ink-2); font-size: var(--text-body); }
+.unit-found { margin: var(--space-32) var(--space-12) var(--space-12); color: var(--ink-2); font-size: var(--text-body); }
 /* Empty, the status stays in the page, so that a screen reader follows it from the first letter. */
 .unit-found:empty { margin: 0; }

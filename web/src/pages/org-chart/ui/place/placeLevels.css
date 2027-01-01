@@ -4,4 +4,5 @@
 .place li > .icon { width: 16px; height: 16px; }
 .place li:not(:first-child)::before { content: ''; position: absolute; top: 0; left: calc((var(--at) - 1) * 20px + 7px); box-sizing: border-box; width: 9px; height: 14px; border: solid var(--border-strong); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px; }
 .place li[aria-current] { color: var(--ink); font-weight: var(--weight-strong); }
+.place li[aria-current]::before { border-color: var(--ink); }
 .place li a { text-decoration: underline; text-underline-offset: 3px; }

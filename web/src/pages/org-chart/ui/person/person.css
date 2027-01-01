@@ -4,8 +4,8 @@
 .unit-body.person-body:has(.agent-slot .chart-draft) { padding-bottom: 96px; }
 
 /* The head badge follows the wider of the two lines. A short name and path need none of the space a unit reserves beside its controls. */
-.unit-head:has(.person-where) { gap: 10px; }
-.unit-title:has(> .person-where) { min-width: 0; margin-left: var(--space-4); }
+.unit-head:has(.person-where) { gap: var(--space-12); }
+.unit-title:has(> .person-where) { flex: 0 1 auto; margin-left: var(--space-2); }
 .unit-title:has(> .person-where) h2 { font-size: var(--text-body); }
 .unit-title:has(> .person-where):has(> .unit-badge) { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; column-gap: 10px; }
 .unit-title > .person-where { grid-area: 2 / 1; }
@@ -31,7 +31,7 @@
   .person-where:has(.person-state + .person-state) .place-end { flex-shrink: 0; }
 }
 @media (max-width: 719px) {
-  .person-where > .place-line { margin-inline: 0; padding-inline: 0; }
+  .person-where > .place-line { margin: -4px 0; padding-inline: 0; }
   .person-where:has(.person-state + .person-state) { flex-wrap: wrap; }
   .person-where:has(.person-state + .person-state) > .place-line { flex: none; }
   .person-where:has(.person-state + .person-state) .place-above { flex: none; }
