@@ -7,11 +7,6 @@
   border-top: 1px solid var(--border);
 }
 
-.btn.small {
-  height: 30px;
-  padding: 0 12px;
-}
-
 /* The periods of a page: views of one list, so an underline under the one shown. */
 .period {
   display: flex;
@@ -19,26 +14,4 @@
   align-items: center;
   margin-bottom: 16px;
   border-bottom: 1px solid var(--border);
-}
-
-.period .btn {
-  height: 36px;
-  margin-bottom: -1px;
-  padding: 0 12px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: none;
-  color: var(--ink-2);
-}
-
-.period .btn:hover:not(:disabled) {
-  background: none;
-  color: var(--ink);
-}
-
-.period .btn.primary {
-  border-bottom-color: var(--ink);
-  background: none;
-  color: var(--ink);
 }

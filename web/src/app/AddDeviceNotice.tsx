@@ -4,6 +4,7 @@ import { devicesPoll, devicesQuery } from '../api/queries'
 import { useRead } from '@/shared/reading'
 import { useI18n } from '../i18n'
 import { useSaidByPage } from '../shared/saidByPage'
+import { plainLook } from '../shared/ui/plain-button'
 import { enrollmentOf, useDeviceKey } from '@/entities/device-key'
 import { noticePollMs } from './noticePoll'
 import './deviceNotice.css'
@@ -28,7 +29,7 @@ export function AddDeviceNotice() {
   return (
     <div className="device-notice" role="status">
       <p>{status === 'pending' ? t.devices.promptPending : t.devices.promptNone}</p>
-      <Link className="btn primary" to="/devices">
+      <Link className={plainLook('primary')} to="/devices">
         {status === 'pending' ? t.devices.promptSee : t.devices.promptAdd}
       </Link>
     </div>

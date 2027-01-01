@@ -9,8 +9,8 @@ const NOT_READY = { status: 503, contentType: 'application/json', body: JSON.str
 const AGAIN = { en: 'Try again', ja: 'もう一度試す' } as const
 
 const PLACES = [
-  { name: 'timeline', path: '/org/acme/app?person=app-lead', read: '**/api/orgs/acme/teams/app/timelines', part: '.tl-failed', height: 34 },
-  { name: 'part of a page', path: '/org/acme/app?tab=tasks', read: '**/api/orgs/acme/tickets', part: '.region-failed', height: 30 },
+  { name: 'timeline', path: '/org/acme/app?person=app-lead', read: '**/api/orgs/acme/teams/app/timelines', part: '.tl-failed' },
+  { name: 'part of a page', path: '/org/acme/app?tab=tasks', read: '**/api/orgs/acme/tickets', part: '.region-failed' },
 ] as const
 
 test.beforeEach(async ({ page, request }) => {
@@ -62,7 +62,7 @@ for (const place of PLACES) {
       for (const width of [320, 390, 820]) {
         await page.setViewportSize({ width, height: 844 })
         expect(await wordsOf(button), `the words at ${width} px`).toEqual({ lines: 1, isInside: true })
-        await expect.poll(async () => (await button.boundingBox())?.height, { message: `the height at ${width} px` }).toBe(place.height)
+        await expect.poll(async () => (await button.boundingBox())?.height, { message: `the height at ${width} px` }).toBe(32)
         expect(await widthOf(), `the width at ${width} px`).toBeCloseTo(whole, 1)
         expect(await pageScrollsSideways(page)).toBe(false)
         expect(await stickingOut(page)).toEqual([])

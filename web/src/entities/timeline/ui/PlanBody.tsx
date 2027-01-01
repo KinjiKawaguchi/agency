@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n'
 import '@/i18n/areas/timeline'
 import { Nothing } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { PlainButton } from '@/shared/ui/plain-button'
 import type { AgentPlanReading } from '../model/useAgentPlan'
 import type { PlanTeam } from './PlanRows'
 import { AgentPlan } from './AgentPlan'
@@ -15,9 +16,9 @@ function PlanFailed({ why, onRetry }: { why: string; onRetry: () => void }) {
     <div className="tl-failed" role="alert">
       <WarningMark />
       <span>{t.loading.failed(t.timeline.what, why)}</span>
-      <button type="button" className="btn small" onClick={onRetry}>
+      <PlainButton look="outline" onClick={onRetry}>
         {t.loading.tryAgain}
-      </button>
+      </PlainButton>
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { useApi } from '../api/context'
 import { useI18n } from '../i18n'
 import { forgetKeptFiles } from './forgetKeptFiles'
 import { DeferredFramedNotice } from './ui/deferred-framed-notice'
+import { PlainButton } from './ui/plain-button'
 
 const ExpiredContext = createContext(false)
 
@@ -32,6 +33,6 @@ export function SignInExpiredBanner() {
   const { t } = useI18n()
   if (!useSignInExpired()) return null
   const words = t.app.signInExpired
-  const action = <button className="btn" type="button" onClick={() => window.location.reload()}>{words.signIn}</button>
+  const action = <PlainButton look="outline" onClick={() => window.location.reload()}>{words.signIn}</PlainButton>
   return <DeferredFramedNotice className="signin-notice" title={words.title} reason={<><p>{words.resume}</p><p>{words.message}</p></>} actions={action} />
 }

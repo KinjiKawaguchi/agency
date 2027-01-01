@@ -5,6 +5,7 @@ import { useApi } from '@/api/context'
 import { unitPluginsKeyOf } from '@/api/lazyQueries/unitPlugins'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
+import { PlainButton } from '@/shared/ui/plain-button'
 import { attachableSpecs, isAttachedTo } from './attachable'
 import { PluginSheet } from './PluginSheet'
 import '@/i18n/areas/unitPlugins'
@@ -55,8 +56,8 @@ export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose, initial
       <p className="muted">{text.notAvailable}</p>
       {mutation.error === null ? null : <p role="alert">{writeFailureText(t, text.failed, mutation.error)}</p>}
       <div className="plugin-sheet-buttons">
-        <button className="btn primary" disabled={chosen === undefined || mutation.isPending}>{text.submit}</button>
-        <button type="button" className="btn" onClick={onClose} disabled={mutation.isPending}>{text.cancel}</button>
+        <PlainButton look="primaryLarge" type="submit" disabled={chosen === undefined || mutation.isPending}>{text.submit}</PlainButton>
+        <PlainButton look="outlineLarge" className="disabled:pointer-events-none disabled:opacity-50" onClick={onClose} disabled={mutation.isPending}>{text.cancel}</PlainButton>
       </div>
     </PluginSheet>
   )

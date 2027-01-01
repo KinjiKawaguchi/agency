@@ -81,38 +81,6 @@ button {
   font-family: var(--mono);
 }
 
-/* The text beside a button wraps, not the words of the button. */
-.btn {
-  flex: none;
-  max-width: 100%;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border-strong);
-  background: var(--panel);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.btn:hover:not(:disabled) {
-  background: var(--hover);
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.btn.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 86%, var(--bg));
-}
-
 .count {
   margin-left: 6px;
   color: var(--ink-3);
