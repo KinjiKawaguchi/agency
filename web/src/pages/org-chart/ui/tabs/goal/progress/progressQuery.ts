@@ -4,10 +4,7 @@ import { checked } from '@/api/calls/transport'
 import { at } from '@/api/routes'
 import { POLL_MS } from '@/api/queries'
 import { readOrgProgress, type OrgProgressRead } from './progressAnswers'
-
-/** The periods the org's progress offers, in days. */
-export const PROGRESS_DAYS = [7, 14, 30] as const
-export type ProgressDays = (typeof PROGRESS_DAYS)[number]
+import type { ProgressDays } from './progressDays'
 
 /** How the org is doing over the last `days` days; the node answers the owner alone (403 or 404 to anyone else). */
 export const progressQuery = (api: ApiClient, org: string, days: ProgressDays) => queryOptions({

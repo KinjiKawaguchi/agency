@@ -4,7 +4,8 @@ import { resetNode } from './helpers'
 // The service worker would answer for the files it keeps; here the network is what answers.
 test.use({ serviceWorkers: 'block' })
 
-const SIZES = [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]
+/** On the small phone the title and the buttons of the progress do not fit on one line, so that the line is higher than either. */
+const SIZES = [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }, { name: 'small phone', width: 320, height: 640 }]
 
 /** The tab of the budget, and the org's progress on its top unit: each is fetched on its own. */
 const BUDGET = {

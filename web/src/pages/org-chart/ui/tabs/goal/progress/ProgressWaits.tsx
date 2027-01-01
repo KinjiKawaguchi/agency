@@ -2,11 +2,21 @@ import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
 import { Skeleton } from '@/shared/Skeleton'
+import { PROGRESS_DAYS } from './progressDays'
 import './progress.css'
 import '@/i18n/areas/unitState'
 
+/**
+ * The room of the buttons for the period, which come with the files of the section: their words in their size, unseen and unheard. Where the line is too narrow for the title and the
+ * buttons, the title is broken and the line is higher, so that the room has to be as wide as the buttons are.
+ */
+function PeriodRoom() {
+  const { t } = useI18n()
+  return <span className="op-period-room">{PROGRESS_DAYS.map((days) => <span key={days}>{t.unitState.progress.days(days)}</span>)}</span>
+}
+
 /** The section of the org's progress under its title, whatever stands in it: the numbers, or that they are on the way, or that they did not come. */
-export function ProgressPart({ end, children }: { end?: ReactNode; children: ReactNode }) {
+export function ProgressPart({ end = <PeriodRoom />, children }: { end?: ReactNode; children: ReactNode }) {
   const { t } = useI18n()
   return <Part title={t.unitState.progress.title} icon="activity" className="op" end={end}>{children}</Part>
 }
