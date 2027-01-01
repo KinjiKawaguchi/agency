@@ -26,21 +26,22 @@ export const requestKey = (request: DeviceRequest): string => request.publicKey
 /** When it asked; one whose time cannot be read is the oldest. */
 function askedAt(request: DeviceRequest): number {
   const at = Date.parse(request.requestedAt)
-  return Number.isNaN(at) ? Number.NEGATIVE_INFINITY : at
+  return Number.isNaN(at) ? 0 : at
 }
 
+const withOne = (keys: readonly string[], key: string): readonly string[] => (keys.includes(key) ? keys : [...keys, key])
+
 const newestFirst = (requests: readonly DeviceRequest[]): RequestLine[] =>
-  requests.toSorted((one, other) => (askedAt(one) === askedAt(other) ? 0 : askedAt(other) - askedAt(one))).map((request) => ({ request, isGone: false }))
+  requests.toSorted((one, other) => askedAt(other) - askedAt(one)).map((request) => ({ request, isGone: false }))
 
 /** The lines where they stand, with what is known of each now; those that came are under them. */
 function inPlace(lines: readonly RequestLine[], requests: readonly DeviceRequest[]): RequestLine[] {
   const waiting = new Map(requests.map((request) => [requestKey(request), request]))
-  const shown = new Set(lines.map((line) => requestKey(line.request)))
   const standing = lines.map((line): RequestLine => {
     const request = waiting.get(requestKey(line.request))
     return request === undefined ? { ...line, isGone: true } : { request, isGone: false }
   })
-  return [...standing, ...newestFirst(requests.filter((request) => !shown.has(requestKey(request))))]
+  return [...standing, ...newestFirst(requests.filter((request) => !lines.some((line) => requestKey(line.request) === requestKey(request))))]
 }
 
 function nextAfter(key: string, lines: readonly RequestLine[], isWaiting: (key: string) => boolean): string | undefined {
@@ -67,7 +68,7 @@ export function followed(now: RequestLines, requests: readonly DeviceRequest[]):
   return {
     isList,
     opened,
-    kept: opened === undefined || kept.includes(opened) ? kept : [...kept, opened],
+    kept: opened === undefined ? kept : withOne(kept, opened),
     went: wentFrom(now, isWaiting),
     lines: opened === undefined ? newestFirst(requests) : inPlace(now.lines, requests),
   }
@@ -77,5 +78,5 @@ export function followed(now: RequestLines, requests: readonly DeviceRequest[]):
 export function pressed(now: RequestLines, key: string): RequestLines {
   if (now.opened === key) return { ...now, opened: undefined, went: undefined, lines: newestFirst(now.lines.filter((line) => !line.isGone).map((line) => line.request)) }
   if (!now.lines.some((line) => requestKey(line.request) === key && !line.isGone)) return now
-  return { ...now, opened: key, went: undefined, kept: now.kept.includes(key) ? now.kept : [...now.kept, key] }
+  return { ...now, opened: key, went: undefined, kept: withOne(now.kept, key) }
 }

@@ -53,9 +53,10 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   if (devices.status !== 'complete') return <SignerList><WaitingRows count={3} /></SignerList>
   if (enrollmentOf(deviceKey.publicKey, devices.value).status !== 'enrolled') return <OwnBrowser deviceKey={deviceKey} list={devices.value} />
   return (
-    <Requests deviceKey={deviceKey} list={devices.value}>
+    <>
+      <Requests deviceKey={deviceKey} list={devices.value} />
       <Added deviceKey={deviceKey} list={devices.value} />
-    </Requests>
+    </>
   )
 }
 

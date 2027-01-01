@@ -101,6 +101,11 @@ for (const [name, size] of [['wide', { width: 1280, height: 900 }], ['on a phone
       }
       await expect(lineOf(page, 5)).toHaveAttribute('aria-expanded', 'true')
       expect(state.sent).toEqual([])
+      // The page is as long as what it holds again once the card is closed.
+      const given = () => page.evaluate(() => document.body.style.minHeight)
+      if (name === 'in a tall window') expect(await given()).not.toBe('')
+      await lineOf(page, 5).click()
+      await expect.poll(given).toBe('')
     })
   }
 }

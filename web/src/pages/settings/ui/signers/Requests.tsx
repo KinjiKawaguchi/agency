@@ -52,23 +52,15 @@ function Line({ line: { request, isGone }, isOpen, controls, onPress }: LineProp
   )
 }
 
-interface RequestsProps {
-  deviceKey: DeviceKey
-  list: DeviceList
-  /** What the page has under them. */
-  children: ReactNode
-}
-
 /** The ones that ask to be added, for this browser to approve: nothing while none does, the card of one alone, and a list of several, whose height does not grow with them. */
-export function Requests({ deviceKey, list, children }: RequestsProps) {
+export function Requests({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList }) {
   const { t } = useI18n()
   const id = useId()
   const { requests, lines: now, press } = useRequestLines(deviceKey, list)
   const { isList, opened, kept, went, lines } = now
   const rows = useRef<HTMLUListElement>(null)
   const cards = useRef<HTMLDivElement>(null)
-  const spare = useRef<HTMLDivElement>(null)
-  useCardInPlace(opened, cards, spare)
+  useCardInPlace(opened, cards)
   useNextLine(now, rows, cards)
   const withCard = useMemo(() => requests.filter((request) => kept.includes(requestKey(request))), [requests, kept])
   const cardOf = (request: DeviceRequest): ReactNode => {
@@ -80,26 +72,22 @@ export function Requests({ deviceKey, list, children }: RequestsProps) {
     )
   }
   return (
-    <>
-      <MovingPart isThere={requests.length > 0}>
-        <Section title={t.settingsSigners.waiting} icon="clock">
-          {isList && lines.length > 0 ? (
-            <ul ref={rows} className="signers-lines" aria-label={t.settingsSigners.waiting}>
-              {lines.map((line) => {
-                const key = requestKey(line.request)
-                return <Line key={key} line={line} isOpen={key === opened} controls={id} onPress={() => press(key)} />
-              })}
-            </ul>
-          ) : null}
-          <div ref={cards} id={id}>
-            <MovingRows className="signers-requests" items={withCard} keyOf={requestKey} isStill={isList}>
-              {cardOf}
-            </MovingRows>
-          </div>
-        </Section>
-      </MovingPart>
-      {children}
-      <div ref={spare} />
-    </>
+    <MovingPart isThere={requests.length > 0}>
+      <Section title={t.settingsSigners.waiting} icon="clock">
+        {isList && lines.length > 0 ? (
+          <ul ref={rows} className="signers-lines" aria-label={t.settingsSigners.waiting}>
+            {lines.map((line) => {
+              const key = requestKey(line.request)
+              return <Line key={key} line={line} isOpen={key === opened} controls={id} onPress={() => press(key)} />
+            })}
+          </ul>
+        ) : null}
+        <div ref={cards} id={id}>
+          <MovingRows className="signers-requests" items={withCard} keyOf={requestKey} isStill={isList}>
+            {cardOf}
+          </MovingRows>
+        </div>
+      </Section>
+    </MovingPart>
   )
 }
