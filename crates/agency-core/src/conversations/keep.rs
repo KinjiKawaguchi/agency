@@ -280,7 +280,7 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
 }
 
 /// The team's node took the message: the member's copy says since when it waits for the agent (`waits_on`). It is no
-/// change of the entry, which keeps its place in the order.
+/// change of the entry, which keeps its place in the order. A message that is sent again keeps its first time.
 fn note_handed(node: &Node, message: &Message) -> Result<()> {
     let _intake = node.intake();
     let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
@@ -289,7 +289,7 @@ fn note_handed(node: &Node, message: &Message) -> Result<()> {
         .into_iter()
         .map(|record| match record.is_message(&message.id) {
             true => ConversationRecord {
-                handed_at: Some(now.clone()),
+                handed_at: record.handed_at.or_else(|| Some(now.clone())),
                 ..record
             },
             false => record,
