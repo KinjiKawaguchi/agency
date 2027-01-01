@@ -60,7 +60,7 @@
   border-radius: 50%;
 }
 .team-add .icon { width: 16px; height: 16px; }
-.team-fields, .team-fields dd, .team-list, .team-picker ul, .team-edits ol { margin: 0; padding: 0; list-style: none; }
+.team-fields, .team-fields dd, .team-list, .team-picker > ul, .team-edits ol { margin: 0; padding: 0; list-style: none; }
 .team-fields > div { display: grid; grid-template-columns: 152px minmax(0, 1fr); min-height: 44px; }
 .team-fields > div + div { border-top: 1px solid var(--border); }
 .team-fields dt, .team-fields dd, .team-select, .team-value, .team-remove, .team-holder, .team-list li, .team-edits li {
