@@ -95,7 +95,7 @@ struct OrgHistoryStoreTests {
         let store = OrgHistoryStore(source: source)
         #expect(SettingsHistory(store) == .unsaid)
         await store.refresh(orgs: [try ref("a")])
-        #expect(SettingsHistory(store) == .newest(32) && SettingsHistory(store).text == "版 32")
+        #expect(SettingsHistory(store) == .newest(32) && SettingsHistory(store).text == "#32")
         await store.refresh(orgs: [try ref("a"), try ref("b")])
         #expect(SettingsHistory(store) == .unsaid, "each org has its own newest")
         let failing = ScriptedHistory()

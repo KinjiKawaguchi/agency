@@ -36,7 +36,7 @@ class ConvergenceSectionTest {
         val calls = AtomicInteger()
         show(ConvergenceReads { calls.incrementAndGet(); ConvergenceRead.Denied })
         compose.onNodeWithTag("convergence-acme").assertDoesNotExist()
-        compose.onNodeWithText("組織の構成と権限の反映状況").assertDoesNotExist()
+        compose.onNodeWithText("組織の変更の反映状況").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(95_000); compose.waitForIdle()
         assertEquals(1, calls.get())
     }
@@ -45,8 +45,8 @@ class ConvergenceSectionTest {
         val release = CountDownLatch(1)
         show(ConvergenceReads { check(release.await(10, TimeUnit.SECONDS)); ConvergenceRead.Ready(answer()) }, Dispatchers.IO)
         compose.onNodeWithTag("convergence-loading").assertExists()
-        compose.onNodeWithText("組織の構成と権限の反映状況").assertExists()
-        compose.onAllNodesWithText("版", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("組織の変更の反映状況").assertExists()
+        compose.onAllNodesWithText("#", substring = true).assertCountEquals(0)
         release.countDown()
         compose.waitUntil(5000) { compose.onAllNodesWithTag("convergence-newest").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("convergence-loading").assertDoesNotExist()
@@ -54,12 +54,12 @@ class ConvergenceSectionTest {
 
     @Test fun theNewestAndEachNodeAreDrawnAndOnlyTheLateOneIsMarkedLate() {
         show(ConvergenceReads { ConvergenceRead.Ready(answer()) })
-        compose.onNodeWithTag("convergence-newest").assertTextEquals("最新は版 7 です（10 分前から）。")
+        compose.onNodeWithTag("convergence-newest").assertTextEquals("最新の変更は#7です（10 分前から）。")
         compose.onAllNodesWithTag("convergence-node").assertCountEquals(3)
         compose.onAllNodesWithTag("convergence-late").assertCountEquals(1)
         compose.onNodeWithText("10 分以上遅れています").assertExists()
-        compose.onNodeWithText("版 6（最新は版 7）").assertExists()
-        compose.onNodeWithText("版 7（最新）", substring = true).assertExists()
+        compose.onNodeWithText("#6まで反映（最新は#7）").assertExists()
+        compose.onNodeWithText("#7まで反映（最新）", substring = true).assertExists()
         compose.onNodeWithText("動いていません: 起動しないか、応答しません", substring = true).assertExists()
         compose.onNodeWithText("Home (このノード)", substring = true).assertExists()
         compose.onNodeWithText("そのノードのリリース 0.4.1", substring = true).assertExists()
@@ -69,7 +69,7 @@ class ConvergenceSectionTest {
     @Test fun aFailedReadSaysSoAndIsNotReadAgainUntilAsked() {
         val calls = AtomicInteger()
         show(ConvergenceReads { if (calls.incrementAndGet() == 1) ConvergenceRead.Failed(Failure.TRANSPORT) else ConvergenceRead.Ready(answer()) })
-        compose.onNodeWithText("組織の構成と権限の反映状況を読み込めませんでした", substring = true).assertExists()
+        compose.onNodeWithText("組織の変更の反映状況を読み込めませんでした", substring = true).assertExists()
         compose.onNodeWithTag("convergence-newest").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(95_000); compose.waitForIdle()
         assertEquals(1, calls.get())
@@ -95,12 +95,12 @@ class ConvergenceSectionTest {
                 else -> ConvergenceRead.Failed(Failure.TRANSPORT)
             }
         })
-        compose.onNodeWithTag("convergence-newest").assertTextContains("版 7", substring = true)
+        compose.onNodeWithTag("convergence-newest").assertTextContains("#7", substring = true)
         compose.mainClock.advanceTimeBy(31_000); compose.waitForIdle()
-        compose.onNodeWithTag("convergence-newest").assertTextContains("版 8", substring = true)
+        compose.onNodeWithTag("convergence-newest").assertTextContains("#8", substring = true)
         compose.mainClock.advanceTimeBy(31_000); compose.waitForIdle()
         assertEquals(3, calls.get())
-        compose.onNodeWithTag("convergence-newest").assertTextContains("版 8", substring = true)
+        compose.onNodeWithTag("convergence-newest").assertTextContains("#8", substring = true)
         compose.onNodeWithTag("convergence-retry").assertDoesNotExist()
     }
 }

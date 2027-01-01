@@ -129,6 +129,8 @@ for (const language of ['en', 'ja']) {
     'members.link.localOnly': members.link.localOnly,
     'rows.history': words.rows.history,
     'history.signedBy': history.signedBy('{key}'),
+    'history.notKept': history.notKept.why,
+    'history.empty': history.empty,
     'about.notices': words.about.notices,
     'rows.plugins': words.rows.plugins,
     'about.plugins': words.about.plugins,
