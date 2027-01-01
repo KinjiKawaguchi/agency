@@ -61,7 +61,7 @@ function SidebarMenuSubButton({
     "data-active": isActive ? "" : undefined,
     ...props,
     className: cn(
-      "flex h-full w-full items-center gap-2 overflow-hidden rounded-md px-2.5 text-left text-[13px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground data-active:text-foreground data-active:hover:bg-transparent",
+      "flex h-full w-full items-center gap-2 overflow-hidden rounded-md px-2.5 text-left text-(length:--text-support) whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground data-active:text-foreground data-active:hover:bg-transparent",
       className
     ),
   })

@@ -6,7 +6,7 @@
   background: var(--raised);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .org-chip.is-org {
