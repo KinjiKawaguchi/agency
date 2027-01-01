@@ -3,20 +3,20 @@
   max-width: 440px;
   margin: 0 auto;
   padding: 36px 24px 28px;
-  font-size: 15px;
+  font-size: var(--text-read);
   line-height: 1.7;
 }
 
 .claim-brand {
   margin: 0 0 36px;
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 650;
 }
 
 .claim-title {
   margin: 0 0 6px;
-  font-size: 20px;
+  font-size: var(--text-heading);
   line-height: 1.5;
   font-weight: 650;
 }
@@ -44,7 +44,7 @@
   padding: 16px 0;
   border-top: 1px solid var(--border-strong);
   border-bottom: 1px solid var(--border-strong);
-  font: 600 36px/1.2 var(--mono);
+  font: 600 var(--text-pairing)/1.2 var(--mono);
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
 }
@@ -55,7 +55,7 @@
   align-items: center;
   margin: 0 0 22px;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--text-support);
 }
 
 .claim-note,
@@ -64,13 +64,13 @@
   padding-left: 12px;
   border-left: 2px solid var(--hold);
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .claim-problem {
   margin-bottom: 20px;
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--text-read);
 }
 
 .claim-mark {
@@ -95,6 +95,6 @@
 
   .claim-code {
     gap: 14px;
-    font-size: 28px;
+    font-size: var(--text-figure);
   }
 }

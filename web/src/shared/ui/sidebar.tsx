@@ -213,8 +213,8 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const entry = cn(
-  "flex h-8 items-center gap-[11px] overflow-hidden rounded-md px-[11px] text-left text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground md:hover:bg-muted/60 data-active:text-foreground md:data-active:hover:bg-transparent [&_svg]:shrink-0",
-  "md:pointer-coarse:h-11 md:[&_svg]:size-4.5 max-md:h-14 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:rounded-none max-md:px-0.5 max-md:text-[11px]"
+  "flex h-8 items-center gap-[11px] overflow-hidden rounded-md px-[11px] text-left text-(length:--text-support) font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground md:hover:bg-muted/60 data-active:text-foreground md:data-active:hover:bg-transparent [&_svg]:shrink-0",
+  "md:pointer-coarse:h-11 md:[&_svg]:size-4.5 max-md:h-14 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:rounded-none max-md:px-0.5 max-md:text-(length:--text-note)"
 )
 
 /** An entry. It is low for a pointer, and as high as a finger needs on a touch screen. Give `render` a link for an entry that goes to a page. */
@@ -277,7 +277,7 @@ function SidebarMenuBadge({
     <div
       data-slot="sidebar-menu-badge"
       className={cn(
-        "pointer-events-none absolute flex h-4.5 min-w-4.5 items-center justify-center rounded-md bg-(--seal) px-1.25 text-[11px] font-semibold text-(--on-seal) tabular-nums select-none",
+        "pointer-events-none absolute flex h-4.5 min-w-4.5 items-center justify-center rounded-md bg-(--seal) px-1.25 text-(length:--text-note) font-semibold text-(--on-seal) tabular-nums select-none",
         "max-md:top-1 max-md:left-[calc(50%+4px)] md:top-[7px] md:right-2 md:pointer-coarse:top-[13px] md:transition-[top,right] md:duration-(--time-change) md:ease-(--ease-move) md:group-data-[collapsible=icon]:-top-0.5 md:group-data-[collapsible=icon]:-right-1 motion-reduce:transition-none",
         className
       )}
