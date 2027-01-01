@@ -1,7 +1,7 @@
 import '@/i18n/areas/oneByOne'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Me } from '@/api/clientApi'
-import { useSigningState } from '@/device/useDecide'
+import { useSigningState } from '@/entities/device-key'
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'
 import { setConfirmBefore, shouldConfirm } from '@/features/confirm-before'

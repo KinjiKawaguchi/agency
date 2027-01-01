@@ -1,7 +1,8 @@
 /* One box holds the field and its two buttons, and takes the focus of the field as its own. */
 [data-slot='write-box'] { display: flex; align-items: flex-end; gap: var(--space-4); box-sizing: border-box; min-height: var(--height-large); padding: 0 6px 0 0; border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--panel); transition: border-color var(--time-touch), box-shadow var(--time-touch); }
+[data-slot='write-box']:has(.write-field[aria-invalid="true"]) { border-color: var(--destructive-text); }
+/* After the line above, so that the field with the focus is always told, also while its words are too many: these say so themselves over the box. */
 [data-slot='write-box']:has(.write-field:focus-visible) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-[data-slot='write-box']:has(.write-field[aria-invalid="true"]) { border-color: var(--destructive-text); box-shadow: none; }
 .write-field { box-sizing: border-box; flex: 1; width: 100%; min-width: 0; min-height: 42px; max-height: 12.5rem; padding: 9px 4px 9px 16px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1.7; resize: none; field-sizing: content; }
 .write-field:focus-visible { outline: none; }
 .write-send { background: var(--accent); color: var(--on-accent); transition: transform var(--time-change) var(--ease-move), opacity var(--time-change); }

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useI18n } from '@/i18n'
-import { onDemand, useOnDemand } from '@/shared/lib/loading'
+import { onDemand, useOnDemand, whenIdle } from '@/shared/lib/loading'
 import { FramedNoticeContent } from '@/shared/ui/framed-notice-content'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { useTeamsUnread, type TroubledTeam } from '@/shared/useTeamsUnread'
@@ -13,22 +13,25 @@ interface Props {
   unsentCount: number
   onShowUnsent: () => void
   isShort: boolean
+  /** The viewer may be told of the nodes of their orgs: the frame reads that by itself, so it is needed before anything is known to be wrong. */
+  hasNodes: boolean
   /** Whether the list is on the screen: one behind an open request says nothing for the page. */
   isSeen: boolean
 }
 
 /**
- * What went wrong, over the list. The frame is asked for when there is something to say. Until it is here, and for good when its file cannot be loaded, the teams are said in plain words
+ * What went wrong, over the list. The frame is asked for when there is something to say, and otherwise once the list is drawn, for what it reads by itself. Until it is here, and for good when its file cannot be loaded, the teams are said in plain words
  * with their reasons and their button, and each reply that was not sent says it in its own row.
  */
-export function InboxNotices({ teams, unsentCount, onShowUnsent, isShort, isSeen }: Props) {
+export function InboxNotices({ teams, unsentCount, onShowUnsent, isShort, hasNodes, isSeen }: Props) {
   const { t } = useI18n()
   const said = useTeamsUnread(teams, 'requests', isSeen)
   const { part: Frame, ask } = useOnDemand(frame)
   const hasAny = said !== undefined || unsentCount > 0
   useEffect(() => {
-    if (hasAny) ask()
-  }, [hasAny, ask])
+    if (hasAny) return ask()
+    return hasNodes ? whenIdle(ask) : undefined
+  }, [hasAny, hasNodes, ask])
   if (Frame !== undefined) return <Frame unsentCount={unsentCount} onShowUnsent={onShowUnsent} teams={said} isShort={isShort} />
   if (said === undefined) return null
   return <FramedNoticeContent isFramed={false} title={said.title} reason={said.reasons} actions={<PlainButton look="outline" onClick={said.readAgain}>{t.unreadTeams.readAgain}</PlainButton>} />

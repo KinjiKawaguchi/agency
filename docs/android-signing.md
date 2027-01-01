@@ -27,7 +27,7 @@ The [protocol](protocol.md#keys-and-signatures) and
 |---|---|
 | Rust | [`canonical.rs`](../crates/agency-proto/src/canonical.rs), [`signed.rs`](../crates/agency-proto/src/signed.rs), and [`keys.rs`](../crates/agency-proto/src/keys.rs) provide canonical JSON, kind lines, signatures, key parsing, fingerprints, and pairing codes. Body types provide their validation. `Signed::sign_with` already accepts an external signer. |
 | Swift | [`AgencyProtocol`](../apple/AgencyKit/Sources/AgencyProtocol) constructs signed bodies and bytes. `DeviceSigner` separates the Secure Enclave from software signers in tests. Vector tests compare bytes and verify signatures. |
-| TypeScript | [`web/src/device`](../web/src/device) constructs signed bodies, [`web/src/pages/settings/model/signers`](../web/src/pages/settings/model/signers) those of device changes, and [`web/src/shared/signed-text`](../web/src/shared/signed-text) their bytes, with WebCrypto signing. Tests compare the same vectors, including P-256 verification. |
+| TypeScript | [`web/src/features/sign-decision`](../web/src/features/sign-decision) and [`web/src/features/conversation`](../web/src/features/conversation) construct signed bodies, [`web/src/pages/settings/model/signers`](../web/src/pages/settings/model/signers) those of device changes, and [`web/src/shared/signed-text`](../web/src/shared/signed-text) their bytes, with WebCrypto signing. Tests compare the same vectors, including P-256 verification. |
 
 These implementations have different platform scopes. For example, Rust checks
 Ed25519 signatures with `verify_strict`; Swift documents its CryptoKit verification

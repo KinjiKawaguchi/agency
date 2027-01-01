@@ -136,10 +136,10 @@ describe('what the script every page loads holds', () => {
   })
 
   it('leaves the notices and their words out: they draw nothing, and come after the first screen', () => {
-    expect(loaded).toContain('notifications/LateNotices.tsx')
-    const ofNotices = [...firstLoad(join(SRC, 'notifications/Notices.tsx'))].map((file) => relative(SRC, file))
-    expect(ofNotices).toEqual(expect.arrayContaining(['notifications/engine.ts', 'notifications/present.ts', 'i18n/areas/notices.ts', 'i18n/en/notices.ts', 'i18n/ja/notices.ts']))
-    expect(loaded.filter((file) => (file.startsWith('notifications/') && file !== 'notifications/LateNotices.tsx') || /^i18n\/(areas|en|ja)\/notices\.ts$/.test(file))).toEqual([])
+    expect(loaded).toContain('features/notices/ui/LateNotices.tsx')
+    const ofNotices = [...firstLoad(join(SRC, 'features/notices/ui/Notices.tsx'))].map((file) => relative(SRC, file))
+    expect(ofNotices).toEqual(expect.arrayContaining(['features/notices/model/engine.ts', 'features/notices/model/present.ts', 'i18n/areas/notices.ts', 'i18n/en/notices.ts', 'i18n/ja/notices.ts']))
+    expect(loaded.filter((file) => (file.startsWith('features/notices/') && !['features/notices/index.ts', 'features/notices/ui/LateNotices.tsx'].includes(file)) || /^i18n\/(areas|en|ja)\/notices\.ts$/.test(file))).toEqual([])
     // Blocked work is announced without the catalog of participants and work.
     expect(ofNotices.filter((file) => /^i18n\/(areas|en|ja)\/people\.ts$/.test(file))).toEqual([])
   })
@@ -179,7 +179,7 @@ describe('what the script every page loads holds', () => {
 
   it('names no icon but those of the frame: the drawings of the others come with the pages', () => {
     // The names of icons that these files write for something else.
-    const OTHER_THINGS = ['pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
+    const OTHER_THINGS = ['entities/device-key/model/custody.ts: browser', 'pages/org-pages/index.ts: history', 'shared/Toasts.tsx: info', 'shared/lib/trials.ts: joined']
     const files = loaded.filter((file) => /\.tsx?$/.test(file) && !/^(api|i18n)\/|^icons\/names\.ts$/.test(file))
     const named = files.flatMap((file) => {
       const words = new Set([...readFileSync(join(SRC, file), 'utf8').matchAll(/['"]([a-z-]+)['"]/g)].map((found) => found[1] ?? ''))

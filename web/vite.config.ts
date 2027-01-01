@@ -4,10 +4,11 @@ import { defineConfig } from 'vite'
 import { cnTables } from './vite/cnTables.ts'
 import { iconSprite } from './vite/iconSprite.ts'
 import { mockNodePlugin } from './vite/mock-node-plugin.ts'
+import { neededFirst } from './vite/neededFirst.ts'
 import { sharedParts } from './vite/sharedParts.ts'
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), mockNodePlugin(), iconSprite(), cnTables()],
+  plugins: [react(), tailwindcss(), mockNodePlugin(), iconSprite(), cnTables(), neededFirst()],
   // `@/` is `src/`, the way shadcn writes an import from one part to another (tsconfig.json, components.json).
   resolve: { tsconfigPaths: true },
   // Keep initial code together while shared lazy helpers get independent chunks,

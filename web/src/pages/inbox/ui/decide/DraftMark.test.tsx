@@ -15,7 +15,7 @@ beforeAll(() => warmInbox())
 
 const PROPOSAL = 'acme:app:r-20261124-113000-c3d4'
 const WAITS = 'What you chose or wrote here is not sent yet.'
-const keep = (draft: { text: string; choice: string | null }): void => window.sessionStorage.setItem('agency.drafts', JSON.stringify([[PROPOSAL, draft]]))
+const keep = (draft: { text: string; choice: string | null }): void => window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([[PROPOSAL, draft]]))
 const comments = () => screen.findByRole('button', { name: /^Add a comment/ })
 /** The button of the head: the box in the menu has one of the same name for a request that is answered with words. */
 const decide = () => screen.findByRole('button', { name: 'Decide' })

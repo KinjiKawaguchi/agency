@@ -1,7 +1,5 @@
 import type { Device, DeviceList } from '@/api/clientApi'
-import { custodyOf, isCustody } from '@/device/custody'
-import type { DeviceKey } from '@/device/deviceKey'
-import type { Keeping } from '@/device/keyKeeping'
+import { custodyOf, type DeviceKey, isCustody, type Keeping } from '@/entities/device-key'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
 import { Badge } from '@/shared/ui/badge'

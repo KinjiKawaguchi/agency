@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { deviceIdOf } from '@/shared/public-key'
 
 const other = await deviceKeyOf(await generateKeyPair())

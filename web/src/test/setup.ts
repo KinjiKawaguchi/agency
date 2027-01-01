@@ -2,7 +2,8 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 import '../i18n/areas/all'
-import { keyLoadsEnded } from '../device/useDeviceKey'
+import { keyLoadsEnded } from '@/entities/device-key'
+import { forgetAsOnANewPage } from '@/entities/draft/model/keptDrafts'
 import { MOCK_TOKEN } from '../mock/node'
 import { failedAttempt, pageOf } from './failedAttempt'
 import { installShiftedClock } from './shiftedClock'
@@ -44,6 +45,7 @@ afterEach(async () => {
   await keyLoadsEnded()
   window.localStorage.clear()
   window.sessionStorage.clear()
+  forgetAsOnANewPage()
   window.history.replaceState(null, '', '/')
 })
 

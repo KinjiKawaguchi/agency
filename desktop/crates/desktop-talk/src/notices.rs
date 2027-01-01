@@ -1,4 +1,4 @@
-//! Which agents' replies the person is told of, as the web tells them (`web/src/notifications`, `engine.ts`,
+//! Which agents' replies the person is told of, as the web tells them (`web/src/features/notices`, `engine.ts`,
 //! `readings.ts` and `present.ts`): a reply is news when its conversation was read before and the reply was not in it,
 //! a reply in the conversation on the screen is not told, and one notice names the agents that replied, never what
 //! they wrote.

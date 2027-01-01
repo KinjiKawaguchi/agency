@@ -106,7 +106,7 @@
   /**
    * Names what the notice is about, so that a browser replaces one notification with another about the same thing
    * (the page's own and this one, for one event): `request/<org>/<team>/<id>`, `decision/<id>`, `device`. The same
-   * strings the page uses (src/notifications/present.ts), `recovery/<org>`, and `reply/<org>/<team>/<talkWith>`. No tag when an identifier is not a plain one.
+   * strings the page uses (src/features/notices/model/present.ts), `recovery/<org>`, and `reply/<org>/<team>/<talkWith>`. No tag when an identifier is not a plain one.
    */
   function tagOf(payload) {
     const agency = payload.agency

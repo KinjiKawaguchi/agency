@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { StepOptions } from '@/shared/lib/steps'
 import { useApi } from '@/api/context'
-import { useThisDeviceId } from '@/device/useThisDeviceId'
+import { useThisDeviceId } from '@/entities/device-key'
 import { useStanding } from '@/entities/viewer'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'

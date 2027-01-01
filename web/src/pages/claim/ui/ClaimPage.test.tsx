@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { SignInExpiredError } from '@/api/session'
 import { fromBase64 } from '@/shared/public-key'
-import { deviceKeyOf } from '@/device/deviceKey'
+import { deviceKeyOf } from '@/entities/device-key'
 import { createMockNode } from '@/mock/node'
 import { memoryKeyStore, renderApp } from '@/test/render'
 import { forgetClaimCode } from '../model/claimCode'
@@ -398,7 +398,7 @@ describe('claiming a seat by link', () => {
   it('works the pairing code out from this browser’s own key, and shows it, whatever the node answers', async () => {
     land()
     const code = await screen.findByLabelText('Pairing code of this browser')
-    const held = await (await import('@/device/deviceKey')).deviceKeyOf((await keyStoreOf()).held)
+    const held = await (await import('@/entities/device-key')).deviceKeyOf((await keyStoreOf()).held)
     expect(shownCode(code)).toBe(held.pairingCode)
   })
 
