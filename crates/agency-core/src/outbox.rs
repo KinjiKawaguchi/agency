@@ -15,6 +15,7 @@ use agency_proto::client::home_node_origin;
 use agency_proto::clock::{self, Duration};
 use agency_proto::digest::sha256_hex;
 use agency_proto::org::SignedOrg;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{DeviceChange, Envelope, Signed};
 use serde::{Deserialize, Serialize};
 
@@ -40,6 +41,9 @@ pub struct Parcel {
     pub attempts: u32,
     pub next_at: String,
     pub last_error: Option<String>,
+    /// The reason of a refusal, when a client says it in words of its own (`Refused::code`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_code: Option<String>,
     /// For a decision, the number it got when the node kept it: greater than that of every parcel then waiting. 0 for
     /// the other parcels, and for one kept by a release that numbered none.
     #[serde(default)]
@@ -49,8 +53,37 @@ pub struct Parcel {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
     Delivered,
-    Refused(String),
+    Refused(Refused),
     Unreachable(String),
+}
+
+/// Why a parcel was refused for good: the receiver's sentence, and its code when a client has words of its own for it
+/// that hold for a decision wherever it was sent.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Refused {
+    pub message: String,
+    pub code: Option<RefusalCode>,
+}
+
+impl Refused {
+    pub(crate) fn new(message: String, code: Option<RefusalCode>) -> Self {
+        Self {
+            message,
+            code: code.filter(|code| *code == RefusalCode::EnvelopeCutShort),
+        }
+    }
+}
+
+impl From<String> for Refused {
+    fn from(message: String) -> Self {
+        Self::new(message, None)
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(message: &str) -> Self {
+        Self::from(message.to_owned())
+    }
 }
 
 /// Waits before the 1st, 2nd, ... retry; the last one repeats.
@@ -85,6 +118,7 @@ impl Parcel {
             attempts: 0,
             next_at: now.to_owned(),
             last_error: None,
+            last_code: None,
             order: 0,
         }
     }
@@ -125,7 +159,7 @@ async fn send(node: &Node, parcel: &Parcel) -> Outcome {
     match (&parcel.body, outcome_of(post(node, parcel).await)) {
         // The team's node is another machine: its refusal is kept and shown in this node's own words only.
         (ParcelBody::Message(_), Outcome::Refused(said)) => {
-            Outcome::Refused(crate::conversations::refusal::in_own_words(&said))
+            Outcome::Refused(crate::conversations::refusal::in_own_words(&said.message).into())
         }
         (_, outcome) => outcome,
     }
@@ -160,9 +194,11 @@ async fn post(node: &Node, parcel: &Parcel) -> Result<(), PeerError> {
 pub(crate) fn outcome_of<T>(sent: Result<T, PeerError>) -> Outcome {
     match sent {
         Ok(_) => Outcome::Delivered,
-        Err(PeerError::Status { status, message }) if !is_retryable(status) => {
-            Outcome::Refused(message)
-        }
+        Err(PeerError::Status {
+            status,
+            message,
+            code,
+        }) if !is_retryable(status) => Outcome::Refused(Refused::new(message, code)),
         Err(error) => Outcome::Unreachable(error.to_string()),
     }
 }
@@ -180,9 +216,9 @@ fn bounded(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
         Outcome::Unreachable(why)
             if is_applied_here(node, parcel) && parcel.attempts + 1 >= LOCAL_TRIES =>
         {
-            Outcome::Refused(format!(
-                "the team's runtime did not take it after {LOCAL_TRIES} tries: {why}"
-            ))
+            let message =
+                format!("the team's runtime did not take it after {LOCAL_TRIES} tries: {why}");
+            Outcome::Refused(message.into())
         }
         other => other,
     }
@@ -197,9 +233,10 @@ pub(crate) fn settle(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<
     }
     match outcome {
         Outcome::Delivered => node.store().remove_parcel(&parcel.id)?,
-        Outcome::Refused(message) => {
+        Outcome::Refused(refused) => {
             node.store().refuse_parcel(&Parcel {
-                last_error: Some(message.clone()),
+                last_error: Some(refused.message.clone()),
+                last_code: refused.code.map(|code| code.as_str().to_owned()),
                 ..parcel.clone()
             })?;
             node.store().remove_parcel(&parcel.id)?;
@@ -313,7 +350,7 @@ fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
     for parcel in parcels {
         match staleness(node, &parcel, &newest) {
             Some(Stale::Expired) => {
-                let outcome = Outcome::Refused(EXPIRED_REASON.to_owned());
+                let outcome = Outcome::Refused(EXPIRED_REASON.into());
                 settle(node, &parcel, &outcome)?;
                 if let (ParcelBody::Message(signed), true) =
                     (&parcel.body, is_applied_here(node, &parcel))

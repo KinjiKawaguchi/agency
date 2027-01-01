@@ -38,7 +38,7 @@ pub use sources::{
     RepoFacts, UsageReading, NOT_READ_HERE, STILL_BEING_READ,
 };
 pub use store::{
-    AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
+    AboutStore, AgentKeyStore, AppliedLog, Applying, AuditStore, BoundReaderStore, ClaimStore,
     ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceClientStore, DeviceRequestStore,
     GuestStore, HoldStore, InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore,
     OwnOriginStore, PendingRootStore, PluginStore, PushStore, ReleaseStore, ReplicaStore,

@@ -6,6 +6,7 @@ use agency_proto::activity::Activity;
 use agency_proto::effort::Effort;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::root_change::RootAnswer;
 use agency_proto::tickets::Tickets;
@@ -18,7 +19,12 @@ use async_trait::async_trait;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PeerError {
     /// The node answered with this HTTP status.
-    Status { status: u16, message: String },
+    Status {
+        status: u16,
+        message: String,
+        /// The reason the node named beside its sentence, when it is one this node knows.
+        code: Option<RefusalCode>,
+    },
     /// Nothing came back of the node's own.
     Unreachable(String),
     /// An answer came that this node could not read: too long, broken off, or not what was asked for.
@@ -63,7 +69,9 @@ impl PeerError {
 impl std::fmt::Display for PeerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Status { status, message } => write!(f, "{message} ({status})"),
+            Self::Status {
+                status, message, ..
+            } => write!(f, "{message} ({status})"),
             Self::Unreachable(message) | Self::Unread(message) | Self::NotConnected(message) => {
                 f.write_str(message)
             }

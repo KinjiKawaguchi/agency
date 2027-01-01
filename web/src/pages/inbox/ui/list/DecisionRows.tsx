@@ -5,6 +5,7 @@ import { since } from '@/i18n/since'
 import { Icon } from '@/icons/Icon'
 import { writeTail } from '@/api/writeFailure'
 import { printable } from '@/shared/printable'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { behaviorOf, useOutbox, type KeptDecision } from '@/entities/outbox'
 import { nextTryIn } from '../../model/nextTry'
@@ -17,7 +18,7 @@ const FOLD_AT = 6
 /** What the node says about a decision it refused. A decision it holds and has not delivered is not told: it is on its way, and the owner has nothing to do. */
 function StateDetail({ state }: { state: DecisionState }) {
   const { t } = useI18n()
-  return state.kind === 'refused' ? <p className="decided-detail">{writeTail(t, 409, state.message)}</p> : null
+  return state.kind === 'refused' ? <p className="decided-detail">{writeTail(t, 409, state.message, state.code)}</p> : null
 }
 
 const NAMED_PRIORITIES = ['highest', 'high', 'medium', 'low', 'deferred'] as const
@@ -50,9 +51,16 @@ function DecisionTime({ at }: { at: string }) {
   )
 }
 
+/** The mark of a decision that was refused: one that may have taken effect is not told as one that did not go. */
+function FailedTag({ code }: { code: string | undefined }) {
+  const text = useI18n().t.inboxPage.decided
+  return <span className="decided-tag tag-failed">{isOutcomeUnknown(code) ? text.unknown : text.failed}</span>
+}
+
 function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry; teamLabel: string; isOpen: boolean; onOpen: (key: string) => void }) {
   const { t } = useI18n()
-  const isRefused = entry.state.kind === 'refused'
+  const { state } = entry
+  const isRefused = state.kind === 'refused'
   const title = entry.title ?? entry.target
   return (
     <li className={`decided${isRefused ? ' is-failed' : ''}${isOpen ? ' is-open' : ''}`}>
@@ -70,7 +78,7 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
         <span>{teamLabel}</span>
         {entry.relayedFor === undefined || entry.relayedFor.label.trim() === '' ? null : <span>{t.desk.recent.answeredFor(entry.relayedFor.label)}</span>}
       </p>
-      {isRefused ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
+      {state.kind === 'refused' ? <FailedTag code={state.code} /> : null}
       <p className="decided-answer">
         {entry.kind === 'prioritize' ? (
           <b>{priorityLine(t, entry)}</b>
@@ -84,7 +92,7 @@ function DecidedRow({ entry, teamLabel, isOpen, onOpen }: { entry: DecisionEntry
           </>
         )}
       </p>
-      <StateDetail state={entry.state} />
+      <StateDetail state={state} />
     </li>
   )
 }
@@ -110,7 +118,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
         <DecisionTime at={entry.createdAt} />
       </div>
       <p className="decided-meta"><span>{teamLabel}</span></p>
-      {isFailed ? <span className="decided-tag tag-failed">{text.failed}</span> : null}
+      {isFailed ? <FailedTag code={entry.code} /> : null}
       {isAnswer || entry.chosenLabel !== undefined ? (
         <p className="decided-answer">
           <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
@@ -121,7 +129,7 @@ function KeptRow({ entry, teamLabel, saysPause }: { entry: KeptDecision; teamLab
       {isWaitingForSignIn(outbox.isPaused, entry) ? (saysPause ? <p className="decided-detail">{text.signInEnded}</p> : null) : entry.phase === 'retrying' ? <p className="decided-detail">{retryLine(nextTryIn(entry, t, fmt.relative))}</p> : null}
       {isFailed ? (
         <>
-          <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>
+          {isOutcomeUnknown(entry.code) ? null : <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>}
           {entry.isExpired === true ? null : <p className="decided-detail">{failedReason}</p>}
           {isAnswer ? <p className="decided-detail">{entry.chosenLabel === undefined ? text.discardWordsNote : text.discardNote}</p> : null}
           <div className="decided-acts">

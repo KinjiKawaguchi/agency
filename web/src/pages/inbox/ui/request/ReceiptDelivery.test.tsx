@@ -15,7 +15,9 @@ beforeAll(() => warmInbox())
 it.each([
   ['judge', 'Drop support for the old export format?', 'this device cannot write to agents: its key is not kept as this team takes'],
   ['answer', 'Add a second frontend agent', 'the request does not offer this choice'],
-] as const)('gives the draft back for a refused %s in the node log', async (kind, title, message) => {
+  ['judge', 'Drop support for the old export format?', 'The node stopped.', 'envelopeCutShort', /^The team’s node stopped while it was applying this, so it may or may not have taken effect\./],
+  ['answer', 'Add a second frontend agent', 'The node stopped.', 'envelopeCutShort', /^The team’s node stopped while it was applying this, so it may or may not have taken effect\./],
+] as const)('gives the draft back for a refused %s in the node log', async (kind, title, message, code?: string, said?: RegExp) => {
   const node = createTestNode()
   const note = 'Keep this with my answer.'
   let logged: DecisionEntry | undefined
@@ -24,7 +26,7 @@ it.each([
     if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
     const { envelope: { body } } = await request.json() as { envelope: Signed<Envelope> }
     expect(body.kind).toBe(kind)
-    logged = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: note, ...(kind === 'answer' ? { choice: 'approve', choiceLabel: 'Approve' } : {}), state: { kind: 'refused', message } }
+    logged = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: note, ...(kind === 'answer' ? { choice: 'approve', choiceLabel: 'Approve' } : {}), state: { kind: 'refused', message, ...(code === undefined ? {} : { code }) } }
     return Response.json({ outcome: 'queued' }, { status: 202 })
   })
   const path = kind === 'judge' ? '/desk?item=acme%3Aapp%3Aapp%2314' : PROPOSAL_OPEN
@@ -35,7 +37,10 @@ it.each([
   await user.type(box.getByRole('textbox'), note)
   await user.click(box.getByRole('button', { name: /^Decide/ }))
   const again = await screen.findByRole('button', { name: 'Decide again' })
-  expect(within(again.closest('article')!).getByRole('button', { name: 'Next request' })).toBeVisible()
+  const card = within(again.closest('article')!)
+  expect(card.getByRole('button', { name: 'Next request' })).toBeVisible()
+  if (said !== undefined) expect(card.getByText(said)).toBeVisible()
+  expect(card.getByText(said === undefined ? 'The decision was not accepted' : 'Not known if it took effect')).toBeVisible()
   await user.click(again)
   expect((await openDecide(title)).getByRole('textbox')).toHaveValue(note)
 })

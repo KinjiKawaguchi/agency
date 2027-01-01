@@ -459,7 +459,13 @@ pub enum DecisionState {
         waits_on: Option<crate::waits_on::WaitsOn>,
     },
     /// The team's node refused it; it will not be retried.
-    Refused { message: String },
+    Refused {
+        message: String,
+        /// The reason, when it is one a client says in words of its own (`envelopeCutShort`). Left out for any other, and by an older node.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        code: Option<String>,
+    },
 }
 
 /// A decision signed by one of the account's devices, with notes for the decision log.

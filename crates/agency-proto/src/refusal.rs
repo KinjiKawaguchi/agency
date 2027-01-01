@@ -85,6 +85,8 @@ pub enum RefusalCode {
     DeviceKeyRevoked,
     /// The team's current version places it on another node than this one, which held it before.
     TeamMovedAway,
+    /// The team's node stopped while it was applying the decision, so nobody can know whether it took effect.
+    EnvelopeCutShort,
     /// A claim link was asked for the node owner's own address.
     ClaimEmailIsOwner,
     /// A claim link was asked for an address that is a guest already.
@@ -131,6 +133,7 @@ impl RefusalCode {
         Self::TargetMissing,
         Self::DeviceKeyRevoked,
         Self::TeamMovedAway,
+        Self::EnvelopeCutShort,
         Self::ClaimEmailIsOwner,
         Self::ClaimEmailIsGuest,
         Self::RootKeyAtTerminal,
@@ -171,6 +174,7 @@ impl RefusalCode {
             | Self::TargetMissing
             | Self::DeviceKeyRevoked
             | Self::TeamMovedAway
+            | Self::EnvelopeCutShort
             | Self::ClaimEmailIsOwner
             | Self::ClaimEmailIsGuest
             | Self::RootKeyAtTerminal
@@ -223,6 +227,7 @@ impl RefusalCode {
             Self::TargetMissing => "targetMissing",
             Self::DeviceKeyRevoked => "deviceKeyRevoked",
             Self::TeamMovedAway => "teamMovedAway",
+            Self::EnvelopeCutShort => "envelopeCutShort",
             Self::ClaimEmailIsOwner => "claimEmailIsOwner",
             Self::ClaimEmailIsGuest => "claimEmailIsGuest",
             Self::RootKeyAtTerminal => "rootKeyAtTerminal",

@@ -185,7 +185,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
     entry.type === 'sign' ? (
       <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
     ) : (
-      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} isStopped={failed.has(entry.key)} onSelect={() => onSelect(entry.key)} />
+      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} stopped={failed.get(entry.key)} onSelect={() => onSelect(entry.key)} />
     )
   const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>

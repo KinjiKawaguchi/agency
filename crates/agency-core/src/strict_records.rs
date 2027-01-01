@@ -20,6 +20,11 @@ pub(crate) fn is_applied(node: &Node, id: &EnvelopeId) -> Result<bool> {
     node.store().is_applied(id).map_err(|_| unreadable())
 }
 
+/// How far the decision's envelope is, when its effect was begun here and not recorded as ended.
+pub(crate) fn applying(node: &Node, id: &EnvelopeId) -> Result<Option<crate::ports::Applying>> {
+    node.store().applying(id).map_err(|_| unreadable())
+}
+
 /// Whether the message was taken here already.
 pub(crate) fn is_message_taken(node: &Node, id: &EnvelopeId) -> Result<bool> {
     node.store().is_message_taken(id).map_err(|_| unreadable())

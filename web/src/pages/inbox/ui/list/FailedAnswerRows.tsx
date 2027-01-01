@@ -8,6 +8,7 @@ import { since } from '@/i18n/since'
 import { Icon } from '@/icons/Icon'
 import { useOutbox } from '@/entities/outbox'
 import { printable } from '@/shared/printable'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { teamLabelOf } from '../../model/decided'
 import './failed-answer.css'
@@ -32,7 +33,7 @@ function FailedAnswerRow({ me, entry }: FailedAnswerRowProps) {
             <span className="inbox-title">{title}</span>
             <span className="inbox-sub">
               <span>{teamLabelOf(me, entry)}</span>
-              <span className="failed-answer-label"><Icon name="info" />{t.inboxPage.failedReply}</span>
+              <span className="failed-answer-label"><Icon name="info" />{isOutcomeUnknown(entry.code) ? text.unknown : t.inboxPage.failedReply}</span>
             </span>
           </span>
         </summary>
@@ -41,7 +42,7 @@ function FailedAnswerRow({ me, entry }: FailedAnswerRowProps) {
             <b>{entry.chosenLabel === undefined ? text.commentOnly : t.desk.recent.chose(entry.chosenLabel)}</b>
             {entry.text === '' ? null : ` ${entry.text}`}
           </p>
-          <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>
+          {isOutcomeUnknown(entry.code) ? null : <p className="decided-detail">{entry.isExpired === true ? text.expired : text.refusedLead}</p>}
           {entry.isExpired === true ? null : <p className="decided-detail">{writeTail(t, entry.status, entry.reason, entry.code)}</p>}
           <p className="decided-detail">{entry.chosenLabel === undefined ? text.discardWordsNote : text.discardNote}</p>
           <div className="decided-acts">

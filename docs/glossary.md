@@ -217,6 +217,7 @@ What an agent plans, does now, and did in the last day (`docs/protocol.md`, "Tim
   - `targetsFull`: "The org already has as many targets as it may." (「この組織は、すでに持てる数の目標を持っています。」)
   - `targetMissing`: "The unit has no such target." (「このユニットには、その目標はありません。」)
   - `messageNotAllowed`, `agentGone`, `teamGone` (a 403 and two 404s): no sentence of their own. They say that sending a message to an agent again would change nothing, so the chat does not offer it.
+  - `envelopeCutShort`: "The team's node stopped while it was applying this, so it may or may not have taken effect. Check how it stands now before you decide again." (「チームのノードが、この決定を反映している途中で止まりました。反映されたかどうかは分かりません。今の内容を見てから、決め直してください。」) Where a screen says that a decision was not accepted or could not be sent, it says for this code: "Not known if it took effect" (「反映されたか分かりません」).
   - `claimEmailIsOwner`: "That address is the node owner’s." (「そのアドレスは、ノードの管理者のアドレスです。」)
   - `claimEmailIsGuest`: "That address already belongs to a guest." (「そのアドレスは、すでにゲストとして登録されています。」)
   - `deviceKeyRevoked`: "This browser's key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask with that." (「このブラウザの鍵は、アカウントのある組織で登録を解除されたため、もう一度登録することはできません。このブラウザで新しい鍵を作り、その鍵で登録を頼んでください。」)

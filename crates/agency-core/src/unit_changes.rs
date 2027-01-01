@@ -208,7 +208,9 @@ fn refused(root_node: &str, error: PeerError) -> Error {
                 "{root_node} did not take the version: it holds no delegation this key signs for, or its release marks no version a unit's key signs (update it)"
             ),
         ),
-        PeerError::Status { status, message } => {
+        PeerError::Status {
+            status, message, ..
+        } => {
             let kind = match status {
                 400 => ErrorKind::BadRequest,
                 403 => ErrorKind::Forbidden,

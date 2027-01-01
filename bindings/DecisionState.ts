@@ -9,4 +9,8 @@ export type DecisionState = { "kind": "applied" } | { "kind": "delivered" } | { 
 /**
  * Which part of the way has not answered, and since when. Left out while the node cannot say, and by an older node.
  */
-waitsOn?: WaitsOn, } | { "kind": "refused", message: string, };
+waitsOn?: WaitsOn, } | { "kind": "refused", message: string, 
+/**
+ * The reason, when it is one a client says in words of its own (`envelopeCutShort`). Left out for any other, and by an older node.
+ */
+code?: string, };

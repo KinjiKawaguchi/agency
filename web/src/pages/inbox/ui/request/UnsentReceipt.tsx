@@ -6,6 +6,7 @@ import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { keptAnswerRecovery, type OutboxEntry } from '@/entities/outbox'
 import { nextTryIn } from '../../model/nextTry'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { FramedNotice } from '@/shared/ui/framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { RefusedAnswer } from './RefusedAnswer'
@@ -35,7 +36,7 @@ export function UnsentReceipt({ entry, choice, note, teamLabel, isPaused, record
   if (recovery !== undefined) return <RefusedAnswer org={entry.org} team={entry.team} teamLabel={teamLabel} recovery={recovery} onRecover={onDiscard}>{detail}</RefusedAnswer>
   const next = nextTryIn(entry, t, fmt.relative)
   const waiting = isPaused ? text.signInEnded : next === null ? text.retryingNow : text.retryingAt(next)
-  const title = !failed ? words.sending : isExpired ? words.expired : words.failed
+  const title = !failed ? words.sending : isExpired ? words.expired : isOutcomeUnknown(entry.code) ? text.unknown : words.failed
   const stopped = isExpired ? words.expiryReason : writeTail(t, entry.status, entry.reason, entry.code)
   const showsRetryTime = !failed && !isPaused
   const reason = failed ? stopped : showsRetryTime ? words.automaticRetry : waiting

@@ -11,6 +11,7 @@ use agency_proto::effort::Effort;
 use agency_proto::evaluation::Evaluation;
 use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::public_address::names_a_local_place;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::root_change::{PendingRootAnswer, RootAnswer};
 use agency_proto::tickets::Tickets;
@@ -217,6 +218,7 @@ fn failure_of(status: reqwest::StatusCode, bytes: &[u8]) -> PeerError {
     PeerError::Status {
         status: status.as_u16(),
         message: said.map_or_else(|| status.to_string(), shown),
+        code: body["code"].as_str().and_then(RefusalCode::parse),
     }
 }
 
@@ -565,7 +567,7 @@ mod tests {
             if code >= 500 {
                 prop_assert_eq!(failure, PeerError::Unreachable(format!("no answer of the node's own ({code})")));
             } else {
-                prop_assert_eq!(failure, PeerError::Status { status: code, message: status.to_string() });
+                prop_assert_eq!(failure, PeerError::Status { status: code, message: status.to_string(), code: None });
             }
         }
 
@@ -575,7 +577,7 @@ mod tests {
             let body = serde_json::json!({ "error": said }).to_string();
             prop_assert_eq!(
                 failure_of(status, body.as_bytes()),
-                PeerError::Status { status: status.as_u16(), message: said }
+                PeerError::Status { status: status.as_u16(), message: said, code: None }
             );
         }
     }

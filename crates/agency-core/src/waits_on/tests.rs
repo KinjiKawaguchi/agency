@@ -216,6 +216,7 @@ fn what_a_failure_says_of_the_node() {
             PeerError::Status {
                 status: 500,
                 message,
+                code: None,
             },
             Sign::Answered,
         ),

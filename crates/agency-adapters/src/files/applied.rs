@@ -1,11 +1,16 @@
 //! The ids of the envelopes applied and the priority decisions last applied, each kept for the replay window.
 use super::{write_json, DataDir};
 use crate::strict_read::read_one_strict;
-use agency_core::ports::AppliedLog;
+use agency_core::ports::{AppliedLog, Applying};
 use agency_core::Result;
 use agency_proto::{EnvelopeId, Id};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+/// The entries beside an id whose envelope is being applied, or was when the node stopped: entries of the same file, so
+/// that the id and its mark are written at once, and ones that a release which knows no marks reads over.
+const IN_HAND: &str = "in-hand:";
+const CUT_SHORT: &str = "cut-short:";
 
 impl DataDir {
     fn applied_path(&self) -> PathBuf {
@@ -44,7 +49,7 @@ impl AppliedLog for DataDir {
         Ok(self.applied()?.contains_key(id.as_str()))
     }
 
-    fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()> {
+    fn record_applying(&self, id: &EnvelopeId, at: &str) -> Result<()> {
         let mut applied = self.applied()?;
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
@@ -53,12 +58,46 @@ impl AppliedLog for DataDir {
                 .retain(|_, recorded| agency_proto::envelope::is_still_replayable(recorded, now));
         }
         applied.insert(id.as_str().to_owned(), at.to_owned());
+        applied.insert(format!("{IN_HAND}{}", id.as_str()), at.to_owned());
         write_json(&self.applied_path(), &applied)
+    }
+
+    fn applying(&self, id: &EnvelopeId) -> Result<Option<Applying>> {
+        let applied = self.applied()?;
+        let has = |mark: &str| applied.contains_key(&format!("{mark}{}", id.as_str()));
+        Ok(if has(CUT_SHORT) {
+            Some(Applying::CutShort)
+        } else {
+            has(IN_HAND).then_some(Applying::InHand)
+        })
+    }
+
+    fn settle_applying(&self, id: &EnvelopeId) -> Result<()> {
+        let mut applied = self.applied()?;
+        applied.remove(&format!("{IN_HAND}{}", id.as_str()));
+        write_json(&self.applied_path(), &applied)
+    }
+
+    fn cut_short_applying(&self, is_in_hand: &dyn Fn(&str) -> bool) -> Result<()> {
+        let applied = self.applied()?;
+        let cut = |key: &str| {
+            let id = key.strip_prefix(IN_HAND).filter(|id| !is_in_hand(id))?;
+            Some(format!("{CUT_SHORT}{id}"))
+        };
+        if !applied.keys().any(|key| cut(key).is_some()) {
+            return Ok(());
+        }
+        let told: BTreeMap<String, String> = applied
+            .into_iter()
+            .map(|(key, at)| (cut(&key).unwrap_or(key), at))
+            .collect();
+        write_json(&self.applied_path(), &told)
     }
 
     fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
         let mut applied = self.applied()?;
         applied.remove(id.as_str());
+        applied.remove(&format!("{IN_HAND}{}", id.as_str()));
         write_json(&self.applied_path(), &applied)
     }
 
