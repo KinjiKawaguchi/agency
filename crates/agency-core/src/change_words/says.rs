@@ -52,6 +52,11 @@ pub(super) fn unit_of(definition: &OrgDefinition, id: &Id) -> NamedId {
     NamedId::new(id.clone(), unit_name(definition, id).as_deref())
 }
 
+pub(super) fn kpi_of(definition: &OrgDefinition, id: &Id) -> NamedId {
+    let kpi = definition.kpis.iter().find(|one| &one.id == id);
+    NamedId::new(id.clone(), kpi.map(|one| one.label.as_str()))
+}
+
 pub(super) fn external_of(definition: &OrgDefinition, id: &Id) -> NamedId {
     let party = definition.externals.iter().find(|one| &one.id == id);
     NamedId::new(id.clone(), party.map(|one| one.label.as_str()))

@@ -3,14 +3,17 @@
 //! `GET /api/orgs/<org>/history` answers them as `OrgHistory`; both are worked out by the same function of the
 //! node, so the two never disagree.
 use crate::agent_settings::RunsOn;
-use crate::org::{printable, Custody, Role};
+use crate::org::{printable, Allocation, Custody, Role};
 use crate::org_nodes::NodeProofMode;
+use crate::outcome::{GoodWhen, KpiKind, KpiUnit};
 use crate::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 mod key_terms;
+mod plan_terms;
 pub use key_terms::{KeyBound, KeyReach, KeyTerm};
+pub use plan_terms::{EpicAim, KpiTarget, Participant};
 
 /// Whether a version's signature was checked, and what it showed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -120,6 +123,24 @@ pub enum ChangeStep {
     /// Nothing says any more which runtime the teams of the node run with.
     NoRuntime,
     NoSevenDayThreshold,
+    /// It is in no unit any more.
+    NoUnit,
+    /// Nothing says where the device's key is kept.
+    NoCustody,
+    /// The owner of the team that asks answers for the seat, since it names no one who does.
+    TeamOwnerAnswers,
+    /// What to ask the member, the seat or the external party about is another text, or a first one. It is not in the
+    /// history.
+    AskAboutChanged,
+    AskAboutCleared,
+    /// The root's node hosts the member, who has no node.
+    HostedByRoot,
+    NotHostedByRoot,
+    /// The org states no plan for the team any more.
+    NoPlan,
+    /// A team that aims at the KPI may see its latest number.
+    ShownToTeams,
+    NotShownToTeams,
 }
 
 /// A person, an agent, a unit, an external party or a seat of the org, by its id and its name: the one the later
@@ -206,6 +227,31 @@ pub enum ChangeOutcome {
     ProofKey(String),
     /// A key that is no longer taken for the node's proof, in full.
     NoProofKey(String),
+    /// Where the device's key is kept now.
+    Custody(Custody),
+    /// When the device was added, as the definition says now.
+    AddedAt(String),
+    /// The members who may answer for the seat or the external party now, in order of preference, all of them.
+    AnsweredBy(Vec<NamedId>),
+    /// The weekly budget of the team's plan now, in whole US dollars.
+    PlannedWeeklyBudgetUsd(u32),
+    /// The percent of the team's work for each kind, as its plan says now.
+    PlannedShares(Allocation),
+    /// An aim the team's plan has now, and did not have before.
+    Aim(EpicAim),
+    /// An aim the team's plan no longer has.
+    NoAim(EpicAim),
+    KpiKind(KpiKind),
+    KpiUnit(KpiUnit),
+    GoodWhen(GoodWhen),
+    /// The unit's target for a KPI now.
+    Target(KpiTarget),
+    /// The KPI the unit has no target for any more.
+    NoTarget(NamedId),
+    /// Whom the org knows a participant of the team as now.
+    TakesPart(Participant),
+    /// The name of a participant that the org no longer says anything of.
+    TakesNoPart(Id),
 }
 
 impl ChangeOutcome {
@@ -257,6 +303,10 @@ pub struct HistoryChange {
     /// What it became. Absent where one value does not say the whole of the change: its sentence says it then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub became: Option<ChangeOutcome>,
+    /// What it was before, written as `became` is. Given where the sentence says from what it changed, and where something
+    /// with a value of its own was taken away.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<ChangeOutcome>,
     /// Whether these fields say all that the sentence says. Where it is `false`, the sentence says more, and a reader
     /// shows it. Absent from a node older than the field, of whose lines this is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -275,6 +325,7 @@ impl HistoryChange {
             place: None,
             unit: None,
             became: None,
+            was: None,
             says_all: None,
         }
     }
@@ -311,6 +362,11 @@ impl HistoryChange {
 
     pub fn with_outcome(mut self, became: ChangeOutcome) -> Self {
         self.became = Some(became);
+        self
+    }
+
+    pub fn with_was(mut self, was: ChangeOutcome) -> Self {
+        self.was = Some(was);
         self
     }
 

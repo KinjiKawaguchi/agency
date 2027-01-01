@@ -3,24 +3,25 @@
 //! version makes is named, or at least counted by kind: a prompt that leaves a change out teaches the owner
 //! that it signs only what it says. A member taking a seat (or anything else into its `formerly`, which
 //! moves to it what was addressed there) is always named, whatever else the version does.
-use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
-use agency_proto::org::{printable, Department, TeamPlace};
-use agency_proto::org_units::Agent;
-use agency_proto::seat::Seat;
-use agency_proto::{Id, OrgDefinition};
+use agency_proto::history::{ChangeKind, ChangeStep, ChangeSubject, HistoryChange};
+use agency_proto::org::printable;
+use agency_proto::OrgDefinition;
 
 mod agent_keys;
 #[cfg(test)]
 mod complete_tests;
+mod entries;
 #[cfg(test)]
 mod fields_tests;
 #[cfg(test)]
 mod held_tests;
+mod kpis;
 mod nodes;
 mod people;
 mod places;
 #[cfg(test)]
 mod places_tests;
+mod plans;
 #[cfg(test)]
 mod property_tests;
 mod rank;
@@ -29,6 +30,8 @@ mod says;
 #[cfg(test)]
 mod sentences_tests;
 mod settings;
+mod staffing;
+mod teams;
 #[cfg(test)]
 mod terms_tests;
 mod units;
@@ -61,7 +64,8 @@ fn place_in_the_prompt(change: &Change) -> Option<u8> {
     if change.kind == UNNAMED {
         return Some(UNNAMED_RANK);
     }
-    let is_always_named = [CLAIM, settings::SETTINGS, nodes::NODE, "team"].contains(&change.kind);
+    let is_always_named =
+        [CLAIM, settings::SETTINGS, nodes::NODE, teams::TEAM].contains(&change.kind);
     lead_rank(&change.fields).or_else(|| is_always_named.then_some(AFTER_THE_LEADING))
 }
 
@@ -111,45 +115,6 @@ fn removed(about: ChangeSubject) -> HistoryChange {
     HistoryChange::new(ChangeKind::Removed, about)
 }
 
-/// The entries of one list in the definition, compared whole by id: added, removed, or changed in any field. `more_of`
-/// adds the fields that a list has of its own to those of an entry that is added, or changed from what it was, and says
-/// what became of it.
-fn compare<T: PartialEq>(
-    (kind, about): (&'static str, ChangeSubject),
-    before: &[T],
-    after: &[T],
-    id_of: impl Fn(&T) -> &Id,
-    label_of: impl Fn(&T) -> &str,
-    more_of: impl Fn(HistoryChange, Option<&T>, &T) -> (HistoryChange, Says),
-    changes: &mut Vec<Change>,
-) {
-    for entry in after {
-        let id = id_of(entry);
-        match before.iter().find(|one| id_of(one) == id) {
-            None => {
-                let fields = added(about).with_id(id).with_name(label_of(entry));
-                let (fields, says) = more_of(fields, None, entry);
-                let words = format!("add {kind} {id} ({})", printable(label_of(entry)));
-                changes.push(change(kind, fields, says, words));
-            }
-            Some(old) if old != entry => {
-                let fields = changed(about).with_id(id).with_name(label_of(entry));
-                let (fields, says) = more_of(fields, Some(old), entry);
-                changes.push(change(kind, fields, says, format!("change {kind} {id}")));
-            }
-            Some(_) => {}
-        }
-    }
-    for entry in before {
-        let id = id_of(entry);
-        if !after.iter().any(|one| id_of(one) == id) {
-            let fields = removed(about).with_id(id).with_name(label_of(entry));
-            let words = format!("remove {kind} {id}");
-            changes.push(change(kind, fields, Says::InFields, words));
-        }
-    }
-}
-
 fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
     // The version that moves an org to units is said once, and whatever else differs from the lift of the version
     // before it (which every node refuses) is said against that lift, so the move is not every department and team
@@ -173,27 +138,18 @@ fn all_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
 fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Change> {
     let mut changes = vec![];
     if before.label != after.label {
-        let words = format!("rename the org to {}", printable(&after.label));
         let fields = changed(ChangeSubject::Org).with_name(&after.label);
-        let says = Says::Value(ChangeOutcome::name(&after.label));
-        changes.push(change("org", fields, says, words));
+        let org = entries::Entry::new("org", "the org".to_owned(), fields);
+        changes.extend(org.renamed(&before.label, &after.label));
     }
     root::root_changes(before, after, &mut changes);
     agent_keys::agent_key_changes(before, after, &mut changes);
     people::member_changes(before, after, &mut changes);
-    department_and_team_changes(before, after, &mut changes);
-    compare(
-        ("KPI", ChangeSubject::Kpi),
-        &before.kpis,
-        &after.kpis,
-        |one| &one.id,
-        |one| &one.label,
-        |fields, _, _| (fields, Says::InFields),
-        &mut changes,
-    );
-    staffing_changes(before, after, &mut changes);
-    head_changes(before, after, &mut changes);
-    budget_changes(before, after, &mut changes);
+    teams::department_and_team_changes(before, after, &mut changes);
+    kpis::kpi_changes(before, after, &mut changes);
+    staffing::staffing_changes(before, after, &mut changes);
+    teams::head_changes(before, after, &mut changes);
+    teams::budget_changes(before, after, &mut changes);
     settings::settings_changes(before, after, &mut changes);
     nodes::node_changes(before, after, &mut changes);
     units::unit_and_list_changes(before, after, &mut changes);
@@ -201,234 +157,6 @@ fn same_shape_changes(before: &OrgDefinition, after: &OrgDefinition) -> Vec<Chan
         changes.push(unnamed_change(after));
     }
     changes
-}
-
-fn department_and_team_changes(
-    before: &OrgDefinition,
-    after: &OrgDefinition,
-    changes: &mut Vec<Change>,
-) {
-    compare(
-        ("department", ChangeSubject::Department),
-        &before.groups().collect::<Vec<_>>(),
-        &after.groups().collect::<Vec<_>>(),
-        |one| &one.id,
-        |one| &one.label,
-        |fields, was, now| group_fields(fields, after, was, now),
-        changes,
-    );
-    compare(
-        ("team", ChangeSubject::Team),
-        &before.teams().collect::<Vec<_>>(),
-        &after.teams().collect::<Vec<_>>(),
-        |one| &one.id,
-        |one| &one.label,
-        |fields, was, now| team_fields(fields, before, after, was, now),
-        changes,
-    );
-    team_node_changes(before, after, changes);
-}
-
-fn staffing_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
-    compare(
-        ("seat", ChangeSubject::Seat),
-        &before.seats,
-        &after.seats,
-        |one| &one.id,
-        |one| &one.label,
-        |fields, was, now| seat_fields(fields, after, was, now),
-        changes,
-    );
-    compare(
-        ("external party", ChangeSubject::ExternalParty),
-        &before.externals,
-        &after.externals,
-        |one| &one.id,
-        |one| &one.label,
-        |fields, _, _| (fields, Says::InFields),
-        changes,
-    );
-    compare(
-        ("agent", ChangeSubject::Agent),
-        before.agents(),
-        after.agents(),
-        |one| &one.id,
-        |one| &one.label,
-        |fields, was, now| agent_fields(fields, after, was, now),
-        changes,
-    );
-}
-
-/// The fields of a unit that is no team: what it was put in, or what it was moved under or who heads it, where nothing
-/// else of it changed.
-fn group_fields(
-    fields: HistoryChange,
-    after: &OrgDefinition,
-    was: Option<&Department>,
-    now: &Department,
-) -> (HistoryChange, Says) {
-    let parent = now.parent.as_ref();
-    let Some(was) = was else {
-        return (places::put_in(fields, after, parent), Says::InFields);
-    };
-    let mut headed = was.clone();
-    headed.head = now.head.clone();
-    if &headed == now {
-        return (fields, Says::head(after, now.head.as_ref()));
-    }
-    let mut moved = was.clone();
-    moved.parent = now.parent.clone();
-    places::moved_to(fields, after, parent, &moved == now)
-}
-
-/// The fields of a team: what it was put in, moved under, or the node it went to. One that did both is only said to have
-/// changed here; its node has a line of its own (`team_node_changes`).
-fn team_fields(
-    fields: HistoryChange,
-    before: &OrgDefinition,
-    after: &OrgDefinition,
-    was: Option<&TeamPlace>,
-    now: &TeamPlace,
-) -> (HistoryChange, Says) {
-    let unit = now.department.as_ref();
-    let Some(was) = was else {
-        return (places::put_in(fields, after, unit), Says::InFields);
-    };
-    let mut on_the_node = was.clone();
-    on_the_node.node = now.node.clone();
-    if &on_the_node == now {
-        return (fields, places::node_outcome(before, after, &now.node));
-    }
-    let mut moved = was.clone();
-    moved.department = now.department.clone();
-    places::moved_to(fields, after, unit, &moved == now)
-}
-
-fn seat_fields(
-    fields: HistoryChange,
-    after: &OrgDefinition,
-    was: Option<&Seat>,
-    now: &Seat,
-) -> (HistoryChange, Says) {
-    let unit = after.seat_unit(now);
-    match was {
-        None => (places::put_in(fields, after, unit.as_ref()), Says::InFields),
-        Some(was) => {
-            let is_only_move = &after.seat_in(was.clone(), unit.clone()) == now;
-            places::moved_to(fields, after, unit.as_ref(), is_only_move)
-        }
-    }
-}
-
-fn agent_fields(
-    fields: HistoryChange,
-    after: &OrgDefinition,
-    was: Option<&Agent>,
-    now: &Agent,
-) -> (HistoryChange, Says) {
-    let unit = now.unit.as_ref();
-    let Some(was) = was else {
-        return (places::put_in(fields, after, unit), Says::InFields);
-    };
-    let mut moved = was.clone();
-    moved.unit = now.unit.clone();
-    places::moved_to(fields, after, unit, &moved == now)
-}
-
-/// Where a team goes: the node it moves to, and the node of a team that is added, which the words of a team's change do
-/// not say. A node is where the org's work runs, so a version that places a team on another one says so in its own line.
-fn team_node_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
-    let was: Vec<_> = before.teams().collect();
-    for team in after.teams() {
-        let id = &team.id;
-        let of = || {
-            changed(ChangeSubject::Team)
-                .with_id(id)
-                .with_name(&team.label)
-        };
-        match was.iter().find(|old| old.id == team.id) {
-            Some(old) if old.node != team.node => changes.push(change(
-                "team",
-                of(),
-                places::node_outcome(before, after, &team.node),
-                format!("move team {id} to the node {}", team.node),
-            )),
-            None => changes.push(change(
-                "team",
-                of().with_place(places::node_name(before, after, &team.node)),
-                Says::InFields,
-                format!("place team {id} on the node {}", team.node),
-            )),
-            Some(_) => {}
-        }
-    }
-}
-
-/// The weekly budget a unit carries of its own (`weeklyBudgetUsd`, which the words of a department's or a team's
-/// change do not say): set, changed or taken away. A unit's budget that is its plan's is said with the team's change.
-fn budget_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
-    let own = |definition: &OrgDefinition, id: &Id| {
-        definition
-            .units()
-            .find(|unit| &unit.id == id)
-            .and_then(|unit| unit.weekly_budget_usd)
-    };
-    for unit in after.units() {
-        let (old, new) = (own(before, &unit.id), unit.weekly_budget_usd);
-        let id = &unit.id;
-        let of = |fields: HistoryChange| fields.with_id(id).with_name(&unit.label);
-        let was_set = old.is_some();
-        match (old, new) {
-            (old, Some(usd)) if old != Some(usd) => changes.push(change(
-                "weekly budget",
-                of(if was_set {
-                    changed(ChangeSubject::WeeklyBudget)
-                } else {
-                    added(ChangeSubject::WeeklyBudget)
-                }),
-                Says::Value(ChangeOutcome::WeeklyBudgetUsd(usd)),
-                format!("set a weekly budget of {usd} USD for unit {id}"),
-            )),
-            (Some(_), None) => changes.push(change(
-                "weekly budget",
-                of(removed(ChangeSubject::WeeklyBudget)),
-                Says::InFields,
-                format!("clear the weekly budget of unit {id}"),
-            )),
-            _ => {}
-        }
-    }
-}
-
-/// Who heads a team, and the org, where the words of a department's change do not say it: a team's head is the
-/// unit's, in a definition written in units.
-fn head_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
-    let named = |head: &Option<Id>| {
-        head.as_ref()
-            .map_or("no one".to_owned(), |one| one.to_string())
-    };
-    for unit in after.units().filter(|unit| unit.team.is_some()) {
-        let has_another_head = before
-            .units()
-            .any(|old| old.id == unit.id && old.head != unit.head);
-        if has_another_head {
-            let words = format!("make {} the head of team {}", named(&unit.head), unit.id);
-            let fields = changed(ChangeSubject::Team)
-                .with_id(&unit.id)
-                .with_name(&unit.label);
-            let says = Says::head(after, unit.head.as_ref());
-            changes.push(change("team", fields, says, words));
-        }
-    }
-    if before.head() != after.head() {
-        let head = after.head().cloned();
-        changes.push(change(
-            "org",
-            changed(ChangeSubject::Org).with_name(&after.label),
-            Says::head(after, head.as_ref()),
-            format!("make {} the org's head", named(&head)),
-        ));
-    }
 }
 
 /// Every change from `before` to `after` in words, one each, none left out: what an audit of the org lists

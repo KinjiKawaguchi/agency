@@ -1,0 +1,222 @@
+//! The entries of one list in the definition, and the lines each of them has: one for what is added or removed, and one for
+//! each thing that changed.
+use super::places::unit_name;
+use super::says::{agent_of, person_of, Says};
+use super::{added, change, changed, removed, Change};
+use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, NamedId};
+use agency_proto::org::printable;
+use agency_proto::{Id, OrgDefinition};
+
+pub(super) use crate::owner_changes::quoted;
+
+/// What a line is about: the kind it is counted by, how a sentence names it ("team app"), and its fields.
+pub(super) struct Entry {
+    kind: &'static str,
+    words: String,
+    fields: HistoryChange,
+}
+
+impl Entry {
+    pub(super) fn new(kind: &'static str, words: String, fields: HistoryChange) -> Self {
+        Self {
+            kind,
+            words,
+            fields,
+        }
+    }
+
+    /// The entry `id` of a list, as the version after names it.
+    pub(super) fn listed(kind: &'static str, about: ChangeSubject, id: &Id, label: &str) -> Self {
+        let fields = changed(about).with_id(id).with_name(label);
+        Self::new(kind, format!("{kind} {id}"), fields)
+    }
+
+    pub(super) fn words(&self) -> &str {
+        &self.words
+    }
+
+    /// A line whose sentence says what it became, and no more than that.
+    pub(super) fn line(&self, says: Says, words: String) -> Change {
+        change(self.kind, self.fields.clone(), says, words)
+    }
+
+    /// A line whose sentence says from what it changed, too.
+    pub(super) fn from_to(&self, was: ChangeOutcome, now: ChangeOutcome, words: String) -> Change {
+        let fields = self.fields.clone().with_was(was);
+        change(self.kind, fields, Says::Value(now), words)
+    }
+
+    pub(super) fn renamed(&self, was: &str, now: &str) -> Option<Change> {
+        (was != now).then(|| {
+            let words = format!(
+                "rename {} from {} to {}",
+                self.words,
+                quoted(was),
+                quoted(now)
+            );
+            self.from_to(ChangeOutcome::name(was), ChangeOutcome::name(now), words)
+        })
+    }
+
+    /// The unit it is in now, or the one it was taken out of.
+    pub(super) fn moved(
+        &self,
+        [before, after]: [&OrgDefinition; 2],
+        was: Option<&Id>,
+        now: Option<&Id>,
+    ) -> Option<Change> {
+        let named = |definition: &OrgDefinition, id: &Id| {
+            ChangeOutcome::unit(unit_name(definition, id).as_deref().unwrap_or(id.as_str()))
+        };
+        let (unit, fields, says, words) = match (was, now) {
+            (was, now) if was == now => return None,
+            (_, Some(unit)) => (
+                unit,
+                self.fields.clone(),
+                Says::Value(named(after, unit)),
+                format!("move {} to unit {unit}", self.words),
+            ),
+            (Some(unit), None) => (
+                unit,
+                self.fields.clone().with_was(named(before, unit)),
+                Says::step(ChangeStep::NoUnit),
+                format!("take {} out of unit {unit}", self.words),
+            ),
+            (None, None) => return None,
+        };
+        Some(change(
+            self.kind,
+            fields.with_unit(unit.clone()),
+            says,
+            words,
+        ))
+    }
+
+    /// What to ask it about. The text is somebody's own and can be long, so the line says that it is another one.
+    pub(super) fn asked(&self, was: &[String], now: &[String]) -> Option<Change> {
+        let (verb, step) = match now {
+            now if was == now => return None,
+            [] => ("clear", ChangeStep::AskAboutCleared),
+            _ => ("change", ChangeStep::AskAboutChanged),
+        };
+        let words = format!("{verb} what to ask {} about", self.words);
+        Some(self.line(Says::step(step), words))
+    }
+
+    /// Who may answer for it. Where it names no one, the owner of the team that asks does.
+    pub(super) fn answered(
+        &self,
+        [before, after]: [&OrgDefinition; 2],
+        was: &[Id],
+        now: &[Id],
+    ) -> Option<Change> {
+        if was == now {
+            return None;
+        }
+        let words = format!(
+            "let {} answer for {}, in place of {}",
+            answerers(now),
+            self.words,
+            answerers(was)
+        );
+        Some(self.from_to(answered_by(before, was), answered_by(after, now), words))
+    }
+
+    /// Which agent is said to have added it, which decides what that agent's key may change and take back.
+    pub(super) fn added_by(
+        &self,
+        after: &OrgDefinition,
+        was: Option<&Id>,
+        now: Option<&Id>,
+    ) -> Option<Change> {
+        if was == now {
+            return None;
+        }
+        Some(match now {
+            None => {
+                let words = format!("say that no agent added {}", self.words);
+                self.line(Says::step(ChangeStep::NoAdder), words)
+            }
+            Some(agent) => {
+                let words = format!("say that agent {agent} added {}", self.words);
+                self.line(
+                    Says::Value(ChangeOutcome::AddedBy(agent_of(after, agent))),
+                    words,
+                )
+            }
+        })
+    }
+
+    /// Something of it that no line above says.
+    pub(super) fn changed_otherwise(&self) -> Change {
+        let says = Says::SentenceOnly("it says that something changed, and not what");
+        self.line(says, format!("change {}", self.words))
+    }
+}
+
+fn answered_by(definition: &OrgDefinition, ids: &[Id]) -> ChangeOutcome {
+    if ids.is_empty() {
+        return ChangeOutcome::Step(ChangeStep::TeamOwnerAnswers);
+    }
+    let named = |id: &Id| -> NamedId { person_of(definition, id) };
+    ChangeOutcome::AnsweredBy(ids.iter().map(named).collect())
+}
+
+fn answerers(ids: &[Id]) -> String {
+    if ids.is_empty() {
+        return "the team's owner".to_owned();
+    }
+    ids.iter().map(Id::as_str).collect::<Vec<_>>().join(", ")
+}
+
+/// How a list of the definition is read: the kind and the subject of its entries, their id and their name.
+pub(super) struct List<T> {
+    pub kind: &'static str,
+    pub about: ChangeSubject,
+    pub id_of: fn(&T) -> &Id,
+    pub label_of: fn(&T) -> &str,
+}
+
+impl<T> List<T> {
+    pub(super) fn entry(&self, one: &T) -> Entry {
+        Entry::listed(
+            self.kind,
+            self.about,
+            (self.id_of)(one),
+            (self.label_of)(one),
+        )
+    }
+
+    /// The lines of the list: `place` gives one that is added the unit it is in, and `lines_of` the lines of one that
+    /// both versions have.
+    pub(super) fn compare(
+        &self,
+        before: &[T],
+        after: &[T],
+        place: impl Fn(HistoryChange, &T) -> HistoryChange,
+        lines_of: impl Fn(&Entry, &T, &T) -> Vec<Change>,
+        changes: &mut Vec<Change>,
+    ) {
+        let Self { kind, about, .. } = *self;
+        let (id_of, label_of) = (self.id_of, self.label_of);
+        for entry in after {
+            let id = id_of(entry);
+            match before.iter().find(|one| id_of(one) == id) {
+                None => {
+                    let fields = added(about).with_id(id).with_name(label_of(entry));
+                    let words = format!("add {kind} {id} ({})", printable(label_of(entry)));
+                    changes.push(change(kind, place(fields, entry), Says::InFields, words));
+                }
+                Some(old) => changes.extend(lines_of(&self.entry(entry), old, entry)),
+            }
+        }
+        for entry in before {
+            let id = id_of(entry);
+            if !after.iter().any(|one| id_of(one) == id) {
+                let fields = removed(about).with_id(id).with_name(label_of(entry));
+                let words = format!("remove {kind} {id}");
+                changes.push(change(kind, fields, Says::InFields, words));
+            }
+        }
+    }
+}
