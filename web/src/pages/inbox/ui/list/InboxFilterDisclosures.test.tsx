@@ -79,6 +79,18 @@ function renderList(items: readonly DeskItem[], { stopped, initial = NO_CONDITIO
   return changed
 }
 
+const failedAnswer = (itemTitle: string, itemKey = 'acme:garden:removed') => ({
+  id: `failed-${itemTitle}`,
+  itemKey,
+  itemTitle,
+  org: 'acme',
+  team: 'garden',
+  kind: 'answer',
+  phase: 'failed',
+  text: 'Use PostgreSQL',
+  createdAt: '2026-11-27T01:00:00Z',
+} as FailedAnswer)
+
 it('removes a child team from the real Inbox list after the child is unchecked', () => {
   renderList(openItems([garden]))
   const filter = openMenu('Filter')
@@ -118,17 +130,7 @@ it('reads a legacy team key as the parent’s own team and shows the parent as p
 
 it('counts a visible failed answer when its title matches the Inbox search', async () => {
   const itemTitle = 'Database migration'
-  const failed = {
-    id: 'failed-answer-probe',
-    itemKey: 'acme:garden:removed',
-    itemTitle,
-    org: 'acme',
-    team: 'garden',
-    kind: 'answer',
-    phase: 'failed',
-    text: 'Use PostgreSQL',
-    createdAt: '2026-11-27T01:00:00Z',
-  } as FailedAnswer
+  const failed = failedAnswer(itemTitle)
 
   renderList([], { stopped: { rows: [], backed: new Map(), disclosures: [failed], isUnknown: false } })
   const user = userEvent.setup()
@@ -136,4 +138,21 @@ it('counts a visible failed answer when its title matches the Inbox search', asy
   expect(await screen.findByText(itemTitle)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Inbox' })).toHaveAttribute('aria-description', '1 waiting for you')
   expect(document.querySelector('.inbox-results')).toHaveTextContent('1 of 1 requests match.')
+})
+
+it('counts every reply that could not be sent in one line, and leads from it to the first of them', async () => {
+  const [item] = openItems([garden])
+  const backed = new Map([[item!.key, failedAnswer('Plant the herb garden', item!.key)]])
+  renderList(openItems([kitchen, garden]), { stopped: { rows: openItems([kitchen, garden]), backed, disclosures: [failedAnswer('Database migration'), failedAnswer('Old oven')], isUnknown: false } })
+  expect(await screen.findByText('3 replies could not be sent')).toBeInTheDocument()
+  await screen.findByText('Database migration')
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Show' }))
+  expect(screen.getByRole('option', { name: /Plant the herb garden/ })).toHaveFocus()
+})
+
+it('leads to a reply whose request is gone, where it is the only one that could not be sent', async () => {
+  renderList([], { stopped: { rows: [], backed: new Map(), disclosures: [failedAnswer('Database migration')], isUnknown: false } })
+  const title = await screen.findByText('Database migration')
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Show' }))
+  expect(title.closest('summary')).toHaveFocus()
 })

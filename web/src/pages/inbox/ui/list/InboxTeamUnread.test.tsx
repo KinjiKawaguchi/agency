@@ -30,18 +30,17 @@ function teamsDown(fails: RegExp, isDown: () => boolean = () => true) {
 /** The waits of the page between tries of a failed read, short enough for a test. */
 const QUICK = [5, 5, 5, 5, 5]
 
-const teamLine = (name: string) => screen.getByText(`The requests of ${name} could not be read`).closest('.teams-unread') as HTMLElement
+const teamLine = (name: string) => screen.getByRole('button', { name: `The requests of ${name} could not be read` }).closest('.inbox-notice') as HTMLElement
 
 describe('the inbox with a team the node cannot read', () => {
   it('lists the requests of the teams it read, and says by name the one it could not, in its place and not as the failure of the list', async () => {
     const { node, client } = teamsDown(/\/teams\/site\/view$/)
     renderApp({ path: '/desk', node, client, enrolled: true, retryDelays: QUICK })
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
-    await waitFor(() => expect(teamLine('Site')).toHaveClass('framed-notice'))
-    expect(within(teamLine('Site')).getByText(ONE_FAILED)).toBeInTheDocument()
-    expect(within(teamLine('Site')).getByRole('button', { name: 'Read again' })).toBeInTheDocument()
+    const line = await waitFor(() => teamLine('Site'))
+    expect(within(line).getAllByRole('button', { name: 'Read again' })[0]).toBeInTheDocument()
     expect(screen.queryByText(LIST_FAILED, LIST_NOTICE)).not.toBeInTheDocument()
-    expect(document.querySelectorAll('.teams-unread')).toHaveLength(1)
+    expect(screen.getAllByText(ONE_FAILED)).toHaveLength(1)
   })
 
   it('still says a team it could not read when the filters chose another team', async () => {
@@ -80,10 +79,10 @@ describe('the inbox with a team the node cannot read', () => {
     const line = await waitFor(() => teamLine('App'))
     expect(screen.queryByRole('option', { name: new RegExp(PROPOSAL) })).not.toBeInTheDocument()
     isDown = false
-    await user.click(within(line).getByRole('button', { name: 'Read again' }))
+    await user.click(within(line).getAllByRole('button', { name: 'Read again' })[0]!)
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     // Once every team is read, nothing of the failure is left, not even an empty band above the list.
-    await waitFor(() => expect(document.querySelector('.teams-unread')).toBeNull())
+    await waitFor(() => expect(document.querySelector('.inbox-notices')).toBeNull())
   })
 
   it('says the list could not be read, once, when no team could be read', async () => {
@@ -94,7 +93,7 @@ describe('the inbox with a team the node cannot read', () => {
     expect(screen.getAllByText(LIST_FAILED, LIST_NOTICE)).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(document.querySelector('.teams-unread')).toBeNull()
+    expect(document.querySelector('.inbox-notices')).toBeNull()
     expect(screen.queryByText('No request needs your reply.')).not.toBeInTheDocument()
   })
 })

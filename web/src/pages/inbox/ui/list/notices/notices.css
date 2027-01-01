@@ -1,0 +1,19 @@
+/* The one frame over the list: a line for each kind of thing that went wrong, and never more than two. */
+.inbox-notices { margin: var(--space-8) 0; padding: 0 var(--space-4) 0 var(--space-12); border: 1px solid color-mix(in oklch, var(--destructive-text) 35%, var(--border)); border-radius: var(--radius-row); background: var(--panel); }
+.inbox-notice { display: flex; align-items: center; gap: var(--space-8); min-height: 48px; margin: 0; }
+.inbox-notice + .inbox-notice { border-top: 1px solid var(--border); }
+.inbox-notice > [data-slot='info'] { margin-inline-end: auto; overflow-wrap: anywhere; }
+.inbox-notice > [data-slot='info'] svg { width: 20px; height: 20px; }
+.inbox-notice > [data-slot='button'] { flex: none; margin-inline-end: var(--space-8); }
+.inbox-notice-said { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; color: var(--destructive-text); font-size: var(--text-support); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.inbox-notice-said > svg { flex: none; width: 20px; height: 20px; }
+.inbox-notice > .icon-button { display: none; flex: none; }
+
+/* A kind among the others, over its own list: it stays in sight while that list goes by. */
+.inbox-notice-kind { position: sticky; top: calc(var(--space-4) * -1); z-index: 1; display: flex; align-items: center; gap: var(--space-8); padding: var(--space-8) var(--space-12); background: var(--bg); }
+.inbox-notice-kind .icon-button { flex: none; }
+
+@media (max-width: 719px) {
+  .inbox-notice > .is-again { display: none; }
+  .inbox-notice > .icon-button { display: grid; }
+}
