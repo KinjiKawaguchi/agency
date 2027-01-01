@@ -268,7 +268,7 @@ it('reopens the request beside its kept answer when sending still needs sign-in 
 
   renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
   const request = await screen.findByRole('article', { name: 'Add a second frontend agent' })
-  expect(within(request).getByText('Keep this answer.')).toBeVisible()
+  expect(await within(request).findByText('Keep this answer.')).toBeVisible()
   expect(screen.queryByText('This request is not in the inbox')).not.toBeInTheDocument()
   expect(loadOutbox()).toHaveLength(1)
   expect(node.decisions()).toHaveLength(0)
