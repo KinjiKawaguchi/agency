@@ -232,7 +232,7 @@ class PageHostMeasurementTest {
         }
         // The resolver returns NXDOMAIN. Only receipt of the exact name establishes readiness.
         try {
-            resolver.requireProbe(10)
+            resolver.requireProbe(10, lateSeconds = 20)
         } finally {
             main.post {
                 view?.stopLoading()

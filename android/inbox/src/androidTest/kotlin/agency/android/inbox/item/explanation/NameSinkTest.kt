@@ -3,6 +3,7 @@ package agency.android.inbox.item.explanation
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -19,10 +20,23 @@ class NameSinkTest {
             assertEquals(1, resolver.lookups(other))
             val error = assertThrows(IllegalStateException::class.java) { resolver.requireProbe(0) }
             assertTrue(error.message.orEmpty().contains("received no device DNS lookup for $probeName"))
+            assertTrue(error.message.orEmpty(), error.message.orEmpty().contains("it had not come after"))
+            assertTrue(error.message.orEmpty(), error.message.orEmpty().endsWith("the other names it was asked for: [$other]"))
 
             askResolver(probeName)
             resolver.requireProbe(2)
             assertEquals(1, resolver.lookups(probeName))
+        }
+    }
+
+    @Test fun aLookupThatComesAfterItsTimeFailsAndIsSaidToBeLate() {
+        val probeName = "late.probe.example"
+        Resolver(probeName).use { resolver ->
+            val asking = thread { Thread.sleep(1_500); askResolver(probeName) }
+            val error = assertThrows(IllegalStateException::class.java) { resolver.requireProbe(1, lateSeconds = 10) }
+            asking.join()
+            assertTrue(error.message.orEmpty(), error.message.orEmpty().contains("received no device DNS lookup for $probeName in 1s"))
+            assertTrue(error.message.orEmpty(), error.message.orEmpty().contains("it came late, after"))
         }
     }
 
