@@ -36,7 +36,7 @@ internal class PageHostService : Service() {
 
     /**
      * A bind that comes before the service of the last one is gone is given the same binder, so an endpoint is made for each start, not for each bind: the page of the last bind is over by then
-     * (the app stops it before it lets go), and a start that finds it unfinished is for the endpoint to refuse.
+     * (the app stops it before it lets go, however it ended), and a start that finds it unfinished is for the endpoint to refuse.
      */
     private val messenger = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(message: Message) {
