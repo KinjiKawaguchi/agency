@@ -5,14 +5,13 @@ app under check is built to admit. The app is driven from outside; only the firs
 
     python3 notices_emulator.py <app.apk> <androidTest.apk> <output directory> <adb command...>
 """
-import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Callable
 
 import notices_node
-from notices_adb import Failed, StoodStill, expect
+from notices_adb import Failed, StoodStill, expect, wait
 from notices_device import NODE_PORT, PACKAGE, PIN, Device, shown_by_app, text
 
 REQUEST_TITLE = "A request is waiting for you"
@@ -45,7 +44,7 @@ def run_and_read(device: Device, state: notices_node.State) -> None:
     device.close()
     before = state.count("/api/me")
     device.run_job()
-    device.wait("the job to read the node", lambda: state.count("/api/me") > before)
+    wait("the job to read the node", lambda: state.count("/api/me") > before)
     time.sleep(3)
 
 
@@ -57,7 +56,7 @@ def tells_once_and_opens_each(device: Device, state: notices_node.State) -> None
     state.reply()
     device.close()
     device.run_job()
-    device.wait("the three notices", lambda: device.titles() == sorted([REQUEST_TITLE, DEVICE_TITLE, REPLY_TITLE]))
+    wait("the three notices", lambda: device.titles() == sorted([REQUEST_TITLE, DEVICE_TITLE, REPLY_TITLE]))
     expect(request_notice("Ship the emulator check?") in device.notices(), f"the request's notice is {device.notices()}")
     device.capture("told")
     for title, place in [(REQUEST_TITLE, notices_node.REQUEST_CONTEXT), (DEVICE_TITLE, "Requests to add"), (REPLY_TITLE, notices_node.REPLY_WORDS)]:
@@ -82,7 +81,7 @@ def reads_nothing_while_locked(device: Device, state: notices_node.State) -> Non
     device.close()
     device.run_job()
     # Only the new one: the record of what was told was kept through the locked run.
-    device.wait("the notice after the unlock", lambda: device.notices() == [request_notice("Told after the unlock?")])
+    wait("the notice after the unlock", lambda: device.notices() == [request_notice("Told after the unlock?")])
     device.tap_notice(REQUEST_TITLE)
     device.wait_for("the place of the notice", shown_by_app(notices_node.REQUEST_CONTEXT))
 
@@ -96,21 +95,21 @@ def switch_always_connected(device: Device) -> None:
 
 def tells_while_always_connected(device: Device, state: notices_node.State, restart: Callable[[], None]) -> None:
     switch_always_connected(device)
-    device.wait("the standing notification", lambda: STANDING_TITLE in device.titles())
+    wait("the standing notification", lambda: STANDING_TITLE in device.titles())
     device.shell("input keyevent KEYCODE_HOME")
     state.add_request("r-3", "Told while closed?")
     # No job is run: only the mode's own reads, every 30 seconds, can tell it.
-    device.wait("the notice of the mode", lambda: request_notice("Told while closed?") in device.notices(), 90)
+    wait("the notice of the mode", lambda: request_notice("Told while closed?") in device.notices(), 90)
     # The mode holds the sign-in it opened while the device was unlocked, and reads with it while the device is locked.
     device.lock()
     state.add_request("r-4", "Told while locked?")
-    device.wait("the notice of the mode on a locked device", lambda: request_notice("Told while locked?") in device.notices(), 90)
+    wait("the notice of the mode on a locked device", lambda: request_notice("Told while locked?") in device.notices(), 90)
     device.unlock()
     device.shell("input keyevent KEYCODE_HOME")
     restart()
-    device.wait("the standing notification after the restart", lambda: STANDING_TITLE in device.titles(), 120)
+    wait("the standing notification after the restart", lambda: STANDING_TITLE in device.titles(), 120)
     state.add_request("r-5", "Told after the restart?")
-    device.wait("the notice after the restart", lambda: request_notice("Told after the restart?") in device.notices(), 90)
+    wait("the notice after the restart", lambda: request_notice("Told after the restart?") in device.notices(), 90)
 
 
 def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) -> None:
@@ -120,8 +119,8 @@ def tells_nothing_after_a_disconnect(device: Device, state: notices_node.State) 
     device.tap(device.scroll_to("the button that changes the node", text(CHANGE_NODE)))
     # This app keeps nothing it has yet to send, so it leaves without asking.
     device.wait_for("the screen with no node", text("Home node address"))
-    device.wait("the job to be cancelled", lambda: not device.jobs())
-    device.wait("the standing notification to go", lambda: STANDING_TITLE not in device.titles())
+    wait("the job to be cancelled", lambda: not device.jobs())
+    wait("the standing notification to go", lambda: STANDING_TITLE not in device.titles())
     told = device.notices()
     state.add_request("r-6", "Told to nobody?")
     device.close()
@@ -192,27 +191,6 @@ def report(device: Device) -> None:
             print(f"no {name}: {failure}", flush=True)
 
 
-def connect_again_on_purpose(device: Device) -> None:
-    """Temporary, for one run: the device is taken for silent once, so that the real adb connects again."""
-    real, answers = device.call, device.answers
-    asked: list[str] = []
-
-    def first_silent(*arguments: str) -> bool:
-        asked.append(" ".join(arguments))
-        said = answers(*arguments) if len(asked) > 1 else False
-        print(f"trial: {asked[-1]}: {said} ({time.monotonic():.1f} s)", flush=True)
-        if arguments == ("reconnect",):
-            time.sleep(5)
-            print(f"trial: the ways to the node after it: {real('reverse', '--list', timeout=10)!r}", flush=True)
-        return said
-
-    print(f"trial: the ways to the node before: {real('reverse', '--list', timeout=10)!r}", flush=True)
-    device.answers = first_silent
-    print(f"trial: {device.find_what_stood_still(subprocess.TimeoutExpired('a trial', 0))}", flush=True)
-    device.answers = answers
-    print(f"trial: the ways to the node at the end: {real('reverse', '--list', timeout=10)!r}", flush=True)
-
-
 def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
     output.mkdir(parents=True, exist_ok=True)
     device = Device(adb, output)
@@ -231,7 +209,6 @@ def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
     try:
         device.reach_the_node(ca, name)
         prepare(device, app, tests)
-        connect_again_on_purpose(device)
         for title, step in [("every written pattern compiles on this device", lambda: compiles_the_written_patterns(device)),
                             ("the permission is asked once", lambda: asks_once(device)),
                             ("a closed app tells each thing once, and a tap opens it", lambda: tells_once_and_opens_each(device, state)),

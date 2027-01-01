@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'android' / 'app' / 'tools'))
 
 import notices_node  # noqa: E402
-from notices_adb import Failed, StoodStill  # noqa: E402
+from notices_adb import AppTime, Failed, StoodStill, wait  # noqa: E402
 from notices_device import ACTIVITY, PACKAGE, SCREEN_TREE, Device  # noqa: E402
 from notices_emulator import main, report  # noqa: E402
 
@@ -175,7 +175,7 @@ class StandIn:
 
     def __init__(self, stuck: str = "", times: int = 1, silent: bool = False, heals: bool = False, refuses: bool = False) -> None:
         self.stuck, self.times, self.silent, self.heals, self.refuses = stuck, times, silent, heals, refuses
-        self.now = 0.0
+        self.now = 1000.0
         self.made: list[tuple[str, int]] = []
 
     def calls(self, part: str = "") -> list[str]:
@@ -184,7 +184,9 @@ class StandIn:
     def sleep(self, seconds: float) -> None:
         self.now += seconds
 
-    def run(self, command, timeout, stdout=None, **_options):
+    def run(self, command, timeout, stdout=None, **options):
+        # What a call says is read as text, and a picture goes to its file whatever the call's exit says.
+        assert options == ({"capture_output": True, "text": True} if stdout is None else {"check": False}), options
         said = " ".join(command[1:])
         self.made.append((said, timeout))
         if said == "reconnect" and self.heals:
@@ -197,7 +199,7 @@ class StandIn:
             raise subprocess.TimeoutExpired(command, timeout)
         if stdout is not None:
             stdout.write(b"a picture")
-        answer = {"shell id -u": "0", f"exec-out cat {SCREEN_TREE}": TREE}.get(said, "answered")
+        answer = {"shell id -u": "0", "shell getprop sys.boot_completed": "1", f"exec-out cat {SCREEN_TREE}": TREE}.get(said, "answered")
         return subprocess.CompletedProcess(command, int(self.refuses), answer, "")
 
 
@@ -208,6 +210,7 @@ class StandstillTest(unittest.TestCase):
         self.folder = Path(folder.name)
         self.device = Device(["adb"], self.folder)
         self.log = self.enterContext(patch("builtins.print"))
+        self.enterContext(patch("notices_adb.APP_TIME", AppTime()))
 
     def adb(self, *arguments, **options) -> StandIn:
         adb = StandIn(*arguments, **options)
@@ -234,8 +237,16 @@ class StandstillTest(unittest.TestCase):
         self.assertEqual(self.device.ask("dumpsys window"), "answered")
         self.assertEqual(adb.calls(), ["reverse tcp:443 tcp:4443", "shell dumpsys window", "shell true", "reconnect", "shell true",
                                        "reverse tcp:443 tcp:4443", "shell dumpsys window"])
-        self.assertIn("the connection stood still. Asking once more.", self.said())
+        self.assertEqual({timeout for call, timeout in adb.made if call in ("reverse tcp:443 tcp:4443", "shell dumpsys window")}, {90, 10})
+        self.assertEqual([timeout for call, timeout in adb.made if call == "shell dumpsys window"], [90, 90])
+        said = "A call of adb did not come back within 90 s, and the device answers over a new connection: the connection stood still. Asking once more."
+        self.log.assert_called_once_with(said, flush=True)
         self.assertFalse(self.device.is_gone)
+
+    def test_a_boot_is_read_until_it_has_ended(self):
+        adb = self.adb("getprop")
+        self.device.booted()
+        self.assertEqual(adb.calls(), ["wait-for-device", "shell getprop sys.boot_completed", "shell true", "shell getprop sys.boot_completed"])
 
     def test_the_way_the_app_takes_to_the_node_is_the_one_that_comes_back(self):
         adb = self.adb("dumpsys window", silent=False)
@@ -245,12 +256,14 @@ class StandstillTest(unittest.TestCase):
         self.assertEqual(adb.calls("reverse"), ["reverse tcp:443 tcp:4443"] * 2)
 
     def test_a_way_to_the_node_that_does_not_come_back_is_no_answer(self):
-        adb = self.adb("dumpsys window", silent=True, heals=True)
+        adb = self.adb("dumpsys window")
         self.device.reverse("tcp:443", "tcp:4443")
         adb.refuses = True
         with self.assertRaisesRegex(StoodStill, "the emulator stood still"):
             self.device.ask("dumpsys window")
         self.assertTrue(self.device.is_gone)
+        self.assertEqual(adb.now, 1000 + 90 + 30, "a refusal comes at once, so what is left is the time a new connection has")
+        self.assertEqual(len(adb.calls("shell true")), 1 + 30, "asked each second")
 
     def test_a_device_that_never_answers_ends_the_check_in_words_of_its_own(self):
         adb = self.adb("dumpsys window", times=9, silent=True)
@@ -259,11 +272,12 @@ class StandstillTest(unittest.TestCase):
         self.assertTrue(self.device.is_gone)
         self.assertEqual(len(adb.calls("dumpsys window")), 1)
         self.assertEqual(len(adb.calls("reconnect")), 1)
-        self.assertLess(adb.now, 150, "the longest a call and the look for what stood still may take")
+        self.assertLess(adb.now, 1000 + 150, "the longest a call and the look for what stood still may take")
         before = adb.calls()
         self.device.last_tree = TREE
         report(self.device)
         self.assertEqual(adb.calls(), before, "the report asks a device that is gone")
+        self.log.assert_called_once_with("the device does not answer: no more is asked of it", flush=True)
         self.assertEqual((self.folder / "screen.txt").read_text(), TREE)
 
     def test_a_read_that_stands_still_twice_is_not_asked_a_third_time(self):
@@ -284,13 +298,19 @@ class StandstillTest(unittest.TestCase):
                 adb = self.adb(stuck)
                 with self.assertRaisesRegex(StoodStill, f"only that call stood still. .*not made again: adb .*{stuck}"):
                     change()
-                self.assertEqual(len(adb.calls(stuck)), 1)
+                self.assertEqual([timeout for call, timeout in adb.made if stuck in call], [90])
 
     def test_an_answer_that_says_no_is_not_asked_again_and_is_no_standstill(self):
         adb = self.adb(refuses=True)
         with self.assertRaisesRegex(Failed, "adb shell dumpsys window failed: answered"):
             self.device.ask("dumpsys window")
         self.assertEqual(adb.calls(), ["shell dumpsys window"])
+
+    def test_a_reading_call_has_a_limit_of_its_own_unless_it_is_given_one(self):
+        adb = self.adb()
+        self.device.read("exec-out", "cat", "file")
+        self.device.read("exec-out", "cat", "file", timeout=5)
+        self.assertEqual([timeout for _, timeout in adb.made], [90, 5])
 
     def test_a_picture_that_stands_still_is_taken_again_whole(self):
         adb = self.adb("exec-out screencap")
@@ -307,8 +327,8 @@ class StandstillTest(unittest.TestCase):
             return False
 
         with self.assertRaisesRegex(Failed, "the window: not within 60 s"):
-            self.device.wait("the window", look)
-        self.assertEqual(adb.now, 90 + 60)
+            wait("the window", look)
+        self.assertEqual(adb.now, 1000 + 90 + 60)
         self.assertEqual(len(looks), 61)
 
 
@@ -322,6 +342,7 @@ class EndOfTheCheckTest(unittest.TestCase):
             node.State.return_value.reads = []
             code = main(Path("app"), Path("tests"), Path(folder), ["unused"])
             told.assert_called_once()
+            self.assertEqual(log.call_args.kwargs, {"flush": True})
             return code, log.call_args.args[0]
 
     def test_a_standstill_is_an_error_of_its_own_and_a_wrong_answer_is_the_apps(self):

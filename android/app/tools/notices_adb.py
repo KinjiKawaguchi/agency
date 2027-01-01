@@ -26,12 +26,31 @@ def expect(condition: bool, what: str) -> None:
         raise Failed(what)
 
 
+class AppTime:
+    """The time the app has had: the clock without the time in which a reading call stood still. One check drives one device, so there is one."""
+
+    def __init__(self) -> None:
+        self.stood_still = 0.0
+
+    def now(self) -> float:
+        return time.monotonic() - self.stood_still
+
+
+APP_TIME = AppTime()
+
+
+def wait(what: str, read: Callable[[], object], seconds: int = 60) -> None:
+    end = APP_TIME.now() + seconds
+    while not read():
+        expect(APP_TIME.now() < end, f"{what}: not within {seconds} s")
+        time.sleep(1)
+
+
 class Adb:
     def __init__(self, adb: list[str]) -> None:
         self.adb = adb
         # What the device's ports lead to, which ends with the connection: (the device's, this machine's).
         self.reversed: list[tuple[str, str]] = []
-        self.seconds_stood_still = 0.0
         self.is_gone = False
 
     def call(self, *arguments: str, timeout: int) -> str:
@@ -69,7 +88,7 @@ class Adb:
             return read()
         except subprocess.TimeoutExpired as stuck:
             found = self.find_what_stood_still(stuck)
-            self.seconds_stood_still += time.monotonic() - began
+            APP_TIME.stood_still += time.monotonic() - began
             print(f"{found} Asking once more.", flush=True)
         try:
             return read()
@@ -96,11 +115,3 @@ class Adb:
             return True
         except (Failed, subprocess.TimeoutExpired):
             return False
-
-    def wait(self, what: str, read: Callable[[], object], seconds: int = 60) -> None:
-        """Until `read` says yes. The time in which a call stood still is not the app's, so it is given back."""
-        before = self.seconds_stood_still
-        end = time.monotonic() + seconds
-        while not read():
-            expect(time.monotonic() < end + self.seconds_stood_still - before, f"{what}: not within {seconds} s")
-            time.sleep(1)

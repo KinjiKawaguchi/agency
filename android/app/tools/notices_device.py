@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Callable
 
 import notices_node
-from notices_adb import Adb, Failed, StoodStill, expect
+from notices_adb import Adb, Failed, StoodStill, expect, wait
 
 PACKAGE = "io.github.kinjikawaguchi.agency"
 ACTIVITY = f"{PACKAGE}/agency.android.app.MainActivity"
@@ -105,7 +105,7 @@ class Device(Adb):
             found[:] = [] if node is None else [node]
             return node is not None
 
-        self.wait(what, look, seconds)
+        wait(what, look, seconds)
         return found[0]
 
     def tap(self, node: Node) -> None:
@@ -161,7 +161,7 @@ class Device(Adb):
                 tapped = True
             return False
 
-        self.wait("the address field to take input in the app", ready)
+        wait("the address field to take input in the app", ready)
 
     def start_afresh(self) -> None:
         self.shell(f"am force-stop {PACKAGE}")
@@ -183,7 +183,7 @@ class Device(Adb):
         def gone() -> bool:
             return self.shell(f"am kill {PACKAGE}; pidof {PACKAGE} || true").strip() == ""
 
-        self.wait("the app's process to end", gone)
+        wait("the app's process to end", gone)
 
     def jobs(self) -> list[tuple[str, str]]:
         """The (namespace, id) of each job of the app that is scheduled."""
@@ -207,7 +207,7 @@ class Device(Adb):
         for _ in range(JOB_TRIES):
             self.pass_the_period()
             since = self.ask("date '+%m-%d %H:%M:%S.000'").strip()
-            self.wait("the scheduled job", lambda: self.jobs())
+            wait("the scheduled job", lambda: self.jobs())
             for space, identifier in self.jobs():
                 named = f"-n {space} " if space else ""
                 self.shell(f"cmd jobscheduler run -f {named}{PACKAGE} {identifier}")
@@ -305,7 +305,7 @@ class Device(Adb):
                     entered = False
             return False
 
-        self.wait("the lock screen to release input after the PIN", ready)
+        wait("the lock screen to release input after the PIN", ready)
 
     def unlock_after_a_restart(self) -> None:
         """The PIN is entered until the user's storage is open, since the lock screen may not be up at first: the app starts only once it is."""
@@ -315,7 +315,7 @@ class Device(Adb):
                 self.tap_the_pin()
             return state == "RUNNING_UNLOCKED"
 
-        self.wait("the unlock after the restart", is_open, 120)
+        wait("the unlock after the restart", is_open, 120)
 
     def booted(self) -> None:
         self.run("wait-for-device", timeout=300)
@@ -326,7 +326,7 @@ class Device(Adb):
             except Failed:
                 return False
 
-        self.wait("the boot to complete", done, 300)
+        wait("the boot to complete", done, 300)
 
     def become_root(self) -> None:
         """Restarts adbd as root. `adb root` fails when the connection closes before adbd is back, so what counts is who the shell is afterwards."""
@@ -340,7 +340,7 @@ class Device(Adb):
                 pass
             return False
 
-        self.wait("adb as root", is_root, 120)
+        wait("adb as root", is_root, 120)
 
     def reach_the_node(self, authority: Path, name: str) -> None:
         """Until the emulator stops or restarts: the run's authority is trusted, the node's name is this device, and its port 443 is the node's."""
