@@ -41,10 +41,17 @@ describe('a unit’s plugins on its page', () => {
     const [broken] = uptime.getAllByText('Answers within')
     expect(uptime.getAllByText('Answers within')).toHaveLength(1)
     expect(broken?.closest('.unit-plugin-broken')).toHaveTextContent('Now 2.4 s · Limit 2 s')
-    expect(uptime.getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+    expect(await uptime.findByText('Answered 200 in 2.4 s')).toBeInTheDocument()
     await userEvent.click(uptime.getByRole('button', { name: 'Uptime' }))
     expect(uptime.getByRole('button', { name: 'Uptime' })).toHaveAttribute('aria-expanded', 'false')
     expect(uptime.queryByRole('list', { name: 'Rules to keep' })).not.toBeInTheDocument()
+  })
+
+  it('do not open on nothing: a plugin whose table has no row, and which keeps every rule, has a name and no button', async () => {
+    open('app', { unitPanels: withState({ rules: [], parts: [{ type: 'table', columns: ['Address'], rows: [] }] }) })
+    const uptime = await row('Uptime')
+    await waitFor(() => expect(uptime.queryByRole('button', { name: 'Uptime' })).not.toBeInTheDocument())
+    expect(uptime.getByText('Uptime')).toBeInTheDocument()
   })
 
   it('say where a plugin of an upper unit is attached, and why its answer cannot be read when the node has none', async () => {
@@ -66,7 +73,7 @@ describe('a unit’s plugins on its page', () => {
     open('app', { unitPanels: withState({ state: 'stale', readAt: '2026-11-24T09:30:00Z' }) })
     const uptime = await row('Uptime')
     expect(uptime.getByText(/^This was read .*Nov 24.*\. It cannot be read now\.$/)).toBeInTheDocument()
-    expect((await opened('Uptime')).getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+    expect(await (await opened('Uptime')).findByText('Answered 200 in 2.4 s')).toBeInTheDocument()
   })
 
   it('say a stale answer is not current when the node gave no time for it, and make none up', async () => {
