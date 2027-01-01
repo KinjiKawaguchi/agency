@@ -29,4 +29,9 @@ place?: string,
 /**
  * What it became. Absent where one value does not say the whole of the change: its sentence says it then.
  */
-became?: ChangeOutcome, };
+became?: ChangeOutcome, 
+/**
+ * Whether these fields say all that the sentence says. Where it is `false`, the sentence says more, and a reader
+ * shows it. Absent from a node older than the field, of whose lines this is not known.
+ */
+saysAll?: boolean, };

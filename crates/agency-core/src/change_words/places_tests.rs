@@ -1,8 +1,9 @@
 //! Where a change put something, and what it became: from the two versions alone, and only where one value says it all.
 use super::complete_tests::{definition, key, read, set};
 use super::every_change_with_fields;
-use agency_proto::history::{ChangeOutcome, HistoryChange, RootStep};
+use agency_proto::history::{ChangeOutcome, ChangeStep, HistoryChange, NamedId, RootStep};
 use agency_proto::org::Role;
+use agency_proto::Id;
 use serde_json::{json, Value};
 
 /// `definition` with a department `product` ("Product") and a member bob in no unit.
@@ -128,10 +129,15 @@ fn check_move_with_edit(at: &str, field: &str, words: &str, more: &str, value: V
     for other in [(at, "label", json!("Other")), (at, more, value)] {
         let both = [(at, field, json!("product")), other.clone()];
         assert_eq!(after_edits(&before, &both, words), (None, None), "{both:?}");
+        // Who heads a unit is a value of its own, and the whole of the line where nothing else changed.
+        let became = (other.1 == "head").then(|| {
+            let scout = Id::parse("scout").unwrap();
+            ChangeOutcome::Head(NamedId::new(scout, Some("Scout")))
+        });
         let alone = [other];
         assert_eq!(
             after_edits(&before, &alone, words),
-            (None, None),
+            (None, became),
             "{alone:?}"
         );
     }
@@ -199,13 +205,21 @@ fn a_member_that_moved_and_got_a_key_a_role_or_a_seat_has_a_line_for_each() {
     before["seats"] = json!([{ "id": "designer", "label": "Designer" }]);
     let role = Some(ChangeOutcome::Role(Role::Answerer));
     for (field, value, words, became) in [
-        ("publicKey", key(8), "replace the key of member bob", None),
+        (
+            "publicKey",
+            key(8),
+            "replace the key of member bob",
+            Some(ChangeOutcome::Step(ChangeStep::NewKey)),
+        ),
         ("role", json!("answerer"), "make bob an answerer", role),
         (
             "formerly",
             json!(["designer"]),
             "bob takes seat designer (Designer)",
-            None,
+            Some(ChangeOutcome::Takes(NamedId::new(
+                Id::parse("designer").unwrap(),
+                Some("Designer"),
+            ))),
         ),
     ] {
         let both = [
