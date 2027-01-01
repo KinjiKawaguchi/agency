@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { progressReport } from '@/mock/progress'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
+import { orgProgress } from '../parts'
 
 const NOW = new Date('2026-12-02T12:00:00Z')
 const TOP = '/org/acme/product?tab=goal'
@@ -10,6 +11,9 @@ const open = (path: string, options: Parameters<typeof createTestNode>[0] = {}, 
   renderApp({ path, locale, node: createTestNode({ chart: 'sample', activity: true, progress: true, now: NOW, ...options }), enrolled: true })
 const region = () => screen.findByRole('region', { name: locale === 'ja' ? '進み' : 'Progress' })
 let locale: 'en' | 'ja' = 'en'
+
+// The section is drawn by its own files from the first draw: until they are here another one stands in its place, which a test would hold on to.
+beforeAll(() => orgProgress.load())
 
 describe('the org progress on the goals tab of the top unit', () => {
   beforeEach(() => {

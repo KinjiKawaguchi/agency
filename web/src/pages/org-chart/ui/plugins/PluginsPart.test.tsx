@@ -118,7 +118,8 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('See https://status.example.com for more')).toBeInTheDocument()
+    // What draws the plugin's texts is fetched when a row is opened: it is here at once only where another test brought it.
+    expect(await uptime.findByText('See https://status.example.com for more')).toBeInTheDocument()
     expect(uptime.queryByRole('link')).not.toBeInTheDocument()
     expect(uptime.queryByText('A page')).not.toBeInTheDocument()
   })
@@ -127,7 +128,7 @@ describe('a unit’s plugins on its page', () => {
     const parts = [{ type: 'table', columns: ['Repository', 'Alerts', 'Updates'], rows: [['acme-py', 'off', '5 open']] }]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('off')).toHaveAttribute('data-label', 'Alerts')
+    expect(await uptime.findByText('off')).toHaveAttribute('data-label', 'Alerts')
     expect(uptime.getByText('5 open')).toHaveAttribute('data-label', 'Updates')
   })
 
@@ -139,7 +140,7 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('3 break a rule.')).toHaveClass('is-warn')
+    expect(await uptime.findByText('3 break a rule.')).toHaveClass('is-warn')
     expect(uptime.getByText('All is read.')).not.toHaveClass('is-warn', 'is-good')
     expect(uptime.getByText('off')).toHaveClass('is-warn')
     expect(uptime.getByText('none')).toHaveClass('is-good')
