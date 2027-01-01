@@ -73,16 +73,16 @@ export function Choices({ options, choose, selected, create, add, taken, search,
   </PlainButton>
   return (
     <>
-      {search || create ? <PlainInput autoFocus={autoFocus} type="search" aria-label={placeholder} placeholder={placeholder} value={query}
+      {search || create ? <div className="team-seek">{team ? null : <Icon name="search" />}<PlainInput autoFocus={autoFocus} type="search" aria-label={placeholder} placeholder={placeholder} value={query}
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => {
           if (!team || event.key !== 'Enter' || event.nativeEvent.isComposing) return
           event.preventDefault()
           make()
-        }} /> : null}
+        }} /></div> : null}
       {create && invalid && <p role="alert">{text.invalid}</p>}
       {team && duplicate && <p role="alert">{text.duplicate}</p>}
-      {team ? <PlainButton look="primary" disabled={!validName(name) || duplicate} onClick={make}>{text.add}</PlainButton> : <>
+      {team ? <PlainButton look="primary" className="team-make" disabled={!validName(name) || duplicate} onClick={make}>{text.add}</PlainButton> : <>
         {units ? <ChoiceTree units={units} options={shown} row={row} /> : <ul>{shown.map(one => <li key={one.id}>{row(one)}</li>)}</ul>}
         {create && validName(name) && !duplicate
           ? <PlainButton look="row" onClick={make}><Icon name="add" />{text.newAgent(name)}</PlainButton>

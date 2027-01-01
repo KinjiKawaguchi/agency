@@ -2,6 +2,7 @@ import type { Target } from '../../../../../../../bindings/Target'
 import type { KpiInfo, TargetFigure } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
+import { AlertMark } from '@/shared/ui/alert-mark'
 import { formatGoalDeadline, formatGoalChangeSize, formatGoalValue, isWrittenAsZero } from './format'
 import { daysTo, reachOf } from './figureModel'
 import { movementOf } from './movement'
@@ -44,7 +45,7 @@ export function Way({ kpi, target, figure, today, above, onCard = false }: { kpi
       )}
       <span className="unit-goal-when" data-stand={stand} title={stand === 'late' ? deadline : undefined}>
         {stand === 'met' ? <><Icon name="check" />{t.unitFigures.met}</> : null}
-        {stand === 'late' ? <><Icon name="clock" />{t.unitFigures.late(-left)}<time className="sr-only" dateTime={target.by}> {deadline}</time></> : null}
+        {stand === 'late' ? <><AlertMark />{t.unitFigures.late(-left)}<time className="sr-only" dateTime={target.by}> {deadline}</time></> : null}
         {stand === undefined ? deadline : null}
         {stand === undefined && left >= 0 && left <= NEAR_DAYS ? t.unitFigures.left(left) : null}
         {above === undefined ? null : <span className="muted">{above}</span>}

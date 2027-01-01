@@ -4,6 +4,7 @@ import { Icon } from '@/icons/Icon'
 import { PartAbout } from '@/shared/PartAbout'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { PlainInput } from '@/shared/ui/plain-input'
+import { AlertMark } from '@/shared/ui/alert-mark'
 import { printable } from '@/shared/printable'
 import { entriesOf } from '../../model/draft'
 import { Choices as HeadChoices, type Choice } from '../settings/draft/Choice'
@@ -65,15 +66,15 @@ function Named({ unit, kind, close, seat }: NamedProps) {
   }
   return (
     <form onSubmit={(event) => { event.preventDefault(); if (!blocked && add()) close() }}>
-      <label>{kind === 'team' ? <span className="chart-required">{w.teamName}</span> : kind === 'agent' ? w.name : w.seatName}
+      {kind === 'seat' && !seat && <div className="chart-form-head"><b>{w.seat}</b><PartAbout title={w.seat}>{w.seatHint}</PartAbout></div>}
+      <label><span className="chart-required">{kind === 'team' ? w.teamName : kind === 'agent' ? w.name : w.seatName}</span>
         <PlainInput autoFocus required value={text} onChange={(event) => setText(event.target.value)} />
       </label>
-      {kind === 'seat' && !seat && <PartAbout title={w.seat}>{w.seatHint}</PartAbout>}
       {kind === 'agent' && <>
         <label>{w.job}<PlainInput value={job} placeholder={w.jobHint} onChange={(event) => setJob(event.target.value)} /></label>
         <Runtime />
       </>}
-      {problem && <p role="alert">{problem}</p>}
+      {problem && <p role="alert" className="chart-problem"><AlertMark />{problem}</p>}
       <PlainButton look="primary" type="submit" disabled={blocked}>{seat ? w.change : w.add}</PlainButton>
     </form>
   )

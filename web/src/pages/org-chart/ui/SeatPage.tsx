@@ -56,7 +56,7 @@ export function SeatPage({ org, chart, unit, seat: id }: SeatPageProps) {
         place={where}
         beside={<SeatBadge />}
       />
-      <div className="unit-body">
+      <div className="unit-body seat-body">
         <SeatAccess key={JSON.stringify([org, id])} org={org} id={id} chart={chart} />
       </div>
     </div>

@@ -53,7 +53,7 @@ export function WorkEffects({ kpi, works, teamLabels }: { kpi: KpiInfo; works: r
       {ready.length === 0 ? null : (
         <section className="unit-goal-works" aria-label={t.unitFigures.works}>
           <div className="unit-goal-works-head">
-            <Icon name="check" />
+            <Icon name="handled" />
             <h5>{t.unitFigures.works}</h5>
             <Info label={t.unitFigures.worksAboutLabel}>{t.unitFigures.worksAbout}</Info>
           </div>
