@@ -21,6 +21,7 @@ export const SCREENS: Readonly<Record<string, readonly string[]>> = {
   metrics: ['/latency'],
   orgMembers: ['/org?page=members'],
   waitingClaims: ['/org?page=members', '/org?page=approvals'],
+  orgConvergence: ['/desk', '/org/acme?settings=true'],
   orgHistory: ['/org?page=history'],
   outcomes: ['/org/acme/product?tab=goal'],
   readings: ['/org/acme/app?tab=goal'],
