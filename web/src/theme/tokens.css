@@ -141,9 +141,13 @@
   --backdrop: rgb(0 0 0 / 35%);
 }
 
-/* The shade at the edge of a list that goes on past it. */
 :root {
+  /* The shade at the edge of a list that goes on past it. */
   --scroll-shade: rgb(0 0 0 / 0.16);
+  /* Words on a face's hue, and on the green or blue of a pin. */
+  --on-hue: #ffffff;
+  /* The ground of a picture that an author drew: a browser's own white, in the dark theme too, since its words are dark unless it says otherwise. */
+  --author-ground: #ffffff;
 }
 
 :root[data-theme='light'] {

@@ -3,7 +3,7 @@
   display: inline-grid;
   place-items: center;
   background: var(--idle);
-  color: #fff;
+  color: var(--on-hue);
   font-weight: 700;
   letter-spacing: -0.02em;
   user-select: none;
