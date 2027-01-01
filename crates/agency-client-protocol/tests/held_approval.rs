@@ -228,6 +228,18 @@ fn a_new_kpi_is_not_offered_while_its_fields_are_not_shown() {
     assert_eq!(read_held_terms(other.to_string()).unwrap_err(), BAD);
 }
 
+/// The digest leaves the fields of a version's lines out, so no sheet may say words from them.
+#[test]
+fn a_change_with_fields_that_no_approval_binds_is_not_offered() {
+    let mut other = terms();
+    other["change"]["kind"] = json!("unitChange");
+    other["change"]["changes"] = json!(["add member bob (Bob)"]);
+    assert!(read_held_terms(other.to_string()).is_ok());
+    other["change"]["changeDetails"] =
+        json!([{ "kind": "added", "about": "member", "id": "bob", "name": "Bob" }]);
+    assert_eq!(read_held_terms(other.to_string()).unwrap_err(), BAD);
+}
+
 #[test]
 fn the_node_s_words_and_the_time_it_came_bind_nothing() {
     let (phone, body) = phone();

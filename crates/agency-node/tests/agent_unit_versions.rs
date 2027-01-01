@@ -12,8 +12,9 @@ use common::agent_keys::{call, grant_in};
 use common::agent_unit::{
     acme, agent_key, current, delegated, delegated_with, delegated_without_limits,
 };
-use common::{body, id, post, put_org_in_units, Running};
+use common::{body, get, id, post, put_org_in_units, Running};
 use reqwest::StatusCode;
+use serde_json::json;
 
 /// The next version of alice's org, signed by `key` for `dev` as `scout`, with `edit` made.
 fn signed_by(
@@ -141,6 +142,32 @@ async fn a_version_that_arms_is_held_for_the_owner_and_marks_nothing() {
         "{:?}",
         desk.changes
     );
+}
+
+/// `/api/me` gives the lines of a held version with their fields while the org is as it was when the version came, and
+/// the node's sentences alone once it moved on.
+#[tokio::test]
+async fn the_owner_reads_the_lines_of_a_held_version_as_fields_too() {
+    let alice = delegated(5).await;
+    let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_carol)).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{answer}");
+    let read = || async {
+        let (status, me) = body(get(&alice, "/api/me").send().await.unwrap()).await;
+        assert_eq!(status, StatusCode::OK, "{me}");
+        me["rootChanges"][0].clone()
+    };
+    let held = read().await;
+    assert_eq!(held["changes"], json!(["add member carol (Carol)"]));
+    assert_eq!(
+        held["changeDetails"],
+        json!([{ "kind": "added", "about": "member", "id": "carol", "name": "Carol", "place": "Dev" }])
+    );
+
+    let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_worker)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let moved = read().await;
+    assert_eq!(moved["changes"], held["changes"]);
+    assert!(moved.get("changeDetails").is_none(), "{moved}");
 }
 
 #[tokio::test]

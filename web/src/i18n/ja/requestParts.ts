@@ -34,6 +34,7 @@ export const requestParts: Messages['requestParts'] = {
     failed: '決定を送れませんでした',
     queued: 'チームの確認待ち',
     queuedWhy: 'ホームノードは回答を受け取りました。チームの確認を待っています。',
+    teamNodeSilent: 'ホームノードは回答を受け取りました。チームのノードから、まだ応答がありません。',
     unconfirmed: '送信結果を確認中',
     unconfirmedWhy: '回答が届いたかどうかは、まだ分かりません。',
     automaticRetry: 'ホームノードにつながりしだい、自動で送ります。',
