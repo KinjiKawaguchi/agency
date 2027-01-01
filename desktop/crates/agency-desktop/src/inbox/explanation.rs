@@ -1,4 +1,4 @@
-//! A request's explanation, drawn as the web draws it (`web/src/desk/inbox/explanation/ExplanationView.tsx`,
+//! A request's explanation, drawn as the web draws it (`web/src/entities/explanation/ui/ExplanationView.tsx`,
 //! `PartViews.tsx` and `MockFrame.tsx`): the author's own text in the app's plain text styles, never a control and
 //! never in the app's own alert or confirmation looks. A caution is told as the author's. The web addresses in the
 //! author's free text are links, only through `linked_text` (agency#2307); the labels of a change and of bars, a page

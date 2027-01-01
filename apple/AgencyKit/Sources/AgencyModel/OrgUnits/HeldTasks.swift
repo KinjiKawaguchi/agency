@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// The tasks one member holds (`web/src/pages/org-chart/ui/person/heldBy.ts`): a ticket is theirs when its assignee is the name its team's runtime gives them (`names`, a team's key `org/team` to that
+/// The tasks one member holds (`web/src/entities/task/model/heldBy.ts`): a ticket is theirs when its assignee is the name its team's runtime gives them (`names`, a team's key `org/team` to that
 /// name), which is the node's join and not a match on labels. A team that does not name them has no task of theirs counted, and a team the member is named in that the answer lacks is
 /// `unread`.
 public struct HeldTasks: Equatable, Sendable {
@@ -68,7 +68,7 @@ public struct HeldTasks: Equatable, Sendable {
 }
 
 /// How the teams of an org name one member: still being read (a team of the org has not answered, so the member may be named there), or known, with the names the teams that were read give and the
-/// teams whose view could not be read, which may name the member too (`web/src/pages/org-chart/ui/person/agentNames.ts`).
+/// teams whose view could not be read, which may name the member too (`web/src/entities/presence/model/agentNames.ts`).
 public enum MemberNames: Equatable, Sendable {
     case loading
     case known(names: [String: String], unread: [String])

@@ -3,8 +3,7 @@
 import Foundation
 import Testing
 
-/// The participants of a unit's 状態 tab: the people and agents of the unit's teams by what they are doing, what each team says of itself, and the work that cannot move
-/// (`web/src/pages/org-chart/ui/tabs/state/participants.ts`).
+/// The participants of a unit's 状態 tab: the people and agents of the unit's teams by what they are doing, what each team says of itself, and the work that cannot move.
 @Suite("The participants of a unit's state tab")
 struct UnitParticipantsTests {
     private struct Person {

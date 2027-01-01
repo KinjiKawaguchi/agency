@@ -5,7 +5,7 @@ import Testing
 /// (`AgencyModel/Reading`) has a value only in its `complete` case, so a screen cannot draw a count from the other three. A store that describes its read in its
 /// own way (an enum of `idle`/`loading`/`loaded`/`failed` and a `hasAnswered` flag) lets a screen skip that, so the source is read here, as the other guards do: a
 /// file of `AgencyModel` that declares `enum Loading` or `hasAnswered` is a failure, unless `ReadingExceptions` lists it with a day and an issue. The same rule is
-/// on the web (`web/src/reading/readingRule.ts`).
+/// on the web (`web/src/shared/reading/readingRule.ts`).
 @Suite("A store describes its read with Reading, not with a loading state of its own")
 struct ReadingGuardTests {
     private static func root(from file: String = #filePath) -> URL {

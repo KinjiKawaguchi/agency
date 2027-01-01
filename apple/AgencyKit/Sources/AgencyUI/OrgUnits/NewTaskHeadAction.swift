@@ -3,7 +3,7 @@ import AgencyAPI
 import AgencyModel
 import SwiftUI
 
-/// The action of a unit page's head that asks for a task (a plus in a circle), on every tab of the page (`web/src/pages/org-chart/ui/tabs/tasks/NewTaskHeadAction.tsx`): it is drawn once the owner's
+/// The action of a unit page's head that asks for a task (a plus in a circle), on every tab of the page: it is drawn once the owner's
 /// tickets of the org are read and only where the node lists the capability `createTicket`, this device can sign, and a team of the unit gave a place for a ticket. Nothing stands in its
 /// place before that.
 struct NewTaskHeadAction: View {

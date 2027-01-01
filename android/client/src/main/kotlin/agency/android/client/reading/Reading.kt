@@ -2,7 +2,7 @@ package agency.android.client.reading
 
 /**
  * What a screen has of a read of the node: nothing yet, part of it, a failure, or all of it. The same four cases, by the
- * same names, as the web's `Reading` (`web/src/reading/reading.ts`) and the Apple apps' (`AgencyModel/Reading`).
+ * same names, as the web's `Reading` (`web/src/shared/reading/reading.ts`) and the Apple apps' (`AgencyModel/Reading`).
  *
  * A count and an empty line ("no requests", "no tasks") are true only of the whole, so only [Complete] has a `value`; the
  * part a [Partial] holds is `readSoFar`, a name that says it is not the whole, and [countOf] is a number only of

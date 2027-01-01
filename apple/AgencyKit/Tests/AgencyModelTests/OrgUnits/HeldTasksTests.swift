@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// The tasks a member holds (`web/src/pages/org-chart/ui/person/heldBy.ts`): theirs by the name their team gives them, listed by project and state, with the backlog counted and the teams that are not known named.
+/// The tasks a member holds (`web/src/entities/task/model/heldBy.ts`): theirs by the name their team gives them, listed by project and state, with the backlog counted and the teams that are not known named.
 @Suite("The tasks a member holds")
 struct HeldTasksTests {
     private func ticket(_ ref: String, _ status: String, assignee: String?) -> String {
