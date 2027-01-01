@@ -63,6 +63,9 @@ export const chatState = {
   latestFailed: 'Could not load the latest replies',
   agentsMissing: 'Could not read agents from some teams',
   agentsMissingFrom: (team: string) => `Could not read agents from ${team}`,
+  agentsMissingFromMany: (count: number) => `Could not read agents from ${count} teams`,
+  /** The last row of the list of those teams. */
+  agentsMissingUnnamed: (count: number) => (count === 1 ? '1 team whose name is not known' : `${count} teams whose names are not known`),
   toNewest: 'To the newest',
   newReply: 'New reply',
   whole: { enter: 'Fill the window', leave: 'Back to size' },

@@ -4,6 +4,9 @@
 .notice-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: var(--space-4) 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
 .notice-list ul { margin: 0; padding: 0; list-style: none; }
 
+.notice-list:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.notice-name { padding: var(--space-8) var(--space-12); color: var(--ink); font-size: var(--text-support); font-weight: var(--weight-strong); line-height: 1.5; overflow-wrap: anywhere; }
+
 .notice-thing { display: flex; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 100%; min-height: 40px; margin: 0; padding: var(--space-4) var(--space-12); border: 0; background: none; color: var(--ink); font-family: inherit; font-size: var(--text-support); line-height: 1.5; text-align: left; cursor: pointer; }
 .notice-thing:hover { background: var(--hover); }
 .notice-thing:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
