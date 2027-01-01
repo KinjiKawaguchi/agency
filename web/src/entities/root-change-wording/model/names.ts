@@ -52,7 +52,8 @@ const SENTENCE_MARKS = /[「」（）]/
  * an id, and it holds none of the marks of the sentence.
  */
 function seatNameIn(definition: OrgDefinition | undefined, id: string): SeatName | undefined {
-  const { seats, people, externals } = definition ?? {}
+  if (definition === undefined) return undefined
+  const { seats, people, externals } = definition
   const seat = seats?.find((one) => one.id === id)
   const name = seat === undefined ? '' : shownName(seat.label)
   if (name === '') return undefined
