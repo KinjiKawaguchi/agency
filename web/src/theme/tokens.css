@@ -165,7 +165,7 @@
   color-scheme: dark;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 719px) {
   :root {
     --gutter: 16px;
   }
