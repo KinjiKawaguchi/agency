@@ -18,10 +18,14 @@ export const openIn = ({ order, at }: Queue, isWaiting: (key: string) => boolean
 /** The same queue with one of its requests as the last. */
 export const lastIn = (queue: Queue, key: string): Queue => ({ ...queue, order: [...queue.order.filter((one) => one !== key), key] })
 
-/** Leaves the open one for last and goes on to the next. The queue is as it was where no other waits. */
+/**
+ * Leaves the open one for last and goes on to the first that waits. Taken from the beginning, and not from where the open one stood, each that waits is open once before one comes again,
+ * and so is one that came back meanwhile. The queue is as it was where no other waits.
+ */
 export function skipIn(queue: Queue, isWaiting: (key: string) => boolean): Queue {
   const open = openIn(queue, isWaiting)
-  const next = nextAfter(queue.order, open, isWaiting)
-  if (open === undefined || next === undefined) return queue
-  return { ...lastIn(queue, open), at: next }
+  if (open === undefined) return queue
+  const left = lastIn(queue, open)
+  const next = left.order.find(isWaiting)
+  return next === open ? queue : { ...left, at: next }
 }
