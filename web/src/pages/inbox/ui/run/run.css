@@ -252,7 +252,7 @@
 
 .run-end h2 {
   margin: var(--space-8) 0 0;
-  font-size: 24px;
+  font-size: var(--text-heading);
   line-height: var(--leading-heading);
 }
 
@@ -294,7 +294,7 @@
   }
 
   .run .request-head-text h2 {
-    font-size: 17px;
+    font-size: var(--text-title);
   }
 
   .run-head {
