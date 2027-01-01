@@ -145,6 +145,9 @@ const wasCancelled = (cause: unknown, request: Request): boolean => request.sign
 /** The page the node serves now, asked anew past what the browser keeps. It is no answer of the client API and holds no label; its one reader is shared/lib/loading/servedBuild.ts. */
 export const fetchServedPage = (signal: AbortSignal): Promise<Response> => fetch('/', { cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal, headers: { accept: 'text/html' } })
 
+/** A built file of the page, asked for as plain bytes. It is no answer of the client API and holds no label; its one reader is shared/lib/loading/neededFiles.ts. */
+export const fetchBuiltFile = (path: string): Promise<Response> => fetch(path, { credentials: 'same-origin', redirect: 'error' })
+
 /** Talks to the home node. `send` is injectable so tests can route calls to the mock node. */
 export function createApiClient(send: FetchLike = (request) => fetch(request), page: PageEnvironment = browserPage, { confirmAfterMs = CONFIRM_AFTER_MS, onSample, clock = () => performance.now() }: ClientOptions = {}): ApiClient {
   const url = (path: string): URL => new URL(path, window.location.origin)

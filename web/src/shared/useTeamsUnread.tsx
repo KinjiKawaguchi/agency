@@ -5,21 +5,24 @@ import { TEAM_KEY } from '../api/queries'
 import { useI18n } from '../i18n'
 import { replicaCause, type ReplicaSource } from './replicaNotice'
 import { useSaysHere } from './saidByPage'
+import type { NoticeThing } from './ui/notice-list'
 import '../i18n/areas/unreadTeams'
 import './teamsUnread.css'
 
 /** A team the screen cannot show as it is now: nothing of it was read (`error`), or what is shown is a copy whose refresh failed (`source`). */
 export type TroubledTeam = { org: string; team: string; label: string } & ({ error: Error } | { source: ReplicaSource })
 
-interface Said {
+export interface TeamsSaid {
   title: string
-  /** Each team's reason, and the time of what is shown of it. */
+  /** Each team by its name, with its reason and the time of what is shown of it. */
+  things: readonly NoticeThing[]
+  /** The same as one text: the one team's reason, or each team's under its name. */
   reasons: ReactNode
   readAgain: () => void
 }
 
 /** What is said of the teams that could not be read, of their requests or of their work, in one line for all of them; nothing while every team is read. */
-export function useTeamsUnread(teams: readonly TroubledTeam[], about: 'requests' | 'work', isSeen = true): Said | undefined {
+export function useTeamsUnread(teams: readonly TroubledTeam[], about: 'requests' | 'work', isSeen = true): TeamsSaid | undefined {
   const { t, fmt } = useI18n()
   const queryClient = useQueryClient()
   useSaysHere('teams', isSeen && teams.length > 0)
@@ -36,12 +39,14 @@ export function useTeamsUnread(teams: readonly TroubledTeam[], about: 'requests'
       </>
     )
   }
+  const things = teams.map((one) => ({ key: `${one.org}/${one.team}`, name: one.label, why: why(one) }))
   return {
+    things,
     title: teams.length === 1 ? words[about].one(first.label) : words[about].many(teams.length),
-    reasons: teams.map((one) => (
-      <span key={`${one.org}/${one.team}`} className="teams-unread-team">
-        {teams.length === 1 ? null : <b>{one.label}</b>}
-        {why(one)}
+    reasons: things.map((one) => (
+      <span key={one.key} className="teams-unread-team">
+        {things.length === 1 ? null : <b>{one.name}</b>}
+        {one.why}
       </span>
     )),
     readAgain: () => {

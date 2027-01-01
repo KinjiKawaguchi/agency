@@ -97,7 +97,7 @@ export default function GoalTab(props: TabProps) {
     ? attachable.filter((plugin) => !isAttachedTo(plugin, org, unit)) : []
   // It has a key, as each of the targets' parts has, so that the plugins keep what is open in them when a rule is broken and they come first.
   // It comes with the tab and not after it: a unit without a target can have nothing else here, and what stands under it would move.
-  const plugged = <PluginsPart key="plugins" org={org} unit={unit} chart={chart} read={plugins} specs={specs} canAdd={attachable.length > 0} catalog={catalog} hasTargets={goals.length > 0} />
+  const plugged = <PluginsPart key="plugins" org={org} unit={unit} chart={chart} read={plugins} specs={specs} specsFailure={specsRead.status === 'unknown' ? specsRead.error : undefined} canAdd={attachable.length > 0} catalog={catalog} hasTargets={goals.length > 0} />
   // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
   const [addingTo, setAddingTo] = useState<string>()
   // A dialog that has left the screen (another unit is shown, or no number is left to choose) is closed, so that it does not open by itself later.

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useApi } from '../../api/context'
-import { useThisDeviceId } from '../../device/useThisDeviceId'
+import { useThisDeviceId } from '@/entities/device-key'
 import { registerHeldSubscription, useWebPushBrowser } from '../../shared/web-push'
 
 /**

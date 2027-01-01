@@ -4,7 +4,7 @@ import { createApiClient } from '@/api/client'
 import { createMockNode } from '@/mock/node'
 import { refreshQueries, renderApp } from '@/test/render'
 import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '@/test/testDevice'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { orgNames } from './orgNames'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 

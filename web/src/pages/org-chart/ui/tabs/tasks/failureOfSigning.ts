@@ -1,5 +1,5 @@
 import { SignInExpiredError } from '@/api/session'
-import { CannotSignError } from '@/device/useDecide'
+import { CannotSignError } from '@/entities/device-key'
 import type { useI18n } from '@/i18n'
 import '@/i18n/areas/tickets'
 

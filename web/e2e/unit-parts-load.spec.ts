@@ -142,3 +142,54 @@ for (const [width, lang, title, buttons] of [
     expect(await headOf(part)).toEqual(whole)
   })
 }
+
+/** Where the bars for the days are, under the figures, and how high. */
+const daysOf = (part: Locator) =>
+  part.locator('.op-days').evaluate((days) => [days.getBoundingClientRect().top - days.closest('.op')!.getBoundingClientRect().top, days.getBoundingClientRect().height].map(Math.round))
+
+/** How the figures of the progress stand: each one's place and the lines of its value, the cost's words in `cost` where they are to be other ones than the node gave. */
+function figuresOf(part: Locator, cost?: string) {
+  return part.locator('.op-figures').evaluate((grid, words) => {
+    const figures = [...grid.querySelectorAll('.op-figure')]
+    const last = figures.at(-1)?.querySelector('b')
+    if (words !== undefined && last !== null && last !== undefined) last.textContent = words
+    const edge = grid.getBoundingClientRect()
+    return figures.map((figure) => {
+      const value = document.createRange()
+      value.selectNodeContents(figure.querySelector('b')!)
+      const box = figure.getBoundingClientRect()
+      return {
+        place: [box.left - edge.left, box.top - edge.top, box.width, box.height].map(Math.round),
+        // A line of a value is higher than the small letters in it, which stand a little lower on the same line.
+        lines: Math.round(figure.querySelector('b')!.getBoundingClientRect().height / parseFloat(getComputedStyle(figure.querySelector('b')!).lineHeight)),
+        isInside: value.getBoundingClientRect().right <= box.right + 1,
+      }
+    })
+  }, cost)
+}
+
+for (const [width, rows] of [[320, 2], [390, 2], [720, 2], [1024, 2], [1280, 1]] as const) {
+  for (const lang of ['en', 'ja'] as const) {
+    test(`each figure of the progress is on one line at ${width} px, and its stand-in stands as it does (${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      const release = await holdBack(page, PROGRESS.files)
+      await page.goto(`${PROGRESS.at}&lang=${lang}`)
+      const part = page.getByRole('region', { name: lang === 'en' ? 'Progress' : '進み', exact: true })
+      await expect(part.locator('.op-figures[aria-busy="true"]')).toBeVisible()
+      const standIn = await figuresOf(part)
+      const days = await daysOf(part)
+      expect(new Set(standIn.map(({ place }) => place[1])).size).toBe(rows)
+      release()
+      await expect(part.getByRole('group')).toBeVisible()
+      await expect(part.locator('.op-figure b').last()).toHaveText(/^\$/)
+      for (const cost of [undefined, '$12,345']) {
+        const figures = await figuresOf(part, cost)
+        expect(figures.map(({ place }) => place)).toEqual(standIn.map(({ place }) => place))
+        expect(await daysOf(part)).toEqual(days)
+        expect(figures.map(({ lines, isInside }) => ({ lines, isInside }))).toEqual(Array.from({ length: 5 }, () => ({ lines: 1, isInside: true })))
+      }
+      // One that is longer than its place still stays whole.
+      expect((await figuresOf(part, '$1,234,567,890')).map(({ lines }) => lines)).toEqual([1, 1, 1, 1, 1])
+    })
+  }
+}

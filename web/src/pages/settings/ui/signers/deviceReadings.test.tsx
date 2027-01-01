@@ -6,10 +6,7 @@ import { ApiProvider } from '@/api/context'
 import { createQueryClient } from '@/api/queryClient'
 import { createMockNode } from '@/mock/node'
 import { memoryKeyStore } from '@/test/render'
-import { KeyStoreProvider } from '@/device/context'
-import { useDeviceCustody, useSigningState } from '@/device/useDecide'
-import { DeviceKeyProvider, settledDeviceKey, useDeviceKey } from '@/device/useDeviceKey'
-import { useThisDeviceId } from '@/device/useThisDeviceId'
+import { DeviceKeyProvider, KeyStoreProvider, settledDeviceKey, useDeviceCustody, useDeviceKey, useSigningState, useThisDeviceId } from '@/entities/device-key'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
 type Node = ReturnType<typeof createMockNode>

@@ -1,7 +1,6 @@
 import type { DeviceList } from '../api/clientApi'
 import { DEVICES_LIVE_MS, POLL_MS } from '../api/queries'
-import { enrollmentOf } from '../device/enrollment'
-import type { DeviceKeyState } from '../device/useDeviceKey'
+import { type DeviceKeyState, enrollmentOf } from '@/entities/device-key'
 
 /**
  * How often the notice to add this device reads the list: often while the device is not added (so the notice changes when it asks and goes when it is approved), and at the

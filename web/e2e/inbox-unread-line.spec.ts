@@ -70,7 +70,7 @@ for (const viewport of VIEWPORTS) {
     const before = (await row.boundingBox())!.y
     // The browser holds the rows where they are by moving what is scrolled, in whole pixels: less than one is no movement.
     const moved = async () => Math.abs((await row.boundingBox())!.y - before)
-    const line = page.locator('.teams-unread')
+    const line = page.locator('.inbox-notices')
 
     site.isFailing = true
     await page.clock.fastForward(NEXT_READ)
@@ -108,12 +108,12 @@ for (const viewport of VIEWPORTS) {
 
     site.isFailing = true
     await page.clock.fastForward(NEXT_READ)
-    await expect(page.locator('.teams-unread, .node-notice:not(:empty)').filter({ visible: true })).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.inbox-notices, .node-notice:not(:empty)').filter({ visible: true })).toBeInViewport({ ratio: 1 })
     expect(await open.boundingBox()).toEqual(before)
 
     site.isFailing = false
     await page.clock.fastForward(NEXT_READ)
-    await expect(page.locator('.teams-unread')).toHaveCount(0)
+    await expect(page.locator('.inbox-notices')).toHaveCount(0)
     await expect(page.locator('.node-notice:not(:empty)')).toHaveCount(0)
     expect(await open.boundingBox()).toEqual(before)
   })

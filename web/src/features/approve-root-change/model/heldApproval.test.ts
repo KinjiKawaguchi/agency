@@ -1,6 +1,6 @@
 import vectors from '../../../../../testdata/vectors.json' with { type: 'json' }
 import { fromBase64 } from '@/shared/public-key'
-import { deviceKeyOf } from '@/device/deviceKey'
+import { deviceKeyOf } from '@/entities/device-key'
 import { canonicalJson, type Json, signedText } from '@/shared/signed-text'
 import { heldApprovalOf, heldChangeDigest, heldChangeText, newOnce, signHeldApproval } from './heldApproval'
 import { VECTOR_TERMS } from '@/test/heldTerms'
