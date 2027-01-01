@@ -106,15 +106,22 @@ describe('the owner of a node that says where each unit stands', () => {
     expect(within(revenue).queryByRole('img')).not.toBeInTheDocument()
   })
 
-  it('separates work waiting for a reading from the work with both numbers', async () => {
+  it('lists the finished work under one heading: each with both numbers, or with the day they will be known', async () => {
     open(owner)
-    const activation = await card('Activation')
-    const works = await within(activation).findByRole('region', { name: 'What finished work changed' })
-    expect(within(works).getByText('Shorter sign-up')).toBeInTheDocument()
-    expect(within(works).getByText('37.5%')).toBeInTheDocument()
-    expect(within(works).getByText('40.8%')).toBeInTheDocument()
-    expect(within(works).queryByText('Known on Dec 1')).toBeNull()
-    expect(within(activation).getAllByText('Known on Dec 1')).toHaveLength(1)
+    const works = within(await within(await card('Activation')).findByRole('region', { name: 'What finished work changed' }))
+    const rows = works.getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent(/Shorter sign-up.*37\.5%.*40\.8%/)
+    expect(rows[2]).toHaveTextContent(/A guide on the first run.*Known on Dec 1/)
+  })
+
+  it('has the heading also where the numbers of all the work are still to come', async () => {
+    const waiting = unitReadingsAt('acme', 'product') as unknown as UnitReadings
+    const work = waiting.units.flatMap((one) => one.targets).flatMap((one) => one.work).filter((one) => one.state === 'tooEarly').slice(0, 1)
+    open(owner, undefined, undefined, activationAs({ work }))
+    const works = within(await within(await card('Activation')).findByRole('region', { name: 'What finished work changed' }))
+    expect(works.getByRole('heading', { name: 'What finished work changed' })).toBeInTheDocument()
+    expect(works.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('Known on Dec 1')])
   })
 
   it('keeps behind each pair of numbers the days they were taken, and the work they cannot be told apart from', async () => {

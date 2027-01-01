@@ -13,7 +13,7 @@
 
 .rk-started { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); padding: 20px; border: 1px solid var(--destructive-text); border-radius: var(--radius-panel); font-size: var(--text-body); line-height: 1.8; }
 .rk-started-head { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--destructive-text); }
-.rk-started h3 { min-width: 0; margin: 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.rk-started h3 { min-width: 0; margin: 0; font-size: var(--text-read); line-height: 1.6; overflow-wrap: anywhere; }
 .rk-started-head > .icon { flex: none; width: 20px; height: 20px; margin-top: 2px; }
 .rk-started [data-slot='info-content'] > span { display: block; overflow-wrap: anywhere; }
 

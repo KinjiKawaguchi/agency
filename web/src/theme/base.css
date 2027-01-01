@@ -12,7 +12,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 14.5px/1.7 var(--font);
+  font: var(--text-read)/var(--leading-body) var(--font);
   /* A long id, path, or title wraps where it has to, and never makes the page wider. */
   overflow-wrap: anywhere;
 }
@@ -84,7 +84,7 @@ button {
 .count {
   margin-left: 6px;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--text-note);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
@@ -97,7 +97,7 @@ button {
 
 .page-title {
   margin-bottom: 24px;
-  font-size: 28px;
+  font-size: var(--text-figure);
   font-weight: 700;
   letter-spacing: -0.01em;
 }

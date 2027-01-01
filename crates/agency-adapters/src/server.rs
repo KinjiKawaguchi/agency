@@ -2,6 +2,7 @@
 //! calls a use case in agency-core, and maps its error kind to an HTTP status. A refusal that looks like
 //! "not found" to the caller is logged here with its real reason (see `agency_core::unseen`).
 mod agent_calls;
+mod own_errors;
 
 use crate::peers::{ACCOUNT, AUDIENCE, DATE, INVITE_CODE, SIGNATURE};
 use crate::refusal_log::RefusalLog;
@@ -715,6 +716,8 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
             "/fed/v1/teams/{org}/{team}/conversations",
             get(get_conversations),
         )
+        .layer(axum::middleware::from_fn(own_errors::answered))
+        // Merged after that layer: an agent's command is their only caller, and a panic breaks its connection off.
         .merge(agent_calls::routes())
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(Arc::new(Fed { node, refusals }))

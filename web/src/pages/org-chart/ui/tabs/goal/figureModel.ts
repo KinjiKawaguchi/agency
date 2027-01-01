@@ -8,8 +8,11 @@ const DAY_MS = DAY_SECONDS * 1000
 /** The whole days from one day to another (`YYYY-MM-DD`); less than 0 for a day that has passed. */
 export const daysTo = (day: string, today: string): number => Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY_MS)
 
-/** What a card can say of a piece of finished work: the numbers before and after it, or the day they will be known. Nothing when it can only call them unknown. */
-export function effectOf({ state, shippedOn, before, after, readableFrom }: Reading): { before: NumberOnDay; after: NumberOnDay } | { knownOn: string } | undefined {
+/** What a card can say of a piece of finished work: the numbers before and after it, or the day they will be known. */
+export type Effect = { before: NumberOnDay; after: NumberOnDay } | { knownOn: string }
+
+/** Nothing when the card can only call the numbers unknown. */
+export function effectOf({ state, shippedOn, before, after, readableFrom }: Reading): Effect | undefined {
   if (state === 'ready' && shippedOn !== undefined && before !== undefined && after !== undefined && before.date <= shippedOn && shippedOn < after.date) return { before, after }
   return state === 'tooEarly' && readableFrom !== undefined ? { knownOn: readableFrom } : undefined
 }
