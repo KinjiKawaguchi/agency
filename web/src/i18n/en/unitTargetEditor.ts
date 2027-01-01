@@ -17,6 +17,8 @@ export const unitTargetEditor = {
   waitingSetting: (kpi: string, value: string, date: string) => `A change of the target for ${kpi} to ${value} by ${date} waits for the root key's signature.`,
   waitingRemoving: (kpi: string) => `Taking the target for ${kpi} off waits for the root key's signature.`,
   waitingUnknown: 'A change of a target waits for the root key\'s signature.',
+  /** In place of the lines, when more than one waits. */
+  waitingMany: (count: number) => `${count} changes of targets wait for the root key's signature`,
   stays: (value: string) => `Until it is signed, the target stays ${value}.`,
   staysUnset: 'Until it is signed, this unit has no target for this KPI.',
   inInbox: 'It is listed in the inbox.',
