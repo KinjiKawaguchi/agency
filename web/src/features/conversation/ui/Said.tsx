@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n'
-import { Info } from '@/shared/ui/info'
+import { LaterInfo } from '@/shared/LaterInfo'
 import { Marker, MarkerContent } from '@/shared/ui/marker'
 import { MessageRow, OwnWords } from '@/shared/ui/message-row'
 import { saidAt } from '../model/saidAt'
@@ -57,10 +57,10 @@ export function OwnText({ text, waiting, isPaused }: OwnTextProps & { isPaused?:
       beside={waiting === undefined ? null : (
         <span className="talk-own-mark">
           <span className="sr-only" role="status">{waiting.what}</span>
-          <Info label={t.talk.more(waiting.what)}>
+          <LaterInfo label={t.talk.more(waiting.what)}>
             <strong className="talk-why-title">{waiting.what}</strong>
             <span className={`talk-status is-${waiting.state}`}>{waiting.why}</span>
-          </Info>
+          </LaterInfo>
         </span>
       )}
     />
@@ -82,9 +82,9 @@ export function NotGone({ state, what, children, announce = false }: NotGoneProp
   const { t } = useI18n()
   return (
     <p className={`talk-status is-${state}`} role={state === 'waiting' ? 'status' : announce ? 'alert' : undefined}>
-      <Info said={what} label={t.talk.more(what.trim())} isTrouble={state !== 'waiting'}>
+      <LaterInfo said={what} label={t.talk.more(what.trim())} isTrouble={state !== 'waiting'}>
         {children}
-      </Info>
+      </LaterInfo>
     </p>
   )
 }

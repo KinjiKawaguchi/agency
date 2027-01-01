@@ -3,7 +3,7 @@ import type { AriaRole, ReactNode } from 'react'
 import { useI18n } from '@/i18n'
 import { AlertMark } from '@/shared/ui/alert-mark'
 import { PlainButton } from '@/shared/ui/plain-button'
-import { Info } from '@/shared/ui/info'
+import { LaterInfo } from '@/shared/LaterInfo'
 import './dock.css'
 import '@/i18n/areas/talk'
 
@@ -29,7 +29,7 @@ export function DockNotice({ what, why, isTrouble = false, role, className, chil
       {why === undefined ? (
         <span className="talk-notice-line"><AlertMark /><strong>{what}</strong></span>
       ) : (
-        <Info said={what} label={t.talk.more(what)} isTrouble={isTrouble}>{' '}{why}</Info>
+        <LaterInfo said={what} label={t.talk.more(what)} isTrouble={isTrouble}>{' '}{why}</LaterInfo>
       )}
       {children}
     </div>
