@@ -1,5 +1,7 @@
 import '@/i18n/areas/chatState'
 import { useCallback, useEffect, useState } from 'react'
+import { useApi } from '@/api/context'
+import { meQuery } from '@/api/queries'
 import { SignInExpiredError } from '@/api/session'
 import { writeFailureText } from '@/api/writeFailure'
 import { CannotSignError, SignatureFailedError } from '@/entities/device-key'
@@ -7,6 +9,7 @@ import { MAX_MESSAGE_CHARACTERS, messageTextProblem } from '@/shared/messageText
 import { draftOf, withDraft, withoutDraft, useStoredDrafts, type DraftStorage } from '@/entities/draft'
 import { useI18n } from '@/i18n'
 import { withoutHidden } from '@/shared/printable'
+import { completeOf, useRead } from '@/shared/reading'
 import { isSendKey, sendKeyOf } from '@/shared/sendKey'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WriteBox, WriteField, WriteSend } from '@/shared/ui/write-box'
@@ -30,7 +33,8 @@ interface Props {
 
 function useDraft({ org, team, talkWith }: Props) {
   const key = `talk:${org}:${team}:${talkWith}`
-  const [drafts, setDrafts, storage] = useStoredDrafts()
+  const account = completeOf(useRead(meQuery(useApi())))?.account.id
+  const [drafts, setDrafts, storage] = useStoredDrafts(account)
   const text = draftOf(drafts, key).text
   const cursor = useSpokenCursor(text, key)
   const field = cursor.ref
@@ -43,7 +47,7 @@ function useDraft({ org, team, talkWith }: Props) {
         return withDraft(now, key, { text: current.trim() === '' ? words : `${words}\n\n${current}` })
       })
     },
-    [key],
+    [key, setDrafts],
   )
   useEffect(
     () =>

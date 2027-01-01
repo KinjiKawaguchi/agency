@@ -140,7 +140,7 @@ describe('files that do not come', () => {
   })
 
   it('are said in the place of the comments, which can be closed, and what was written is there when they come', async () => {
-    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[`acme:app:${PROPOSAL_ID}`, { text: 'A question.', choice: null }]]))
+    window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([[`acme:app:${PROPOSAL_ID}`, { text: 'A question.', choice: null }]]))
     const files = holdFiles(commentDrawer, 'refused')
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })
@@ -225,7 +225,7 @@ describe('the files of the open request', () => {
   })
 
   it('hold the key that sends with a decision kept from an earlier visit, which is signed only once the request is drawn and its menu is open', async () => {
-    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[`acme:app:${PROPOSAL_ID}`, { text: 'Fine.', choice: 'approve' }]]))
+    window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([[`acme:app:${PROPOSAL_ID}`, { text: 'Fine.', choice: 'approve' }]]))
     const files = holdFiles(openRequest, 'late')
     const user = userEvent.setup()
     const { node } = renderApp({ path: PROPOSAL_OPEN })

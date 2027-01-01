@@ -1,5 +1,8 @@
 import '@/i18n/areas/oneByOne'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useApi } from '@/api/context'
+import { meQuery } from '@/api/queries'
 import { timestampOf } from '@/shared/signed-text'
 import type { DecisionEntry } from '@/api/clientApi'
 import type { Draft } from '@/entities/draft'
@@ -168,42 +171,50 @@ type Order = ReturnType<typeof useOrder>
 type SendAnswer = ReturnType<typeof useSendAnswer>
 
 /** Only after five seconds can an answer be signed. Check the request again against the current inbox. */
-function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
+function useAnswers({ items, onSent }: RunInput, account: string, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const words = t.oneByOne
   const toast = useToast()
+  const client = useQueryClient()
+  const me = meQuery(useApi()).queryKey
+  /** Another account on the page is told nothing of these answers: the note keeps them for the one that gave them. */
+  const isHere = (): boolean => client.getQueryData(me)?.account.id === account
+  const forget = (choice: Choice): void => forgetHeld(account, titleOf(choice))
 
   const send = async (choice: Choice): Promise<Sent> => {
     const standing = standingOf(choice, items)
     if (standing !== 'same') {
-      forgetHeld(titleOf(choice))
+      forget(choice)
       unsettle(choice.key)
       return { isSent: false, why: words[standing], canSendAgain: false }
     }
     try {
       const kept = await whileSigning(choice, () => sendAnswer(choice.item, choice.draft, choice.draft, { account: choice.account, canAnswer: isToAnswer }))
       settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: kept.id })
-      forgetHeld(titleOf(choice))
+      forget(choice)
       onSent(choice.key, choice.draft)
       return { isSent: true }
     } catch (failure) {
       // It was not signed: the request is open still, and comes back to be answered.
-      forgetHeld(titleOf(choice))
+      if (isHere()) forget(choice)
       unsettle(choice.key)
       return { isSent: false, why: sendFailureText(t, failure), canSendAgain: !(failure instanceof AnswerCheckError) }
     }
   }
   const onLeft = (unsent: readonly Choice[]): void => {
-    for (const choice of unsent) forgetHeld(titleOf(choice))
+    if (!isHere()) return
+    unsent.forEach(forget)
     toast(unsentWords(words, unsent.map(titleOf)))
   }
   const back = useHeldBack<Choice>({
     send,
     onLeft,
-    onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
+    onFailedAfterLeave: (choice, { why }) => {
+      if (isHere()) toast(words.failedAfterLeave(titleOf(choice), why), 'error')
+    },
   })
   const { held, sending } = back
-  useLayoutEffect(() => keepHeld([...held, ...signingNow()].map(titleOf)), [held, sending])
+  useLayoutEffect(() => keepHeld(account, [...held, ...signingNow().filter((one) => one.account === account)].map(titleOf)), [held, sending])
   return back
 }
 
@@ -274,7 +285,7 @@ export function useRun(input: RunInput, account: string): Run {
   const { open, takenBack, settled, total, settle, skip } = order
   const [said, say, sayNothing] = useSaid()
   const sendAnswer = useSendAnswer()
-  const back = useAnswers(input, order, sendAnswer)
+  const back = useAnswers(input, account, order, sendAnswer)
   const { held } = back
   const { putOff, isOnWay } = usePutOff(order, say, sayNothing)
   const comment = useComment(input, account, order, say, sendAnswer)
