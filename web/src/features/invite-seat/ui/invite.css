@@ -1,6 +1,6 @@
 .mb-invite { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; color: var(--ink-2); font-size: var(--text-support); }
 .mb-invite p { margin: 0; }
-.mb-invite > [data-slot='info'] { font-weight: var(--weight-normal); }
+.mb-invite > [data-slot='info'] { color: inherit; font-weight: var(--weight-normal); }
 .mb-invite > .command { max-width: 100%; }
 .mb-invite.mb-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
 /* It takes the keyboard only while the link is made, and is no control. */

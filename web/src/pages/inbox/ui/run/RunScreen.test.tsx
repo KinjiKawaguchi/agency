@@ -76,10 +76,27 @@ describe('going through the requests one after another', () => {
     await screen.findByText('Decided on “Approve”')
     await user.keyboard('z')
     await isOpen(PROPOSAL)
-    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('From next week.')
+    const note = screen.getByRole('textbox', { name: 'Comment' })
+    expect(note).toHaveValue('From next week.')
+    expect(note).toHaveFocus()
     await pass(HELD_MS * 2)
     expect(node.decisions()).toHaveLength(0)
     expect(within(await run()).getByText('3 left')).toBeInTheDocument()
+  })
+
+  it('leaves the numbers to the options where there is no note, or where the request comes back by itself', async () => {
+    const { user } = await start()
+    await user.click(await option(/Approve/))
+    await pass(PRESSED)
+    await user.keyboard('z')
+    await isOpen(PROPOSAL)
+    expect(document.querySelector('.run-one')).toHaveFocus()
+    await user.click(await option(/^Add a comment$/))
+    await user.type(await screen.findByRole('textbox', { name: 'Comment' }), 'From next week.')
+    for (let turn = 0; turn < 3; turn += 1) await user.click(await option(/^Skip/))
+    await isOpen(PROPOSAL)
+    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('From next week.')
+    expect(document.querySelector('.run-one')).toHaveFocus()
   })
 
   it('sends nothing where the screen is left within the five seconds, says so, and leaves the request in the inbox', async () => {

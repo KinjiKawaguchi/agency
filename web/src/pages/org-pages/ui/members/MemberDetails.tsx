@@ -21,7 +21,7 @@ export function MemberDetails({ member, isViewer }: { member: OrgMember; isViewe
       {member.devices.map((device) => (
         <DeviceLine key={device.id} device={device} isHere={device.id === here} />
       ))}
-      {member.devices.length === 0 ? <li>{text.noDevices}</li> : null}
+      {member.devices.length === 0 ? <li className="mb-no-device">{text.noDevices}</li> : null}
       {member.hasSignIn === false ? (
         <li>
           <Info label={text.signIn.about} said={text.signIn.unset}>
@@ -41,9 +41,11 @@ function DeviceLine({ device, isHere }: { device: OrgMember['devices'][number]; 
     <li>
       <Icon name="devices" />
       <span className="mb-device">{device.label}</span>
-      <span className="muted">{text.keyKinds[device.keyKind]}</span>
       {isHere ? <Badge variant="secondary">{text.thisBrowser}</Badge> : null}
-      <span className="mb-added">{ago === '' ? text.addedNow : text.added(ago)}</span>
+      <span className="mb-device-facts">
+        <span>{text.keyKinds[device.keyKind]}</span>
+        <span>{ago === '' ? text.addedNow : text.added(ago)}</span>
+      </span>
     </li>
   )
 }

@@ -38,10 +38,12 @@ function RevokedKey({ onNewKey }: { onNewKey: () => void }) {
   const words = t.devicesPage.revokedKey
   return (
     <div className="signers-part" role="alert">
-      <p className="signers-head">
-        <Trouble what={t.settingsSigners.removed}>{words.lead}</Trouble>
-      </p>
-      <p className="signers-why">{words.everyOrg}</p>
+      <div>
+        <p className="signers-head">
+          <Trouble what={t.settingsSigners.removed}>{words.lead}</Trouble>
+        </p>
+        <p className="signers-why">{words.everyOrg}</p>
+      </div>
       <Button type="button" disabled={renew.isPending} onClick={() => renew.mutate()}>
         {renew.isPending ? words.making : words.make}
       </Button>
