@@ -28,11 +28,26 @@
   font-size: var(--text-support);
 }
 
+/* Two rows are in sight with the upper part of a third name, which shows that more follow; the others scroll. An unfolded one is what the person asked for, with the command that cancels it, so it has room. */
+.recovery-list {
+  grid-column: 1 / -1;
+  max-height: 104px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+.recovery-list:has([aria-expanded='true']) { max-height: min(320px, 50dvh); }
+.recovery-list .notice-thing, .recovery-list .notice-why { padding-inline: 2px; }
+
 @media (max-width: 719px) {
   .recovery-notice { margin-inline: 0; }
 }
 
-.recovery-body code {
+.recovery-notice code {
   overflow-wrap: anywhere;
   padding: 1px 6px;
   border-radius: 4px;

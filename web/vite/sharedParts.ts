@@ -41,9 +41,9 @@ export const sharedParts: readonly SharedPart[] = [
   },
   // Every page that writes: what is refused, and what a text and an id may be.
   { name: 'writeFailure', files: ['api/writeFailure.ts', 'shared/refusalCode.ts', 'shared/messageLimit.ts', 'shared/idForm.ts', 'shared/lib/placeId.ts'] },
-  // The pages with a list for each organization, and a part that opens to the whole page. Its stylesheet takes the few rules of the notice of a recovery along.
+  // The pages with a list for each organization, a list of many things that stand in one line, and a part that opens to the whole page. Its stylesheet takes the few rules of the notice of a recovery along.
   {
     name: 'whole',
-    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'features/recovery/ui/recovery.css'],
+    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'features/recovery/ui/recovery.css', 'shared/ui/notice-things.tsx', 'shared/ui/notice-list.css'],
   },
 ]
