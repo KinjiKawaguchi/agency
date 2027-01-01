@@ -6,6 +6,7 @@ import { unitPluginsKeyOf } from '@/api/lazyQueries/unitPlugins'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainRadio } from '@/shared/ui/plain-radio'
 import { attachableSpecs, isAttachedTo } from './attachable'
 import { PluginSheet } from './PluginSheet'
 import '@/i18n/areas/unitPlugins'
@@ -44,7 +45,7 @@ export function AddPluginSheet({ org, unit, unitLabel, plugins, onClose, initial
           const isTaken = isAttachedTo(plugin, org, unit)
           return (
             <label key={plugin.id} className={`plugin-sheet-choice${isTaken ? ' is-taken' : ''}`}>
-              <input type="radio" name={name} value={plugin.id} disabled={isTaken || mutation.isPending} checked={chosen === plugin.id} onChange={() => setChosen(plugin.id)} />
+              <PlainRadio name={name} value={plugin.id} disabled={isTaken || mutation.isPending} checked={chosen === plugin.id} onChange={() => setChosen(plugin.id)} />
               <span className="plugin-sheet-choice-text">
                 <strong>{isTaken ? text.taken(plugin.label) : plugin.label}</strong>{' '}
                 <span className="muted">{plugin.reads}</span>

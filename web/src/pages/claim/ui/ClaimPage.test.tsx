@@ -93,7 +93,7 @@ describe('claiming a seat by link', () => {
       // One round button, with the inbox icon, to the inbox.
       const toInbox = screen.getByRole('link', { name: 'Open Decisions' })
       expect(toInbox).toHaveAttribute('href', '/desk')
-      expect(toInbox).toHaveClass('claim-button')
+      expect(toInbox).toHaveClass('h-11', 'bg-primary')
       expect(toInbox.querySelector('use')).toHaveAttribute('href', '#i-inbox')
       expect(document.querySelector('.claim-mark use')).toHaveAttribute('href', '#i-check')
       expect(screen.getAllByRole('link')).toHaveLength(1)
@@ -302,7 +302,7 @@ describe('claiming a seat by link', () => {
     renderApp({ path: '/claim/continue', node, client, enrolled: false, keyStore: memoryKeyStore() })
     expect(await screen.findByRole('alert')).toHaveTextContent('Your sign-in ended. Reload to sign in again.')
     expect(screen.getAllByRole('button')).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Reload' })).toHaveClass('claim-button')
+    expect(screen.getByRole('button', { name: 'Reload' })).toHaveClass('h-11', 'bg-primary')
     expect(window.sessionStorage.getItem('agency.claimCode')).toBe(CODE)
     expectFlat()
     // The button reloads the page, which signs in again and claims again with the code kept.

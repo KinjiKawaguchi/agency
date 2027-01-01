@@ -3,6 +3,7 @@ import { Icon } from '@/icons/Icon'
 import type { PermissionLine, PermissionUnit } from '@/api/calls/orgPermissions'
 import { useI18n } from '@/i18n'
 import type { Labels } from './labels'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/orgPermissions'
 
 type Entry = readonly [string, number | string | null]
@@ -17,9 +18,9 @@ export function Limits({ units, lines, labels }: { units: PermissionUnit[]; line
   const text = useI18n().t.orgPermissions
   return (
     <>
-      <button type="button" className="may-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <PlainButton look="bare" className="may-head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         {text.limits}<Icon name="open" />
-      </button>
+      </PlainButton>
       <div id={id} hidden={!open}>
         {units.map((unit) => (
           <dl key={unit.unit}>

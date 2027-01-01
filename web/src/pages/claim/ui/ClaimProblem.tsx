@@ -2,6 +2,7 @@ import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import type { Messages } from '@/i18n/en'
 import { useSignOut } from '@/features/sign-out'
+import { PlainButton, plainLook } from '@/shared/ui/plain-button'
 import { canTryAgain, type ClaimFailed } from '../model/useClaim'
 import '@/i18n/areas/claim'
 
@@ -38,9 +39,9 @@ export function ClaimProblem({ failure, onTryAgain }: { failure: ClaimFailed; on
   return (
     <>
       <p className="claim-problem" role="alert">{sentenceOf(t, failure, hasSignOut)}</p>
-      {hasSignOut ? <a className="claim-button" href={signOut.href}>{text.signOut}</a> : null}
-      {isReload ? <button className="claim-button" type="button" onClick={() => window.location.reload()}>{text.reload}</button> : null}
-      {!hasSignOut && !isReload && canTryAgain(failure) ? <button className="claim-button" type="button" onClick={onTryAgain}>{text.tryAgain}</button> : null}
+      {hasSignOut ? <a className={plainLook('primaryLarge')} href={signOut.href}>{text.signOut}</a> : null}
+      {isReload ? <PlainButton look="primaryLarge" onClick={() => window.location.reload()}>{text.reload}</PlainButton> : null}
+      {!hasSignOut && !isReload && canTryAgain(failure) ? <PlainButton look="primaryLarge" onClick={onTryAgain}>{text.tryAgain}</PlainButton> : null}
     </>
   )
 }

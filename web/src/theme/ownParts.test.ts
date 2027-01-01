@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// The screens that are built of the common parts (shared/ui) alone: a control, a text size and a colour of their own have no place in them. A folder is added when its screen has moved.
+// The screens that are built of the common parts (shared/ui) alone: a colour of their own has no place in them. A folder is added when its screen has moved.
 const FOLDERS = ['pages/settings', 'pages/org-pages', 'widgets/page-rows', 'pages/org-chart/ui/tabs/budget', 'pages/org-chart/ui/tabs/goal', 'pages/org-chart/ui/tabs/tasks']
 // The text sizes are the theme's in the whole client.
 const SIZED = ['']
@@ -41,11 +41,6 @@ const files = (end: RegExp, folders = FOLDERS) =>
 const found = (end: RegExp, what: RegExp, folders = FOLDERS): string[] => files(end, folders).flatMap(({ file, text }) => [...text.matchAll(what)].map((one) => `${file}: ${one[1] ?? one[0]}`))
 
 describe('the screens built of the common parts', () => {
-  it('have no control of their own', () => {
-    expect(files(/\.tsx$/).length).toBeGreaterThan(0)
-    expect(found(/\.tsx$/, CONTROL)).toEqual([])
-  })
-
   it('have no text size of their own, but in the drawn pictures, in the faces, in code inside a sentence and in a touched field', () => {
     expect([...new Set(found(/\.css$/, TEXT_SIZE, SIZED))].sort()).toEqual([...IN_PICTURES, ...IN_FACES, ...IN_WORDS, ...IN_FIELDS].sort())
   })
@@ -61,6 +56,17 @@ describe('the screens built of the common parts', () => {
 })
 
 describe('the whole client', () => {
+  // The common parts draw the controls. The node of the tests (mock, test), the tests and the stories are not the client.
+  const DRAWS_CONTROLS = 'shared/ui/'
+  const drawn = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && !/^(?:mock|test)\/|\.(?:test|stories)\./.test(file))
+  const controls = drawn.flatMap((file) => [...readFileSync(join(process.cwd(), 'src', file), 'utf8').matchAll(CONTROL)].map(([control]) => `${file}: ${control}`))
+
+  it('draws a button and a field nowhere but in the common parts', () => {
+    expect(drawn.length).toBeGreaterThan(300)
+    expect(controls.some((one) => one.startsWith(DRAWS_CONTROLS))).toBe(true)
+    expect(controls.filter((one) => !one.startsWith(DRAWS_CONTROLS))).toEqual([])
+  })
+
   const sources = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(tsx|css)$/.test(file) && !file.includes('.test.'))
   // The class of the buttons there were before the common one (shared/ui/button.tsx, and plain-button.tsx for the first script).
   const OLD_BUTTON = /(?<![\w-])btn(?![\w-])/
