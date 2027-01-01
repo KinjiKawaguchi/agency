@@ -1,12 +1,6 @@
-/* The sheet that sets the budget of a unit: in the middle of a wide screen, from the bottom of a phone. */
-.budget-sheet { box-sizing: border-box; width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: var(--space-24); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); box-shadow: var(--shadow-float); color: var(--ink); }
-.budget-sheet::backdrop { background: var(--backdrop); }
-.budget-sheet h2 { margin: 0 0 var(--space-24); font-size: var(--text-heading); line-height: var(--leading-heading); overflow-wrap: anywhere; }
+/* The form that sets the budget of a unit. The dialog around it is the plain one (shared/ui/plain-dialog.tsx). */
 .budget-sheet label { display: block; margin-bottom: var(--space-8); font-size: var(--text-body); font-weight: var(--weight-strong); }
 .budget-sheet [data-slot='input'] { display: block; box-sizing: border-box; min-height: 44px; }
 .budget-sheet p { margin: var(--space-12) 0; font-size: var(--text-body); line-height: var(--leading-row); }
 .budget-input-error { color: var(--hold); }
 .budget-sheet-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); margin-top: var(--space-24); }
-@media (max-width: 719px) {
-  .budget-sheet { width: 100%; max-width: none; max-height: calc(100dvh - 16px); margin: auto 0 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
-}

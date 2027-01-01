@@ -10,6 +10,7 @@ import { countsOf, type Counts } from './figureModel'
 import { formatGoalDeadline } from './format'
 import { FigureValues, Way } from './figureParts'
 import { targetsBelow } from './goalModel'
+import { KeptNote } from './KeptNote'
 import { useShownTarget } from './shownTarget'
 import type { UnitStanding } from './useUnitFigures'
 import '@/i18n/areas/unitFigures'
@@ -23,19 +24,22 @@ interface Props {
   standing: UnitStanding
   /** The day of the node's numbers, once they have answered. */
   today: string | undefined
+  /** When the numbers were read, where they could not be read since and nothing above says so. */
+  keptFrom: number | undefined
 }
 
 /**
  * The targets of the units under one, a card for each unit, whose name opens it. They are in the chart, as the unit's own are, so every reader sees them; where each
  * unit stands is said only to the owner, by the unit's own numbers.
  */
-export function TargetsBelow({ org, chart, unit, standing, today }: Props) {
+export function TargetsBelow({ org, chart, unit, standing, today, keptFrom }: Props) {
   const { t } = useI18n()
   const below = targetsBelow(chart, unit)
   if (below.length === 0) return null
   const counts = standing.state === 'ready' && today !== undefined ? countsOf(below, standing.of, today) : undefined
   return (
     <Part title={t.unitGoal.below} icon="org" end={counts === undefined ? null : <StandCounts {...counts} />}>
+      {counts === undefined ? null : <KeptNote from={keptFrom} />}
       <ul className="unit-goal-below">
         {below.map((one) => (
           <li key={one.unit.id}>
