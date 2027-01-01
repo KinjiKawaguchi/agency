@@ -209,12 +209,14 @@ async fn a_decision_is_notified_once_when_it_is_refused() {
         team,
         id: decision,
         title,
+        is_outcome_unknown,
     } = &notices[0].kind
     else {
         panic!("a decision notice: {:?}", notices[0]);
     };
     assert_eq!((org, team), (&id("acme"), &id("app")));
     assert_eq!(title.as_deref(), Some("Unknown"));
+    assert!(!is_outcome_unknown, "refused for another reason");
     let logged = agency_core::client::decision_log(&bob.node, None).unwrap();
     assert_eq!(&logged.entries[0].id, decision);
     assert_eq!(notices[0].badge, 0, "bob owns no waiting request");

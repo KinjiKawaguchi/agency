@@ -24,6 +24,9 @@ pub enum NoticeKind {
         team: Id,
         id: String,
         title: Option<String>,
+        /// Whether the node stopped while it applied it, so that nobody can know if it took effect: it is then told
+        /// so, and not as refused.
+        is_outcome_unknown: bool,
     },
     /// A recovery of an org whose root is the owner's account was started, and when it takes effect on
     /// this node. It names the org by id, never by label, so `hideTitles` keeps it whole.
@@ -137,11 +140,13 @@ impl Notice {
                 team,
                 id,
                 title,
+                is_outcome_unknown,
             } => NoticeKind::Decision {
                 org: org.clone(),
                 team: team.clone(),
                 id: id.clone(),
                 title: shown(title),
+                is_outcome_unknown: *is_outcome_unknown,
             },
             NoticeKind::RootChange {
                 org,
@@ -336,6 +341,18 @@ pub fn recovery_text(org: &Id, takes_effect_at: Option<&str>) -> (String, String
         None => "If you did not start it, sign any version of the org now, for example with agency root-cancel-recovery.".to_owned(),
     };
     (title, body)
+}
+
+/// The words of the notice of a decision that may have taken effect, written by the node as a recovery's are, so that an
+/// app that has no string for it still shows it. The title is a team's text, so it is quoted.
+pub fn outcome_unknown_text(title: Option<&str>) -> String {
+    match title {
+        Some(title) => format!(
+            "Not known if the decision \u{201c}{}\u{201d} took effect",
+            shortened(title)
+        ),
+        None => "Not known if a decision took effect".to_owned(),
+    }
 }
 
 /// The words of a held root change's notice, written by the node as a recovery's are: what waits, and where

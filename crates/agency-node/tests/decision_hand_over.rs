@@ -5,7 +5,9 @@ mod common;
 use agency_adapters::memory::{AgentMessageGate, MemoryRuntimeState};
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::error::ErrorKind;
+use agency_core::notice::{Notice, NoticeKind};
 use agency_core::outbox::deliver_due;
+use agency_core::push::notify_waiting;
 use agency_proto::client::DecisionState;
 use agency_proto::clock::Duration;
 use agency_proto::runtime::RuntimeError;
@@ -157,6 +159,10 @@ async fn a_decision_whose_sender_closes_the_connection_is_applied_once() {
 #[tokio::test]
 async fn a_decision_whose_node_stopped_in_the_middle_is_not_applied_again_and_its_person_is_told() {
     let mut way = way().await;
+    let token = json!({ "token": "ab12cd34".repeat(8), "environment": "sandbox", "label": "iPhone", "events": ["decision"] });
+    let request = post(&way.bob, "/api/push/tokens", &token).header("x-agency-token", TOKEN);
+    assert_eq!(request.send().await.unwrap().status(), StatusCode::OK);
+    notify_waiting(&way.bob.node).await.unwrap();
     way.sent_by(&way.bob).await;
     let first = way.tried_at_the_team_s_node();
     way.entered().await;
@@ -166,6 +172,24 @@ async fn a_decision_whose_node_stopped_in_the_middle_is_not_applied_again_and_it
     deliver_due(&way.bob.node).await.unwrap();
     assert_eq!(way.applied(), 0, "nobody can know, so it is not tried");
     assert_eq!(state_at(&way.bob), cut_short());
+    notify_waiting(&way.bob.node).await.unwrap();
+    let sent = way.bob.notifier.0.lock().unwrap().sent.clone();
+    assert!(
+        matches!(
+            sent[..],
+            [(
+                _,
+                Notice {
+                    kind: NoticeKind::Decision {
+                        is_outcome_unknown: true,
+                        ..
+                    },
+                    ..
+                }
+            )]
+        ),
+        "{sent:?}"
+    );
 
     let again = post(&way.bob, ENVELOPES, &json!({ "envelope": way.signed }));
     let (status, said) = body(again.header("x-agency-token", TOKEN).send().await.unwrap()).await;

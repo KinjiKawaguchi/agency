@@ -4,7 +4,6 @@ import { Icon } from '@/icons/Icon'
 import { personOf } from '@/entities/person'
 import type { FailedAnswer } from '@/entities/request'
 import { printable } from '@/shared/printable'
-import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace, WhoName } from '@/entities/participant'
 import { CardOf } from '../CardOf'
@@ -13,6 +12,7 @@ import type { RequestEntry, SignEntry } from '../../model/entries'
 import { deciderOf, namedIn, placeOf } from '../../model/entries'
 import { PutOff } from '../put-off/Offer'
 import type { ReactNode } from 'react'
+import { FailedAnswerLabel } from './FailedAnswerLabel'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
 import '@/i18n/areas/inboxPage'
@@ -90,7 +90,7 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
             )}
             <Waits entry={entry} />
             {status}
-            {stopped === undefined ? null : <span className="failed-answer-label"><Icon name="info" />{isOutcomeUnknown(stopped.code) ? t.inboxPage.decided.unknown : t.inboxPage.failedReply}</span>}
+            {stopped === undefined ? null : <FailedAnswerLabel code={stopped.code} />}
             {hasReply ? <span className="inbox-replied">{t.inboxPage.newReply}</span> : null}
             <ViaMark request={request} />
           </span>

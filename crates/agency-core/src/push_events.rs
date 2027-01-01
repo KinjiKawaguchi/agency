@@ -9,6 +9,7 @@ use crate::notice::{Notice, NoticeKind};
 use crate::orgs::recovery_takes_effect;
 use crate::push::Candidate;
 use agency_proto::client::DecisionState;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{clock, Id};
 
 /// The devices waiting to be added, by their device id (`d-` and the pairing code). A device that asks
@@ -32,6 +33,11 @@ pub(crate) fn device_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> 
         .collect()
 }
 
+/// Whether the refusal says that nobody can know if the decision took effect.
+fn is_outcome_unknown(state: &DecisionState) -> bool {
+    matches!(state, DecisionState::Refused { code: Some(code), .. } if code == RefusalCode::EnvelopeCutShort.as_str())
+}
+
 /// The decisions in the log whose state is now `refused`, by decision id. One that was queued and is
 /// refused later is new when it is first seen refused.
 pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
@@ -47,6 +53,7 @@ pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Ca
                     team: entry.team,
                     id: entry.id,
                     title: entry.title.filter(|_| !is_hidden),
+                    is_outcome_unknown: is_outcome_unknown(&entry.state),
                 },
                 badge: 0,
             },

@@ -43,6 +43,19 @@ describe('what the viewer is told', () => {
     expect(noticesFor([e('decision', 'decision:d2:queued')], lookups, en, on)[0]).toMatchObject({ tone: 'info', message: 'A decision “Rename the export endpoint” is saved, not delivered: its node cannot be reached yet.' })
   })
 
+  it('tells a decision that may have taken effect as that, in both languages, apart from the refused ones, and opens its card', () => {
+    const cutShort = { kind: 'refused', message: 'The node stopped.', code: 'envelopeCutShort' }
+    const entries = [{ id: 'c1', title: 'Ship it?', state: cutShort }, { id: 'c2', state: cutShort }, ...(lookups.decisions?.entries ?? [])]
+    const log = { ...lookups, decisions: { entries } as unknown as DecisionLog }
+    const one = [e('decision', 'decision:c1:refused')]
+    expect(noticesFor(one, log, en, on)).toEqual([{ tone: 'error', target: { to: '/desk', item: 'decided:c1' }, tag: 'decision/c1', message: 'Not known if the decision “Ship it?” took effect', plain: 'Not known if a decision took effect' }])
+    expect(noticesFor(one, log, ja, on)[0]).toMatchObject({ message: '「Ship it?」の決定は、反映されたか分かりません', plain: '反映されたか分からない決定があります' })
+    expect(noticesFor([e('decision', 'decision:c2:refused')], log, en, on)[0]?.message).toBe('Not known if a decision took effect')
+    expect(noticesFor([e('decision', 'decision:c2:refused')], log, ja, on)[0]?.message).toBe('反映されたか分からない決定があります')
+    const all = noticesFor([...one, e('decision', 'decision:c2:refused'), e('decision', 'decision:d1:refused')], log, en, on)
+    expect(all.map(({ message, target }) => [message, target])).toEqual([['Not known if 2 decisions took effect', { to: '/desk' }], ['A decision “Add a second frontend agent” was refused: Not the right team.', { to: '/desk' }]])
+  })
+
   it('does not break on an id with a colon, or on what it has no lookup for', () => {
     expect(noticesFor([e('decision', 'decision:x:y:applied')], { teams: [], devices: undefined, decisions: undefined }, en, on)[0]?.message).toBe('A decision was applied.')
     expect(noticesFor([e('request', 'request:lab/none/r-9')], { teams: [], devices: undefined, decisions: undefined }, en, on)[0]?.message).toBe('A request waits for you: r-9 (none).')

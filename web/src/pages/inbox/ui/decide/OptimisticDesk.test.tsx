@@ -156,6 +156,10 @@ describe('deciding without waiting for the node', () => {
     expect(receipt.getByText('Not known if it took effect')).toBeVisible()
     expect(receipt.getByText(/^The team’s node stopped while it was applying this/)).toBeVisible()
     expect(receipt.queryByText('The decision could not be sent')).not.toBeInTheDocument()
+    const notice = (await screen.findByText('Not known if 1 reply took effect')).closest<HTMLElement>('.inbox-notice') as HTMLElement
+    expect(screen.queryByText('1 reply could not be sent')).not.toBeInTheDocument()
+    await user.click(within(notice).getByRole('button', { name: 'Show' }))
+    expect(row).toHaveFocus()
     expect(receipt.getByRole('button', { name: 'Decide again' })).toBeVisible()
   })
 

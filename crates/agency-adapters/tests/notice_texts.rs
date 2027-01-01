@@ -32,6 +32,7 @@ fn notices() -> Vec<Notice> {
             team: id("app"),
             id: "e-1".into(),
             title: Some(HIDING.into()),
+            is_outcome_unknown: false,
         },
         NoticeKind::Reply {
             org: id("acme"),

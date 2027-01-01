@@ -11,6 +11,7 @@ import { printable } from '@/shared/printable'
 import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { teamLabelOf } from '../../model/decided'
+import { FailedAnswerLabel } from './FailedAnswerLabel'
 import './failed-answer.css'
 
 interface FailedAnswerRowProps {
@@ -33,7 +34,7 @@ function FailedAnswerRow({ me, entry }: FailedAnswerRowProps) {
             <span className="inbox-title">{title}</span>
             <span className="inbox-sub">
               <span>{teamLabelOf(me, entry)}</span>
-              <span className="failed-answer-label"><Icon name="info" />{isOutcomeUnknown(entry.code) ? text.unknown : t.inboxPage.failedReply}</span>
+              <FailedAnswerLabel code={entry.code} />
             </span>
           </span>
         </summary>
