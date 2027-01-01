@@ -5,6 +5,7 @@
 .mb-kinds + .find .find-box { margin-block: calc(-1 * var(--space-12)); padding-block: var(--space-12) var(--space-8); }
 .mb-kinds + .find .find-box > .icon { top: calc(50% + 2px); }
 .mb-list, .mb-details, .mb-held { margin: 0; padding: 0; list-style: none; }
+.mb-list { margin-top: calc(-1 * var(--space-4)); }
 .mb-row { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-width: 0; min-height: 52px; padding: var(--space-4) var(--space-12); border-radius: var(--radius-row); color: var(--ink); font-size: var(--text-body); line-height: 1.35; text-align: left; }
 /* The search stays over the list: a row that the keyboard reaches stops under it. */
 .mb-list :is(button, input) { scroll-margin-top: 64px; }
@@ -54,7 +55,9 @@
 .mb-details .icon { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
 .mb-details [data-slot='info'] { color: var(--ink-2); font-weight: var(--weight-normal); }
 .mb-device { min-width: 0; }
-.mb-added { margin-left: auto; color: var(--ink-2); font-size: var(--text-note); }
+.mb-no-device { color: var(--ink-2); }
+/* What is known of a device stands at the end of its line, or together on the next one where the name leaves no room. */
+.mb-device-facts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; margin-left: auto; color: var(--ink-2); font-size: var(--text-note); }
 .mb-invite { margin: 0 0 var(--space-8) 29px; padding: var(--space-4) var(--space-12) var(--space-4) 33px; }
 .mb-wrong { display: flex; align-items: center; gap: 6px; color: var(--destructive-text); font-weight: var(--weight-strong); }
 .mb-wrong > .icon { flex: none; width: 16px; height: 16px; }
@@ -75,8 +78,12 @@ b.mb-asks { font-weight: var(--weight-strong); }
 .mb-change { min-width: 0; max-width: calc(100% - 16px - var(--space-8)); overflow-wrap: anywhere; }
 .mb-change > b { color: var(--ink); font-weight: var(--weight-strong); }
 .mb-waits { margin-left: auto; }
-.mb-waits [data-slot='info'] { font-weight: var(--weight-normal); }
+.mb-waits [data-slot='info'] { color: inherit; font-weight: var(--weight-normal); }
 
+@media (max-width: 719px) {
+  .mb-details { padding-left: 28px; }
+  .mb-details > li { padding-block: var(--space-4); box-sizing: border-box; }
+}
 @media (prefers-reduced-motion: reduce) {
   .mb-turn { transition: none; }
   .mb-new { animation-name: mb-lit; }
