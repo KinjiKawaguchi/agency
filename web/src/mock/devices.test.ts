@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { addChangeFor, signChange } from '../pages/settings/model/signers/changes'
 import { removeChangeFor } from '../pages/settings/model/signers/removal'
-import { deviceKeyOf, generateKeyPair, type DeviceKey } from '../device/deviceKey'
-import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
+import { type DeviceKey, deviceKeyOf, generateKeyPair } from '@/entities/device-key'
+import { buildEnvelope, newEnvelopeId, signEnvelope } from '../features/sign-decision/model/envelope'
 import { createApiClient } from '../api/client'
 import type { DecisionAnswer } from '../api/clientApi'
 import { createMockNode, MOCK_TOKEN } from './node'

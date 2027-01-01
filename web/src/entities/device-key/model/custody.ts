@@ -1,4 +1,4 @@
-import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
+import type { Custody, DeviceList, DeviceRequest } from '@/api/clientApi'
 import { orgsLacking } from './enrollment'
 
 /** Where this browser keeps its key: a non-extractable WebCrypto key, which the page says in its request to be added. */

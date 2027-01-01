@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '../api/client'
-import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { flakyNode } from '../test/flakyNode'
 import { heldNode } from '../test/heldNode'
 import { currentQueryClient, renderApp } from '../test/render'

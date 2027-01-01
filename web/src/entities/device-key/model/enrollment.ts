@@ -1,4 +1,4 @@
-import type { Custody, DeviceList, DeviceRequest } from '../api/clientApi'
+import type { Custody, DeviceList, DeviceRequest } from '@/api/clientApi'
 
 /**
  * `enrolled`: the key is a device of some org of the account (`deviceId` is the first it is listed under). `lacking` are the orgs that do not hold it yet, and `request` is its

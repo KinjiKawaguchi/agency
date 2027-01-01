@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { PriorityChoice } from '@/api/clientApi'
 import type { ShownTicket } from '@/api/ticketsAnswers'
-import { useSignDecision } from '@/device/useDecide'
+import { useSignDecision } from '@/features/sign-decision'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/tickets'
 import { useCapability } from '@/shared/reading'

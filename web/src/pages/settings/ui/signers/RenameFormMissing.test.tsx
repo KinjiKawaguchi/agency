@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { deviceIdOf } from '@/shared/public-key'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'

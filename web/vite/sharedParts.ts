@@ -11,7 +11,7 @@ interface SharedPart {
  */
 export const sharedParts: readonly SharedPart[] = [
   // The inbox, the opened request, a new task and the chat: how an answer is made and signed.
-  { name: 'signing', files: ['shared/signed-text/index.ts', 'shared/signed-text/time.ts', 'shared/signed-text/canonical.ts', 'shared/signed-text/signing.ts', 'device/signingState.ts', 'device/envelope.ts', 'device/useDecide.ts'] },
+  { name: 'signing', files: ['shared/signed-text/index.ts', 'shared/signed-text/time.ts', 'shared/signed-text/canonical.ts', 'shared/signed-text/signing.ts', 'entities/device-key/model/signingState.ts', 'features/sign-decision/index.ts', 'features/sign-decision/model/envelope.ts', 'features/sign-decision/model/useDecide.ts'] },
   // The inbox and the opened request. The opened request reads these without the whole inbox.
   {
     name: 'requestReading',

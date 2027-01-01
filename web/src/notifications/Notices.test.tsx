@@ -7,7 +7,7 @@ import { installFakeNotification, setPageVisibility, type FakeNotifications } fr
 import { DEVICES_KEY, TEAM_KEY } from '../api/queries'
 import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
 import { createTestNode, decideAsTestDevice } from '../test/testDevice'
-import { deviceKeyOf, generateKeyPair } from '../device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { deviceChangeCalls } from '../api/calls/deviceChanges'
 import { warmInbox } from '../test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'

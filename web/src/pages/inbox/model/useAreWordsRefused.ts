@@ -1,7 +1,6 @@
 import { useApi } from '@/api/context'
 import { conversationsQuery, devicesQuery } from '@/api/queries'
-import { custodyIn } from '@/device/enrollment'
-import { useDeviceKey } from '@/device/useDeviceKey'
+import { custodyIn, useDeviceKey } from '@/entities/device-key'
 import { useReadDetail, type ReadDetail } from '@/shared/reading'
 
 /** The answer of a read whose last turn worked; nothing while it is read, and nothing after a failure, also where an older answer is held. */

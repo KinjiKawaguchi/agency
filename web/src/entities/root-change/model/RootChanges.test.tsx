@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/test/testDevice'
 import { deviceIdOf } from '@/shared/public-key'
 import { createMockNode } from '@/mock/node'
 import { heldNode } from '@/test/heldNode'

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
+import { buildEnvelope, newEnvelopeId, signEnvelope } from '../features/sign-decision/model/envelope'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '../test/testDevice'
 import { ApiError, createApiClient } from './client'
 import { createMockNode } from '../mock/node'

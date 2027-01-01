@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { memoryKeyStore } from '../test/render'
+import { memoryKeyStore } from '@/test/render'
 import { keyLoadsEnded, settledDeviceKey } from './useDeviceKey'
 
 describe('the device key loads that a screen leaves behind', () => {

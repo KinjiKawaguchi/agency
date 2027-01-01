@@ -5,9 +5,9 @@ import { useApi } from '@/api/context'
 import { nextMoment, withMoves } from '@/api/moves'
 import { meQuery, TEAM_FAILING_KEY, TEAM_KEY, type TeamResult } from '@/api/queries'
 import { toTeam } from '@/api/teams'
-import type { LastCheck } from '@/device/useDecide'
 import { canDecide, openItems, type DeskItem } from '@/entities/request'
 import { useOutbox } from '@/entities/outbox'
+import type { LastCheck } from '@/features/sign-decision'
 import { requestWords } from '../../model/requestWords'
 
 export class AnswerCheckError extends Error {
