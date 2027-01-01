@@ -252,7 +252,7 @@
 
 .run-end h2 {
   margin: var(--space-8) 0 0;
-  font-size: var(--text-heading);
+  font-size: var(--text-result);
   line-height: var(--leading-heading);
 }
 
