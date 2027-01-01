@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
-import { useExplanationWatch } from './useExplanationWatch'
+import { useExplanationWatch, useWatches } from './useExplanationWatch'
+
+const useWatch = (id: string, key: string) => useExplanationWatch(useWatches(), id, key)
 
 describe('the watch of the open request', () => {
   it('holds when the explanation shown changes, and stops holding once it is read, with the next confirmation forced until it is asked', () => {
-    const { result, rerender } = renderHook(({ key }) => useExplanationWatch('r-1|true', key), { initialProps: { key: 'first' } })
+    const { result, rerender } = renderHook(({ key }) => useWatch('r-1|true', key), { initialProps: { key: 'first' } })
     expect(result.current.isHeld).toBe(false)
     rerender({ key: 'second' })
     expect(result.current.isHeld).toBe(true)
@@ -16,7 +18,7 @@ describe('the watch of the open request', () => {
   })
 
   it('starts again from what is shown when another request is open, or the same one is drawn differently', () => {
-    const { result, rerender } = renderHook(({ id, key }) => useExplanationWatch(id, key), { initialProps: { id: 'r-1|true', key: 'first' } })
+    const { result, rerender } = renderHook(({ id, key }) => useWatch(id, key), { initialProps: { id: 'r-1|true', key: 'first' } })
     rerender({ id: 'r-1|true', key: 'second' })
     expect(result.current.isHeld).toBe(true)
     rerender({ id: 'r-2|true', key: 'second' })
@@ -27,13 +29,13 @@ describe('the watch of the open request', () => {
   })
 
   it('does not force the confirmation for what was read when nothing had changed', () => {
-    const { result } = renderHook(() => useExplanationWatch('r-1|true', 'first'))
+    const { result } = renderHook(() => useWatch('r-1|true', 'first'))
     act(() => result.current.read())
     expect(result.current.isConfirmationForced).toBe(false)
   })
 
   it('remembers each request’s explanation after opening another request', () => {
-    const { result, rerender } = renderHook(({ id, key }) => useExplanationWatch(id, key), { initialProps: { id: 'r-1|true', key: 'first' } })
+    const { result, rerender } = renderHook(({ id, key }) => useWatch(id, key), { initialProps: { id: 'r-1|true', key: 'first' } })
     rerender({ id: 'r-2|true', key: 'another request' })
     rerender({ id: 'r-1|true', key: 'first revised' })
     expect(result.current.isHeld).toBe(true)
@@ -42,5 +44,17 @@ describe('the watch of the open request', () => {
     rerender({ id: 'r-1|true', key: 'first revised' })
     expect(result.current.isHeld).toBe(false)
     expect(result.current.isConfirmationForced).toBe(true)
+  })
+
+  it('is one for two places that show the same request', () => {
+    const { result, rerender } = renderHook(({ key }) => {
+      const watches = useWatches()
+      return [useExplanationWatch(watches, 'r-1|true', key), useExplanationWatch(watches, 'r-1|true', key)] as const
+    }, { initialProps: { key: 'first' } })
+    rerender({ key: 'second' })
+    expect(result.current.map((one) => one.isHeld)).toEqual([true, true])
+    act(() => result.current[0].read())
+    expect(result.current.map((one) => one.isHeld)).toEqual([false, false])
+    expect(result.current[1].isConfirmationForced).toBe(true)
   })
 })

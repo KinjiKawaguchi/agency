@@ -142,6 +142,10 @@ test('has the search of the history close to its filters', async ({ page, reques
   await page.goto('/org?page=history&lang=en')
   const filters = page.locator('.find-filters')
   await expect(filters).toBeVisible()
-  const [field, below] = await Promise.all([boxOf(page.locator('.find-box > input')), boxOf(filters)])
-  expect(below.y - (field.y + field.height)).toBe(8)
+  // Both are measured in one moment: the page still moves into its place as they are first drawn.
+  const between = await page.evaluate(() => {
+    const [field, below] = ['.find-box > input', '.find-filters'].map((part) => document.querySelector(part)?.getBoundingClientRect())
+    return field === undefined || below === undefined ? undefined : below.top - field.bottom
+  })
+  expect(between).toBeCloseTo(8, 2)
 })

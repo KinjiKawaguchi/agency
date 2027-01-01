@@ -9,8 +9,8 @@ import { setConfirmBefore, shouldConfirm, useConfirmBefore } from '@/features/co
 import { useSigningState } from '@/device/useDecide'
 import { useToast } from '@/shared/Toasts'
 import type { ConfirmSendProps } from './ConfirmSend'
-import { useExplanationWatch } from '../request/explanation/useExplanationWatch'
-import { useRichRequests } from '../request/explanation/useRichRequests'
+import { useWatches } from '../request/explanation/useExplanationWatch'
+import { useShownRequest } from '../request/explanation/useShownRequest'
 import { stopListening } from '@/shared/voice'
 import { requestWords } from '../../model/requestWords'
 import { actionsOf, optionOf, type SendRequest } from './actions'
@@ -55,14 +55,6 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
   return { drafts, setDrafts, draftStorage, send }
 }
 
-function useShownExplanation(current: DeskItem | undefined) {
-  // What the owner has been shown of the open request's explanation: a replaced one is shown before they decide, and holds what sends until they have read it.
-  const explanation = current?.request.explanation
-  // Stryker disable next-line ConditionalExpression: the open request's own view (`InboxItem`) and its first post ask the same question of the same cache, so the answer is there whether or not this page asks
-  const isRich = useRichRequests(explanation !== undefined)
-  return useExplanationWatch(`${current?.key}|${isRich}`, current === undefined ? 'null' : requestWords(current.request, isRich))
-}
-
 /** One draft and one confirmation for the request on screen, whether it stands in the inbox or beside another page. */
 export function useDecision(current: DeskItem | undefined, onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
@@ -91,7 +83,8 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
-  const watching = useShownExplanation(current)
+  const watches = useWatches()
+  const watching = useShownRequest(watches, current)
   const wordsChanged = current !== undefined && confirming?.key === current.key && confirming.words !== requestWords(current.request)
   const isCurrent = current !== undefined && confirming?.key === current.key && canDecide(current) && !watching.isHeld && !wordsChanged
   useEffect(() => {
@@ -134,5 +127,5 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const change = (patch: Partial<Draft>) => {
     if (current !== undefined) setDrafts((now) => withDraft(now, current.key, patch))
   }
-  return { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching, signing, recoverDraft }
+  return { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watches, watching, signing, recoverDraft }
 }

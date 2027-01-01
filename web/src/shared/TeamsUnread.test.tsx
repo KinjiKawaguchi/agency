@@ -6,7 +6,9 @@ import { TEAM_KEY } from '@/api/queries'
 import { I18nProvider } from '@/i18n'
 import type { Locale } from '@/i18n/locale'
 import type { ReplicaSource } from './replicaNotice'
-import { TeamsUnread, type TroubledTeam } from './TeamsUnread'
+import { TeamsUnread } from './TeamsUnread'
+import type { TroubledTeam } from './useTeamsUnread'
+import { WorkUnread } from './WorkUnread'
 
 const TRIED = '2026-12-06T09:00:00Z'
 const READ = '2026-12-06T08:00:00Z'
@@ -22,7 +24,7 @@ function show(teams: readonly TroubledTeam[], { about = 'requests', locale = 'en
   render(
     <QueryClientProvider client={client}>
       <I18nProvider initial={locale}>
-        <TeamsUnread teams={teams} about={about} />
+        {about === 'work' ? <WorkUnread teams={teams} /> : <TeamsUnread teams={teams} />}
       </I18nProvider>
     </QueryClientProvider>,
   )
