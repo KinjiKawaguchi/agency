@@ -53,7 +53,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Backdrop
       data-slot="alert-dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-(--layer-sheet) bg-black/40 transition-opacity duration-(--time-change) data-ending-style:opacity-0 data-starting-style:opacity-0",
+        "fixed inset-0 isolate z-(--layer-sheet) bg-(--backdrop) transition-opacity duration-(--time-change) data-ending-style:opacity-0 data-starting-style:opacity-0",
         className
       )}
       {...props}

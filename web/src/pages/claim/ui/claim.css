@@ -1,5 +1,6 @@
 /* The page a claim link leads to: one flat page on the page's own ground, with no frame and no bar. */
 .claim {
+  container-type: inline-size;
   max-width: 440px;
   margin: 0 auto;
   padding: 36px 24px 28px;
@@ -84,7 +85,7 @@
   height: 32px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 719px) {
   .claim {
     padding: 20px 18px;
   }
@@ -92,7 +93,10 @@
   .claim-brand {
     margin-bottom: 24px;
   }
+}
 
+/* The code is read aloud, so it is as large as it can be on one line, and follows the room it has and not the window. */
+@container (max-width: 348px) {
   .claim-code {
     gap: 14px;
     font-size: var(--text-figure);
