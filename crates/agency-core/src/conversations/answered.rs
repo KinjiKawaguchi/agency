@@ -95,7 +95,7 @@ mod tests {
             taken_at: "2026-12-02T10:00:00Z".into(),
             entry,
             seq: 0,
-            handed_at: None,
+            handed: None,
         }
     }
 

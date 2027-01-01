@@ -9,7 +9,7 @@ use super::{gone, refusal, ConversationRecord, MessageState, RecordEntry};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::views::{self, Replica};
-use crate::waits_on::{self, TeamNode};
+use crate::waits_on;
 use agency_proto::conversation_answers::{
     Conversation, ConversationItem, ConversationList, LastEntry, LastEntryKind, TalkableAgent,
     UnreadTeam,
@@ -18,6 +18,7 @@ use agency_proto::org::{printable, TeamPlace};
 use agency_proto::refusal::RefusalCode;
 use agency_proto::view::AgentParty;
 use agency_proto::view::PersonStatus;
+use agency_proto::waits_on::WaitsOn;
 use agency_proto::OrgDefinition;
 use agency_proto::{clock, Custody, EnvelopeId, Id, Timestamp};
 
@@ -322,6 +323,8 @@ pub async fn conversation(
     let is_agent_gone = theirs.iter().any(|record| found_no_agent(record)) && is_gone();
     let (unread, first_unread) = unread_summary(node, org, team, talk_with, &theirs);
     let read_at = node.store().conversation_marks(org, team)?.read_at;
+    let team_node = waits_on::team_node(node, org, team);
+    let now = node.now();
     Ok(Conversation {
         org: org.clone(),
         team: team.clone(),
@@ -334,11 +337,9 @@ pub async fn conversation(
         has_stopped_asking: super::has_stopped_asking(&theirs),
         unread,
         first_unread,
-        entries: items_of(
-            &theirs,
-            is_agent_gone,
-            &waits_on::team_node(node, org, team),
-        ),
+        entries: items_of(&theirs, is_agent_gone, &|record| {
+            waits_on::of_message(&team_node, record, now)
+        }),
     })
 }
 
@@ -388,14 +389,14 @@ fn found_no_agent(record: &ConversationRecord) -> bool {
 fn items_of(
     theirs: &[&ConversationRecord],
     is_agent_gone: bool,
-    team_node: &TeamNode,
+    waits_on: &dyn Fn(&ConversationRecord) -> Option<WaitsOn>,
 ) -> Vec<ConversationItem> {
     theirs
         .iter()
         .enumerate()
         .filter_map(|(at, record)| {
             let code = (is_agent_gone && found_no_agent(record)).then_some(RefusalCode::AgentGone);
-            item_of(record, &theirs[..at], code, team_node)
+            item_of(record, &theirs[..at], code, waits_on)
         })
         .collect()
 }
@@ -414,7 +415,7 @@ fn item_of(
     record: &ConversationRecord,
     earlier: &[&ConversationRecord],
     code: Option<RefusalCode>,
-    team_node: &TeamNode,
+    waits_on: &dyn Fn(&ConversationRecord) -> Option<WaitsOn>,
 ) -> Option<ConversationItem> {
     let at = Timestamp::parse(&record.at).ok()?;
     Some(match &record.entry {
@@ -431,7 +432,7 @@ fn item_of(
             reason: reason.clone(),
             code: code.map(|code| code.as_str().to_owned()),
             waits_on: (*state == MessageState::Queued)
-                .then(|| waits_on::of_message(team_node, record))
+                .then(|| waits_on(record))
                 .flatten(),
         },
         RecordEntry::Reply {
@@ -522,7 +523,7 @@ mod tests {
                 in_reply_to: vec![one.clone()],
             },
             seq: 1,
-            handed_at: None,
+            handed: None,
         };
         assert!(is_written_again(std::slice::from_ref(&one), &[&held]));
         assert!(is_written_again(&[other.clone(), one.clone()], &[&held]));
@@ -539,7 +540,7 @@ mod tests {
             ..held.clone()
         };
         let marks = |records: &[&ConversationRecord]| -> Vec<bool> {
-            items_of(records, false, &TeamNode::Unknown)
+            items_of(records, false, &|_| None)
                 .into_iter()
                 .filter_map(|item| match item {
                     ConversationItem::Reply {

@@ -1,3 +1,5 @@
+use crate::ports::Sign;
+use crate::team_moves::is_same_origin;
 use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::view::AnswersFor;
 use agency_proto::TeamView;
@@ -43,6 +45,10 @@ pub struct Replica {
     /// When the first of those failed reads was made.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failing_since: Option<String>,
+    /// Of which node the last read was made, and since when that node gives no answer at all. Left out while that is not
+    /// known (`next_last_read`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_read: Option<LastRead>,
     /// The last read ended in the team's node answering 404: it runs no such team. While no view is held, the view route
     /// answers 404 and not 503, since reading again changes nothing until the org places the team on a node that runs it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -57,11 +63,43 @@ pub struct Replica {
     pub talk: Vec<agency_proto::view::Request>,
 }
 
+/// The last read of a team, as it speaks of the node it was made of.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastRead {
+    /// That node's origin: the org may have placed the team elsewhere since.
+    pub node: String,
+    /// When the first of the reads in a row was made that got no answer of that node's at all; none while it answers,
+    /// with an error too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silent_since: Option<String>,
+}
+
 fn is_zero(count: &u32) -> bool {
     *count == 0
 }
 
 impl Replica {
+    /// What is known of the node at `origin` after a read of it at `now` that it answered, with an error too, or did
+    /// not (`sign`).
+    pub(crate) fn next_last_read(&self, origin: &str, sign: Sign, now: &str) -> Option<LastRead> {
+        let read = |silent_since| LastRead {
+            node: origin.to_owned(),
+            silent_since,
+        };
+        match (sign, &self.last_read) {
+            (Sign::Answered, _) => Some(read(None)),
+            (Sign::Nothing, _) => None,
+            (Sign::Silent, Some(last)) if is_same_origin(&last.node, origin) => {
+                let since = last.silent_since.clone();
+                Some(read(since.or_else(|| Some(now.to_owned()))))
+            }
+            // The reads that failed before say nothing of when its silence began: unknown until it answers.
+            (Sign::Silent, None) if self.failures > 0 => None,
+            (Sign::Silent, _) => Some(read(Some(now.to_owned()))),
+        }
+    }
+
     /// When the team's node is read next: at once after a success, else after the backoff for the failures so far.
     pub fn next_read_at(&self) -> Option<OffsetDateTime> {
         if self.failures == 0 {

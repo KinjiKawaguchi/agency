@@ -55,7 +55,7 @@ async fn the_invite_code_of_a_definition_read_is_a_header_and_not_in_the_url() {
 
 fn assert_no_url(failure: &PeerError, node: &str) {
     let text = failure.to_string();
-    assert!(matches!(failure, PeerError::Unreachable(_)), "{text}");
+    assert!(!matches!(failure, PeerError::Status { .. }), "{text}");
     for url_part in [
         node,
         node.trim_start_matches("http://"),

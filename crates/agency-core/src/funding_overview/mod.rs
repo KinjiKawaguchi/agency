@@ -276,7 +276,7 @@ async fn read_in(node: &Node, org: &Id, origin: &str) -> Tried {
         Err(PeerError::Status { .. }) => {
             Tried::Answered(unreachable_for(REFUSED, ReasonCode::Refused))
         }
-        Err(PeerError::Unreachable(_)) => {
+        Err(PeerError::Unreachable(_) | PeerError::Unread(_) | PeerError::NotConnected(_)) => {
             Tried::Answered(unreachable_for(NO_ANSWER, ReasonCode::CouldNotReach))
         }
     }

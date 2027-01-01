@@ -15,7 +15,7 @@ pub use parties::{
 };
 pub(crate) use refresh::reads_teams;
 pub use refresh::{refresh, refresh_now, waiting_lines, READS_AT_ONCE};
-pub use replica::Replica;
+pub use replica::{LastRead, Replica};
 pub use served::{check_view, hosted_view, left_out_line, LeftOutSaid};
 pub(crate) use served::{
     reads_full_view, runtime_view, runtime_view_with_team_turn, runtime_view_within,

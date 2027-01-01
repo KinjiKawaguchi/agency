@@ -282,7 +282,7 @@ fn keep(node: &Node, org: &Id, team: &Id, member: &Id, message: &Message) -> Res
             reason: None,
         },
         seq: 0,
-        handed_at: None,
+        handed: None,
     };
     store(node, org, team, [kept, vec![record]].concat())
 }

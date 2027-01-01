@@ -58,11 +58,12 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
             .and_then(|cursor| cursor.parse::<u64>().ok());
         let path = routes::conversations(org, team, after, MAX_FEED_LIMIT);
         let auth = sign_team_read(node, org, &place, &path)?;
-        let feed = node
+        let given = node
             .peers()
             .get_conversations(&place.node, &path, &auth)
-            .await
-            .map_err(unanswered)?;
+            .await;
+        node.heard().note(&place.node, &given, node.now());
+        let feed = given.map_err(unanswered)?;
         checked(&feed, org, team)?;
         let _intake = node.intake();
         let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
@@ -97,7 +98,9 @@ fn checked(feed: &ConversationFeed, org: &Id, team: &Id) -> Result<()> {
 fn unanswered(error: PeerError) -> Error {
     let why = match error {
         PeerError::Status { status, .. } => format!("it answered {status}"),
-        PeerError::Unreachable(_) => "it could not be reached".to_owned(),
+        PeerError::Unreachable(_) | PeerError::Unread(_) | PeerError::NotConnected(_) => {
+            "it could not be reached".to_owned()
+        }
     };
     Error::new(
         ErrorKind::Unavailable,

@@ -22,7 +22,7 @@ fn record(taken_at: &str, entry: RecordEntry) -> ConversationRecord {
         taken_at: taken_at.into(),
         entry,
         seq: 0,
-        handed_at: None,
+        handed: None,
     }
 }
 

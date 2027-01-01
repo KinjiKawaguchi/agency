@@ -6,7 +6,7 @@ use crate::error::Result;
 use crate::node::Node;
 use crate::orgs;
 use crate::peer_about;
-use crate::ports::{DefinitionAccess, PeerError, ViewRead};
+use crate::ports::{DefinitionAccess, PeerError, Sign, ViewRead};
 use crate::read_auth::{sign_for_peer, sign_team_read};
 use crate::routes;
 use crate::team_moves::is_same_origin;
@@ -23,6 +23,7 @@ struct FetchFailure {
     message: String,
     code: ReasonCode,
     is_not_found: bool,
+    sign: Sign,
 }
 
 /// What a read of a team's view came to: the answer, checked, and the tag the node gave it; or that the answer this
@@ -43,20 +44,21 @@ async fn fetch_view(
         message: error.message,
         code: ReasonCode::NotAsked,
         is_not_found: false,
+        sign: Sign::Nothing,
     })?;
-    let read = node
-        .peers()
-        .get_view(&place.node, &path, &auth, have)
-        .await
-        .map_err(|error| FetchFailure {
-            is_not_found: matches!(error, PeerError::Status { status: 404, .. }),
-            code: error.code(),
-            message: error.to_string(),
-        })?;
+    let given = node.peers().get_view(&place.node, &path, &auth, have).await;
+    node.heard().note(&place.node, &given, node.now());
+    let read = given.map_err(|error| FetchFailure {
+        is_not_found: matches!(error, PeerError::Status { status: 404, .. }),
+        sign: error.sign(),
+        code: error.code(),
+        message: error.to_string(),
+    })?;
     let other = |message: String| FetchFailure {
         message,
         code: ReasonCode::BadAnswer,
         is_not_found: false,
+        sign: Sign::Answered,
     };
     let (fetched, tag) = match read {
         ViewRead::Unchanged if have.is_some() => return Ok(Fetched::Unchanged),
@@ -105,7 +107,12 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
     let can_ask_unchanged = previous.view.is_some()
         && peer_about::lists(node, org, &place.node, Capability::ViewUnchanged)?;
     let have = previous.tag.as_deref().filter(|_| can_ask_unchanged);
-    let next = match fetch_view(node, org, place, have).await {
+    let read = fetch_view(node, org, place, have).await;
+    let sign = read
+        .as_ref()
+        .map_or_else(|failure| failure.sign, |_| Sign::Answered);
+    let last_read = previous.next_last_read(&place.node, sign, &now);
+    let next = match read {
         Ok(Fetched::Changed(fetched, tag)) => Replica {
             fetched_at: Some(now.clone()),
             tried_at: now,
@@ -120,6 +127,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             person_parties: fetched.person_parties,
             failures: 0,
             failing_since: None,
+            last_read,
             is_not_found: false,
             tag,
             talk: previous.talk,
@@ -133,6 +141,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
             error_code: None,
             failures: 0,
             failing_since: None,
+            last_read,
             is_not_found: false,
             ..previous
         },
@@ -147,6 +156,7 @@ async fn refresh_replica(node: &Node, org: &Id, place: &TeamPlace) -> Result<()>
                 error: Some(failure.message),
                 error_code: Some(failure.code),
                 is_not_found: failure.is_not_found,
+                last_read,
                 ..previous
             }
         }

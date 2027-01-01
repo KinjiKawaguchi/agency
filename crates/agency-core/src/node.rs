@@ -56,6 +56,7 @@ pub struct Node {
     /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
     /// never written to a replica, so it cannot overwrite what a read saved.
     answers: Mutex<HashMap<String, OffsetDateTime>>,
+    heard: crate::waits_on::Heard,
     /// When each delegation's key asked the mark path, in the last hour (agency#684): counted in memory only, since a
     /// restart losing them costs the key no more than another hour's requests.
     unit_requests: Mutex<HashMap<(Id, Id), Vec<OffsetDateTime>>>,
@@ -157,6 +158,7 @@ impl Node {
             is_own_origins_unreadable_said: AtomicBool::new(false),
             moved_away_said: Mutex::default(),
             answers: Mutex::default(),
+            heard: crate::waits_on::Heard::new(started_at),
             unit_requests: Mutex::default(),
             approvals_asked: Mutex::default(),
             timeline_batches: Mutex::default(),
@@ -374,8 +376,13 @@ impl Node {
         }
     }
 
+    pub(crate) fn heard(&self) -> &crate::waits_on::Heard {
+        &self.heard
+    }
+
     /// Notes that the node at `origin` has just answered this node.
     pub(crate) fn note_answer(&self, origin: &str) {
+        self.heard.note(origin, &Ok(()), self.now());
         let key = answer_key(origin);
         let mut answers = self
             .answers

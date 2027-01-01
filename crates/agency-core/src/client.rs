@@ -519,7 +519,7 @@ fn entry_of(
     let decided_at = timestamp(Some(&record.at))?;
     let state = state_of(&record, &decided_at, pending, refused, |parcel| {
         let team_node = waits_on::team_node(node, &record.org, &record.team);
-        waits_on::of_decision(&team_node, parcel, caller, &decided_at)
+        waits_on::of_decision(&team_node, parcel, caller, node.now())
     });
     Some(DecisionEntry {
         id: record.id.as_str().to_owned(),
