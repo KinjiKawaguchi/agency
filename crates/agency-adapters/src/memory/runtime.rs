@@ -126,6 +126,8 @@ pub struct MemoryRuntimeState {
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
+    /// While set, a decision waits here before the runtime looks at it.
+    pub decision_gate: Option<AgentMessageGate>,
     /// The node's own writes: what the runtime describes itself as, how each write comes to, and what was sent.
     pub node_writes: NodeWrites,
     /// The settings it was handed (`applySettings`), in order. It applies each one, unless `refuses_settings` is set;
@@ -775,6 +777,11 @@ impl TeamRuntime for MemoryRuntime {
         _team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
+        let gate = self.0.lock().map_err(|_| poisoned())?.decision_gate.clone();
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
+        }
         let mut state = self.0.lock().map_err(|_| poisoned())?;
         if answered_asked(&mut state, &decision) {
             state.applied.push(decision);
