@@ -30,6 +30,7 @@ pub mod data_format;
 pub mod decisions;
 pub mod delivery;
 pub mod departments;
+pub mod device_clients;
 pub mod device_reset;
 pub mod devices;
 pub mod diagnostics;

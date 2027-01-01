@@ -10,6 +10,13 @@ describe('reading the members answer', () => {
     expect(readMembers(sample)).toEqual(sample)
   })
 
+  it('keeps the kind of client of a device as the node names it, one of a newer node too, and says none where the node says none', () => {
+    const device = { id: 'd-1', label: 'Phone', keyKind: 'p256', addedAt: '2026-11-24T12:00:00Z' }
+    const of = (given: object): unknown => readMembers({ ...sample, members: [{ ...sample.members[0], devices: [given] }] }).members[0]?.devices[0]
+    expect(of({ ...device, client: 'watch' })).toEqual({ ...device, client: 'watch' })
+    expect(of(device)).toEqual(device)
+  })
+
   it('refuses the whole answer when whether a claim link can be made is not yes or no', () => {
     expect(() => readMembers({ ...sample, canInvite: 'yes' })).toThrow(MalformedAnswer)
     expect(readMembers({ ...sample, canInvite: undefined })).not.toHaveProperty('canInvite')

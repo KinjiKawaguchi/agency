@@ -2,9 +2,11 @@
 use super::{caller_of, is_owner_request, json_body, respond, Admitted, ClientApi, Route, Shared};
 use agency_core::devices::{device_list, request_device_as};
 use agency_proto::client::{DeviceList, DeviceRequestInput, NodeInfo};
+use agency_proto::client_version::{self, Platform};
 use agency_proto::{DeviceChange, Signed};
 use axum::body::Bytes;
 use axum::extract::{Extension, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
@@ -58,12 +60,21 @@ async fn get_devices(State(api): Shared, Extension(admitted): Extension<Admitted
 async fn post_device_request(
     State(api): Shared,
     Extension(admitted): Extension<Admitted>,
+    headers: HeaderMap,
     bytes: Bytes,
 ) -> Response {
     let via = via_of(&api, &admitted);
-    let result = json_body::<DeviceRequestInput>(&bytes, "device request")
-        .and_then(|input| request_device_as(&api.node, &caller_of(&admitted), input, via));
+    let platform = platform_of(&headers);
+    let result = json_body::<DeviceRequestInput>(&bytes, "device request").and_then(|input| {
+        request_device_as(&api.node, &caller_of(&admitted), input, via, platform)
+    });
     respond(result)
+}
+
+/// What the asking app says it runs on. A header that is missing or does not read says nothing, as on every route.
+fn platform_of(headers: &HeaderMap) -> Option<Platform> {
+    let raw = headers.get(client_version::HEADER)?.to_str().ok()?;
+    client_version::parse(raw).map(|one| one.platform)
 }
 
 /// How this node admitted the caller of a device request, for the approver to see (RED-72): never from the request.

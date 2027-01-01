@@ -1,6 +1,7 @@
 // The members answer comes from the node and is read once, here, before a screen sees it: every list is there (the node leaves out only `held`,
 // `canInvite` and what a member has no use for), a role and a key kind are ones the screen knows how to say, and an id or a label that is not text refuses the
 // whole answer, so that a screen never draws a person it cannot name. The node never sends an address or a key; nothing here reads one.
+import type { DeviceClient } from '../../../bindings/DeviceClient'
 import { printable } from '../shared/printable'
 import type { KeyKind, MemberDevice, OrgMember, OrgMembers, OrgNodeAccount, OrgParty, RootChangeRef } from './clientApi'
 import { MalformedAnswer } from './malformedAnswer'
@@ -24,7 +25,14 @@ function deviceOf(raw: unknown): MemberDevice {
   const given = asObject(raw)
   const keyKind = given.keyKind
   if (keyKind !== 'ed25519' && keyKind !== 'p256') throw new MalformedAnswer('key kind')
-  return { id: text(given.id, 'device'), label: text(given.label, 'device label'), keyKind: keyKind as KeyKind, addedAt: text(given.addedAt, 'device time') }
+  return {
+    id: text(given.id, 'device'),
+    label: text(given.label, 'device label'),
+    keyKind: keyKind as KeyKind,
+    addedAt: text(given.addedAt, 'device time'),
+    // A word a newer node says is kept: it only chooses an icon, and refuses no list.
+    ...(optionalText(given.client, 'client') as { client?: DeviceClient }),
+  }
 }
 
 function memberOf(raw: unknown): OrgMember {
