@@ -44,7 +44,19 @@ describe('what the page shows of the devices that ask', () => {
     expect(read(now)).toBe('old')
   })
 
+  it('is a closed line where the one that stood alone goes as another one comes, with no card of it', () => {
+    const now = followed(shown(old), [recent])
+    expect(now).toMatchObject({ isList: true, opened: undefined, kept: [] })
+    expect(read(now)).toBe('recent')
+    expect(followed(now, [recent])).toMatchObject({ isList: true, opened: undefined, kept: [] })
+  })
+
+  it('stays the whole card of one alone while that one waits', () => {
+    expect(followed(shown(old), [old])).toMatchObject({ isList: false, opened: 'old' })
+  })
+
   it('begins anew after nobody waited', () => {
+    expect(followed(followed(shown(old), []), [recent])).toMatchObject({ isList: false, opened: 'recent' })
     expect(followed(followed(shown(old, middle), []), [recent])).toMatchObject({ isList: false, opened: 'recent' })
   })
 

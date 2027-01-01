@@ -8,7 +8,10 @@ export interface RequestLine {
 
 /** What the page shows of the devices that ask to be added: one of them alone stands there whole, and several are a list of which one at a time is open. */
 export interface RequestLines {
-  /** Once there was a list it stays one while anybody waits: a card never stands by itself where another one was, with its approval under the finger that pressed that one. */
+  /**
+   * Once there was a list it stays one while anybody waits, and one that comes as the one that stood alone goes is a list of one line: a card never stands by itself where another one
+   * was, with its approval under the finger that pressed that one.
+   */
   isList: boolean
   /** The one whose card stands there. */
   opened: string | undefined
@@ -60,7 +63,8 @@ function wentFrom({ opened, lines, went }: RequestLines, isWaiting: (key: string
 export function followed(now: RequestLines, requests: readonly DeviceRequest[]): RequestLines {
   const waiting = new Set(requests.map(requestKey))
   const isWaiting = (key: string): boolean => waiting.has(key)
-  const isList = requests.length > 1 || (now.isList && now.lines.length > 0)
+  const isStanding = now.lines.some((line) => isWaiting(requestKey(line.request)))
+  const isList = requests.length > 1 || (now.lines.length > 0 && (now.isList || !isStanding))
   const alone = isList ? undefined : requests[0]
   const still = now.opened !== undefined && isWaiting(now.opened) ? now.opened : undefined
   const opened = alone === undefined ? still : requestKey(alone)

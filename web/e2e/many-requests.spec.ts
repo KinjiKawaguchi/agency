@@ -61,9 +61,9 @@ test('the registered ones are reached by the keyboard, past the lines, which app
   expect(state.sent).toEqual([])
 })
 
-test('two wait, the first is approved, and a second press at the same place approves nothing', async ({ page, request }) => {
-  const state = await open(page, request, [1, 2])
-  await lineOf(page, 1).click()
+for (const [name, waiting] of [['two wait, the first is approved', [1, 2]], ['one waits and is approved as another one begins to ask', [1]]] as const) test(`${name}, and a second press at the same place approves nothing`, async ({ page, request }) => {
+  const state = await open(page, request, waiting)
+  if (waiting.length > 1) await lineOf(page, 1).click()
   await approve(page).scrollIntoViewIfNeeded()
   const at = (await approve(page).boundingBox())!
   const press = () => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
