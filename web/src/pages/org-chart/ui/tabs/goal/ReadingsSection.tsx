@@ -3,6 +3,7 @@ import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { formatGoalChange, formatGoalValue, isWrittenAsZero } from './format'
+import { KeptNote } from './KeptNote'
 import { movementOf } from './movement'
 import { refusalOf } from './refusal'
 import '@/i18n/areas/outcomes'
@@ -81,14 +82,17 @@ interface SectionProps {
   none: string
   /** The work that is said elsewhere on the screen: it has no row here, and the rows that overlap it still name it. */
   isTold?: ((reading: Reading) => boolean) | undefined
+  /** When the readings were read, where they could not be read since. */
+  keptFrom?: number | undefined
 }
 
 /** The readings of the teams given, by team, in the order of the plan. With no aims, `none` is said. */
-export function ReadingsSection({ readings, kpis, teamLabels, none, isTold }: SectionProps) {
+export function ReadingsSection({ readings, kpis, teamLabels, none, isTold, keptFrom }: SectionProps) {
   const { t } = useI18n()
   const text = t.outcomes.readings
   return (
     <Part className="unit-goal-readings" title={text.title} icon="check" about={text.lead}>
+      <KeptNote from={keptFrom} />
       {readings === undefined ? (
         <Loading quiet>
           <Skeleton kind="box" />

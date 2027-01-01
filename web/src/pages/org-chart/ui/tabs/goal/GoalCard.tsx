@@ -21,8 +21,8 @@ import '@/i18n/areas/unitTargetEditor'
 import '@/i18n/areas/outcomes'
 import '@/i18n/areas/unitPlugins'
 
-/** What is known of the numbers: asked, answered, not the viewer's to read (said nowhere), or failed (said once, above). */
-export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes } | { state: 'none' } | { state: 'failed' }
+/** What is known of the numbers: asked, answered (`keptFrom` is when, where they could not be read since), not the viewer's to read (said nowhere), or failed (said once, above). */
+export type Numbers = { state: 'loading' } | { state: 'ready'; outcomes: Outcomes; keptFrom?: number | undefined } | { state: 'none' } | { state: 'failed' }
 
 /** The owner's change of the unit's own target for this KPI: disabled while a change waits, and then it points at the line that says so. */
 export interface CardEdit {
