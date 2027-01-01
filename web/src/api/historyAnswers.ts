@@ -85,8 +85,8 @@ function outcomeOf(raw: unknown): ChangeOutcome | undefined {
   return root === undefined ? undefined : { root }
 }
 
-// The agent that a unit's key is for is not read here: no page has words for it, and the node's sentence names it.
-type ReadField = Exclude<keyof HistoryChange, 'agent'>
+// The agent that a unit's key is for, and what a thing was before, are not read here: no page has words for them, and the node's sentence says them.
+type ReadField = Exclude<keyof HistoryChange, 'agent' | 'was'>
 const CHANGE_FIELDS: Readonly<Record<ReadField, true>> = { kind: true, about: true, id: true, name: true, member: true, place: true, unit: true, became: true, saysAll: true }
 
 /**
