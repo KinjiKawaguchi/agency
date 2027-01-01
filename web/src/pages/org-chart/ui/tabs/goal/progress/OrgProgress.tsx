@@ -2,16 +2,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import { useApi } from '@/api/context'
-import { ApiError } from '@/api/errors'
 import { formatDuration } from '../../../../model/trends/formatDuration'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
-import { useRead } from '@/shared/reading'
 import { knownReasonCode } from '@/shared/reasonCode'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import '@/shared/ui/theme.css'
 import { teamsUnder } from '../../../../model/subtree'
+import { KeptNote } from '../KeptNote'
+import { useOwnersRead } from '../useOwnersRead'
 import { daysOf, teamRowsOf } from './progressModel'
 import type { OrgProgressRead } from './progressAnswers'
 import { PROGRESS_DAYS, type ProgressDays } from './progressDays'
@@ -19,9 +19,6 @@ import { progressQuery } from './progressQuery'
 import { Figure, ProgressPart, ProgressWaits } from './ProgressWaits'
 import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitState'
-
-/** The owner's numbers: a node that answers anyone else 403 or 404 has none to show them. */
-const isRefused = (cause: unknown): boolean => cause instanceof ApiError && (cause.status === 403 || cause.status === 404)
 
 const holesOf = (answer: OrgProgressRead) => answer.unavailable.map((one) => ({ part: one.team, state: 'unreadable' as const, why: one.reason }))
 
@@ -32,12 +29,12 @@ const holesOf = (answer: OrgProgressRead) => answer.unavailable.map((one) => ({ 
 export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart; unit: string }) {
   const { t } = useI18n()
   const [days, setDays] = useState<ProgressDays>(7)
-  const reading = useRead(progressQuery(useApi(), org, days), holesOf)
+  const { reading, isRefused, keptFrom } = useOwnersRead(progressQuery(useApi(), org, days), holesOf)
   const queryClient = useQueryClient()
   const readAgain = () => void queryClient.invalidateQueries({ queryKey: ['org-progress', org] })
   const labels = useMemo(() => new Map(teamsUnder(chart, unit).map((team) => [team.team, team.label])), [chart, unit])
   const labelOf = (team: string): string => labels.get(team) ?? team
-  if (reading.status === 'unreadable' && reading.failures.some((failure) => isRefused(failure.cause))) return null
+  if (isRefused) return null
   const progress = reading.status === 'complete' ? reading.value : reading.status === 'partial' ? reading.readSoFar : undefined
   const unavailable = reading.status === 'partial' ? reading.missing.flatMap((one) => (one.state === 'unreadable' ? [one.part] : [])) : []
   // The line of a team that could not report: the code's sentence when the node gave a code this client knows, and never the node's own text.
@@ -54,6 +51,7 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
         </div>
       ) : progress === undefined ? <ProgressWaits /> : (
         <>
+          <KeptNote from={keptFrom} />
           <Figures progress={progress} />
           <Days progress={progress} />
           <Teams progress={progress} labelOf={labelOf} />

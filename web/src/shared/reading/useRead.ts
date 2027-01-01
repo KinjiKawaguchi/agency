@@ -9,7 +9,10 @@ import { useReading } from './useReading'
  * is `complete`.
  */
 export function useRead<T, Key extends QueryKey = QueryKey>(options: UseQueryOptions<T, Error, T, Key>, holes?: (answer: T) => readonly Missing[]): Reading<T> {
-  const reading = useReading(useQuery(options))
+  return withHoles(useReading(useQuery(options)), holes)
+}
+
+function withHoles<T>(reading: Reading<T>, holes: ((answer: T) => readonly Missing[]) | undefined): Reading<T> {
   if (holes === undefined || reading.status !== 'complete') return reading
   const missing = holes(reading.value)
   return missing.length === 0 ? reading : partial(reading.value, missing)
@@ -28,10 +31,10 @@ export interface ReadDetail<T> {
 
 /**
  * A read, as a reading, for a screen that must tell a refusal from an outage even while it holds an answer (a refusal at any time takes a part away), or that acts on when
- * the answer was read. A screen that needs neither reads through `useRead`.
+ * the answer was read. A screen that needs neither reads through `useRead`, whose `holes` are the same.
  */
-export function useReadDetail<T, Key extends QueryKey = QueryKey>(options: UseQueryOptions<T, Error, T, Key>): ReadDetail<T> {
+export function useReadDetail<T, Key extends QueryKey = QueryKey>(options: UseQueryOptions<T, Error, T, Key>, holes?: (answer: T) => readonly Missing[]): ReadDetail<T> {
   const result = useQuery(options)
-  const reading = useReading(result)
+  const reading = withHoles(useReading(result), holes)
   return { reading, failure: result.error ?? undefined, readAt: result.dataUpdatedAt, failedAt: result.errorUpdatedAt }
 }
