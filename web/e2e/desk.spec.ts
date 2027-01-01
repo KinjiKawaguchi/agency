@@ -163,8 +163,8 @@ test('answers a pending decision in free text', async ({ page, request }) => {
 test('warns when a team’s data is a stale copy', async ({ page, request }) => {
   await resetNode(request, { siteError: 'connection refused' })
   await page.goto('/desk')
-  const line = page.locator('.teams-unread')
-  await expect(line).toContainText('could not be read')
+  const line = page.locator('.inbox-notices')
+  await line.getByRole('button', { name: /could not be read$/ }).click()
   await expect(line.getByText('Its node could not be reached: connection refused')).toBeVisible()
 })
 
