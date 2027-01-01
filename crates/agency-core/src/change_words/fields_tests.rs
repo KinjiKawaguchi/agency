@@ -2,7 +2,7 @@
 use crate::change_words::every_change_with_fields;
 use agency_proto::agent_settings::RunsOn;
 use agency_proto::history::{
-    ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, NamedId, RootStep,
+    ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, KeyTerm, NamedId, RootStep,
 };
 use agency_proto::org::{Device, Person, Role, Root};
 use agency_proto::org_nodes::OrgNode;
@@ -65,11 +65,6 @@ fn fields(before: &OrgDefinition, after: &OrgDefinition) -> Vec<(String, History
 /// The fields of a line that say all that its sentence says.
 fn one(kind: ChangeKind, about: ChangeSubject) -> HistoryChange {
     HistoryChange::new(kind, about).with_says_all(true)
-}
-
-/// The fields of a line whose sentence says more than they do.
-fn less(kind: ChangeKind, about: ChangeSubject) -> HistoryChange {
-    HistoryChange::new(kind, about).with_says_all(false)
 }
 
 fn said(words: impl Into<String>, fields: HistoryChange) -> (String, HistoryChange) {
@@ -198,13 +193,22 @@ fn what_the_root_sets_is_added_changed_and_removed() {
         body.root.delegations.clear();
     });
     let unit_key = |kind| one(kind, About::UnitKey).with_id("app").with_name("App");
-    let held = |kind| unit_key(kind).with_member(id("bob")).with_says_all(false);
+    let held = |kind, agents| {
+        let terms = vec![
+            KeyTerm::Account(id("bob")),
+            KeyTerm::PairingCode(key(9).pairing_code()),
+            KeyTerm::MostUnits(1),
+            KeyTerm::MostAgents(agents),
+        ];
+        let became = ChangeOutcome::KeyTerms(terms);
+        unit_key(kind).with_member(id("bob")).with_outcome(became)
+    };
     assert_eq!(
         fields(&before, &set),
         [
             said("add a recovery key", one(Added, About::RecoveryKey)),
             said("set the sequencer key", one(Added, About::SequencerKey)),
-            said(key_of_app("2 agents"), held(Added)),
+            said(key_of_app("2 agents"), held(Added, 2)),
         ]
     );
     assert_eq!(
@@ -215,7 +219,7 @@ fn what_the_root_sets_is_added_changed_and_removed() {
                 "replace the sequencer key",
                 one(Changed, About::SequencerKey)
             ),
-            said(key_of_app("3 agents"), held(Changed)),
+            said(key_of_app("3 agents"), held(Changed, 3)),
         ]
     );
     assert_eq!(
@@ -250,9 +254,14 @@ fn a_new_root_names_who_it_is_and_a_revoked_key_is_a_removal() {
         "make bob the root",
         one(Changed, About::Root)
             .with_member(id("bob"))
-            .with_name("Bob"),
+            .with_name("Bob")
+            .with_outcome(ChangeOutcome::Account(id("bob"))),
     );
-    assert_fields_of(&all, "revoke 1 key(s)", less(Removed, About::RevokedKeys));
+    assert_fields_of(
+        &all,
+        "revoke 1 key(s)",
+        one(Removed, About::RevokedKeys).with_outcome(ChangeOutcome::Keys(1)),
+    );
 }
 
 #[test]
@@ -330,7 +339,7 @@ fn nodes_and_the_settings_of_agents_and_teams() {
         fields(&added, &renamed),
         [said(
             format!("rename node {origin} to Second"),
-            node(Changed, "Second").with_says_all(false)
+            node(Changed, "Second").with_outcome(ChangeOutcome::name("Second"))
         )]
     );
     let gone = next(&renamed, |body| *body = body.clone().with_nodes(vec![]));
@@ -362,13 +371,17 @@ fn nodes_and_the_settings_of_agents_and_teams() {
     assert_fields_of(
         &all,
         "run agent lead on claude-code",
-        less(Changed, About::Agent)
+        one(Changed, About::Agent)
             .with_id("lead")
-            .with_name("Lead"),
+            .with_name("Lead")
+            .with_outcome(ChangeOutcome::RunsOn(RunsOn::new("claude-code"))),
     );
     assert_fields_of(
         &all,
         "change the practices of team app",
-        less(Changed, About::Team).with_id("app").with_name("App"),
+        one(Changed, About::Team)
+            .with_id("app")
+            .with_name("App")
+            .with_outcome(ChangeOutcome::Step(ChangeStep::PracticesChanged)),
     );
 }

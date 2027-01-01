@@ -2,7 +2,9 @@
 //! the fields (`sentences_tests`) does not show a wrong one.
 use super::complete_tests::{definition, key, read, set};
 use super::every_change_with_fields;
-use agency_proto::history::{ChangeOutcome, ChangeStep, HistoryChange, NamedId};
+use agency_proto::history::{
+    ChangeOutcome, ChangeStep, HistoryChange, KeyBound, KeyReach, KeyTerm, NamedId,
+};
 use agency_proto::org_nodes::NodeProofMode;
 use agency_proto::{Custody, Id};
 use serde_json::{json, Value};
@@ -163,54 +165,244 @@ fn who_may_write_to_a_team_and_the_proof_asked_of_it_are_values() {
     );
 }
 
-/// The sentence names an account. The member's id says it only where the two are the same.
+/// The sentence names an account, which need not be the id of a member, nor belong to one.
 #[test]
-fn a_new_root_is_said_by_its_member_only_where_the_account_has_the_members_id() {
-    let mut before = base();
-    let people = before["people"].as_array_mut().unwrap();
-    people.push(json!({ "id": "carol", "label": "Carol", "account": "carol", "publicKey": key(4), "role": "member" }));
-    for (account, member, says_all) in [
-        ("carol", Some("carol"), true),
-        ("bob-at-home", Some("bob"), false),
-        ("stranger", None, false),
-    ] {
+fn a_new_root_is_said_by_its_account() {
+    let before = base();
+    for (account, member) in [("bob-at-home", Some("bob")), ("stranger", None)] {
         let after = with(&before, &[("/root", "account", json!(account))]);
-        let fields = fields_of(&before, &after, &format!("make {account} the root"));
+        let words = format!("make {account} the root");
+        let became = ChangeOutcome::Account(Id::parse(account).unwrap());
+        check(&before, &after, &words, became);
+        let fields = fields_of(&before, &after, &words);
         assert_eq!(fields.member.as_ref().map(Id::as_str), member);
-        assert_eq!(fields.says_all, Some(says_all), "{account}");
     }
 }
 
-/// A right that somebody gets is never said whole by what was done alone.
+/// Two units of one name are told apart by their id, for what is put in one and for what moves to one.
 #[test]
-fn a_line_whose_sentence_says_more_is_marked() {
-    let before = with(&base(), &[("/root", "agentDelegations", Value::Null)]);
-    let after = with(
+fn what_is_put_in_a_unit_or_moved_to_it_has_the_units_id_beside_its_name() {
+    let mut before = base();
+    let units = before["units"].as_array_mut().unwrap();
+    for id in ["finance", "finance-2"] {
+        units.push(json!({ "id": id, "label": "Finance" }));
+    }
+    for unit in ["finance", "finance-2"] {
+        let mut after = before.clone();
+        let agents = after["agents"].as_array_mut().unwrap();
+        agents.push(json!({ "id": "clerk", "label": "Clerk", "unit": unit }));
+        let after = with(
+            &after,
+            &[
+                ("/people/1", "unit", json!(unit)),
+                ("/units/1", "parent", json!(unit)),
+                ("/units/0", "parent", json!(unit)),
+            ],
+        );
+        let added = fields_of(&before, &after, "add agent clerk (Clerk)");
+        assert_eq!(added.place.as_deref(), Some("Finance"));
+        assert_eq!(added.unit.as_ref().map(Id::as_str), Some(unit));
+        for words in [
+            "change member bob",
+            "change department qa",
+            "change team dev",
+        ] {
+            let moved = fields_of(&before, &after, words);
+            assert_eq!(moved.became, Some(ChangeOutcome::unit("Finance")));
+            assert_eq!(moved.unit.as_ref().map(Id::as_str), Some(unit), "{words}");
+        }
+    }
+    let renamed = with(&before, &[("/units/1", "label", json!("Quality"))]);
+    let fields = fields_of(&before, &renamed, "change department qa");
+    assert_eq!((fields.unit, fields.became), (None, None));
+}
+
+fn terms_of(fields: HistoryChange) -> Vec<KeyTerm> {
+    match fields.became {
+        Some(ChangeOutcome::KeyTerms(terms)) => terms,
+        other => panic!("no terms: {other:?}"),
+    }
+}
+
+/// A reader takes no missing term for "none": a new key has each of them, and says which bounds it lacks.
+#[test]
+fn a_new_key_of_an_agent_has_every_term_and_names_what_it_reaches() {
+    let scouts = "/root/agentDelegations/0";
+    let none = with(&base(), &[("/root", "agentDelegations", Value::Null)]);
+    let mut set = with(
         &base(),
         &[
-            ("", "revoked", json!([key(7)])),
-            ("/nodes/0", "runtime", json!("acme-runtime")),
-            ("/agents/0", "brief", json!("Look")),
-            ("/units/0/team", "practices", json!("Write tests first.")),
+            (
+                "",
+                "externals",
+                json!([{ "id": "vendor", "label": "Vendor", "relays": ["alice"] }]),
+            ),
+            (scouts, "units", json!(["qa", "gone"])),
+            (scouts, "agents", json!(["scout"])),
+            (scouts, "externals", json!(["vendor"])),
+            (scouts, "perDay", json!(3)),
+        ],
+    );
+    let all = every_change_with_fields(&read(&none), &read(&set));
+    let (_, fields) = all
+        .iter()
+        .find(|(words, _)| words.starts_with("set a key of unit dev"))
+        .unwrap();
+    assert_eq!(fields.agent, Some(named("scout", Some("Scout"))));
+    assert_eq!(fields.member, None);
+    let code = read(&set).root.agent_delegations[0]
+        .public_key
+        .pairing_code();
+    assert_eq!(
+        terms_of(fields.clone()),
+        [
+            KeyTerm::PairingCode(code),
+            KeyTerm::Without(KeyBound::Under),
+            KeyTerm::Reach(KeyReach {
+                whole_subtree: false,
+                units: vec![named("qa", Some("QA")), named("gone", None)],
+                agents: vec![named("scout", Some("Scout"))],
+            }),
+            KeyTerm::Externals(vec![named("vendor", Some("Vendor"))]),
+            KeyTerm::WeeklyBudgetsUsd(0),
+            KeyTerm::Without(KeyBound::Until),
+            KeyTerm::Without(KeyBound::VersionsPerHour),
+            KeyTerm::VersionsPerDay(3),
+            KeyTerm::Without(KeyBound::RemovalsPerVersion),
+            KeyTerm::Without(KeyBound::RemovalsPerHour),
+        ]
+    );
+
+    // Of a changed key, only what changed: here a bound that it lost and a unit it is handed on from.
+    let was = set.clone();
+    super::complete_tests::set(&mut set, scouts, "perDay", &Value::Null);
+    super::complete_tests::set(&mut set, scouts, "under", &json!("qa"));
+    let words =
+        "change the key of unit dev for agent scout: under unit qa, no limit on versions a day";
+    let changed = fields_of(&was, &set, words);
+    assert_eq!(
+        terms_of(changed),
+        [
+            KeyTerm::Under(named("qa", Some("QA"))),
+            KeyTerm::Without(KeyBound::VersionsPerDay),
+        ]
+    );
+}
+
+#[test]
+fn a_removed_key_of_an_agent_names_the_agent_as_it_was() {
+    let before = base();
+    let after = with(
+        &before,
+        &[
+            ("/root", "agentDelegations", Value::Null),
+            ("", "agents", json!([])),
+        ],
+    );
+    let fields = fields_of(
+        &before,
+        &after,
+        "remove the key of unit dev for agent scout",
+    );
+    assert_eq!(fields.agent, Some(named("scout", Some("Scout"))));
+    assert_eq!((fields.became, fields.says_all), (None, Some(true)));
+}
+
+/// The member who no longer reads may be gone: the name is that of the version before.
+#[test]
+fn who_reads_a_nodes_funding_is_named_by_id_and_name() {
+    let node = "https://host.example";
+    let readers = |digit: &str| {
+        let readers = json!([{ "member": "bob", "key": digit.repeat(32) }]);
+        with(
+            &base(),
+            &[("/nodes/0", "funding", json!({ "readers": readers }))],
+        )
+    };
+    let bob = || named("bob", Some("Bob"));
+    check(
+        &base(),
+        &readers("a"),
+        &format!("let member bob read the funding of node {node}"),
+        ChangeOutcome::FundingReader(bob()),
+    );
+    check(
+        &readers("a"),
+        &readers("b"),
+        &format!("pin another key of member bob to read the funding of node {node}"),
+        ChangeOutcome::FundingReaderKey(bob()),
+    );
+    let mut without_bob = base();
+    without_bob["people"].as_array_mut().unwrap().pop();
+    check(
+        &readers("a"),
+        &without_bob,
+        &format!("stop member bob reading the funding of node {node}"),
+        ChangeOutcome::NoFundingReader(bob()),
+    );
+}
+
+/// What a brief, practices or a section of the working settings say is not in the fields, and the line says so: they
+/// changed, or were cleared.
+#[test]
+fn a_text_that_is_not_shown_is_only_said_to_have_changed() {
+    let secret = "do-not-show";
+    let before = base();
+    let after = with(
+        &before,
+        &[
+            ("/agents/0", "brief", json!(secret)),
+            ("/units/0/team", "practices", json!(secret)),
+            (
+                "/units/0/team",
+                "workingSettings",
+                json!({ "alerts": secret, "storyPoints": 1 }),
+            ),
+        ],
+    );
+    let sections = vec!["alerts".to_owned(), "storyPoints".to_owned()];
+    for (words, became) in [
+        (
+            "change the brief of agent scout",
+            ChangeOutcome::Step(ChangeStep::BriefChanged),
+        ),
+        (
+            "change the practices of team dev",
+            ChangeOutcome::Step(ChangeStep::PracticesChanged),
+        ),
+        (
+            "change the working settings of team dev: alerts, storyPoints",
+            ChangeOutcome::WorkingSections(sections),
+        ),
+    ] {
+        check(&before, &after, words, became);
+    }
+    for (from, to) in [(&before, &after), (&after, &before)] {
+        let all = every_change_with_fields(&read(from), &read(to));
+        assert!(
+            !serde_json::to_string(&all).unwrap().contains(secret),
+            "{all:?}"
+        );
+    }
+}
+
+/// The lines whose sentence says that something changed and not how: no value stands for what is not said.
+#[test]
+fn a_line_that_does_not_say_how_is_marked() {
+    let target = json!([{ "kpi": "speed", "value": "3", "by": "2026-12-31" }]);
+    let before = base();
+    let after = with(
+        &before,
+        &[
+            ("/units/0", "targets", target),
             ("/units/0/team", "participants", json!({ "scout": "scout" })),
         ],
     );
-    let marked = |before: &Value, after: &Value| -> Vec<String> {
-        every_change_with_fields(&read(before), &read(after))
-            .into_iter()
-            .filter(|(_, fields)| fields.says_all == Some(false))
-            .map(|(words, _)| words)
-            .collect()
-    };
-    let said = marked(&before, &after);
-    assert_eq!(said.len(), 6, "{said:?}");
-    assert!(
-        said[0].starts_with("set a key of unit dev for agent scout (pairing code "),
-        "{said:?}"
-    );
-    let taken_back = marked(&after, &before);
-    assert!(
-        taken_back.contains(&"remove the key of unit dev for agent scout".to_owned()),
-        "{taken_back:?}"
-    );
+    for words in [
+        "change the targets of unit dev",
+        "change who takes part in team dev",
+    ] {
+        let fields = fields_of(&before, &after, words);
+        assert_eq!((fields.became, fields.says_all), (None, Some(false)));
+    }
 }

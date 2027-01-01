@@ -7,7 +7,7 @@
 use super::says::Says;
 use super::{change, changed, Change};
 use agency_proto::agent_settings::RunsOn;
-use agency_proto::history::ChangeSubject;
+use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject};
 use agency_proto::org::printable;
 use agency_proto::working_settings::WorkingSettings;
 use agency_proto::OrgDefinition;
@@ -35,25 +35,32 @@ pub(super) fn settings_changes(
                 || format!("clear the job of agent {id}"),
                 |job| format!("make agent {id} {}", printable(job)),
             );
-            let says = Says::SentenceOnly("it says the job");
+            let says = agent.job.as_deref().map_or_else(
+                || Says::step(ChangeStep::NoJob),
+                |job| Says::Value(ChangeOutcome::job(job)),
+            );
             changes.push(change(SETTINGS, of(), says, words));
         }
         if old.brief != agent.brief {
-            let verb = if agent.brief.is_some() {
-                "change"
+            let (verb, step) = if agent.brief.is_some() {
+                ("change", ChangeStep::BriefChanged)
             } else {
-                "clear"
+                ("clear", ChangeStep::BriefCleared)
             };
             let words = format!("{verb} the brief of agent {id}");
-            let says = Says::SentenceOnly("it says that the brief changed or was cleared");
-            changes.push(change(SETTINGS, of(), says, words));
+            changes.push(change(SETTINGS, of(), Says::step(step), words));
         }
         if old.runs_on != agent.runs_on {
             let words = agent.runs_on.as_ref().map_or_else(
                 || format!("clear what agent {id} runs on"),
                 |runs_on| format!("run agent {id} on {}", runs_on_words(runs_on)),
             );
-            let says = Says::SentenceOnly("it says what the agent runs on");
+            let says = agent
+                .runs_on
+                .clone()
+                .map_or(Says::step(ChangeStep::NoRunsOn), |runs_on| {
+                    Says::Value(ChangeOutcome::RunsOn(runs_on))
+                });
             changes.push(change(SETTINGS, of(), says, words));
         }
     }
@@ -68,10 +75,13 @@ pub(super) fn settings_changes(
             after.team_practices(&unit.id),
         );
         if old != new {
-            let verb = if new.is_some() { "change" } else { "clear" };
+            let (verb, step) = if new.is_some() {
+                ("change", ChangeStep::PracticesChanged)
+            } else {
+                ("clear", ChangeStep::PracticesCleared)
+            };
             let words = format!("{verb} the practices of team {}", unit.id);
-            let says = Says::SentenceOnly("it says that the practices changed or were cleared");
-            changes.push(change(SETTINGS, of(), says, words));
+            changes.push(change(SETTINGS, of(), Says::step(step), words));
         }
         let (old, new) = (
             before.team_working_settings(&unit.id),
@@ -84,7 +94,7 @@ pub(super) fn settings_changes(
                 unit.id,
                 sections.join(", ")
             );
-            let says = Says::SentenceOnly("it names the sections that changed");
+            let says = Says::Value(ChangeOutcome::WorkingSections(sections));
             changes.push(change(SETTINGS, of(), says, words));
         }
     }

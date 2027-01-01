@@ -30,7 +30,7 @@ pub(super) fn member_changes(
             let is_only_move = old.label == person.label
                 && rest_of(&moved, is_node_changed) == rest_of(person, is_node_changed);
             let fields = member_fields(person, changed(ChangeSubject::Member));
-            let says = moved_to(after, unit.as_ref(), is_only_move);
+            let (fields, says) = moved_to(fields, after, unit.as_ref(), is_only_move);
             changes.push(change("member", fields, says, words));
         }
         device_changes(&old.devices, person, changes);
