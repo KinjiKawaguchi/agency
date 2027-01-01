@@ -16,7 +16,7 @@
     "catalogue:build": "storybook build --output-dir catalogue",
     "e2e": "npm run build && playwright test",
     "e2e:nodes": "playwright test -c playwright.nodes.config.ts",
-    "e2e:browsers": "playwright test -c playwright.browsers.config.ts",
+    "e2e:browsers": "npm run build && playwright test -c playwright.browsers.config.ts",
     "e2e:names": "npm run build && playwright test -c playwright.names.config.ts"
   },
   "dependencies": {

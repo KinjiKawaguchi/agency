@@ -1,5 +1,5 @@
 import { createContext, createElement, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { canMakeDeviceKeys, deviceKeyOf, generateKeyPair, loadDeviceKey, type DeviceKey, type KeyStore } from './deviceKey'
+import { canMakeDeviceKeys, type DeviceKey, deviceKeyOf, generateKeyPair, type KeyStore, loadDeviceKey } from './deviceKey'
 import { recordKeyLoad } from './keyKeeping'
 import { useKeyStore } from './context'
 

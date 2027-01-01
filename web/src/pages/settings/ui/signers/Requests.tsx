@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import type { DeviceList, DeviceRequest } from '@/api/clientApi'
-import type { DeviceKey } from '@/device/deviceKey'
-import { requestsFromOthers } from '@/device/enrollment'
+import { type DeviceKey, requestsFromOthers } from '@/entities/device-key'
 import { useI18n } from '@/i18n'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { followed, NO_LINES, pressed, requestKey, type RequestLine, type RequestLines } from '../../model/signers/requestLines'

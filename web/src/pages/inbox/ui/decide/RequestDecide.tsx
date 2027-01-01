@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
-import type { SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/entities/device-key'
 import { useI18n } from '@/i18n'
 import type { Draft } from '@/entities/draft'
 import type { DeskItem } from '@/entities/request'

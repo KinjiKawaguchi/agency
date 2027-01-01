@@ -4,9 +4,8 @@ import { devicesPoll, devicesQuery } from '../api/queries'
 import { useRead } from '@/shared/reading'
 import { useI18n } from '../i18n'
 import { useSaidByPage } from '../shared/saidByPage'
-import { enrollmentOf } from '../device/enrollment'
+import { enrollmentOf, useDeviceKey } from '@/entities/device-key'
 import { noticePollMs } from './noticePoll'
-import { useDeviceKey } from '../device/useDeviceKey'
 import './deviceNotice.css'
 
 /**

@@ -1,7 +1,7 @@
 import '@/i18n/areas/pagePlaces'
 import '@/i18n/areas/requestText'
 import { useRef, type ReactNode } from 'react'
-import type { SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/entities/device-key'
 import { useI18n } from '@/i18n'
 import { useReserveBottom } from '@/shared/reservedBottom'
 import { Info } from '@/shared/ui/info'

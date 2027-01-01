@@ -1,4 +1,4 @@
-import type { SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/entities/device-key'
 import type { Draft } from '@/entities/draft'
 import { canDecide, type DeskItem } from '@/entities/request'
 import { actionsOf } from './actions'

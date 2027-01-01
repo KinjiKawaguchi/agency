@@ -1,7 +1,7 @@
 import type { Me } from '@/api/clientApi'
 import { sampleTeamView, type TeamRequest } from '@/api/teamview'
 import { requestKey, withoutDecided, type Team } from '@/api/teams'
-import { buildEnvelope } from '@/device/envelope'
+import { buildEnvelope } from '@/test/testDevice'
 import { createMockNode } from '@/mock/node'
 import { keptKey, type KeptDecision } from '@/entities/outbox/@x/request'
 import { teamOf } from '@/test/views'

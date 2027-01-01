@@ -1,7 +1,6 @@
 import vectors from '../../../../../../testdata/vectors.json' with { type: 'json' }
 import type { Custody, Device, DeviceRequest } from '@/api/clientApi'
-import { claimOf, custodyToSign, isCustody } from '@/device/custody'
-import { deviceKeyOf } from '@/device/deviceKey'
+import { claimOf, custodyToSign, deviceKeyOf, isCustody } from '@/entities/device-key'
 import { deviceIdOf, fromBase64 } from '@/shared/public-key'
 import { canonicalJson, type Json, signedText } from '@/shared/signed-text'
 import { addChangeFor, signChange } from './changes'
