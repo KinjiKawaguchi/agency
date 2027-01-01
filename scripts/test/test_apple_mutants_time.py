@@ -14,6 +14,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -220,17 +221,27 @@ class TheTimeOfEachFile(unittest.TestCase):
         (self.repo / AM.PACKAGE).mkdir(parents=True, exist_ok=True)
         return path
 
-    def run_files(self, script: str, files: list[str], limit: str, report: dict | None = REPORT) -> tuple[dict, str]:
+    def run_files(self, script: str, files: list[str], limit: str, report: dict | None = REPORT, takes: dict[str, float] | None = None) -> tuple[dict, str]:
+        """Runs the plan with a clock of the test's own, which moves only by the seconds `takes` gives a file (none for the others): what a file is given and what is said of it do
+        not depend on how fast this machine starts a process. That the real limit ends a run is checked above, on `run_muter` itself."""
         muter = self.fake_muter(report, script)
         plan = self.plan_file(files, ['ATests', 'BTests'])
-        with mock.patch.object(AM, 'SHARE_FLOOR_SECONDS', 0):
+        run_muter, now = AM.run_muter, [0.0]
+
+        def run_by_the_clock(command: list[str], cwd: str, share: float, log: Path) -> tuple[int | None, bool]:
+            seconds = next((one for name, one in (takes or {}).items() if name in command), 0.0)
+            code, _ = run_muter(command, cwd, 60, log)
+            now[0] += min(seconds, share)
+            return (None, True) if seconds > share else (code, False)
+
+        clock = SimpleNamespace(monotonic=lambda: now[0])
+        with mock.patch.object(AM, 'SHARE_FLOOR_SECONDS', 0), mock.patch.object(AM, 'run_muter', run_by_the_clock), mock.patch.object(AM, 'time', clock):
             code, text = self.call('run', '--repo', str(self.repo), '--plan', str(plan), '--muter', str(muter), '--limit', limit, '--out', str(self.repo / 'result.json'))
         self.assertEqual(code, 1 if json.loads((self.repo / 'result.json').read_text())['error'] and not json.loads((self.repo / 'result.json').read_text())['limitReached'] else 0)
         return json.loads((self.repo / 'result.json').read_text()), text
 
     def test_a_file_that_does_not_end_in_its_share_is_named_and_the_files_after_it_are_run(self) -> None:
-        script = FAKE.replace('while [ $# -gt 0 ]', 'case "$*" in *Sources/A.swift*) sleep 30;; esac\nwhile [ $# -gt 0 ]', 1)
-        result, text = self.run_files(script, ['Sources/A.swift', 'Sources/B.swift', 'Sources/C.swift'], '3')
+        result, text = self.run_files(FAKE, ['Sources/A.swift', 'Sources/B.swift', 'Sources/C.swift'], '3', takes={'Sources/A.swift': 30})
         self.assertEqual(result['judged'], ['Sources/B.swift', 'Sources/C.swift'])
         self.assertEqual(result['notJudged'], [{'file': 'Sources/A.swift', 'reason': 'its share of the time limit (1 s) was reached'}])
         self.assertEqual((result['limitReached'], result['error']), (True, 'the time limit was reached'))
@@ -238,32 +249,34 @@ class TheTimeOfEachFile(unittest.TestCase):
         self.assertIn('- `Sources/A.swift`: its share of the time limit (1 s) was reached', text)
 
     def test_the_share_is_of_the_time_that_is_left_so_a_file_that_ends_early_leaves_its_time_to_the_next(self) -> None:
-        script = FAKE.replace('while [ $# -gt 0 ]', 'case "$*" in *Sources/B.swift*) sleep 1.7;; esac\nwhile [ $# -gt 0 ]', 1)
-        result, _ = self.run_files(script, ['Sources/A.swift', 'Sources/B.swift'], '3')
+        result, _ = self.run_files(FAKE, ['Sources/A.swift', 'Sources/B.swift'], '3', takes={'Sources/B.swift': 1.7})
         self.assertEqual(result['judged'], ['Sources/A.swift', 'Sources/B.swift'], 'B takes 1.7 s: more than the half of the limit, and less than what A left')
         self.assertEqual(result['limitReached'], False)
 
+    def test_the_time_a_file_took_is_gone_for_the_next(self) -> None:
+        result, _ = self.run_files(FAKE, ['Sources/A.swift', 'Sources/B.swift'], '8', takes={'Sources/A.swift': 3, 'Sources/B.swift': 6})
+        self.assertEqual(result['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}])
+        self.assertEqual([one['seconds'] for one in result['files']], [3, 5])
+
     def test_the_last_file_that_does_not_end_is_named_with_the_limit_and_not_with_a_share(self) -> None:
-        script = FAKE.replace('while [ $# -gt 0 ]', 'case "$*" in *Sources/B.swift*) sleep 30;; esac\nwhile [ $# -gt 0 ]', 1)
-        result, _ = self.run_files(script, ['Sources/A.swift', 'Sources/B.swift'], '1')
+        result, _ = self.run_files(FAKE, ['Sources/A.swift', 'Sources/B.swift'], '1', takes={'Sources/B.swift': 30})
         self.assertEqual(result['notJudged'], [{'file': 'Sources/B.swift', 'reason': 'the time limit was reached'}])
 
     def test_each_file_has_a_record_of_its_time_suites_and_how_far_it_got(self) -> None:
-        said = "printf 'In total, Muter discovered 3 mutants in 1 files\\nDetermined baseline for mutation testing\\nInserting mutant 2 of 3\\n'\nsleep 30\n"
+        said = "printf 'In total, Muter discovered 3 mutants in 1 files\\nDetermined baseline for mutation testing\\nInserting mutant 2 of 3\\n'\n"
         script = FAKE.replace('while [ $# -gt 0 ]', 'case "$*" in *Sources/A.swift*) ' + said + ';; esac\nwhile [ $# -gt 0 ]', 1)
-        result, text = self.run_files(script, ['Sources/A.swift', 'Sources/B.swift'], '2')
+        result, text = self.run_files(script, ['Sources/A.swift', 'Sources/B.swift'], '8', takes={'Sources/A.swift': 30})
         cut, judged = result['files']
         self.assertEqual((cut['file'], cut['outcome'], cut['phase'], cut['found'], cut['started'], cut['suites']), ('Sources/A.swift', 'limit', 'mutants', 3, 2, 2))
-        self.assertTrue(1 <= cut['seconds'] <= 5, cut['seconds'])
+        self.assertEqual((cut['seconds'], judged['seconds']), (4, 0))
         self.assertEqual((judged['file'], judged['outcome'], judged['phase'], judged['found'], judged['suites']), ('Sources/B.swift', 'judged', 'before mutants', 5, 2))
         self.assertIn('Where the time went in the files that did not end in theirs:', text)
-        self.assertIn(f'- `Sources/A.swift`: 3 mutants found, the baseline run ended and 2 of them begun, in {cut["seconds"]} s', text)
+        self.assertIn('- `Sources/A.swift`: 3 mutants found, the baseline run ended and 2 of them begun, in 4 s', text)
 
     def test_the_seconds_of_a_run_are_the_time_it_took_and_each_file_has_its_own(self) -> None:
-        script = FAKE.replace('while [ $# -gt 0 ]', 'sleep 1.2\nwhile [ $# -gt 0 ]', 1)
-        result, _ = self.run_files(script, ['Sources/A.swift'], '30')
-        self.assertTrue(1 <= result['seconds'] <= 6, result['seconds'])
-        self.assertEqual(result['files'][0]['seconds'], result['seconds'])
+        result, _ = self.run_files(FAKE, ['Sources/A.swift', 'Sources/B.swift'], '30', takes={'Sources/A.swift': 3.2, 'Sources/B.swift': 5.1})
+        self.assertEqual([one['seconds'] for one in result['files']], [3, 5])
+        self.assertEqual(result['seconds'], 8)
 
     def test_the_log_of_an_earlier_run_is_not_read_for_a_file_that_was_not_started(self) -> None:
         out = self.repo / 'out'
