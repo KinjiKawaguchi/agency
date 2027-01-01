@@ -8,7 +8,9 @@ use agency_core::views::refresh;
 use agency_proto::clock::Duration;
 use agency_proto::{AccountKey, EnvelopeId};
 use common::talk::{delivered, ready, remote, send, written};
-use common::{answer, device, get, id, joined_bob, post, sign_answer_as, Running, ENVELOPES, TOKEN};
+use common::{
+    answer, device, get, id, joined_bob, post, sign_answer_as, Running, ENVELOPES, TOKEN,
+};
 use reqwest::StatusCode;
 use serde_json::{json, Value};
 
@@ -160,7 +162,11 @@ async fn decided(running: &Running, key: &AccountKey) {
 /// The state of the one decision the log holds, which reading it alone gives too.
 async fn decision(running: &Running) -> Value {
     let entry = read(running, "/api/decisions").await["entries"][0].clone();
-    let alone = read(running, &format!("/api/decisions/{}", entry["id"].as_str().unwrap())).await;
+    let alone = read(
+        running,
+        &format!("/api/decisions/{}", entry["id"].as_str().unwrap()),
+    )
+    .await;
     assert_eq!(entry["state"], alone["state"]);
     entry["state"].clone()
 }
@@ -176,8 +182,14 @@ async fn a_decision_for_a_team_elsewhere_names_the_teams_node_once_a_read_of_it_
     decided(&bob, &key).await;
     deliver_due(&bob.node).await.unwrap();
     let queued = decision(&bob).await;
-    assert_eq!((queued["kind"].as_str(), queued["attempts"].as_u64()), (Some("queued"), Some(1)));
-    assert!(queued.get("waitsOn").is_none(), "its last read was answered: {queued}");
+    assert_eq!(
+        (queued["kind"].as_str(), queued["attempts"].as_u64()),
+        (Some("queued"), Some(1))
+    );
+    assert!(
+        queued.get("waitsOn").is_none(),
+        "its last read was answered: {queued}"
+    );
 
     let silent_since = read_again([&bob, &alice]).await;
     read_again([&bob, &alice]).await;
@@ -198,7 +210,10 @@ async fn a_decision_for_a_team_here_waits_for_the_agent_once_the_runtime_did_not
     memory.lock().unwrap().views_fail = true;
     decided(&alice, &key).await;
     let kept = alice.node.now_text();
-    assert!(decision(&alice).await.get("waitsOn").is_none(), "not tried yet");
+    assert!(
+        decision(&alice).await.get("waitsOn").is_none(),
+        "not tried yet"
+    );
 
     alice.clock.advance(Duration::seconds(5));
     deliver_due(&alice.node).await.unwrap();

@@ -2,6 +2,7 @@
 import type { EnvelopeId } from "./EnvelopeId.js";
 import type { MessageState } from "./MessageState.js";
 import type { Timestamp } from "./Timestamp.js";
+import type { WaitsOn } from "./WaitsOn.js";
 
 /**
  * An entry of a conversation: the account's message with where it is, the agent's reply, or a reply held back.
@@ -15,7 +16,12 @@ reason?: string,
  * Why sending it again would change nothing, as things are now: `agentGone` (`RefusalCode`) on a refused message
  * whose agent has left the org. A text, as `Refusal::code` is. Left out for every other message.
  */
-code?: string, } | { "kind": "reply", id: string, at: Timestamp, text: string, inReplyTo: Array<EnvelopeId>, 
+code?: string, 
+/**
+ * Which part of the way has not answered, and since when: only of a `queued` message. Left out while the node
+ * cannot say, and by an older node.
+ */
+waitsOn?: WaitsOn, } | { "kind": "reply", id: string, at: Timestamp, text: string, inReplyTo: Array<EnvelopeId>, 
 /**
  * Written again after a held answer to one of its messages (agency#1544, RED-118): the agent knew its first
  * answer was held, so the owner reads this one with that in mind. Left out when false.
