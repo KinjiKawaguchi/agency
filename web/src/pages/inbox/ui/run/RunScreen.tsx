@@ -46,7 +46,7 @@ const NOT_WHOLE: Whole = { whole: undefined, toggle: () => undefined, leave: () 
 export function RunScreen({ me, conditions, watches, onOpen, onClose, ...input }: RunScreenProps) {
   const { t } = useI18n()
   const text = t.oneByOne
-  const run = useRun(input)
+  const run = useRun(input, me.account.id)
   const { open, settled, total, isOver } = run
   const box = useRef<HTMLElement>(null)
   const one = useRef<HTMLDivElement>(null)

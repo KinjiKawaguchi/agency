@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { Me } from '@/api/clientApi'
 import * as envelope from '@/device/envelope'
 import { openDecide } from '@/test/inboxMenus'
 import { playPopovers } from '@/test/popovers'
-import { renderApp } from '@/test/render'
+import { refreshQueries, renderApp } from '@/test/render'
 import { createTestNode, testKeyStore } from '@/test/testDevice'
 import { PROPOSAL_OPEN } from '@/test/views'
 import { warmInbox } from '@/test/warmPages'
@@ -41,6 +42,19 @@ async function leaveWhileSigning() {
     return signWith(...args)
   })
   const node = createTestNode()
+  const handle = node.handle.bind(node)
+  let viewer: string | undefined
+  vi.spyOn(node, 'handle').mockImplementation(async (request) => {
+    const response = await handle(request)
+    if (viewer === undefined || new URL(request.url).pathname !== '/api/me') return response
+    const me = (await response.json()) as Me
+    return Response.json({ ...me, account: { ...me.account, id: viewer } })
+  })
+  /** Another account signs in, as from another tab: the page stands, and reads who it is. */
+  const signInAs = async (account: string): Promise<void> => {
+    viewer = account
+    await refreshQueries(['me'])
+  }
   const { history } = renderApp({ path: PROPOSAL_OPEN, node, keyStore: testKeyStore() })
   await user.click(await screen.findByRole('button', { name: 'One by one' }))
   const run = within(await screen.findByRole('dialog', { name: 'One by one' }))
@@ -54,7 +68,7 @@ async function leaveWhileSigning() {
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Inbox' })).not.toBeInTheDocument())
   await act(async () => history.push(PROPOSAL_OPEN))
   await screen.findByRole('region', { name: 'Inbox' })
-  return { user, node, sign: () => act(async () => sign()), refuse: () => act(async () => refuse(new Error('Declined'))) }
+  return { user, node, signInAs, sign: () => act(async () => sign()), refuse: () => act(async () => refuse(new Error('Declined'))) }
 }
 
 describe('an answer that is being signed as the inbox is left', () => {
@@ -86,6 +100,19 @@ describe('an answer that is being signed as the inbox is left', () => {
     await sign()
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(run.getByText('2 left')).toBeInTheDocument()
+  })
+
+  it('is nothing to another account on the page, which has the request in its list', async () => {
+    const { signInAs, sign } = await leaveWhileSigning()
+    await screen.findByText('Sending the decision')
+    await signInAs('bob')
+    await waitFor(() => expect(screen.queryByText('Sending the decision')).not.toBeInTheDocument())
+    expect(screen.queryByText('Choice: “Approve”')).not.toBeInTheDocument()
+    expect(screen.queryByText('For two weeks.')).not.toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
+    await sign()
+    await pass(PRESSED)
+    expect(screen.queryByText('Decided on “Approve”')).not.toBeInTheDocument()
   })
 
   it('leaves the request open with its words and its choice where it did not go out, and says why', async () => {

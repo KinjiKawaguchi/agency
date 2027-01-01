@@ -168,7 +168,7 @@ type Order = ReturnType<typeof useOrder>
 type SendAnswer = ReturnType<typeof useSendAnswer>
 
 /** Only after five seconds can an answer be signed. Check the request again against the current inbox. */
-function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
+function useAnswers({ items, onSent }: RunInput, account: string, { settle, unsettle }: Order, sendAnswer: SendAnswer) {
   const { t } = useI18n()
   const words = t.oneByOne
   const toast = useToast()
@@ -181,7 +181,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
       return { isSent: false, why: words[standing], canSendAgain: false }
     }
     try {
-      const kept = await whileSigning(choice, () => sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer))
+      const kept = await whileSigning(account, choice, () => sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer))
       settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: kept.id })
       forgetHeld(titleOf(choice))
       onSent(choice.key, choice.draft)
@@ -203,7 +203,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
     onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
   })
   const { held, sending } = back
-  useLayoutEffect(() => keepHeld([...held, ...signingNow()].map(titleOf)), [held, sending])
+  useLayoutEffect(() => keepHeld([...held, ...signingNow().map(({ choice }) => choice)].map(titleOf)), [held, sending])
   return back
 }
 
@@ -267,14 +267,14 @@ function undoLast(said: Said | undefined, back: ReturnType<typeof useAnswers>, o
 }
 
 /** The queue advances immediately. Leaving cancels every answer still within its five seconds. */
-export function useRun(input: RunInput): Run {
+export function useRun(input: RunInput, account: string): Run {
   const { t } = useI18n()
   const outbox = useOutbox()
   const order = useOrder(input)
   const { open, takenBack, settled, total, settle, skip } = order
   const [said, say, sayNothing] = useSaid()
   const sendAnswer = useSendAnswer()
-  const back = useAnswers(input, order, sendAnswer)
+  const back = useAnswers(input, account, order, sendAnswer)
   const { held } = back
   const { putOff, isOnWay } = usePutOff(order, say, sayNothing)
   const comment = useComment(input, order, say, sendAnswer)

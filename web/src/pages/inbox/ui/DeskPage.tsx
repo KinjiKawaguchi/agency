@@ -78,7 +78,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Stryker restore ArrayDeclaration
 
   // What was answered one by one and is being signed is off the pile, as it is once it was signed.
-  const signing = useSigningNow((item, kept) => keepAnswer(item, kept))
+  const signing = useSigningNow(me?.account.id, (item, kept) => keepAnswer(item, kept))
   const items = useMemo(() => openItems(teams).filter(({ key }) => !signing.some((one) => one.key === key)), [teams, signing])
   // Where the keys and a decision go on to: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
   const offered = useMemo(() => items.filter((item) => isWaiting(item) || (!item.isMine && conditions.hasOthers)), [items, conditions.hasOthers])
