@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
-import { NodesLine, useNodesBehind } from '@/entities/node-behind'
+import { NodesLine, useNodesBehind } from '@/entities/node/node-behind'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/teamSettings'
 import { Nothing, Part } from '@/shared/Part'

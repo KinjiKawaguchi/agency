@@ -1,4 +1,4 @@
-import { MAX_NODES, type HomeNodes, type ListedNode } from '@/entities/home-node'
+import { MAX_NODES, type HomeNodes, type ListedNode } from '@/entities/node/home-node'
 
 /** Why a node would not come into the list: it is the one this page is from, the node's configuration lists it already, or the list is full. */
 export type NodeRefusal = 'own' | 'from-node' | 'full'

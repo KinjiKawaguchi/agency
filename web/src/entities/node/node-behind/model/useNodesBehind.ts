@@ -3,7 +3,7 @@ import { convergenceCalls, type OrgConvergence } from '@/api/calls/convergence'
 import { useApi } from '@/api/context'
 import type { ApiClient } from '@/api/client'
 import { meQuery } from '@/api/queries'
-import { guestOf, isNotTheOwner } from '@/entities/viewer/@x/node-behind'
+import { guestOf, isNotTheOwner } from '@/entities/viewer/@x/node/node-behind'
 import { completeOf, useCapability, useRead, useReadParts } from '@/shared/reading'
 
 /** The home node asks every other node of the org for each answer, and a node counts as late after ten minutes: nothing is gained by asking more often. */

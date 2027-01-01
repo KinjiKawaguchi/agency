@@ -1,5 +1,5 @@
 import type { MouseEventHandler, ReactNode } from 'react'
-import { NodesLine, useNodesBehind, useNodesSaid, type NodeBehind } from '@/entities/node-behind'
+import { NodesLine, useNodesBehind, useNodesSaid, type NodeBehind } from '@/entities/node/node-behind'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
