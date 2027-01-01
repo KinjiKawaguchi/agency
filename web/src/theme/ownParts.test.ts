@@ -29,7 +29,7 @@ const IN_FIXED_COLOURS = 'features/recovery/ui/recoveryPicture.css'
 // The mark of a task's state has two oranges of its own.
 const IN_MARKS = ['entities/task/ui/stateIcon.css: #cf5312', 'entities/task/ui/stateIcon.css: #f08748']
 
-const CONTROL = /<(?:button|input|select|textarea)\b/g
+const CONTROL = /<(?:button|input|select|textarea|dialog)\b/g
 const TEXT_SIZE = /\bfont(?:-size)?:[^;}]*?([\d.]+(?:px|r?em|pt))/g
 // A size written where the part is drawn: a class in brackets, or a style.
 const TEXT_SIZE_DRAWN = /\btext-\[[\d.]+[a-z]+\]|\bfontSize\b/g
@@ -64,9 +64,10 @@ describe('the whole client', () => {
   const drawn = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx') && !/^(?:mock|test)\/|\.(?:test|stories)\./.test(file))
   const controls = drawn.flatMap((file) => [...readFileSync(join(process.cwd(), 'src', file), 'utf8').matchAll(CONTROL)].map(([control]) => `${file}: ${control}`))
 
-  it('draws a button and a field nowhere but in the common parts', () => {
+  it('draws a button, a field and a dialog nowhere but in the common parts', () => {
     expect(drawn.length).toBeGreaterThan(300)
     expect(controls.some((one) => one.startsWith(DRAWS_CONTROLS))).toBe(true)
+    expect('<dialog open> <button> <AlertDialog>'.match(CONTROL)).toEqual(['<dialog', '<button'])
     expect(controls.filter((one) => !one.startsWith(DRAWS_CONTROLS))).toEqual([])
   })
 

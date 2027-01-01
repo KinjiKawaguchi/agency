@@ -4,6 +4,7 @@ import { useI18n } from '@/i18n'
 import { Input } from '@/shared/ui/input'
 import type { TargetDraft } from './useTargetDraft'
 import '@/i18n/areas/unitTargetEditor'
+import './targetSheet.css'
 
 interface Props {
   draft: TargetDraft

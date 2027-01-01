@@ -5,9 +5,9 @@ import type { Kpi } from '../../../../../../../bindings/Kpi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
+import { PlainDialog } from '@/shared/ui/plain-dialog'
 import type { Numbers } from './GoalCard'
 import { GoalMaker } from './GoalMaker'
-import { ModalSheet } from './ModalSheet'
 import type { TargetChangeAnswer, TargetRequest } from './targetChanges'
 import { useTargetRequest } from './useTargetRequest'
 import '@/i18n/areas/unitGoalAdd'
@@ -32,13 +32,9 @@ export function AddGoalDialog({ org, unit, kpis, numbers, onClose, onComplete }:
     onClose()
   })
   return (
-    <ModalSheet label={text.add} className="goal-dialog" onCancel={onClose}>
-      <div className="goal-dialog-head">
-        <h2>{text.add}</h2>
-        <IconButton icon="close" label={text.close} onClick={onClose} disabled={request.isPending} />
-      </div>
+    <PlainDialog title={text.add} size="wide" end={<IconButton icon="close" label={text.close} onClick={onClose} disabled={request.isPending} />} onLeave={onClose}>
       <GoalMaker org={org} kpis={kpis} numbers={numbers} request={request} />
-    </ModalSheet>
+    </PlainDialog>
   )
 }
 
