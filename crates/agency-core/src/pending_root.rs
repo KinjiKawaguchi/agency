@@ -1,11 +1,13 @@
 //! Root changes held for the owner (docs/protocol.md, "Pending root changes"). A root key that needs the owner's
 //! presence holds a checked request and gives it a handle (`202`). The owner sees and signs held changes together
 //! with `agency root-sign`. A joiner fetches the signed version by its handle; a member's node catches up.
+use crate::change_words::fields_of_sentences;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::unseen;
 use agency_proto::clock::{self, Duration};
 use agency_proto::device::{DeviceChange, DeviceOp};
+use agency_proto::history::HistoryChange;
 use agency_proto::invite::{code_from_bytes, JoinRequest};
 use agency_proto::org::{printable, Device, OrgDefinition, SignedOrg};
 use agency_proto::root_change::{
@@ -144,12 +146,28 @@ impl PendingRootChange {
         ))
     }
 
-    /// `as_ref_for_desk`, with its words said over `current` (`what_in`).
+    /// `as_ref_for_desk`, with its words said over `current` (`what_in`), and, for a version an agent signed, the fields
+    /// of its lines (`details_in`).
     pub fn as_ref_in(&self, current: &OrgDefinition) -> RootChangeRef {
         RootChangeRef {
             what: self.what_in(current),
+            change_details: self.details_in(current),
             ..self.as_ref_for_desk()
         }
+    }
+
+    /// The fields of the lines of a version an agent signed, one for each and in their order, worked out again over
+    /// `current`. `None` unless `current` is the version it was signed after, since a field can say what its sentence
+    /// does not (the name of what is removed), and where that gives other sentences than the ones it is held with: the
+    /// lines stand alone then.
+    fn details_in(&self, current: &OrgDefinition) -> Option<Vec<HistoryChange>> {
+        let RootChange::Unit { held, changes } = &self.change else {
+            return None;
+        };
+        if current.version.checked_add(1) != Some(held.body.version) {
+            return None;
+        }
+        fields_of_sentences(changes, current, &held.body)
     }
 
     /// How the presence prompt and the terminal name it: `what_in`, and the pairing code of the key it adds or removes:
@@ -320,6 +338,7 @@ impl PendingRootChange {
             unit,
             after,
             changes,
+            change_details: None,
             value: desk.value,
             by: desk.by,
             weekly_budget_usd: desk.weekly_budget_usd,

@@ -9,7 +9,7 @@ use proptest::sample::subsequence;
 use serde_json::{json, Value};
 
 /// The object a change is made in, the field, and what it becomes.
-fn changes() -> Vec<(&'static str, &'static str, Value)> {
+pub(super) fn changes() -> Vec<(&'static str, &'static str, Value)> {
     let seat = json!([{ "id": "designer", "label": "Designer" }]);
     let external = json!([{ "id": "vendor", "label": "Vendor", "relays": ["alice"] }]);
     let kpi = json!([{ "id": "speed", "label": "Speed", "kind": "product", "unit": "count", "goodWhen": "higher" }]);

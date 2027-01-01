@@ -1,0 +1,132 @@
+//! Property: what the owner is shown of a held version, what an approval of it would bind and what the history says of
+//! the same difference are the same changes, one for one. Each line has its fields, none is left out, and no line is said
+//! with the fields of another.
+//! Bounds: the changes of `property_tests`, any number of them together, on one small org.
+use super::complete_tests::{definition, read, set};
+use super::property_tests::changes;
+use super::{every_change_leading_first, every_change_with_fields};
+use crate::pending_root::{PendingRootChange, RootChange};
+use agency_proto::held_approval::{held_change_digest, held_change_text, rank_needed};
+use agency_proto::history::HistoryChange;
+use agency_proto::org::printable;
+use agency_proto::root_change::RootChangeRef;
+use agency_proto::{AccountKey, Id, OrgDefinition, Signed};
+use proptest::prelude::*;
+use proptest::sample::subsequence;
+use serde_json::{json, Value};
+
+/// The version after `definition()`, with each of `chosen` made.
+fn next_with(chosen: &[(&str, &str, Value)]) -> Value {
+    let mut next = definition();
+    set(&mut next, "", "version", &json!(2));
+    for (at, field, value) in chosen {
+        set(&mut next, at, field, value);
+    }
+    next
+}
+
+/// The version `after` that scout signed with the key of `dev`, held with `sentences`.
+fn held(after: &OrgDefinition, sentences: Vec<String>) -> PendingRootChange {
+    let id = |raw: &str| Id::parse(raw).unwrap();
+    let key = AccountKey::from_seed([6; 32]);
+    let doc = Signed::sign_agent_unit(after.clone(), id("dev"), id("scout"), None, &key).unwrap();
+    PendingRootChange {
+        id: "h".repeat(43),
+        org: id("acme"),
+        received_at: "2026-12-21T00:00:00Z".into(),
+        order: 1,
+        change: RootChange::Unit {
+            held: Box::new(doc),
+            changes: sentences,
+        },
+        signed_version: None,
+        signing: None,
+        approvals: vec![],
+    }
+}
+
+/// The sentences the node holds a version with, as `unit_versions` writes them when it comes.
+fn sentences(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
+    every_change_leading_first(before, after)
+        .into_iter()
+        .map(|(words, _)| words)
+        .collect()
+}
+
+/// Each line of `shown` with its fields, in an order of its own, so that two lists of the same changes are equal.
+fn in_order(shown: impl IntoIterator<Item = (String, HistoryChange)>) -> Vec<String> {
+    let mut lines: Vec<String> = shown
+        .into_iter()
+        .map(|(words, fields)| format!("{} {}", printable(&words), json!(fields)))
+        .collect();
+    lines.sort();
+    lines
+}
+
+/// The sentences that an approval of `shown` binds: those of the text its digest is made of.
+fn bound(shown: &RootChangeRef) -> Value {
+    let text: Value = serde_json::from_str(&held_change_text(shown).unwrap()).unwrap();
+    assert!(text.get("changeDetails").is_none(), "{text}");
+    text["changes"].clone()
+}
+
+proptest! {
+    #[test]
+    fn what_is_shown_what_is_bound_and_the_history_are_the_same_changes(
+        chosen in subsequence(changes(), 1..=changes().len())
+    ) {
+        let before = read(&definition());
+        let after = read(&next_with(&chosen));
+        let lines = sentences(&before, &after);
+        let shown = held(&after, lines.clone()).as_ref_in(&before);
+
+        let details = shown.change_details.clone();
+        prop_assert!(details.is_some(), "no fields for {:?}", shown.changes);
+        let details = details.unwrap_or_default();
+        prop_assert_eq!(details.len(), shown.changes.len());
+        prop_assert_eq!(
+            in_order(shown.changes.iter().cloned().zip(details)),
+            in_order(every_change_with_fields(&before, &after)),
+            "the history says the same"
+        );
+        prop_assert_eq!(bound(&shown), json!(shown.changes), "an approval would bind every line");
+        prop_assert_eq!(rank_needed(&before, &shown), None, "and none is taken");
+
+        // A line dropped from what is held is another change for an approval, and has no fields to hide it behind.
+        for dropped in 0..lines.len() {
+            let mut fewer = lines.clone();
+            fewer.remove(dropped);
+            let fewer = held(&after, fewer).as_ref_in(&before);
+            prop_assert_ne!(held_change_digest(&fewer), held_change_digest(&shown));
+            prop_assert_eq!(fewer.change_details, None);
+        }
+    }
+
+    /// Once the org has moved on, the sentences are still those the version came with, and no field is said of them,
+    /// whatever moved.
+    #[test]
+    fn over_another_version_the_sentences_stand_alone(
+        chosen in subsequence(changes(), 1..=changes().len()),
+        moved_by in subsequence(changes(), 0..=changes().len())
+    ) {
+        let before = read(&definition());
+        let after = read(&next_with(&chosen));
+        let held = held(&after, sentences(&before, &after));
+        let shown = held.as_ref_in(&read(&next_with(&moved_by)));
+        prop_assert_eq!(&shown.changes, &held.as_ref_in(&before).changes);
+        prop_assert_eq!(shown.change_details, None);
+    }
+}
+
+/// A node that reads no version of the org says the sentences, and no fields of them.
+#[test]
+fn a_held_version_has_fields_only_over_a_version_of_its_org() {
+    let before = read(&definition());
+    let after = read(&next_with(&[("/units/1", "label", json!("Quality"))]));
+    let held = held(&after, sentences(&before, &after));
+    assert_eq!(held.as_ref_for_desk().change_details, None);
+    assert_eq!(
+        held.as_ref_in(&before).change_details.map(|all| all.len()),
+        Some(1)
+    );
+}

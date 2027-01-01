@@ -134,7 +134,12 @@ fn judge(node: &Node, org: &Id, current: &SignedOrg, doc: &SignedOrg) -> Result<
     Ok(Judged {
         unit,
         removals,
-        changes: is_for_the_owner.then(|| every_change_leading_first(&current.body, &doc.body)),
+        changes: is_for_the_owner.then(|| {
+            every_change_leading_first(&current.body, &doc.body)
+                .into_iter()
+                .map(|(words, _)| words)
+                .collect()
+        }),
     })
 }
 
