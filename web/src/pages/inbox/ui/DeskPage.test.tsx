@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { handled, openComments, openDecide, openFailedAnswer, openMenu, showOthers } from '@/test/inboxMenus'
 import { refreshQueries, renderApp } from '@/test/render'
-import { draftOf, loadDrafts } from '@/entities/draft'
+import { draftOf, keptDrafts } from '@/entities/draft'
 import { createTestNode, decideAsTestDevice } from '@/test/testDevice'
 import { pile } from '@/test/pile'
 import { withRequestFor, PROPOSAL_OPEN } from '@/test/views'
@@ -342,7 +342,7 @@ describe('decision desk', () => {
   it('shows a request for someone else as read-only', async () => {
     const user = userEvent.setup()
     // A draft is kept for it (as a reload brings back), so that only the rule that it is not the viewer's to decide stops it from being sent.
-    window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
+    window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     const { node } = renderApp({ view: withRequestFor('frontend') })
     await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
@@ -359,7 +359,7 @@ describe('decision desk', () => {
   it('does not ask to confirm a request for someone else when the keys send', async () => {
     const user = userEvent.setup()
     // A draft is kept for it, and the confirmation is on: only the rule that it is not the viewer's to decide keeps the confirmation from opening.
-    window.sessionStorage.setItem('agency.drafts', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
+    window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([['acme:app:r-20261124-120000-e5f6', { text: 'Include them.', choice: 'yes' }]]))
     renderApp({ view: withRequestFor('frontend'), confirmBefore: true })
     await showOthers()
     await user.click(await screen.findByRole('option', { name: /nightly export include archived projects/ }))
@@ -390,7 +390,7 @@ describe('decision desk', () => {
     expect(failed).toHaveTextContent('Could not be sent')
     await user.click(within(failed).getByRole('button', { name: `Discard: ${PROPOSAL}` }))
     expect(pile.queryByText(PROPOSAL)).toBeNull()
-    await waitFor(() => expect(draftOf(loadDrafts(), 'acme:app:r-20261124-113000-c3d4').choice).toBe('reject'))
+    await waitFor(() => expect(draftOf(keptDrafts('alice').drafts, 'acme:app:r-20261124-113000-c3d4').choice).toBe('reject'))
   })
 
   it('warns when a team’s data is a copy that could not be refreshed', async () => {

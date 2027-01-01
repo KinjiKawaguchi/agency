@@ -1,6 +1,6 @@
 import { useEffect, type ComponentType } from 'react'
-import { POLL_MS } from '../api/queries'
-import { onDemand, useOnDemand, type OnDemand } from '../shared/lib/loading'
+import { POLL_MS } from '@/api/queries'
+import { onDemand, useOnDemand, type OnDemand } from '@/shared/lib/loading'
 
 /** What says the notices, with its words: it draws nothing, so the first screen does not wait for it. */
 const notices = onDemand<ComponentType>(async () => (await import('./Notices')).Notices)

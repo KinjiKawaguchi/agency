@@ -15,6 +15,8 @@ vi.mock('./ui/list/controls/controls', () => ({ controls: { now: () => source().
 
 // The files of an open request are fetched ahead in idle time too, which is in useRequestAhead.test.tsx: here only those of the controls wait for it.
 vi.mock('./ui/request/useRequestAhead', () => ({ useRequestAhead: () => undefined }))
+// So is the frame of the notices, which is in noticesAsked.test.tsx.
+vi.mock('./ui/list/notices/InboxNotices', () => ({ InboxNotices: () => null }))
 
 let parts: Parts
 beforeAll(async () => {

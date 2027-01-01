@@ -51,7 +51,7 @@ function listenForErrors() {
 
 describe('what the desk sends of a decision', () => {
   it('treats a stored option that is no longer offered as no choice', async () => {
-    window.sessionStorage.setItem('agency.drafts', JSON.stringify([[`acme:app:${PROPOSAL_TARGET}`, { text: '', choice: 'former-option' }]]))
+    window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([[`acme:app:${PROPOSAL_TARGET}`, { text: '', choice: 'former-option' }]]))
     const { node } = renderApp({ path: PROPOSAL_OPEN })
     const box = await openDecide()
     expect(box.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
@@ -174,7 +174,7 @@ describe('the keys of the desk', () => {
     await user.keyboard('{Meta>}{Enter}{/Meta}')
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(node.decisions()).toEqual([])
-    expect(JSON.parse(window.sessionStorage.getItem('agency.drafts') ?? '[]')).toEqual([])
+    expect(JSON.parse(window.sessionStorage.getItem('agency.drafts.alice') ?? '[]')).toEqual([])
   })
 })
 
@@ -302,7 +302,7 @@ describe('what a decision given up comes back as', () => {
     const recent = await handled()
     await user.click(await within(recent).findByRole('button', { name: 'Discard: Task seven' }))
     await waitFor(() => expect(within(recent).queryByRole('button', { name: 'Discard: Task seven' })).toBeNull())
-    expect(window.sessionStorage.getItem('agency.drafts') ?? '[]').not.toContain('priority:')
+    expect(window.sessionStorage.getItem('agency.drafts.alice') ?? '[]').not.toContain('priority:')
   })
 })
 

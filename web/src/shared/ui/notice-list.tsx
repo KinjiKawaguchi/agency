@@ -7,15 +7,18 @@ import './notice-list.css'
 export interface NoticeThing {
   key: string
   name: string
+  /** What stands at the end of its row, such as since when. */
+  at?: string | undefined
   why: ReactNode
 }
 
-function Thing({ name, why }: NoticeThing) {
+function Thing({ name, at, why }: NoticeThing) {
   const [isOpen, setOpen] = useState(false)
   return (
     <li>
       <button type="button" className="notice-thing" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
         <span>{name}</span>
+        {at === undefined ? null : <span className="notice-at">{at}</span>}
         <span className="notice-turn" aria-hidden="true" />
       </button>
       <Fold isOpen={isOpen}>
@@ -27,11 +30,12 @@ function Thing({ name, why }: NoticeThing) {
 
 export const NoticeThings = ({ things }: { things: readonly NoticeThing[] }) => <>{things.map((thing) => <Thing {...thing} key={thing.key} />)}</>
 
-/** One line for many things. The line is the button, and its card holds the list. */
-export function NoticeList({ said, label, children }: { said: string; label: string; children: ReactNode }) {
+/** One line for many things. The line is the button, and its card holds the list, with what is true of them all under it (`foot`), in sight while the list scrolls. */
+export function NoticeList({ said, label, foot, children }: { said: string; label: string; foot?: string; children: ReactNode }) {
   return (
     <Info said={said} label={label} isTrouble isList>
       <ul className="notice-list">{children}</ul>
+      {foot === undefined ? null : <span className="notice-foot">{foot}</span>}
     </Info>
   )
 }
