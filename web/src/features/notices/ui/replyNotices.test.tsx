@@ -1,10 +1,10 @@
-import conversationSample from '../../../testdata/conversation.client.sample.json' with { type: 'json' }
-import listSample from '../../../testdata/conversation-list.sample.json' with { type: 'json' }
+import conversationSample from '../../../../../testdata/conversation.client.sample.json' with { type: 'json' }
+import listSample from '../../../../../testdata/conversation-list.sample.json' with { type: 'json' }
 import { act, screen } from '@testing-library/react'
-import { createApiClient } from '../api/client'
-import { CONVERSATIONS_KEY } from '../api/queries'
-import { currentQueryClient, refreshQueries, renderApp } from '../test/render'
-import { createTestNode } from '../test/testDevice'
+import { createApiClient } from '@/api/client'
+import { CONVERSATIONS_KEY } from '@/api/queries'
+import { currentQueryClient, refreshQueries, renderApp } from '@/test/render'
+import { createTestNode } from '@/test/testDevice'
 
 // An agent's reply, told in the page: the conversations that await a reply, and the one on screen, are read; the first read of each is its baseline.
 const agent = (listSample.agents as Array<Record<string, unknown>>).find((one) => one.talkWith === 'swe-1')!

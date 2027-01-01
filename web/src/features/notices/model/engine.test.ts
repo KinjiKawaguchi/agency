@@ -1,4 +1,4 @@
-import fixture from '../../../testdata/notifications.json' with { type: 'json' }
+import fixture from '../../../../../testdata/notifications.json' with { type: 'json' }
 import { advance, START, type EngineState, type EventKind, type NoticeEvent, type Own, type Reading } from './engine'
 
 // The same file the iPhone app's tests read, so the two clients cannot say different things are new.
