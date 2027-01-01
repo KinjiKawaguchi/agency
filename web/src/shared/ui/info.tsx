@@ -27,6 +27,7 @@ function Info({
   isTrouble = false,
   ellipsis = false,
   preferAbove = false,
+  isList = false,
   said,
   children,
 }: {
@@ -39,6 +40,8 @@ function Info({
   /** The words it opens are cut from the line at this point. */
   ellipsis?: boolean
   preferAbove?: boolean
+  /** What it opens is a list with a height and edges of its own, which scrolls in it. */
+  isList?: boolean
   /** Words that are part of the mark: it stands before them, mark and words are one button, and they are its name. `label` then names only what it opens. */
   said?: string
   children: React.ReactNode
@@ -124,6 +127,7 @@ function Info({
         onPointerLeave={leave}
         className={cn(
           "fixed inset-auto m-0 box-border scale-95 rounded-xl bg-(--bg) p-3 text-[13px] leading-[1.7] font-normal text-foreground opacity-0 shadow-(--shadow-float) ring-1 ring-border transition-[scale,opacity,display,overlay] transition-discrete duration-(--time-change) ease-(--ease-move) motion-reduce:transition-none open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0",
+          isList ? "notice-card" : undefined,
           isWide ? "w-max max-w-[min(460px,calc(100%-16px))]" : "w-[min(300px,calc(100%-16px))]"
         )}
       >
