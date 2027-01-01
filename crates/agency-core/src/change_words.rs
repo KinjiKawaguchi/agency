@@ -17,6 +17,8 @@ mod fields_tests;
 mod held_tests;
 mod kpis;
 mod nodes;
+#[cfg(test)]
+mod one_thing_tests;
 mod people;
 mod places;
 #[cfg(test)]

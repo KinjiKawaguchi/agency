@@ -2,6 +2,10 @@
 use super::complete_tests::{definition, key, read, set};
 use super::{describe, every_change, every_change_leading_first, lead_rank};
 use crate::owner_changes::quoted;
+use agency_proto::history::{
+    ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, NamedId,
+};
+use agency_proto::Id;
 use serde_json::{json, Value};
 
 /// An org with what the changes below need, and nine seats and a KPI whose names change beside them.
@@ -62,6 +66,78 @@ fn weighty() -> Vec<(&'static str, &'static str, Value, &'static str)> {
         ("/units/1", "head", json!("bob"), "make bob the head of department qa"),
         ("/people/1", "label", json!("Robert"), "rename member bob from \"Bob\" to \"Robert\""),
     ]
+}
+
+/// The lines in the order they lead in, the groups apart: what may approve, act, spend and see goes before a removal, and
+/// that before a name. A group holds each value that says the same kind of thing, whatever it is about.
+#[test]
+fn each_line_leads_in_the_order_of_what_it_weighs() {
+    use ChangeStep::*;
+    use ChangeSubject::*;
+    let bob = NamedId::new(Id::parse("bob").unwrap(), None);
+    let step = ChangeOutcome::Step;
+    let name = || Some(ChangeOutcome::name("Robert"));
+    let groups: Vec<Vec<(ChangeSubject, Option<ChangeOutcome>)>> = vec![
+        vec![(RevokedKeys, None)],
+        vec![
+            (Device, None),
+            (Device, Some(step(NoCustody))),
+            (Device, Some(step(NewKey))),
+        ],
+        vec![
+            (Member, None),
+            (Seat, Some(ChangeOutcome::AnsweredBy(vec![bob.clone()]))),
+            (ExternalParty, Some(step(TeamOwnerAnswers))),
+            (Agent, Some(ChangeOutcome::unit("Ops"))),
+            (Seat, Some(step(NoUnit))),
+            (Agent, Some(ChangeOutcome::AddedBy(bob))),
+            (ExternalParty, Some(step(NoAdder))),
+        ],
+        vec![(Node, None)],
+        vec![
+            (UnitKey, None),
+            (Root, None),
+            (RecoveryKey, None),
+            (SequencerKey, None),
+        ],
+        vec![
+            (WeeklyBudget, Some(ChangeOutcome::WeeklyBudgetUsd(5))),
+            (Team, Some(ChangeOutcome::PlannedWeeklyBudgetUsd(5))),
+            (Team, Some(step(NoPlan))),
+        ],
+        vec![
+            (Kpi, Some(step(ShownToTeams))),
+            (Kpi, Some(step(NotShownToTeams))),
+        ],
+        vec![(Device, name()), (Member, name()), (Node, name())],
+    ];
+    let place = |kind, about, became: &Option<ChangeOutcome>| {
+        let mut fields = HistoryChange::new(kind, about);
+        fields.became = became.clone();
+        lead_rank(&fields)
+    };
+    let mut places = vec![];
+    for group in &groups {
+        let found: Vec<Option<u8>> = group
+            .iter()
+            .map(|(about, became)| place(ChangeKind::Changed, *about, became))
+            .collect();
+        assert!(
+            found[0].is_some() && found.iter().all(|one| *one == found[0]),
+            "{group:?}: {found:?}"
+        );
+        places.push(found[0]);
+    }
+    let removal = place(ChangeKind::Removed, Agent, &None);
+    places.insert(places.len() - 1, removal);
+    assert!(places.windows(2).all(|two| two[0] < two[1]), "{places:?}");
+    for about in [Seat, Team, Department, Agent, ExternalParty, Kpi, Org] {
+        assert_eq!(
+            place(ChangeKind::Changed, about, &name()),
+            None,
+            "{about:?}"
+        );
+    }
 }
 
 #[test]

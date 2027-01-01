@@ -70,7 +70,8 @@ fn member_lines(both: [&OrgDefinition; 2], old: &Person, person: &Person) -> Vec
         let words = format!("{verb} the root's node host member {}", person.id);
         entry.line(Says::step(step), words)
     });
-    // Whether it hosts teams only is said where that changed: a kind written out that says the same is not.
+    // The line on hosting teams only says a kind that comes or goes. Any other kind, which a later release may add, is left
+    // to `beside`, so that it does not go unsaid.
     let kind = (old.is_node() != person.is_node()).then_some("kind");
     let said: Vec<&str> = SAID_OF_A_MEMBER
         .into_iter()

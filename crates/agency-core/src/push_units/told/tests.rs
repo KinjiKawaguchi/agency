@@ -1,5 +1,6 @@
-use super::super::what;
+use super::super::{placed, what};
 use crate::change_words::{every_change_leading_first, every_change_with_fields};
+use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
 use agency_proto::OrgDefinition;
 use serde_json::{json, Value};
 
@@ -74,4 +75,24 @@ fn another_change_is_said_in_the_words_of_the_history() {
         .map(|(words, _)| words)
         .collect();
     assert_eq!(notice(&before, &after), words.join("; "));
+}
+
+/// Changes of one KPI are said once, at the place of the one that weighs most, whichever comes first.
+#[test]
+fn what_is_said_once_stands_where_its_weightiest_change_does() {
+    let of = |became: ChangeOutcome| {
+        let mut fields =
+            HistoryChange::new(ChangeKind::Changed, ChangeSubject::Kpi).with_id("speed");
+        fields.became = Some(became);
+        fields
+    };
+    let light = of(ChangeOutcome::name("Pace"));
+    let heavy = of(ChangeOutcome::Step(ChangeStep::ShownToTeams));
+    let words = ["one".to_owned(), "two".to_owned()];
+    let alone = placed(&words[..1], std::slice::from_ref(&heavy));
+    assert_eq!(alone[0].1, "change KPI speed");
+    assert_ne!(alone, placed(&words[..1], std::slice::from_ref(&light)));
+    for both in [[light.clone(), heavy.clone()], [heavy, light]] {
+        assert_eq!(placed(&words, &both), alone);
+    }
 }
