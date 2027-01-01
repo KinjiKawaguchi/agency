@@ -6,7 +6,7 @@ use crate::strict_read::read_one_strict;
 use agency_core::agent_messages::{CopiedMessage, DroppedCopies, SentRecord, TakenRecord};
 use agency_core::conversations::{ConversationMarks, ConversationReads, ConversationRecord};
 use agency_core::error::Result;
-use agency_core::ports::ConversationStore;
+use agency_core::ports::{ConversationStore, TakenMessage};
 use agency_proto::{EnvelopeId, Id};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
@@ -126,8 +126,14 @@ impl ConversationStore for DataDir {
         self.add_taken(&[id.as_str().to_owned(), in_hand_key(id)], at)
     }
 
-    fn is_message_in_hand(&self, id: &EnvelopeId) -> Result<bool> {
-        Ok(self.taken()?.contains_key(&in_hand_key(id)))
+    fn message_taken(&self, id: &EnvelopeId) -> Result<Option<TakenMessage>> {
+        let taken = self.taken()?;
+        let state = if taken.contains_key(&in_hand_key(id)) {
+            TakenMessage::InHand
+        } else {
+            TakenMessage::Settled
+        };
+        Ok(taken.contains_key(id.as_str()).then_some(state))
     }
 
     fn settle_message_in_hand(&self, id: &EnvelopeId) -> Result<()> {

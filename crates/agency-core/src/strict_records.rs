@@ -6,6 +6,7 @@
 use crate::conversations::ConversationRecord;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
+use crate::ports::TakenMessage;
 use agency_proto::{EnvelopeId, Id};
 
 fn unreadable() -> Error {
@@ -25,11 +26,9 @@ pub(crate) fn is_message_taken(node: &Node, id: &EnvelopeId) -> Result<bool> {
     node.store().is_message_taken(id).map_err(|_| unreadable())
 }
 
-/// Whether the message was being handed to the runtime when this node last wrote of it.
-pub(crate) fn is_message_in_hand(node: &Node, id: &EnvelopeId) -> Result<bool> {
-    node.store()
-        .is_message_in_hand(id)
-        .map_err(|_| unreadable())
+/// How far the message with this id is, none when the id is not taken.
+pub(crate) fn message_taken(node: &Node, id: &EnvelopeId) -> Result<Option<TakenMessage>> {
+    node.store().message_taken(id).map_err(|_| unreadable())
 }
 
 /// That the decision log can be read, before an effect that is to be logged: a decision that was sent or applied and

@@ -124,6 +124,15 @@ pub trait ClaimStore {
     fn remove_claim(&self, digest: &str) -> Result<()>;
 }
 
+/// How far a message is whose id is taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenMessage {
+    /// Its id has the mark: it is being handed to the runtime, or its hand-over was cut short.
+    InHand,
+    /// The runtime took it or refused it for good, or a release that wrote no marks took it.
+    Settled,
+}
+
 /// The messages to agents a team's node took, its teams' conversations (`conversations`), and the agent messages it
 /// sent and took (`agent_messages`).
 pub trait ConversationStore {
@@ -134,8 +143,9 @@ pub trait ConversationStore {
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
     /// Takes the id with a mark beside it, in one write: the message is being handed to the runtime.
     fn record_message_in_hand(&self, id: &EnvelopeId, at: &str) -> Result<()>;
-    /// Whether the id has that mark. An id without one is settled.
-    fn is_message_in_hand(&self, id: &EnvelopeId) -> Result<bool>;
+    /// How far the message with this id is, none when the id is not taken: one answer from one read, since a hand-over
+    /// may end between two.
+    fn message_taken(&self, id: &EnvelopeId) -> Result<Option<TakenMessage>>;
     /// Takes the mark away and keeps the id: the runtime took the message, or refused it for good.
     fn settle_message_in_hand(&self, id: &EnvelopeId) -> Result<()>;
     /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
