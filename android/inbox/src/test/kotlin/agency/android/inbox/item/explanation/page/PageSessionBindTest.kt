@@ -10,6 +10,7 @@ import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Message
 import android.os.Messenger
 import android.view.Display
 import android.view.SurfaceView
@@ -82,7 +83,10 @@ private class BindingSystem(private val binds: List<HeldBind>) : ContextWrapper(
 
 private class HostEnd {
     val received = mutableListOf<Int>()
-    val binder: IBinder = Messenger(Handler(Looper.getMainLooper()) { received += it.what; true }).binder
+    private var app: Messenger? = null
+    val binder: IBinder = Messenger(Handler(Looper.getMainLooper()) { received += it.what; app = it.replyTo ?: app; true }).binder
+
+    fun say(what: Int) = checkNotNull(app).send(Message.obtain(null, what))
 }
 
 private class WindowedSurface(context: Context) : SurfaceView(context) {
@@ -242,6 +246,47 @@ class PageSessionBindTest {
         idleMain()
         assertEquals(emptyList<Int>(), oldHost.received)
         assertEquals(listOf(PageMessages.START), newHost.received)
+    }
+
+    /** A page that its host has started, and the host's end of it. */
+    private fun started(system: BindingSystem): Pair<OpenedPage, HostEnd> {
+        val page = open(system)
+        val host = HostEnd()
+        system.awaitCalls(1)
+        system.links.single().onServiceConnected(hostName, host.binder)
+        idleMain()
+        assertEquals(listOf(PageMessages.START), host.received)
+        return page to host
+    }
+
+    @Test
+    fun `a page that ends for want of a surface has told its host to stop`() {
+        val system = BindingSystem(listOf(bind().apply { letGo() }))
+        val (page, host) = started(system)
+
+        host.say(PageMessages.SURFACE)
+        idleMain()
+
+        assertEquals(listOf(PageUnavailable.NO_SURFACE), page.ends)
+        assertEquals(listOf(PageMessages.START, PageMessages.STOP), host.received)
+        system.awaitCalls(2)
+        page.session.close()
+        idleMain()
+        assertEquals("the host is told once", listOf(PageMessages.START, PageMessages.STOP), host.received)
+    }
+
+    @Test
+    fun `a page that its host ended sends no stop, which the next page there would take for its own`() {
+        val system = BindingSystem(listOf(bind().apply { letGo() }))
+        val (page, host) = started(system)
+
+        host.say(PageMessages.ENDED)
+        idleMain()
+
+        assertEquals(1, page.ends.size)
+        assertEquals(listOf(PageMessages.START), host.received)
+        system.awaitCalls(2)
+        assertEquals(listOf("bind 0", "release 0"), system.calls)
     }
 
     @Test

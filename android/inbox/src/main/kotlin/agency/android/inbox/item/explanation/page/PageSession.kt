@@ -56,15 +56,9 @@ internal class PageSession(
         PageBinds.bind(context, Intent(context, PageHostService::class.java), link) { end(PageUnavailable.NO_SURFACE) }
     }
 
-    /** Ends the page: the host is told, and the bind is let go, which ends the host's process work for this page. */
+    /** Ends the page without a word to the screen. */
     fun close() {
-        if (isFinished) return
-        try {
-            host?.send(Message.obtain(null, PageMessages.STOP))
-        } catch (_: RemoteException) {
-            // The host is already gone.
-        }
-        release()
+        if (!isFinished) release()
     }
 
     private fun start(messenger: Messenger, displayId: Int, token: IBinder, width: Int, height: Int, content: PageContent) {
@@ -103,7 +97,11 @@ internal class PageSession(
             PageMessages.SURFACE -> showSurface(message.data)
             PageMessages.WORD -> PageWord.entries.getOrNull(message.arg1)?.let(onWord)
             PageMessages.NEWS -> readNewsMessage(message.arg1, message.data)?.let(onNews)
-            PageMessages.ENDED -> end(readReason(message.data?.getString(PageMessages.REASON)))
+            PageMessages.ENDED -> {
+                // It has stopped by itself. A stop names no page, so one sent now could reach the page that has started there since.
+                host = null
+                end(readReason(message.data?.getString(PageMessages.REASON)))
+            }
             else -> Unit
         }
     }
@@ -124,8 +122,17 @@ internal class PageSession(
         onEnded(reason)
     }
 
+    /**
+     * However the page ends, its host is told before the bind is let go: the next page may be bound before this bind is released, and the host starts it only when this one is over. Both words
+     * go from the main thread through the service's one binder, so the stop comes before that start.
+     */
     private fun release() {
         isFinished = true
+        try {
+            host?.send(Message.obtain(null, PageMessages.STOP))
+        } catch (_: RemoteException) {
+            // The host is already gone.
+        }
         connection?.let { PageBinds.unbind(context, it) }
         connection = null
         surface = null
