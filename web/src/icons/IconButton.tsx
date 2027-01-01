@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, Ref } from 'react'
 import { useI18n } from '../i18n'
 import { Icon } from './Icon'
 import type { IconName } from './registry'
+import { PlainButton } from '../shared/ui/plain-button'
 import '../i18n/areas/core'
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title' | 'aria-label' | 'children' | 'type'> {
@@ -23,8 +24,8 @@ export function IconButton({ icon, label, hint, type = 'button', className, ...r
   const { t } = useI18n()
   const word = label ?? t.icons.words[icon]
   return (
-    <button {...rest} type={type} className={`icon-button${className === undefined ? '' : ` ${className}`}`} title={hint ?? word} aria-label={word}>
+    <PlainButton look="bare" data-slot="icon-button" {...rest} type={type} className={`icon-button${className === undefined ? '' : ` ${className}`}`} title={hint ?? word} aria-label={word}>
       <Icon name={icon} />
-    </button>
+    </PlainButton>
   )
 }

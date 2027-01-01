@@ -9,6 +9,7 @@ import { verdictOf, type Bound } from '../model/latency'
 import { lengthOf, useTimes } from './useTimes'
 import type { GroupTrend as Trend } from './HourTrend'
 import { VerdictMark } from './VerdictMark'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/latency'
 import '@/i18n/areas/metrics'
 
@@ -63,7 +64,7 @@ export function GroupLine({ group, limitMs, most, hours, isOpen, onToggle }: Gro
   ] as const
   return (
     <li>
-      <button type="button" className="latency-row" aria-expanded={isOpen} onClick={onToggle}>
+      <PlainButton look="bare" className="latency-row" aria-expanded={isOpen} onClick={onToggle}>
         <span className="latency-name">
           <span>{name}</span> <VerdictMark verdict={group.mark?.verdict} calls={group.mark?.calls} />
         </span>{' '}
@@ -81,7 +82,7 @@ export function GroupLine({ group, limitMs, most, hours, isOpen, onToggle }: Gro
         <span className="latency-chevron">
           <Icon name="back" />
         </span>
-      </button>
+      </PlainButton>
       <Fold isOpen={isOpen}>{isOpen || wasOpened ? <Detail name={name} group={group} limitMs={limitMs} hours={hours} more={more} /> : null}</Fold>
     </li>
   )

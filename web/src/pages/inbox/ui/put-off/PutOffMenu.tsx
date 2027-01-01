@@ -4,6 +4,7 @@ import { useI18n } from '@/i18n'
 import { Info } from '@/shared/ui/info'
 import { holdTimes } from './times'
 import { timeWord } from './words'
+import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/putOff'
 import './putOffMenu.css'
 
@@ -19,10 +20,10 @@ export function PutOffMenu({ onChoose }: { onChoose: (until: Date | undefined) =
         <Info label={text.aboutAuthor}>{text.author}</Info>
       </p>
       {holdTimes(now).map(({ choice, at }) => (
-        <button key={choice} type="button" className="put-off-choice" onClick={() => onChoose(at)}>
+        <PlainButton look="bare" key={choice} className="put-off-choice" onClick={() => onChoose(at)}>
           <span>{text.choices[choice]}</span>
           {at === undefined ? null : <small>{timeWord(t, fmt, timestampOf(at), now)}</small>}
-        </button>
+        </PlainButton>
       ))}
     </>
   )
