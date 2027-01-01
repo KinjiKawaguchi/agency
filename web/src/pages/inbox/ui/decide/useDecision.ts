@@ -15,7 +15,7 @@ import { stopListening } from '@/shared/voice'
 import { requestWords } from '../../model/requestWords'
 import { actionsOf, optionOf, type SendRequest } from './actions'
 
-function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
+function useSend(account: string | undefined, onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
   const sendAnswer = useSendAnswer()
   const outbox = useOutbox()
@@ -40,7 +40,7 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
       if (signingNow.current.has(item.key)) return
       signingNow.current.add(item.key)
       try {
-        const decision = await sendAnswer(item, draft, kept)
+        const decision = await sendAnswer(item, draft, kept, { account })
         setDrafts((current) => afterDraftSent(current, item.key, kept))
         onMade(item, draft, decision, asComment)
       } catch (failure) {
@@ -49,17 +49,17 @@ function useSend(onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asCo
         signingNow.current.delete(item.key)
       }
     },
-    [drafts, onMade, sendAnswer, t, toast],
+    [account, drafts, onMade, sendAnswer, t, toast],
   )
 
   return { drafts, setDrafts, draftStorage, send }
 }
 
-/** One draft and one confirmation for the request on screen, whether it stands in the inbox or beside another page. */
-export function useDecision(current: DeskItem | undefined, onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
+/** One draft and one confirmation for the request on screen, whether it stands in the inbox or beside another page. What is sent is the answer of `account`, the viewer of the page. */
+export function useDecision(current: DeskItem | undefined, account: string | undefined, onMade: (item: DeskItem, draft: Draft, kept: KeptDecision, asComment: boolean) => void) {
   const { t } = useI18n()
   const toast = useToast()
-  const { drafts, setDrafts, draftStorage, send } = useSend(onMade)
+  const { drafts, setDrafts, draftStorage, send } = useSend(account, onMade)
   const recovered = useRef(new Set<string>())
   const recoverDraft = (key: string, draft: Draft, id: string): void => {
     if (recovered.current.has(id)) return
@@ -79,14 +79,14 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
   const stored = current === undefined ? EMPTY_DRAFT : draftOf(drafts, current.key)
   const draft = current === undefined || stored.choice === null || optionOf(current, stored) !== undefined ? stored : { ...stored, choice: null }
   const isConfirmBefore = useConfirmBefore()
-  const [confirming, setConfirming] = useState<{ key: string; words: string; asComment: boolean; text?: string } | null>(null)
-  // The confirmation is about the open request and ends with it, whether another was opened or this one left the list: the check for a replaced explanation is the open request's.
+  const [confirming, setConfirming] = useState<{ key: string; account: string | undefined; words: string; asComment: boolean; text?: string } | null>(null)
+  // The confirmation is the viewer's, about the open request, and ends with either, whether another was opened, this one left the list, or another account is on the page: the check for a replaced explanation is the open request's.
   // Stryker disable next-line StringLiteral: with no request open nothing reads the signing state, so the org it is asked for can be any
   const signing = useSigningState(current?.view.org ?? '' /* stand-in-ok(routing): which org signs for the open request; there is none when no request is open */)
   const watches = useWatches()
   const watching = useShownRequest(watches, current)
   const wordsChanged = current !== undefined && confirming?.key === current.key && confirming.words !== requestWords(current.request)
-  const isCurrent = current !== undefined && confirming?.key === current.key && canDecide(current) && !watching.isHeld && !wordsChanged
+  const isCurrent = current !== undefined && confirming?.key === current.key && confirming.account === account && canDecide(current) && !watching.isHeld && !wordsChanged
   useEffect(() => {
     if (confirming === null || isCurrent) return
     setConfirming(null)
@@ -103,7 +103,7 @@ export function useDecision(current: DeskItem | undefined, onMade: (item: DeskIt
     if (shownText !== undefined) setDrafts((now) => withDraft(now, current.key, { text: shownText }))
     // A comment decides nothing and is sent at once; the first send after a replaced explanation was read is confirmed whatever the setting says.
     if (!shouldConfirm(isConfirmBefore && !asComment, watching.isConfirmationForced)) return void send(current, asComment, shownText)
-    setConfirming({ key: current.key, words: requestWords(current.request), asComment, text: shownText })
+    setConfirming({ key: current.key, account, words: requestWords(current.request), asComment, text: shownText })
   }
 
   const isConfirmingComment = confirming?.asComment === true
