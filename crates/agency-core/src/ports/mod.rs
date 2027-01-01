@@ -38,11 +38,12 @@ pub use sources::{
     RepoFacts, UsageReading, NOT_READ_HERE, STILL_BEING_READ,
 };
 pub use store::{
-    AboutStore, AgentKeyStore, AppliedLog, Applying, AuditStore, BoundReaderStore, ClaimStore,
+    AboutStore, AgentKeyStore, AppliedLog, AuditStore, BoundReaderStore, ClaimStore,
     ClientsSeenStore, ConversationStore, DecisionLogStore, DeviceClientStore, DeviceRequestStore,
     GuestStore, HoldStore, InviteStore, OrgStore, OutboxBell, OutboxStore, OutcomeStore,
     OwnOriginStore, PendingRootStore, PluginStore, PushStore, ReleaseStore, ReplicaStore,
-    ShipLedger, ShipRecord, Store, TimelineAgents, TimelineStore, TimelineTeams,
+    ShipLedger, ShipRecord, Store, TakenEnvelope, TakenMessage, TimelineAgents, TimelineStore,
+    TimelineTeams,
 };
 
 pub trait Clock: Send + Sync {

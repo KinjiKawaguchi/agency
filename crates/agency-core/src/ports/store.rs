@@ -124,6 +124,15 @@ pub trait ClaimStore {
     fn remove_claim(&self, digest: &str) -> Result<()>;
 }
 
+/// How far a message is whose id is taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenMessage {
+    /// Its id has the mark: it is being handed to the runtime, or its hand-over was cut short.
+    InHand,
+    /// The runtime took it or refused it for good, or a release that wrote no marks took it.
+    Settled,
+}
+
 /// The messages to agents a team's node took, its teams' conversations (`conversations`), and the agent messages it
 /// sent and took (`agent_messages`).
 pub trait ConversationStore {
@@ -134,8 +143,9 @@ pub trait ConversationStore {
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
     /// Takes the id with a mark beside it, in one write: the message is being handed to the runtime.
     fn record_message_in_hand(&self, id: &EnvelopeId, at: &str) -> Result<()>;
-    /// Whether the id has that mark. An id without one is settled.
-    fn is_message_in_hand(&self, id: &EnvelopeId) -> Result<bool>;
+    /// How far the message with this id is, none when the id is not taken: one answer from one read, since a hand-over
+    /// may end between two.
+    fn message_taken(&self, id: &EnvelopeId) -> Result<Option<TakenMessage>>;
     /// Takes the mark away and keeps the id: the runtime took the message, or refused it for good.
     fn settle_message_in_hand(&self, id: &EnvelopeId) -> Result<()>;
     /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
@@ -215,9 +225,11 @@ pub trait ConversationStore {
     ) -> Result<()>;
 }
 
-/// How far an envelope is whose effect was begun and not recorded as ended.
+/// How far an envelope is whose id is recorded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Applying {
+pub enum TakenEnvelope {
+    /// It was applied to its end, or by a release that wrote no marks.
+    Applied,
     /// It is being applied.
     InHand,
     /// The node stopped while it applied it: nobody can know whether it took effect.
@@ -231,11 +243,12 @@ pub trait AppliedLog {
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
     /// Records the id with a mark beside it, in one write: the envelope is being applied.
     fn record_applying(&self, id: &EnvelopeId, at: &str) -> Result<()>;
-    /// What the mark beside the id says. An id without one was applied to its end.
-    fn applying(&self, id: &EnvelopeId) -> Result<Option<Applying>>;
+    /// How far the envelope with this id is, none when the id is not recorded: one answer from one read, since another
+    /// process may write between two.
+    fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>>;
     /// Takes the mark away and keeps the id: the envelope was applied.
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()>;
-    /// Turns each mark of an envelope that is being applied, but those `is_in_hand` names, into `Applying::CutShort`:
+    /// Turns each mark of an envelope that is being applied, but those `is_in_hand` names, into `TakenEnvelope::CutShort`:
     /// whoever was applying it is gone.
     fn cut_short_applying(&self, is_in_hand: &dyn Fn(&str) -> bool) -> Result<()>;
     /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way

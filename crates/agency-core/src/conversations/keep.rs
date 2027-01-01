@@ -3,13 +3,13 @@
 //! runtime (a team on this node) or to the team's node. For a team on another node, the home node keeps its own copy of
 //! what its member signed, so that the member's record is never the team node's word (RED-73).
 use super::{
-    accept_message, gone, refusal, store, with_state, ConversationRecord, Handed, MessageState,
-    RecordEntry,
+    accept_message, gone, is_known, refusal, store, with_state, ConversationRecord, Handed,
+    MessageState, RecordEntry,
 };
-use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
+use crate::ports::TakenMessage;
 use agency_proto::conversation_answers::MessageOutcome;
 use agency_proto::refusal::RefusalCode;
 use agency_proto::Id;
@@ -250,8 +250,7 @@ fn could_not_keep() -> Error {
     )
 }
 
-/// The background task's turn for a message for a team on this node: the team's node is this node. A refusal is kept
-/// in the conversation (`refused_here`), so the member sees what became of a message this node answered with 202.
+/// The background task's turn for a message for a team on this node: the team's node is this node.
 pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome {
     let message = &signed.body;
     match accept_message(
@@ -263,28 +262,16 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     )
     .await
     {
-        Ok(accepted) => {
-            // A duplicate says only that this node had begun with it, not that the runtime took it.
-            if accepted == Accepted::Applied {
-                let _guard = node.write_lock().lock().await;
-                note_handed(node, message, &node.url());
-            }
+        Ok(_) => {
+            // Also for a duplicate: this node may have stopped after the message was settled and before this was noted.
+            let _guard = node.write_lock().lock().await;
+            note_handed(node, message, &node.url());
             Outcome::Delivered
         }
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)
         }
-        Err(error) => {
-            // The refusal stands whether or not it could be written down; the outbox settles it either way.
-            let _ = refused_here(
-                node,
-                message,
-                MessageState::Refused,
-                Some(error.message.clone()),
-            )
-            .await;
-            Outcome::Refused(error.message.into())
-        }
+        Err(error) => Outcome::Refused(error.message.into()),
     }
 }
 
@@ -326,10 +313,11 @@ fn keep_handed(node: &Node, message: &Message, origin: &str) -> Result<()> {
     store(node, &message.org, &message.team, records)
 }
 
-/// For a team on this node: a message the team refused before keeping anything (RED-77), or one that waited out its
-/// hour in the outbox, is written into the conversation as `refused` with the node's reason, or as `expired`. A
-/// message the conversation already holds is left as it is: the runtime's own refusal of one the team took has its
-/// record. Written under the team's write lock, as the team's other writes are, through `store`.
+/// For a team on this node, when the outbox lets a message go that the team did not take: the conversation says `refused`
+/// with the node's reason, or `expired`, so that the member sees what became of a message this node answered with 202. A
+/// message that the conversation holds as `queued` was cut short, and is changed. One that is settled, or of which more
+/// is known, is left as it is: the runtime took it, or its own refusal has its record. Written under the team's write
+/// lock, as the team's other writes are, through `store`.
 pub(crate) async fn refused_here(
     node: &Node,
     message: &Message,
@@ -338,16 +326,20 @@ pub(crate) async fn refused_here(
 ) -> Result<()> {
     let _guard = node.write_lock().lock().await;
     let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
-    if kept.iter().any(|record| record.is_message(&message.id)) {
-        return Ok(());
-    }
-    let record = record_of(node, &message.org, message, state, reason)?;
-    store(
-        node,
-        &message.org,
-        &message.team,
-        [kept, vec![record]].concat(),
-    )
+    let taken = crate::strict_records::message_taken(node, &message.id)?;
+    // The note of who has the message outlives its id, which is kept for the replay window only.
+    let is_noted = |record: &ConversationRecord| record.handed.is_some();
+    let own = kept.iter().find(|record| record.is_message(&message.id));
+    let is_settled = taken == Some(TakenMessage::Settled) || own.is_some_and(is_noted);
+    let records = match own {
+        Some(_) if is_settled || is_known(&kept, &message.id) => return Ok(()),
+        Some(_) => with_state(kept, &message.id, state, reason),
+        None => {
+            let record = record_of(node, &message.org, message, state, reason)?;
+            [kept, vec![record]].concat()
+        }
+    };
+    store(node, &message.org, &message.team, records)
 }
 
 /// After the outbox settled a message for a team on another node: a refusal or an expiry is said on the member's own

@@ -1,7 +1,7 @@
 //! The ids of the envelopes applied and the priority decisions last applied, each kept for the replay window.
 use super::{write_json, DataDir};
 use crate::strict_read::read_one_strict;
-use agency_core::ports::{AppliedLog, Applying};
+use agency_core::ports::{AppliedLog, TakenEnvelope};
 use agency_core::Result;
 use agency_proto::{EnvelopeId, Id};
 use std::collections::BTreeMap;
@@ -64,14 +64,17 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &applied)
     }
 
-    fn applying(&self, id: &EnvelopeId) -> Result<Option<Applying>> {
+    fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>> {
         let applied = self.applied()?;
         let has = |mark: &str| applied.contains_key(&format!("{mark}{}", id.as_str()));
-        Ok(if has(CUT_SHORT) {
-            Some(Applying::CutShort)
+        let state = if has(CUT_SHORT) {
+            TakenEnvelope::CutShort
+        } else if has(IN_HAND) {
+            TakenEnvelope::InHand
         } else {
-            has(IN_HAND).then_some(Applying::InHand)
-        })
+            TakenEnvelope::Applied
+        };
+        Ok(has("").then_some(state))
     }
 
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()> {

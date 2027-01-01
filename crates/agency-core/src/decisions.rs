@@ -4,7 +4,7 @@ use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{deliver, enqueue, is_behind_an_answer, numbered, Outcome, Parcel, ParcelBody};
-use crate::ports::Applying;
+use crate::ports::TakenEnvelope;
 use crate::unseen;
 use crate::views::{self, is_addressed_to, Reader};
 use agency_proto::client::RelayedFor;
@@ -156,22 +156,22 @@ pub enum Accepted {
 /// answer or a judgement carries no id the runtime could catch a copy by, and its person looks and decides. A new ticket
 /// is the exception: it is handed over again, since the runtime makes at most one for an envelope's id.
 fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
-    let id = &envelope.id;
-    if !crate::strict_records::is_applied(node, id)? {
-        return Ok(None);
-    }
-    match crate::strict_records::applying(node, id)? {
-        None => Ok(Some(Accepted::Duplicate)),
-        Some(Applying::InHand) => Err(in_hand()),
-        Some(Applying::CutShort) if envelope.kind == EnvelopeKind::CreateTicket => Ok(None),
-        Some(Applying::CutShort) => {
-            Err(Error::new(ErrorKind::Conflict, CUT_SHORT).with_code(RefusalCode::EnvelopeCutShort))
-        }
+    match crate::strict_records::envelope_taken(node, &envelope.id)? {
+        None => Ok(None),
+        Some(TakenEnvelope::Applied) => Ok(Some(Accepted::Duplicate)),
+        Some(TakenEnvelope::InHand) => Err(in_hand()),
+        Some(TakenEnvelope::CutShort) if envelope.kind == EnvelopeKind::CreateTicket => Ok(None),
+        Some(TakenEnvelope::CutShort) => Err(cut_short()),
     }
 }
 
 /// What is said of a decision whose node stopped while it applied it.
 const CUT_SHORT: &str = "The team's node stopped while it was applying this, so it may or may not have taken effect. Check how it stands now before you decide again.";
+
+/// The refusal of a decision of which nobody can know whether it took effect.
+pub(crate) fn cut_short() -> Error {
+    Error::new(ErrorKind::Conflict, CUT_SHORT).with_code(RefusalCode::EnvelopeCutShort)
+}
 
 fn in_hand() -> Error {
     Error::new(
@@ -194,7 +194,8 @@ pub(crate) fn find_cut_short(node: &Node) {
 /// Runs `effect` once the envelope's id is recorded with a mark that it is being applied, so that a stop, or a write that
 /// fails, after the runtime took the decision cannot let a copy be applied again (`refuse_a_copy`). An effect that fails
 /// lets the id go, so that a copy is taken as a first one: it applied nothing here, and the refusal it gets is the
-/// runtime's again. A record that cannot be written is a failure before the effect, and nothing is handed over. The
+/// runtime's again. One that was cut short before stays so when it fails again: a refusal now does not say that the first
+/// hand-over applied nothing. A record that cannot be written is a failure before the effect, and nothing is handed over. The
 /// caller holds the write lock, and runs this to its end.
 async fn recorded_first<T>(
     node: &Node,
@@ -202,6 +203,8 @@ async fn recorded_first<T>(
     effect: impl std::future::Future<Output = Result<T>>,
 ) -> Result<T> {
     let _held = node.in_hand().take(id).ok_or_else(in_hand)?;
+    let is_repeat =
+        crate::strict_records::envelope_taken(node, id)? == Some(TakenEnvelope::CutShort);
     node.store()
         .record_applying(id, &node.now_text())
         .map_err(|_| {
@@ -214,13 +217,20 @@ async fn recorded_first<T>(
     // A mark that cannot be taken away, and an id that cannot be let go, stay: no copy is applied.
     let settled = match result {
         Ok(_) => node.store().settle_applying(id),
+        Err(_) if is_repeat => node
+            .store()
+            .cut_short_applying(&|other| other != id.as_str()),
         Err(_) => node.store().forget_applied(id),
     };
     if let Err(error) = settled {
         let line = format!("how a decision ended could not be written down: {error}");
         node.journal().warn("decisions", &line);
     }
-    result
+    result.map_err(|error| match error.kind {
+        ErrorKind::Unavailable | ErrorKind::Internal => error,
+        _ if is_repeat => cut_short(),
+        _ => error,
+    })
 }
 
 /// A runtime's 400 and 404 are refusals; everything else means the runtime cannot act now.

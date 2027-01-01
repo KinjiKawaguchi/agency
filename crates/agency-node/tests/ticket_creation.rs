@@ -7,6 +7,7 @@ use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::decisions::{accept_envelope, Accepted};
 use agency_core::ErrorKind;
 use agency_proto::create_ticket::NewTicket;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::tickets::Priority;
 use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 use common::{alice, device, id, joined_bob, Running};
@@ -158,6 +159,26 @@ async fn a_call_whose_answer_was_lost_is_made_again_with_the_same_id_and_makes_o
     );
 }
 
+/// The node stops while the runtime has the ticket in hand.
+async fn stopped_while_making(alice: &mut Running, memory: &Memory, signed: &Signed<Envelope>) {
+    let gate = agency_adapters::memory::AgentMessageGate::default();
+    memory.lock().unwrap().decision_gate = Some(gate.clone());
+    let (node, copy) = (alice.node.clone(), signed.clone());
+    let open = tokio::spawn(async move {
+        accept_envelope(&node, &id("acme"), &id("app"), copy)
+            .await
+            .map(|_| ())
+    });
+    let entered = tokio::time::timeout(std::time::Duration::from_secs(10), gate.entered.notified());
+    entered.await.expect("the runtime is asked");
+    let busy = accept(alice, signed.clone()).await.unwrap_err();
+    assert_eq!(busy.kind, ErrorKind::Unavailable, "a copy comes again");
+    open.abort();
+    assert!(open.await.is_err(), "it never ended");
+    memory.lock().unwrap().decision_gate = None;
+    alice.restart().await;
+}
+
 /// The node stops while the runtime makes the ticket, twice: before it is made, and after. Nobody has to look, as with a
 /// decision that carries no id: each try after a stop hands over the same id.
 #[tokio::test]
@@ -165,33 +186,34 @@ async fn a_ticket_whose_node_stopped_in_the_middle_is_handed_over_again_and_made
     let (mut alice, memory) = alice().await;
     let key = device(&alice).await;
     let signed = create(&alice, &key, 8, "app#10", "Stopped", None);
-    let gate = agency_adapters::memory::AgentMessageGate::default();
-    memory.lock().unwrap().decision_gate = Some(gate.clone());
     for is_made in [false, true] {
-        let (node, copy) = (alice.node.clone(), signed.clone());
-        let open = tokio::spawn(async move {
-            accept_envelope(&node, &id("acme"), &id("app"), copy)
-                .await
-                .map(|_| ())
-        });
-        let entered = gate.entered.notified();
-        let entered = tokio::time::timeout(std::time::Duration::from_secs(10), entered);
-        entered.await.expect("the runtime is asked");
-        let busy = accept(&alice, signed.clone()).await.unwrap_err();
-        assert_eq!(busy.kind, ErrorKind::Unavailable, "a copy comes again");
-        open.abort();
-        assert!(open.await.is_err(), "it never ended");
+        stopped_while_making(&mut alice, &memory, &signed).await;
         if !is_made {
             memory.lock().unwrap().created.clear();
         }
-        alice.restart().await;
     }
-    memory.lock().unwrap().decision_gate = None;
 
     let again = accept(&alice, signed.clone()).await.unwrap();
     assert_eq!((again, made(&memory).len()), (Accepted::Applied, 1));
     assert_eq!(accept(&alice, signed).await.unwrap(), Accepted::Duplicate);
     assert_eq!(made(&memory).len(), 1);
+}
+
+/// The ticket may have been made before the stop: a refusal of the next try does not say that it was not.
+#[tokio::test]
+async fn a_ticket_cut_short_and_then_refused_is_told_as_one_nobody_can_know() {
+    let (mut alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = create(&alice, &key, 8, "app#10", "Stopped", None);
+    stopped_while_making(&mut alice, &memory, &signed).await;
+    memory.lock().unwrap().cannot_create = true;
+    for _ in 0..2 {
+        let refused = accept(&alice, signed.clone()).await.unwrap_err();
+        assert_eq!(refused.code, Some(RefusalCode::EnvelopeCutShort));
+    }
+    memory.lock().unwrap().cannot_create = false;
+    let again = accept(&alice, signed).await.unwrap();
+    assert_eq!((again, made(&memory).len()), (Accepted::Applied, 1));
 }
 
 #[tokio::test]

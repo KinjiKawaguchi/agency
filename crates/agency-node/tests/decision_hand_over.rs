@@ -205,27 +205,52 @@ async fn a_decision_whose_node_stopped_in_the_middle_is_not_applied_again_and_it
     );
 }
 
-#[tokio::test]
-async fn a_decision_for_a_team_on_this_node_that_was_cut_short_is_told_the_same() {
-    let (mut alice, memory) = alice().await;
+/// Alice's node with her answer for her team there, kept in the outbox.
+async fn kept_here() -> (Running, Memory, Signed<Envelope>) {
+    let (alice, memory) = alice().await;
     let key = device(&alice).await;
     let signed = common::sign_answer(&alice, &key, "r-1", answer("a"));
-    let gate = AgentMessageGate::default();
-    memory.lock().unwrap().decision_gate = Some(gate.clone());
     let request = post(&alice, ENVELOPES, &json!({ "envelope": signed }));
     let response = request.header("x-agency-token", TOKEN).send().await;
     assert_eq!(response.unwrap().status(), StatusCode::ACCEPTED);
-    let node = alice.node.clone();
-    let first = tokio::spawn(async move { deliver_due(&node).await.map(|_| ()) });
-    gate.entered.notified().await;
-    first.abort();
-    let _ = first.await;
-    alice.restart().await;
-    memory.lock().unwrap().decision_gate = None;
+    (alice, memory, signed)
+}
 
+/// Its next try comes at once, or only when the decision is too old for one.
+#[tokio::test]
+async fn a_decision_for_a_team_on_this_node_that_was_cut_short_is_told_the_same() {
+    for days in [0, 8] {
+        let (mut alice, memory, _) = kept_here().await;
+        let gate = AgentMessageGate::default();
+        memory.lock().unwrap().decision_gate = Some(gate.clone());
+        let node = alice.node.clone();
+        let first = tokio::spawn(async move { deliver_due(&node).await.map(|_| ()) });
+        gate.entered.notified().await;
+        first.abort();
+        let _ = first.await;
+        alice.restart().await;
+        memory.lock().unwrap().decision_gate = None;
+
+        alice.clock.advance(Duration::days(days));
+        deliver_due(&alice.node).await.unwrap();
+        assert!(memory.lock().unwrap().applied.is_empty());
+        assert_eq!(state_at(&alice), cut_short());
+    }
+}
+
+/// The node stopped after the decision was applied, before the outbox let it go, and was away for more than its 7 days.
+#[tokio::test]
+async fn a_decision_that_was_applied_is_not_told_as_refused() {
+    let (alice, memory, signed) = kept_here().await;
+    accept_envelope(&alice.node, &id("acme"), &id("app"), signed)
+        .await
+        .unwrap();
+    alice.clock.advance(Duration::days(8));
     deliver_due(&alice.node).await.unwrap();
-    assert!(memory.lock().unwrap().applied.is_empty());
-    assert_eq!(state_at(&alice), cut_short());
+    assert_eq!(memory.lock().unwrap().applied.len(), 1);
+    let state = state_at(&alice);
+    assert!(!matches!(state, DecisionState::Refused { .. }), "{state:?}");
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
 }
 
 #[tokio::test]
