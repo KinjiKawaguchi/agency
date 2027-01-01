@@ -1,12 +1,12 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createApiClient } from '../api/client'
-import { createMockNode } from '../mock/node'
+import { createApiClient } from '@/api/client'
+import { createMockNode } from '@/mock/node'
 import { handled, openComments, openDecide } from '@/test/inboxMenus'
-import { memoryKeyStore, renderApp } from '../test/render'
-import { settledDeviceKey } from './useDeviceKey'
-import { deviceChangeCalls } from '../api/calls/deviceChanges'
-import { warmInbox } from '../test/warmPages'
+import { memoryKeyStore, renderApp } from '@/test/render'
+import { settledDeviceKey } from '@/entities/device-key'
+import { deviceChangeCalls } from '@/api/calls/deviceChanges'
+import { warmInbox } from '@/test/warmPages'
 import { PROPOSAL_OPEN } from '@/test/views'
 
 beforeAll(() => warmInbox())

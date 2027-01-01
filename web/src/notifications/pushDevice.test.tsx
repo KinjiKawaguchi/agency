@@ -5,7 +5,7 @@ import { fakePushBrowser } from '../test/fakePushBrowser'
 import { refreshQueries, renderApp, memoryKeyStore } from '../test/render'
 import { createTestNode, TEST_DEVICE_ID } from '../test/testDevice'
 import { createMockNode } from '../mock/node'
-import { settledDeviceKey } from '../device/useDeviceKey'
+import { settledDeviceKey } from '@/entities/device-key'
 
 const theSwitch = () => screen.findByRole('switch', { name: 'Get notifications in this browser' })
 

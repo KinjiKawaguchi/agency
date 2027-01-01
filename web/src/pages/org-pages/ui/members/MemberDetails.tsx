@@ -1,6 +1,6 @@
 import type { OrgMember } from '@/api/clientApi'
 import { deviceIdOf } from '@/shared/public-key'
-import { useDeviceKey } from '@/device/useDeviceKey'
+import { useDeviceKey } from '@/entities/device-key'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Badge } from '@/shared/ui/badge'

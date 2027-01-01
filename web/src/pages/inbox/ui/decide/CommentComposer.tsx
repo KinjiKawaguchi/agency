@@ -1,7 +1,7 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/pagePlaces'
 import { useEffect, type KeyboardEvent } from 'react'
-import type { SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/entities/device-key'
 import { charactersOver } from '@/shared/messageText'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/requestParts'

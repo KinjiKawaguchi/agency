@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useSignDecision } from '@/device/useDecide'
+import { useSignDecision } from '@/features/sign-decision'
 import { ticketKey, useOutbox } from '@/entities/outbox'
 import { createTicketAnswer, type NewTicketPriority } from './createTicket'
 import type { TicketScope } from './priorityDecision'

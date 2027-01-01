@@ -1,9 +1,14 @@
 import type { Custody, DecisionAnswer } from '../api/clientApi'
 import type { ApiClient } from '../api/client'
-import { deviceKeyOf, generateKeyPair, type DeviceKey, type KeyStore } from '../device/deviceKey'
-import { buildEnvelope, newEnvelopeId, signEnvelope } from '../device/envelope'
+import { type DeviceKey, deviceKeyOf, generateKeyPair, type KeyStore } from '@/entities/device-key'
+import { buildEnvelope, newEnvelopeId, signEnvelope } from '../features/sign-decision/model/envelope'
 import { deviceIdOf } from '@/shared/public-key'
 import { createMockNode } from '../mock/node'
+
+// For the tests of the entities and the pages, which may not reach into a feature or into another entity.
+export { buildEnvelope, deviceKeyOf, generateKeyPair, newEnvelopeId, signEnvelope }
+/** The module itself, for a test that puts another signing in its place. */
+export * as envelope from '../features/sign-decision/model/envelope'
 
 /** One device key for the whole test file: making a key is cheap, but each test should not have to. */
 const pair = await generateKeyPair()

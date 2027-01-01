@@ -1,4 +1,5 @@
-import { approvalOfferOf, canApproveWith, leastCustodyFor } from './offer'
+import { leastCustodyFor } from './leastCustody'
+import { approvalOfferOf, canApproveWith } from './offer'
 
 const ON = { rootApprovals: [] }
 

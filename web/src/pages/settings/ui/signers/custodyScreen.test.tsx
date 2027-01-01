@@ -5,7 +5,7 @@ import type { Custody } from '@/api/clientApi'
 import { createMockNode } from '@/mock/node'
 import { memoryKeyStore, refreshQueries, renderApp } from '@/test/render'
 import { TEST_DEVICE, TEST_DEVICE_ID, testKeyStore } from '@/test/testDevice'
-import { deviceKeyOf, generateKeyPair, type DeviceKey } from '@/device/deviceKey'
+import { type DeviceKey, deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 
 const handleOf = (node: ReturnType<typeof createMockNode>) => createApiClient((request) => node.handle(request))
