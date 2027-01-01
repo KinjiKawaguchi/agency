@@ -64,7 +64,7 @@ describe('somebody of another org who comes while a code is being compared', () 
   /** Chooses Lab on the page of the members, whose choice this page follows. */
   const chooseLab = async () => {
     const { unmount } = await openWithDan('/org?page=approvals')
-    await userEvent.click(screen.getByRole('link', { name: 'Members' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Members' }))
     await userEvent.click(within(await screen.findByRole('group', { name: 'Organization' })).getByRole('button', { name: 'Lab' }))
     unmount()
   }
