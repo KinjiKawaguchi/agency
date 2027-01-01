@@ -8,7 +8,7 @@
 
 .inbox-exp-summary {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-title);
   font-weight: 600;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -17,7 +17,7 @@
 .inbox-exp-title {
   margin: 0;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--text-support);
   font-weight: 700;
 }
 
@@ -39,7 +39,7 @@
 
 .inbox-exp-background dt {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--text-support);
   font-weight: 600;
 }
 
@@ -111,13 +111,13 @@
 .inbox-exp-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .inbox-exp-table caption {
   padding-bottom: 8px;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--text-support);
   font-weight: 700;
   text-align: left;
 }
@@ -160,7 +160,7 @@
 .inbox-exp-claim {
   display: block;
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: var(--text-note);
   font-weight: 500;
 }
 
@@ -169,7 +169,7 @@
   grid-template-columns: minmax(4em, 7.5em) minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--text-body);
 }
 
 .inbox-exp-track {
@@ -215,7 +215,7 @@
   place-items: center;
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius-control);
-  font-size: 12px;
+  font-size: var(--text-note);
   line-height: 1;
 }
 
@@ -227,7 +227,7 @@
 
 .inbox-exp-state {
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--text-support);
 }
 
 /* The author's own caution: a part like the others, with the hairline above, and no frame or fill of its own. */
@@ -240,7 +240,7 @@
   border: none;
   background: none;
   color: var(--ink-3);
-  font-size: 13px;
+  font-size: var(--text-support);
   overflow-wrap: anywhere;
 }
 

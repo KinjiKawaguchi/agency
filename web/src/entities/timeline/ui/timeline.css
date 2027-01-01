@@ -10,7 +10,7 @@
 .tl li[data-kind='done'] { --tl-state: var(--ok); }
 .tl li:is([data-kind='paused'], [data-kind='ended'], [data-kind='failed'], [data-kind='stopped']) { --tl-state: var(--ink-3); }
 
-.tl-head { position: relative; display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 36px; padding: 7px 6px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: 14px; line-height: 22px; text-align: start; }
+.tl-head { position: relative; display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 36px; padding: 7px 6px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: var(--text-body); line-height: 22px; text-align: start; }
 button.tl-head { cursor: pointer; }
 @media (hover: hover) { button.tl-head:hover { background: var(--hover); } }
 .tl li:not([data-kind='todo'], [data-kind='done'], [data-kind='dropped'], [data-kind='ended'], [data-kind='failed'], [data-kind='stopped']) > .tl-head { color: var(--ink); }
@@ -23,19 +23,19 @@ button.tl-head { cursor: pointer; }
 .tl-words { flex: 1; min-width: 0; }
 .tl-title, .tl-line, .tl-note { display: block; overflow-wrap: anywhere; }
 .tl-withheld { color: var(--ink-3); }
-.tl-line, .tl-note { font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.tl-line, .tl-note { font-size: var(--text-support); line-height: 20px; color: var(--ink-2); }
 .tl li:is([data-kind='blocked'], [data-kind='waiting'])[data-branches='false'] > .tl-head .tl-line { color: var(--hold); }
 /* A wide space and not a margin: where the count comes under the title, it starts with the title. */
 .tl-gap { word-spacing: 8px; }
-.tl-often { font-size: 13px; line-height: 1; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
-.tl-outcome { flex: none; font-size: 13px; white-space: nowrap; }
+.tl-often { font-size: var(--text-support); line-height: 1; font-weight: 400; color: var(--ink-3); white-space: nowrap; }
+.tl-outcome { flex: none; font-size: var(--text-support); white-space: nowrap; }
 .tl-outcome.tl-outcome-failed { font-weight: 600; }
 .tl .tl-outcome-failed, .tl li[data-kind='failed'] > .tl-head .tl-mark { color: var(--destructive-text); }
-.tl-took { flex: none; font-size: 12px; font-weight: 400; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-took { flex: none; font-size: var(--text-note); font-weight: 400; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl-chevron { flex: none; display: flex; align-items: center; height: 22px; opacity: 0.6; transition: transform var(--time-change); }
 .tl-chevron .icon { width: 16px; height: 16px; }
 .tl li[data-open='false'] > .tl-head .tl-chevron { transform: rotate(-90deg); }
-.tl-request { display: block; min-height: 36px; margin-left: 32px; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.tl-request { display: block; min-height: 36px; margin-left: 32px; font-size: var(--text-support); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* The line: solid from what is over, dashes that run to the next from the one being done, dots ahead. */
 .tl li::after,
@@ -80,6 +80,6 @@ button.tl-head { cursor: pointer; }
 
 .tl-loading { display: grid; gap: 10px; }
 
-.tl-failed { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; color: var(--ink-2); }
+.tl-failed { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: var(--text-body); color: var(--ink-2); }
 .tl-failed svg { flex: none; width: 18px; height: 18px; color: var(--hold); }
-.tl-empty { margin: 8px 0; font-size: 14px; color: var(--ink-3); }
+.tl-empty { margin: 8px 0; font-size: var(--text-body); color: var(--ink-3); }
