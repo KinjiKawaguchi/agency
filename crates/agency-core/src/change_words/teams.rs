@@ -53,10 +53,6 @@ fn department_lines(
     was: &Department,
     now: &Department,
 ) -> Vec<Change> {
-    let mut said = was.clone();
-    said.label = now.label.clone();
-    said.parent = now.parent.clone();
-    said.head = now.head.clone();
     let headed = (was.head != now.head).then(|| {
         let fields = changed(ChangeSubject::Department)
             .with_id(&now.id)
@@ -72,7 +68,7 @@ fn department_lines(
         entry.moved(both, was.parent.as_ref(), now.parent.as_ref()),
         headed,
         entry.renamed(&was.label, &now.label),
-        (&said != now).then(|| entry.changed_otherwise()),
+        entry.beside(&["parent", "head", "label"], was, now),
     ]
     .into_iter()
     .flatten()

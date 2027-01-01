@@ -1,0 +1,77 @@
+use super::super::what;
+use crate::change_words::{every_change_leading_first, every_change_with_fields};
+use agency_proto::OrgDefinition;
+use serde_json::{json, Value};
+
+fn read(definition: &Value) -> OrgDefinition {
+    serde_json::from_value(definition.clone()).unwrap()
+}
+
+/// The notice of the version that makes `after` of `before`, its words in the order of the history.
+fn notice(before: &Value, after: &Value) -> String {
+    let (words, fields): (Vec<String>, Vec<_>) =
+        every_change_with_fields(&read(before), &read(after))
+            .into_iter()
+            .unzip();
+    what(&words, &fields)
+}
+
+fn key(seed: u8) -> Value {
+    json!(agency_proto::AccountKey::from_seed([seed; 32]).public())
+}
+
+/// A team with a plan that aims at a KPI and a target for it, and a seat and an external party bob answers for. Each
+/// value a notice must not hold is a word of its own, and `value` is its version.
+fn org(value: u32) -> Value {
+    let word = |what: &str| format!("{what}{value}");
+    let person = |id: &str, seed: u8| json!({ "id": id, "label": id, "account": id, "publicKey": key(seed), "role": "member" });
+    json!({
+        "org": "acme", "label": "Acme", "version": 1, "prev": null, "at": "2026-11-24T12:00:00Z",
+        "root": { "account": "alice", "publicKey": key(1) },
+        "people": [person("alice", 1), person("answerer1", 2), person("answerer2", 3)],
+        "shape": 2,
+        "units": [{ "id": "dev", "label": "Dev", "team": { "node": "https://host.example" },
+            "plan": { "weeklyBudgetUsd": 7770 + value, "aims": [{ "epic": word("project"), "kpi": "speed" }],
+                "allocation": { "newFeature": 50 + value, "improvement": 50 - value, "maintenance": 0, "debt": 0, "incident": 0 } },
+            "targets": [{ "kpi": "speed", "value": format!("888{value}"), "by": "2026-12-31" }] }],
+        "kpis": [{ "id": "speed", "label": word("KpiName"), "kind": "product", "unit": "count", "goodWhen": "higher",
+            "shownToTeams": value == 2 }],
+        "seats": [{ "id": "designer", "label": "Designer", "relays": [word("answerer")] }],
+        "externals": [{ "id": "vendor", "label": "Vendor", "relays": [word("answerer")] }],
+    })
+}
+
+#[test]
+fn a_notice_says_that_a_plan_a_kpi_or_who_answers_changed_and_not_how() {
+    let (one, two) = (org(1), org(2));
+    let changed =
+        "change who answers for seat designer; change who answers for external party vendor; \
+        change the plan of team dev; change KPI speed; change the targets of unit dev";
+    assert_eq!(notice(&one, &two), changed);
+    let mut bare = two.clone();
+    bare["units"][0].as_object_mut().unwrap().remove("plan");
+    bare["units"][0].as_object_mut().unwrap().remove("targets");
+    bare["seats"][0].as_object_mut().unwrap().remove("relays");
+    let taken = "change who answers for seat designer; change the plan of team dev; change the targets of unit dev";
+    assert_eq!(notice(&two, &bare), taken);
+    assert_eq!(notice(&bare, &two), taken);
+    for (from, to) in [(&one, &two), (&two, &one), (&two, &bare), (&bare, &two)] {
+        let said = notice(from, to);
+        for kept in ["KpiName", "project", "777", "888", "%", "answerer"] {
+            assert!(!said.contains(kept), "{kept} is in the push: {said}");
+        }
+    }
+}
+
+/// What a notice said of these before they had lines of their own is still what it says, as of any other change.
+#[test]
+fn another_change_is_said_in_the_words_of_the_history() {
+    let (before, mut after) = (org(1), org(1));
+    after["units"][0]["label"] = json!("Development");
+    after["units"][0]["weeklyBudgetUsd"] = json!(40);
+    let words: Vec<String> = every_change_leading_first(&read(&before), &read(&after))
+        .into_iter()
+        .map(|(words, _)| words)
+        .collect();
+    assert_eq!(notice(&before, &after), words.join("; "));
+}

@@ -29,12 +29,14 @@ pub(super) fn kpi_changes(
 
 fn kpi_lines(entry: &Entry, was: &Kpi, now: &Kpi) -> Vec<Change> {
     let kpi = entry.words();
-    let mut said = was.clone();
-    said.label = now.label.clone();
-    said.kind = now.kind;
-    said.unit = now.unit.clone();
-    said.good_when = now.good_when;
-    said.shown_to_teams = now.shown_to_teams;
+    let said = [
+        "shownToTeams",
+        "label",
+        "kind",
+        "unit",
+        "currency",
+        "goodWhen",
+    ];
     let shown = (was.shown_to_teams != now.shown_to_teams).then(|| {
         let (step, verb) = if now.shown_to_teams {
             (ChangeStep::ShownToTeams, "show")
@@ -73,7 +75,7 @@ fn kpi_lines(entry: &Entry, was: &Kpi, now: &Kpi) -> Vec<Change> {
         kind,
         unit,
         good,
-        (&said != now).then(|| entry.changed_otherwise()),
+        entry.beside(&said, was, now),
     ]
     .into_iter()
     .flatten()

@@ -3,6 +3,7 @@
 //! a subject or an outcome, so one added later does not compile here until it has its sentence.
 //! Bounds: the changes of `property_tests` and those below, any number of them together and both ways, on one small org.
 mod keys;
+mod values;
 
 use super::complete_tests::{definition, key, read, set};
 use super::property_tests::changes;
@@ -90,11 +91,11 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
         ChangeStep::Person => format!("make {id} a person"),
         ChangeStep::NoHead if of_org => "make no one the org's head".into(),
         ChangeStep::NoHead if fields.about == ChangeSubject::Department => {
-            format!("change department {id}")
+            format!("make no one the head of department {id}")
         }
         ChangeStep::NoHead => format!("make no one the head of team {id}"),
         ChangeStep::NoOwner => format!("clear the owner of team {id}"),
-        ChangeStep::NoAdder => format!("say that no agent added unit {id}"),
+        ChangeStep::NoAdder => format!("say that no agent added {}", values::with_adder(fields)),
         ChangeStep::NoTalkCustody => {
             format!("set no rule for who may write to the agents of team {id}")
         }
@@ -112,24 +113,45 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
         ChangeStep::PracticesCleared => format!("clear the practices of team {id}"),
         ChangeStep::NoRuntime => format!("clear the runtime of node {id}"),
         ChangeStep::NoSevenDayThreshold => format!("clear the 7-day threshold of node {id}"),
+        ChangeStep::NoUnit
+        | ChangeStep::NoCustody
+        | ChangeStep::TeamOwnerAnswers
+        | ChangeStep::AskAboutChanged
+        | ChangeStep::AskAboutCleared
+        | ChangeStep::HostedByRoot
+        | ChangeStep::NotHostedByRoot
+        | ChangeStep::NoPlan
+        | ChangeStep::ShownToTeams
+        | ChangeStep::NotShownToTeams => values::step(fields, step),
     }
 }
 
-/// The sentence that `fields` say. `origin_of` gives the origin of a node by the name the fields have for it. A team that
-/// moved to a node has two lines of the same fields, its own and the one that names the node: both are given.
-fn sentences_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> Vec<String> {
+/// The sentence that `fields` say. `origin_of` gives the origin of a node by the name the fields have for it.
+fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let Some(became) = &fields.became else {
-        return vec![plain(fields, origin_of)];
+        return plain(fields, origin_of);
     };
-    let sentence = match became {
-        ChangeOutcome::WeeklyBudgetUsd(usd) => {
-            format!("set a weekly budget of {usd} USD for unit {id}")
-        }
-        ChangeOutcome::Unit(_) => format!("change {} {id}", noun(fields.about)),
+    match became {
+        ChangeOutcome::WeeklyBudgetUsd(_)
+        | ChangeOutcome::Unit(_)
+        | ChangeOutcome::Name(_)
+        | ChangeOutcome::Custody(_)
+        | ChangeOutcome::AddedAt(_)
+        | ChangeOutcome::AnsweredBy(_)
+        | ChangeOutcome::PlannedWeeklyBudgetUsd(_)
+        | ChangeOutcome::PlannedShares(_)
+        | ChangeOutcome::Aim(_)
+        | ChangeOutcome::NoAim(_)
+        | ChangeOutcome::KpiKind(_)
+        | ChangeOutcome::KpiUnit(_)
+        | ChangeOutcome::GoodWhen(_)
+        | ChangeOutcome::Target(_)
+        | ChangeOutcome::NoTarget(_)
+        | ChangeOutcome::TakesPart(_)
+        | ChangeOutcome::TakesNoPart(_) => values::sentence(fields, became),
         ChangeOutcome::Node(name) => {
-            let moved = format!("move team {id} to the node {}", origin_of(name));
-            return vec![format!("change team {id}"), moved];
+            format!("move team {id} to the node {}", origin_of(name))
         }
         ChangeOutcome::Role(role) => match (fields.kind, role) {
             (ChangeKind::Added, _) => format!("{} as answerer", plain(fields, origin_of)),
@@ -139,19 +161,24 @@ fn sentences_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> V
         ChangeOutcome::Root(RootStep::NewKey) => "move the root to a new key".into(),
         ChangeOutcome::Root(RootStep::RecoveryStarted) => "start a recovery".into(),
         ChangeOutcome::Root(RootStep::RecoveryCancelled) => "cancel the waiting recovery".into(),
-        ChangeOutcome::Account(account) => format!("make {account} the root"),
+        ChangeOutcome::Account(now) => match &fields.was {
+            Some(ChangeOutcome::Account(was)) => {
+                format!("move member {id} from account {was} to account {now}")
+            }
+            _ => format!("make {now} the root"),
+        },
         ChangeOutcome::Step(step) => step_sentence(fields, *step),
-        ChangeOutcome::Name(name) if fields.about == ChangeSubject::Node => {
-            format!("rename node {id} to {name}")
-        }
-        ChangeOutcome::Name(name) => format!("rename the org to {name}"),
         ChangeOutcome::Head(head) => match fields.about {
             ChangeSubject::Org => format!("make {} the org's head", head.id),
-            ChangeSubject::Department => format!("change department {id}"),
+            ChangeSubject::Department => format!("make {} the head of department {id}", head.id),
             _ => format!("make {} the head of team {id}", head.id),
         },
         ChangeOutcome::Owner(owner) => format!("make {} the owner of team {id}", owner.id),
-        ChangeOutcome::AddedBy(agent) => format!("say that agent {} added unit {id}", agent.id),
+        ChangeOutcome::AddedBy(agent) => format!(
+            "say that agent {} added {}",
+            agent.id,
+            values::with_adder(fields)
+        ),
         ChangeOutcome::TalkCustody(custody) if custody.contains(&Custody::Browser) => {
             format!("let browsers write to the agents of team {id}")
         }
@@ -215,8 +242,7 @@ fn sentences_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> V
                 mode.name()
             )
         }
-    };
-    vec![sentence]
+    }
 }
 
 /// The changes from `before` to `after` whose fields say less than their sentence and are not marked so, and those with
@@ -226,13 +252,10 @@ fn unsaid(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
         let node = after.nodes().iter().find(|node| node.label == name);
         node.map_or(name, |node| node.origin.as_str()).to_owned()
     };
-    let is_unsaid = |one: &Change| {
-        let said = || sentences_of(&one.fields, &origin_of);
-        match one.fields.says_all {
-            Some(true) => !said().contains(&one.words),
-            Some(false) => one.fields.became.is_some(),
-            None => true,
-        }
+    let is_unsaid = |one: &Change| match one.fields.says_all {
+        Some(true) => sentence_of(&one.fields, &origin_of) != one.words,
+        Some(false) => one.fields.became.is_some(),
+        None => true,
     };
     all_changes(before, after)
         .iter()
@@ -333,7 +356,9 @@ fn more_changes() -> Vec<(&'static str, &'static str, Value)> {
 
 fn every_change_here() -> Vec<(&'static str, &'static str, Value)> {
     let all = changes().into_iter().chain(more_changes());
-    all.chain(keys::changes()).collect()
+    all.chain(keys::changes())
+        .chain(values::changes())
+        .collect()
 }
 
 fn with(chosen: &[(&str, &str, Value)]) -> OrgDefinition {
@@ -361,6 +386,22 @@ fn each_change_alone_is_said_by_its_fields_both_ways() {
     let before = with(&[]);
     for one in every_change_here() {
         let after = with(std::slice::from_ref(&one));
+        for (from, to) in [(&before, &after), (&after, &before)] {
+            // A notice is told apart as a removal by this word.
+            for one in all_changes(from, to) {
+                let is_removal = one.fields.kind == ChangeKind::Removed
+                    && !matches!(
+                        one.fields.about,
+                        ChangeSubject::WeeklyBudget | ChangeSubject::RevokedKeys
+                    );
+                assert_eq!(
+                    one.words.starts_with("remove "),
+                    is_removal,
+                    "{}",
+                    one.words
+                );
+            }
+        }
         let (made, taken_back) = (unsaid(&before, &after), unsaid(&after, &before));
         assert!(
             made.is_empty() && taken_back.is_empty(),
@@ -390,7 +431,7 @@ fn what_is_added_removed_or_has_no_words_is_said_by_its_fields() {
     let unnamed = super::every_change_with_fields(&before, &other);
     assert_eq!(unnamed.len(), 1, "{unnamed:?}");
     assert_eq!(
-        sentences_of(&unnamed[0].1, &|name| name.to_owned()),
-        [UNNAMED_WORDS]
+        sentence_of(&unnamed[0].1, &|name| name.to_owned()),
+        UNNAMED_WORDS
     );
 }

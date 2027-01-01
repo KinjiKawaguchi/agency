@@ -94,23 +94,23 @@ fn what_only_moved_names_the_unit_it_is_in_now() {
         after_edits(&before, &[(at, field, json!("product"))], words)
     };
     assert_eq!(
-        to("/units/1", "parent", "change department qa"),
+        to("/units/1", "parent", "move department qa to unit product"),
         (None, unit("Product"))
     );
     assert_eq!(
-        to("/units/0", "parent", "change team dev"),
+        to("/units/0", "parent", "move team dev to unit product"),
         (None, unit("Product"))
     );
     assert_eq!(
-        to("/agents/0", "unit", "change agent scout"),
+        to("/agents/0", "unit", "move agent scout to unit product"),
         (None, unit("Product"))
     );
     assert_eq!(
-        to("/people/1", "unit", "change member bob"),
+        to("/people/1", "unit", "move member bob to unit product"),
         (None, unit("Product"))
     );
     assert_eq!(
-        to("/seats/0", "unit", "change seat designer"),
+        to("/seats/0", "unit", "move seat designer to unit product"),
         (None, unit("Product"))
     );
 }
@@ -122,66 +122,81 @@ fn plan() -> Value {
     })
 }
 
-/// Each kind with a field that is not its label, so that no comparison of the labels alone would do.
-fn check_move_with_edit(at: &str, field: &str, words: &str, more: &str, value: Value) {
+/// Of two things that changed of one entry, each has its line, and the unit stands on the move alone.
+fn check_move_with_edit(at: &str, field: &str, what: &str, more: &str, value: Value, said: &str) {
     let mut before = base();
     before["seats"] = json!([{ "id": "designer", "label": "Designer", "unit": "dev" }]);
-    for other in [(at, "label", json!("Other")), (at, more, value)] {
-        let both = [(at, field, json!("product")), other.clone()];
-        assert_eq!(after_edits(&before, &both, words), (None, None), "{both:?}");
-        // Who heads a unit is a value of its own, and the whole of the line where nothing else changed.
-        let became = (other.1 == "head").then(|| {
-            let scout = Id::parse("scout").unwrap();
-            ChangeOutcome::Head(NamedId::new(scout, Some("Scout")))
-        });
-        let alone = [other];
-        assert_eq!(
-            after_edits(&before, &alone, words),
-            (None, became),
-            "{alone:?}"
-        );
-    }
+    let mut after = before.clone();
+    set(&mut after, at, field, &json!("product"));
+    set(&mut after, at, more, &value);
+    let words = format!("move {what} to unit product");
+    let moved = fields_of(&before, &after, &words);
+    assert_eq!(moved.became, unit("Product"), "{words}");
+    assert_eq!(
+        moved.unit.as_ref().map(Id::as_str),
+        Some("product"),
+        "{words}"
+    );
+    assert_eq!(fields_of(&before, &after, said).unit, None, "{said}");
+    let all = every_change_with_fields(&read(&before), &read(&after));
+    let general = format!("change {what}");
+    assert!(all.iter().all(|(words, _)| *words != general), "{all:?}");
 }
 
 #[test]
-fn a_move_and_another_edit_together_are_only_said_to_be_a_change() {
-    check_move_with_edit(
-        "/units/1",
-        "parent",
-        "change department qa",
-        "head",
-        json!("scout"),
-    );
-    check_move_with_edit("/units/0", "parent", "change team dev", "plan", plan());
-    check_move_with_edit(
-        "/agents/0",
-        "unit",
-        "change agent scout",
-        "brief",
-        json!("Look"),
-    );
-    check_move_with_edit(
-        "/people/1",
-        "unit",
-        "change member bob",
-        "askAbout",
-        json!(["billing"]),
-    );
-    check_move_with_edit(
-        "/seats/0",
-        "unit",
-        "change seat designer",
-        "askAbout",
-        json!(["looks"]),
-    );
+fn a_move_and_another_edit_together_have_a_line_each() {
+    for (at, field, what, more, value, said) in [
+        (
+            "/units/1",
+            "parent",
+            "department qa",
+            "head",
+            json!("scout"),
+            "make scout the head of department qa",
+        ),
+        (
+            "/units/0",
+            "parent",
+            "team dev",
+            "plan",
+            plan(),
+            "plan a weekly budget of 10 USD for team dev",
+        ),
+        (
+            "/agents/0",
+            "unit",
+            "agent scout",
+            "brief",
+            json!("Look"),
+            "change the brief of agent scout",
+        ),
+        (
+            "/people/1",
+            "unit",
+            "member bob",
+            "askAbout",
+            json!(["billing"]),
+            "change what to ask member bob about",
+        ),
+        (
+            "/seats/0",
+            "unit",
+            "seat designer",
+            "relays",
+            json!(["bob"]),
+            "let bob answer for seat designer, in place of the team's owner",
+        ),
+    ] {
+        check_move_with_edit(at, field, what, more, value, said);
+    }
 }
 
 #[test]
 fn a_unit_moved_out_of_its_parent_has_no_destination() {
     let top = [("/units/1", "parent", Value::Null)];
     assert_eq!(
-        after_edits(&base(), &top, "change department qa"),
-        (None, None)
+        after_edits(&base(), &top, "take department qa out of unit dev"),
+        (None, Some(ChangeOutcome::Step(ChangeStep::NoUnit)))
     );
 }
 
@@ -192,7 +207,9 @@ fn a_team_that_changes_both_plan_and_node_names_the_node_in_its_own_line() {
         ("/units/0/team", "node", json!("https://lab.example")),
         ("/units/0", "plan", plan()),
     ];
-    assert_eq!(after_edits(&before, &both, "change team dev"), (None, None));
+    let words = "plan a weekly budget of 10 USD for team dev";
+    let budget = Some(ChangeOutcome::PlannedWeeklyBudgetUsd(10));
+    assert_eq!(after_edits(&before, &both, words), (None, budget));
     let lab = Some(ChangeOutcome::node("https://lab.example"));
     let words = "move team dev to the node https://lab.example";
     assert_eq!(after_edits(&before, &both, words), (None, lab));
@@ -231,7 +248,7 @@ fn a_member_that_moved_and_got_a_key_a_role_or_a_seat_has_a_line_for_each() {
             (None, became),
             "{words}"
         );
-        let moved = after_edits(&before, &both, "change member bob");
+        let moved = after_edits(&before, &both, "move member bob to unit product");
         assert_eq!(moved, (None, unit("Product")), "{words}");
     }
 }
@@ -242,7 +259,7 @@ fn named(origin: &str, label: &str) -> Value {
     json!({ "origin": origin, "label": label })
 }
 
-/// A move, the team's own line and a new team must all identify the same node.
+/// A move and a new team must identify the same node.
 fn check_destination(was: Vec<Value>, is: Vec<Value>, expected: &str) {
     let mut before = base();
     before["nodes"] = json!(was);
@@ -257,8 +274,6 @@ fn check_destination(was: Vec<Value>, is: Vec<Value>, expected: &str) {
         "move team dev to the node https://lab.example",
     );
     assert_eq!(moved.became, Some(ChangeOutcome::node(expected)));
-    let own = fields_of(&before, &after, "change team dev");
-    assert_eq!(own.became, moved.became);
     let placed = fields_of(
         &before,
         &after,
@@ -326,10 +341,10 @@ fn a_team_that_goes_to_a_node_names_it_as_the_new_version_does_or_by_its_origin(
         .push(json!({ "origin": "https://lab.example", "label": "Lab" }));
     let lab = Some(ChangeOutcome::node("Lab"));
     assert_eq!(fields_of(&before, &after, words).became, lab);
-    // The team's own line says the same where its node is all that differs, and nothing where it moved in the org too.
-    assert_eq!(fields_of(&before, &after, "change team dev").became, lab);
+    // A move in the org is a line of its own beside it.
     set(&mut after, "/units/0", "parent", &json!("product"));
-    assert_eq!(fields_of(&before, &after, "change team dev").became, None);
+    let moved = "move team dev to unit product";
+    assert_eq!(fields_of(&before, &after, moved).became, unit("Product"));
     assert_eq!(fields_of(&before, &after, words).became, lab);
 }
 
@@ -341,13 +356,13 @@ fn a_name_is_the_one_of_the_version_that_made_the_change() {
     let mut renamed = moved.clone();
     set(&mut renamed, "/units/2", "label", &json!("Products"));
     assert_eq!(
-        fields_of(&before, &moved, "change department qa").became,
+        fields_of(&before, &moved, "move department qa to unit product").became,
         unit("Product")
     );
     // The version that renames the unit moves nothing.
     let later = every_change_with_fields(&read(&moved), &read(&renamed));
     assert!(
-        later.iter().all(|(_, fields)| fields.became.is_none()),
+        later.iter().all(|(_, fields)| fields.unit.is_none()),
         "{later:?}"
     );
 }

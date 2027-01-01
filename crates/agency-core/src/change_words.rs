@@ -38,6 +38,8 @@ mod units;
 mod unnamed;
 #[cfg(test)]
 mod values_tests;
+#[cfg(test)]
+mod weight_tests;
 
 pub use rank::lead_rank;
 pub use rank::AFTER_THE_LEADING;

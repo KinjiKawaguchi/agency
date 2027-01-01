@@ -13,6 +13,9 @@ use agency_proto::clock::Duration;
 use agency_proto::history::{HistoryChange, HistoryEntry};
 use agency_proto::OrgDefinition;
 use std::collections::BTreeSet;
+use told::told;
+
+mod told;
 
 /// How many of an org's newest versions are looked at, and how long back: a version older than either is never news.
 pub(crate) const VERSIONS_CONSIDERED: u64 = 200;
@@ -36,19 +39,30 @@ fn is_removal(changes: &[String]) -> bool {
     changes.iter().any(|one| one.starts_with("remove "))
 }
 
+/// What a notice says of each change, with its place. Several changes of one plan or one KPI are said in the same words:
+/// once, at the first place any of them has.
+fn placed(changes: &[String], details: &[HistoryChange]) -> Vec<(u8, String)> {
+    let mut found: Vec<(u8, String)> = vec![];
+    for (index, words) in changes.iter().enumerate() {
+        let (place, said) = match details.get(index) {
+            Some(fields) => (place_in_a_list(words, fields), told(words, fields)),
+            None => (AFTER_THE_LEADING, words.clone()),
+        };
+        match found.iter_mut().find(|(_, one)| *one == said) {
+            Some((first, _)) => *first = place.min(*first),
+            None => found.push((place, said)),
+        }
+    }
+    found
+}
+
 /// Each change that leads ("What the owner is told") by name, then the first of the rest, as far as `MOST_OCTETS`
 /// holds them, and how many more there are. `details` are the changes as fields, in the order of the words.
 fn what(changes: &[String], details: &[HistoryChange]) -> String {
-    let (mut led, rest): (Vec<_>, Vec<_>) = changes
-        .iter()
-        .enumerate()
-        .map(|(index, words)| {
-            let place = details
-                .get(index)
-                .map_or(AFTER_THE_LEADING, |fields| place_in_a_list(words, fields));
-            (place, words.as_str())
-        })
+    let (mut led, rest): (Vec<_>, Vec<_>) = placed(changes, details)
+        .into_iter()
         .partition(|(place, _)| *place < AFTER_THE_LEADING);
+    let count = led.len() + rest.len();
     led.sort_by_key(|(place, _)| *place);
     let ordered = led.into_iter().chain(rest.into_iter().take(MOST_NAMED));
     let mut words = String::new();
@@ -59,7 +73,7 @@ fn what(changes: &[String], details: &[HistoryChange]) -> String {
             break;
         }
         words.push_str(joint);
-        words.push_str(one);
+        words.push_str(&one);
         named += 1;
     }
     // A first change longer than a push carries is cut, at a character.
@@ -71,7 +85,7 @@ fn what(changes: &[String], details: &[HistoryChange]) -> String {
         words.truncate(end);
         words.push('\u{2026}');
     }
-    let counted = changes.len() - named;
+    let counted = count - named;
     if counted > 0 {
         words.push_str(&format!("; and {counted} more"));
     }
@@ -213,11 +227,12 @@ mod tests {
     fn a_notice_holds_what_a_push_carries_and_counts_the_rest() {
         let removed = HistoryChange::new(ChangeKind::Removed, ChangeSubject::Agent);
         let long = "x".repeat(MOST_OCTETS / 2 - 1);
-        let changes = vec![long.clone(), long.clone(), long.clone()];
+        let second = format!("y{}", &long[1..]);
+        let changes = vec![long.clone(), second.clone(), format!("z{}", &long[1..])];
         let details = vec![removed; 3];
         assert_eq!(
             what(&changes, &details),
-            format!("{long}; {long}; and 1 more")
+            format!("{long}; {second}; and 1 more")
         );
         // Three octets a character, so that the cut falls between two.
         let one = "あ".repeat(MOST_OCTETS);

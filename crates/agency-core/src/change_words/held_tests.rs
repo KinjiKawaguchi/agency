@@ -6,11 +6,13 @@ use super::complete_tests::{definition, read, set};
 use super::property_tests::changes;
 use super::{every_change_leading_first, every_change_with_fields};
 use crate::pending_root::{PendingRootChange, RootChange};
-use agency_proto::held_approval::{held_change_digest, held_change_text, rank_needed};
+use agency_proto::held_approval::{
+    check_held_approval, held_change_digest, held_change_text, rank_needed, HeldApproval,
+};
 use agency_proto::history::HistoryChange;
 use agency_proto::org::printable;
 use agency_proto::root_change::RootChangeRef;
-use agency_proto::{AccountKey, Id, OrgDefinition, Signed};
+use agency_proto::{AccountKey, Id, Kind, OrgDefinition, Signed, Timestamp};
 use proptest::prelude::*;
 use proptest::sample::subsequence;
 use serde_json::{json, Value};
@@ -130,3 +132,62 @@ fn a_held_version_has_fields_only_over_a_version_of_its_org() {
         Some(1)
     );
 }
+
+/// A version that was held by a release that had one sentence for all that changed of an entry: the owner sees the
+/// sentences it was held with, and an approval binds them, so one made before the node was replaced is taken after it. No
+/// field is said of them, and the sentences of this release are another change.
+#[test]
+fn a_change_held_with_older_sentences_keeps_them_and_its_approval() {
+    let root = AccountKey::from_seed([1; 32]);
+    let phone = AccountKey::from_seed([2; 32]);
+    let device = json!({ "id": phone.public().device_id(), "label": "Phone", "publicKey": phone.public(),
+        "addedAt": AT, "custody": "hardware" });
+    let mut base = definition();
+    set(&mut base, "/people/0", "devices", &json!([device]));
+    let newest = Signed::sign(Kind::Org, read(&base), Id::parse("alice").unwrap(), &root).unwrap();
+    let mut next = base.clone();
+    set(&mut next, "", "version", &json!(2));
+    set(&mut next, "/units/1", "label", &json!("Quality"));
+    let after = read(&next);
+
+    let older = vec!["change department qa".to_owned()];
+    let held_before = held(&after, older.clone());
+    let shown = held_before.as_ref_in(&newest.body);
+    assert_eq!(shown.changes, older);
+    assert_eq!(
+        shown.change_details, None,
+        "no value stands beside an older sentence"
+    );
+
+    let approval = |change: &RootChangeRef| HeldApproval {
+        org: newest.body.org.clone(),
+        root: root.public(),
+        account: newest.body.root.account.clone(),
+        device: phone.public().device_id(),
+        handle: change.id.clone(),
+        change: held_change_digest(change).unwrap(),
+        after: newest.body.version,
+        after_digest: newest.digest(),
+        once: "00112233445566778899aabbccddeeff".into(),
+        at: Timestamp::parse(AT).unwrap(),
+        ends: Timestamp::parse("2026-12-17T12:10:00Z").unwrap(),
+    };
+    let check = |change: &RootChangeRef| {
+        let signer = phone.public().device_id();
+        let signed = Signed::sign(Kind::HeldApproval, approval(change), signer, &phone).unwrap();
+        let now = agency_proto::clock::parse("2026-12-17T12:01:00Z").unwrap();
+        check_held_approval(&newest, &held_before.as_ref_for_desk(), &signed, now).map(|_| ())
+    };
+    assert_eq!(check(&shown), Ok(()));
+    let now_said = held(&after, sentences(&newest.body, &after)).as_ref_in(&newest.body);
+    assert_eq!(
+        now_said.changes,
+        ["rename department qa from \"QA\" to \"Quality\""]
+    );
+    assert_eq!(
+        check(&now_said),
+        Err("the approval is for another change".into())
+    );
+}
+
+const AT: &str = "2026-12-17T12:00:00Z";

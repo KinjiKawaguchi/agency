@@ -1,6 +1,6 @@
 //! Seats, external parties and agents, in words: each thing of one that changed in a line of its own. An agent's job, brief
 //! and what it runs on are in `settings`.
-use super::entries::{Entry, List};
+use super::entries::{unit_field, Entry, List};
 use super::places::put_in;
 use super::Change;
 use agency_proto::history::ChangeSubject;
@@ -57,17 +57,17 @@ pub(super) fn staffing_changes(
 
 fn seat_lines(entry: &Entry, both: [&OrgDefinition; 2], was: &Seat, now: &Seat) -> Vec<Change> {
     let [before, after] = both;
-    let unit = after.seat_unit(now);
-    let mut said = after.seat_in(was.clone(), unit.clone());
-    said.label = now.label.clone();
-    said.ask_about = now.ask_about.clone();
-    said.relays = now.relays.clone();
+    let said = ["relays", "label", "askAbout", unit_field(after)];
     [
         entry.answered(both, &was.relays, &now.relays),
-        entry.moved(both, before.seat_unit(was).as_ref(), unit.as_ref()),
+        entry.moved(
+            both,
+            before.seat_unit(was).as_ref(),
+            after.seat_unit(now).as_ref(),
+        ),
         entry.renamed(&was.label, &now.label),
         entry.asked(&was.ask_about, &now.ask_about),
-        (&said != now).then(|| entry.changed_otherwise()),
+        entry.beside(&said, was, now),
     ]
     .into_iter()
     .flatten()
@@ -80,16 +80,13 @@ fn external_lines(
     was: &External,
     now: &External,
 ) -> Vec<Change> {
-    let mut said = was.clone().with_added_by(now.added_by().cloned());
-    said.label = now.label.clone();
-    said.ask_about = now.ask_about.clone();
-    said.relays = now.relays.clone();
+    let said = ["relays", "addedBy", "label", "askAbout"];
     [
         entry.answered(both, &was.relays, &now.relays),
         entry.added_by(both[1], was.added_by(), now.added_by()),
         entry.renamed(&was.label, &now.label),
         entry.asked(&was.ask_about, &now.ask_about),
-        (&said != now).then(|| entry.changed_otherwise()),
+        entry.beside(&said, was, now),
     ]
     .into_iter()
     .flatten()
@@ -97,19 +94,12 @@ fn external_lines(
 }
 
 fn agent_lines(entry: &Entry, both: [&OrgDefinition; 2], was: &Agent, now: &Agent) -> Vec<Change> {
-    let mut said = was
-        .clone()
-        .with_job(now.job.clone())
-        .with_brief(now.brief.clone())
-        .with_runs_on(now.runs_on.clone())
-        .with_added_by(now.added_by().cloned());
-    said.label = now.label.clone();
-    said.unit = now.unit.clone();
+    let said = ["addedBy", "unit", "label", "job", "brief", "runsOn"];
     [
         entry.added_by(both[1], was.added_by(), now.added_by()),
         entry.moved(both, was.unit.as_ref(), now.unit.as_ref()),
         entry.renamed(&was.label, &now.label),
-        (&said != now).then(|| entry.changed_otherwise()),
+        entry.beside(&said, was, now),
     ]
     .into_iter()
     .flatten()

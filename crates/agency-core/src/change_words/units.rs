@@ -78,34 +78,58 @@ fn party_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Ve
             .iter()
             .filter(|(name, _)| !new_part.contains_key(*name))
         {
+            let knew = known_as(before, name, was);
             let words = format!(
                 "no longer say that {name} of team {id} is {}",
-                who(before, was).1
+                words_for(&knew)
             );
-            let says = Says::Value(ChangeOutcome::TakesNoPart(name.clone()));
-            changes.push(entry.line(says, words));
+            let was = ChangeOutcome::TakesPart(knew);
+            changes.push(entry.from_to(was, ChangeOutcome::TakesNoPart(name.clone()), words));
         }
     }
 }
 
-/// Whom the org knows `id` as, and the words for it: an agent, a member, or one it does not list.
-fn who(definition: &OrgDefinition, id: &Id) -> (NamedId, String) {
-    let agent = definition.agents().iter().find(|one| &one.id == id);
-    let person = definition.people.iter().find(|one| &one.id == id);
-    match (agent, person) {
-        (Some(agent), None) => (
-            NamedId::new(id.clone(), Some(&agent.label)),
-            format!("agent {id}"),
-        ),
-        (None, Some(person)) => (
-            NamedId::new(id.clone(), Some(&person.label)),
-            format!("member {id}"),
-        ),
-        _ => (NamedId::new(id.clone(), None), id.to_string()),
-    }
+/// Whom `definition` knows the participant `name` of a team as, which its parties give as `id`.
+fn known_as(definition: &OrgDefinition, name: &Id, id: &Id) -> Participant {
+    let agents = definition
+        .agents()
+        .iter()
+        .map(|one| (ChangeSubject::Agent, &one.id, &one.label));
+    let people = definition
+        .people
+        .iter()
+        .map(|one| (ChangeSubject::Member, &one.id, &one.label));
+    let seats = definition
+        .seats
+        .iter()
+        .map(|one| (ChangeSubject::Seat, &one.id, &one.label));
+    let externals = definition
+        .externals
+        .iter()
+        .map(|one| (ChangeSubject::ExternalParty, &one.id, &one.label));
+    let mut found = agents
+        .chain(people)
+        .chain(seats)
+        .chain(externals)
+        .filter(|one| one.1 == id);
+    let (kind, label) = match (found.next(), found.next()) {
+        (Some((kind, _, label)), None) => (Some(kind), Some(label.as_str())),
+        _ => (None, None),
+    };
+    Participant::new(name.clone(), kind, NamedId::new(id.clone(), label))
 }
 
-/// Whom the org knows the participant `name` of a team as, and whom it knew it as before.
+fn words_for(one: &Participant) -> String {
+    let kind = match one.kind {
+        Some(ChangeSubject::Agent) => "agent ",
+        Some(ChangeSubject::Member) => "member ",
+        Some(ChangeSubject::Seat) => "seat ",
+        Some(ChangeSubject::ExternalParty) => "external party ",
+        _ => "",
+    };
+    format!("{kind}{}", one.known_as.id)
+}
+
 fn part_line(
     entry: &Entry,
     [before, after]: [&OrgDefinition; 2],
@@ -113,15 +137,19 @@ fn part_line(
     was: Option<&Id>,
     now: &Id,
 ) -> Change {
-    let value = |known: NamedId| ChangeOutcome::TakesPart(Participant::new(name.clone(), known));
-    let (known, words) = who(after, now);
-    let words = format!("say that {name} of {} is {words}", entry.words());
+    let known = known_as(after, name, now);
+    let words = format!(
+        "say that {name} of {} is {}",
+        entry.words(),
+        words_for(&known)
+    );
+    let now = ChangeOutcome::TakesPart(known);
     match was {
-        None => entry.line(Says::Value(value(known)), words),
+        None => entry.line(Says::Value(now), words),
         Some(was) => {
-            let (knew, old) = who(before, was);
-            let words = format!("{words}, and no longer {old}");
-            entry.from_to(value(knew), value(known), words)
+            let knew = known_as(before, name, was);
+            let words = format!("{words}, and no longer {}", words_for(&knew));
+            entry.from_to(ChangeOutcome::TakesPart(knew), now, words)
         }
     }
 }

@@ -1,5 +1,5 @@
 //! What a team's plan, a unit's targets and a team's participants say, as the values of a change (`ChangeOutcome`).
-use super::NamedId;
+use super::{ChangeSubject, NamedId};
 use crate::org::printable;
 use crate::target::Target;
 use crate::Id;
@@ -52,13 +52,19 @@ impl KpiTarget {
 #[ts(export)]
 pub struct Participant {
     pub participant: Id,
+    /// What it is in the org: an agent, a member, a seat or an external party. Left out where the org has none or more
+    /// than one of its id, as of a seat somebody took.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub kind: Option<ChangeSubject>,
     pub known_as: NamedId,
 }
 
 impl Participant {
-    pub fn new(participant: Id, known_as: NamedId) -> Self {
+    pub fn new(participant: Id, kind: Option<ChangeSubject>, known_as: NamedId) -> Self {
         Self {
             participant,
+            kind,
             known_as,
         }
     }

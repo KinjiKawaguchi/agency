@@ -6,6 +6,7 @@ use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, NamedId};
 use agency_proto::org::printable;
 use agency_proto::{Id, OrgDefinition};
+use serde::Serialize;
 
 pub(super) use crate::owner_changes::quoted;
 
@@ -147,10 +148,32 @@ impl Entry {
         })
     }
 
-    /// Something of it that no line above says.
+    /// A line for what differs in its signed fields beside `said`, those that have lines of their own: nothing where
+    /// those are all. A field added to the definition later is said here until it has its words.
+    pub(super) fn beside<T: Serialize>(&self, said: &[&str], was: &T, now: &T) -> Option<Change> {
+        let rest = |one: &T| {
+            let mut value = serde_json::to_value(one).expect("an entry of a definition is JSON");
+            if let Some(fields) = value.as_object_mut() {
+                fields.retain(|field, _| !said.contains(&field.as_str()));
+            }
+            value
+        };
+        (rest(was) != rest(now)).then(|| self.changed_otherwise())
+    }
+
+    /// Something of it that no other line says.
     pub(super) fn changed_otherwise(&self) -> Change {
         let says = Says::SentenceOnly("it says that something changed, and not what");
         self.line(says, format!("change {}", self.words))
+    }
+}
+
+/// The field that says which unit a member or a seat is in, in a definition of the shape of `definition`.
+pub(super) fn unit_field(definition: &OrgDefinition) -> &'static str {
+    if definition.is_in_units() {
+        "unit"
+    } else {
+        "department"
     }
 }
 

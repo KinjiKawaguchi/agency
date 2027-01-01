@@ -1,5 +1,5 @@
 //! Members, in words: a new member, a new key or role, devices, and the ids a member takes (`formerly`).
-use super::entries::Entry;
+use super::entries::{unit_field, Entry};
 use super::places::put_in;
 use super::says::{seat_of, Says};
 use super::{added, change, changed, removed, Change, CLAIM};
@@ -44,14 +44,24 @@ fn member_fields(person: &Person, fields: HistoryChange) -> HistoryChange {
     fields.with_id(&person.id).with_name(&person.label)
 }
 
+/// The fields of a member that have lines of their own, beside the unit it is in and its kind.
+const SAID_OF_A_MEMBER: [&str; 8] = [
+    "publicKey",
+    "account",
+    "role",
+    "label",
+    "devices",
+    "formerly",
+    "askAbout",
+    "hostedBy",
+];
+
 /// What changed of a member beside its account, its role, its devices and the ids it takes.
 fn member_lines(both: [&OrgDefinition; 2], old: &Person, person: &Person) -> Vec<Change> {
     let [before, after] = both;
     let fields = member_fields(person, changed(ChangeSubject::Member));
     let entry = Entry::new("member", format!("member {}", person.id), fields);
     let (was, now) = (before.unit_of(old), after.unit_of(person));
-    let is_node_changed = old.is_node() != person.is_node();
-    let moved = after.person_in(old.clone(), now.clone());
     let hosted = (old.hosted_by != person.hosted_by).then(|| {
         let (step, verb) = match person.hosted_by {
             Some(HostedBy::Root) => (ChangeStep::HostedByRoot, "let"),
@@ -60,13 +70,19 @@ fn member_lines(both: [&OrgDefinition; 2], old: &Person, person: &Person) -> Vec
         let words = format!("{verb} the root's node host member {}", person.id);
         entry.line(Says::step(step), words)
     });
-    let is_said = rest_of(&moved, is_node_changed) == rest_of(person, is_node_changed);
+    // Whether it hosts teams only is said where that changed: a kind written out that says the same is not.
+    let kind = (old.is_node() != person.is_node()).then_some("kind");
+    let said: Vec<&str> = SAID_OF_A_MEMBER
+        .into_iter()
+        .chain([unit_field(after)])
+        .chain(kind)
+        .collect();
     [
         hosted,
         entry.moved(both, was.as_ref(), now.as_ref()),
         entry.renamed(&old.label, &person.label),
         entry.asked(&old.ask_about, &person.ask_about),
-        (!is_said).then(|| entry.changed_otherwise()),
+        entry.beside(&said, old, person),
     ]
     .into_iter()
     .flatten()
@@ -145,30 +161,6 @@ fn account_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
     }
 }
 
-/// The signed fields of a member that no words above say, one added later too: what is left when the ones with words
-/// of their own are taken out.
-fn rest_of(person: &Person, is_node_changed: bool) -> serde_json::Value {
-    let mut rest = serde_json::to_value(person).expect("a member is JSON");
-    if let Some(fields) = rest.as_object_mut() {
-        for said in [
-            "publicKey",
-            "account",
-            "role",
-            "label",
-            "devices",
-            "formerly",
-            "askAbout",
-            "hostedBy",
-        ] {
-            fields.remove(said);
-        }
-        if is_node_changed {
-            fields.remove("kind");
-        }
-    }
-    rest
-}
-
 /// Each id a member takes into its `formerly` or gives up: what was addressed to it then reaches, or no
 /// longer reaches, that member. A seat of the version before is named with its label; any other id is
 /// said to be no seat, since that is not what a claim is for.
@@ -244,11 +236,7 @@ fn device_changes(before: &[Device], person: &Person, changes: &mut Vec<Change>)
 /// Each thing of a device that changed, where its key is kept among them: who may approve what rests on it.
 fn device_lines(entry: &Entry, was: &Device, now: &Device) -> Vec<Change> {
     let device = entry.words();
-    let mut said = was.clone();
-    said.label = now.label.clone();
-    said.public_key = now.public_key.clone();
-    said.added_at = now.added_at.clone();
-    said.custody = now.custody;
+    let said = ["publicKey", "custody", "addedAt", "label"];
     let key = (was.public_key != now.public_key).then(|| {
         let words = format!("replace the key of {device}");
         entry.line(Says::step(ChangeStep::NewKey), words)
@@ -269,7 +257,7 @@ fn device_lines(entry: &Entry, was: &Device, now: &Device) -> Vec<Change> {
         kept,
         added,
         entry.renamed(&was.label, &now.label),
-        (&said != now).then(|| entry.changed_otherwise()),
+        entry.beside(&said, was, now),
     ]
     .into_iter()
     .flatten()
