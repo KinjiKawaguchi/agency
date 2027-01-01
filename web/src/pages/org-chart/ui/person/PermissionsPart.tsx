@@ -9,7 +9,6 @@ import type { OrgChart } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
 import { useTeamStates } from '@/entities/team'
-import { RightsMark } from '../marks'
 import { permissionItems, type PermissionItem } from './permissions'
 import '@/i18n/areas/unitPerson'
 
@@ -47,7 +46,7 @@ function Summary({ org, chart, member }: Props) {
     orgChanges: text.rootKeyHere,
   }
   return (
-    <Part title={text.title} icon={<RightsMark />}>
+    <Part title={text.title} icon="shield">
       <ul className="person-rows">
         {items.map((item) => (
           <li key={item} className="person-row">

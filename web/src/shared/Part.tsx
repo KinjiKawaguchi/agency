@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Icon } from '../icons/Icon'
 import type { IconName } from '../icons/names'
 import { PartAbout } from './PartAbout'
@@ -7,8 +7,7 @@ import './part.css'
 
 interface PartHeadProps {
   title: string
-  /** By its name in the set, or a drawing of its own where the set has none. */
-  icon: IconName | ReactElement
+  icon: IconName
   /** What the part means, which an ⓘ after the title tells. */
   about?: ReactNode
   /** What stands right after the title: how many there are. */
@@ -21,7 +20,7 @@ interface PartHeadProps {
 export function PartHead({ title, icon, about, beside, end }: PartHeadProps) {
   return (
     <div className="part-head">
-      {typeof icon === 'string' ? <Icon name={icon} /> : icon}
+      <Icon name={icon} />
       <h3>{title}</h3>
       {about === undefined ? null : <PartAbout title={title}>{about}</PartAbout>}
       {beside}

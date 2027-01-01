@@ -8,7 +8,6 @@ import { useI18n } from '@/i18n'
 import { Part } from '@/shared/Part'
 import { Skeleton } from '@/shared/Skeleton'
 import { Button } from '@/shared/ui/button'
-import { RightsMark } from '../../marks'
 import { Rights } from './Rights'
 import { labelsOf } from './labels'
 import '@/i18n/areas/orgPermissions'
@@ -42,7 +41,7 @@ export default function Details({ chart, member }: { chart: OrgChart; member: Ch
     </>
   )
   return (
-    <Part title={t.unitPerson.permissions.title} icon={<RightsMark />} about={about}>
+    <Part title={t.unitPerson.permissions.title} icon="shield" about={about}>
       {reading.status === 'loading' ? <Skeleton kind="line" /> : answer === undefined ? (
         <div className="may-failed">
           <p role="status">{text.failed}</p>

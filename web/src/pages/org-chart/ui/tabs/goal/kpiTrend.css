@@ -1,6 +1,6 @@
 /* The course of a KPI's numbers: the ticks at the left, the plot, and the months under it. */
 .kpi-trend { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; height: 168px; padding: 10px 6px 26px 0; box-sizing: border-box; }
-.kpi-trend-ticks { position: relative; min-width: 44px; color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.kpi-trend-ticks { position: relative; min-width: 44px; color: var(--ink-3); font-size: var(--text-note); font-variant-numeric: tabular-nums; }
 /* The column is as wide as its longest number, which stands in it once more with no height. */
 .kpi-trend-ticks::before { content: attr(data-longest); display: block; height: 0; overflow: hidden; white-space: nowrap; }
 .kpi-trend-ticks span { position: absolute; right: 0; white-space: nowrap; translate: 0 -50%; }
@@ -19,4 +19,4 @@
 .kpi-trend-tip { position: absolute; z-index: 1; display: grid; justify-items: center; padding: var(--space-4) 10px; border-radius: var(--radius-panel); background: var(--panel); box-shadow: var(--shadow-float), 0 0 0 1px var(--border); font-size: var(--text-support); line-height: var(--leading-row); white-space: nowrap; pointer-events: none; translate: -50% calc(-100% - 10px); }
 .kpi-trend-tip small, .kpi-trend-dates small { color: var(--ink-3); font-size: var(--text-note); }
 .kpi-trend-dates { position: absolute; top: 100%; right: 0; left: 0; }
-.kpi-trend-dates small { position: absolute; font-size: 11px; top: 6px; white-space: nowrap; }
+.kpi-trend-dates small { position: absolute; top: 6px; white-space: nowrap; }
