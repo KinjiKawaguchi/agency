@@ -71,6 +71,9 @@ export const icons = {
     whole: 'Full screen',
     unwhole: 'Usual size',
     point: 'Comment mode',
+    subscription: 'Subscription',
+    permissions: 'Permissions',
+    view: 'View',
   },
   states: { working: 'Working', idle: 'Idle', away: 'Not running' },
 } as const
