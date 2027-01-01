@@ -92,6 +92,7 @@ fn held(kind: RootChangeKind) -> RootChangeRef {
         weekly_budget_usd: None,
         after: None,
         changes: vec![],
+        change_details: None,
         custody: None,
         new_kpi: None,
         what: String::new(),

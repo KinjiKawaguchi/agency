@@ -60,6 +60,7 @@ fn held(newest: &SignedOrg) -> RootChangeRef {
         weekly_budget_usd: None,
         after: None,
         changes: vec![],
+        change_details: None,
         custody: None,
         new_kpi: None,
         what: "take the target for \"Activation\" off unit \"App\"".into(),

@@ -97,13 +97,15 @@ pub struct HeldApprovalUsed {
 }
 
 /// The fields of a held change that an approval binds: the change as `/api/me` gives it (`RootChangeRef`), without its
-/// English words (`what`), which a client shows only for a kind it does not know and which is never approvable, and
-/// without when it came (`receivedAt`), which changes nothing. Canonical JSON (`canonical`), so a client and the node
-/// write the same bytes from the same fields.
+/// English words (`what`), which a client shows only for a kind it does not know and which is never approvable, without
+/// the fields of its lines (`changeDetails`), whose change no device approves (`rank_needed`), and without when it came
+/// (`receivedAt`), which changes nothing. Canonical JSON (`canonical`), so a client and the node write the same bytes
+/// from the same fields.
 pub fn held_change_text(change: &RootChangeRef) -> serde_json::Result<String> {
     let mut value = serde_json::to_value(change)?;
     if let Some(fields) = value.as_object_mut() {
         fields.remove("what");
+        fields.remove("changeDetails");
         fields.remove("receivedAt");
     }
     Ok(canonical(&value))
@@ -120,7 +122,8 @@ pub fn held_change_digest(change: &RootChangeRef) -> Option<String> {
 /// root's node keeps); `None` for a kind no device approves. This is the node's table, read from the change as the
 /// node holds it, never from what a client names:
 ///
-/// - Never: a version an agent signed with a unit's key (`unitChange`), and every kind not listed here.
+/// - Never: a version an agent signed with a unit's key (`unitChange`), every kind not listed here, and a change of any
+///   kind that carries fields its digest leaves out (`changeDetails`): an approval would not bind them.
 /// - `Hardware`: a join (`addMember`), a seat's claim (`claimSeat`), a device added (`addDevice`), and letting browsers
 ///   write to a team's agents (`setTalkCustody` with `browser`): each puts a key in the org or lets more keys sign.
 /// - At least the custody of the device it touches, and never below `Browser`: removing or renaming a device (the device
@@ -132,6 +135,9 @@ pub fn held_change_digest(change: &RootChangeRef) -> Option<String> {
 /// The root's node also asks what the version itself needs (`root_approval::approval_custody_needed` over the body it is
 /// about to sign), and takes the higher of the two: a budget raised or taken away needs the hardware there.
 pub fn rank_needed(current: &OrgDefinition, held: &RootChangeRef) -> Option<Custody> {
+    if held.change_details.is_some() {
+        return None;
+    }
     Some(match rule(held.kind)? {
         Rule::AtLeast(custody) => custody,
         Rule::TouchedDevice => {
