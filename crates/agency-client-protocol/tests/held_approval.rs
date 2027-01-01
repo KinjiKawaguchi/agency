@@ -235,7 +235,8 @@ fn a_change_with_fields_that_no_approval_binds_is_not_offered() {
     other["change"]["kind"] = json!("unitChange");
     other["change"]["changes"] = json!(["add member bob (Bob)"]);
     assert!(read_held_terms(other.to_string()).is_ok());
-    other["change"]["changeDetails"] = json!([{ "kind": "added", "about": "member", "id": "bob", "name": "Bob" }]);
+    other["change"]["changeDetails"] =
+        json!([{ "kind": "added", "about": "member", "id": "bob", "name": "Bob" }]);
     assert_eq!(read_held_terms(other.to_string()).unwrap_err(), BAD);
 }
 
