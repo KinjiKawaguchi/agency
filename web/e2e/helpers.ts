@@ -104,6 +104,9 @@ export async function openHandled(page: Page, name = 'Handled'): Promise<Locator
   return group
 }
 
+/** What Chromium logs when the connection for the service worker's script is cut. It says no file and no reason. */
+const WORKER_LOST = 'An unknown error occurred when fetching the script.'
+
 /** Collects what the page logs as errors, so a test can fail on a broken page that still looks right. */
 export function trackErrors(page: Page): () => string[] {
   const errors: string[] = []
@@ -130,7 +133,12 @@ export function trackErrors(page: Page): () => string[] {
     if (response.status() >= 400) missing.set(file, `${file} did not arrive: ${response.status()}`)
     else missing.delete(file)
   })
-  return () => [...errors, ...missing.values()]
+  // The worker's script is asked for by the browser and not by the page, so its failure is told to the context alone. It only gives the line above its file and reason.
+  let workerLost = ''
+  page.context().on('requestfailed', (request) => {
+    if (new URL(request.url()).pathname === '/sw.js') workerLost = ` /sw.js did not arrive: ${request.failure()?.errorText}`
+  })
+  return () => [...errors.map((error) => (error === WORKER_LOST ? error + workerLost : error)), ...missing.values()]
 }
 
 /** What two measures of the same size may differ by: a browser gives them as fractions, and not always to the last digit. */
