@@ -5,5 +5,6 @@ export const inboxNotices: Messages['inboxNotices'] = {
   unsent: (count) => `${count} 件の返信を送信できませんでした`,
   show: '表示する',
   kinds: (count) => `${count} 種類のお知らせ`,
+  moreKinds: (count) => `ほか ${count} 種類のお知らせ`,
   about: 'お知らせ',
 }

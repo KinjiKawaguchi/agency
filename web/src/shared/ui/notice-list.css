@@ -4,11 +4,14 @@
 .notice-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: var(--space-4) 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
 .notice-list ul { margin: 0; padding: 0; list-style: none; }
 
+.notice-foot { flex: none; padding: var(--space-8) var(--space-12) var(--space-12); border-top: 1px solid var(--border); color: var(--ink-2); font-size: var(--text-support); line-height: 1.6; }
+
 .notice-thing { display: flex; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 100%; min-height: 40px; margin: 0; padding: var(--space-4) var(--space-12); border: 0; background: none; color: var(--ink); font-family: inherit; font-size: var(--text-support); line-height: 1.5; text-align: left; cursor: pointer; }
 .notice-thing:hover { background: var(--hover); }
 .notice-thing:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .notice-thing > span:first-child { flex: 1; min-width: 0; overflow: hidden; font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .notice-thing[aria-expanded='true'] > span:first-child { overflow-wrap: anywhere; white-space: normal; }
+.notice-at { flex: none; color: var(--ink-3); font-size: var(--text-note); }
 .notice-turn { flex: none; width: 7px; height: 7px; margin: 0 2px 3px; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--time-change) var(--ease-move); }
 .notice-thing[aria-expanded='true'] .notice-turn { margin-bottom: -3px; transform: rotate(225deg); }
 .notice-why { display: grid; gap: 2px; padding: 0 var(--space-12) var(--space-8); color: var(--ink-2); font-size: var(--text-support); line-height: 1.6; overflow-wrap: anywhere; }

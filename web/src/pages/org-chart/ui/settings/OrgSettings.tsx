@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
+import { NodesLine, useNodesBehind } from '@/entities/node/node-behind'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/teamSettings'
 import { Nothing, Part } from '@/shared/Part'
@@ -57,6 +58,12 @@ function Agents({ chart }: Pick<Props, 'chart'>) {
   </Part>
 }
 
+/** Said to the owner while a node has not taken the newest changes; nothing else. */
+function NodesBehind({ org }: { org: string }) {
+  const nodes = useNodesBehind(org)
+  return nodes.length === 0 ? null : <div role="status" className="org-behind"><NodesLine nodes={nodes} /></div>
+}
+
 /** The settings of the organization itself, in the shape of a team's, from the chart that every member reads. */
 export function OrgSettings({ org, chart, leave }: Props) {
   const { t: { teamSettings: words } } = useI18n()
@@ -67,6 +74,7 @@ export function OrgSettings({ org, chart, leave }: Props) {
     <SettingsTabs title={title} tab={tab} setTab={setTab} isKept>
       {/* Kept while the agents are shown: the teams' part holds the place of the draft. */}
       <div hidden={tab !== 'basics'}>
+        <NodesBehind org={org} />
         <Basics org={org} chart={chart} />
         <Teams org={org} chart={chart} />
       </div>
