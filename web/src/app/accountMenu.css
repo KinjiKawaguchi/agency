@@ -169,6 +169,6 @@
   inset: auto auto auto max(8px, calc(100% - 20rem - 8px));
   max-inline-size: calc(100% - 16px);
   max-height: calc(100dvh - var(--under, 0px) - var(--tabbar-h) - 12px);
-  box-shadow: 0 0 0 1px var(--border), 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  box-shadow: 0 0 0 1px var(--border), var(--shadow-float);
   transform-origin: top right;
 }

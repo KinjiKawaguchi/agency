@@ -256,7 +256,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-panel);
   overflow: hidden;
-  background: #fff;
+  background: var(--author-ground);
 }
 
 .inbox-exp-mock.is-waiting {
