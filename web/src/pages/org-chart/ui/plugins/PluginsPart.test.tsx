@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sample from '../../../../../../testdata/plugins.sample.json' with { type: 'json' }
 import { createApiClient } from '@/api/client'
+import { FilesLostError } from '@/api/errors'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmUnitPages } from '@/test/warmPages'
@@ -203,6 +204,23 @@ describe('a unit’s plugins on its page', () => {
     await row('Uptime')
     expect(screen.queryByRole('button', { name: 'Add a plugin' })).not.toBeInTheDocument()
   })
+
+  for (const panels of [[own], []]) {
+    it(`say that the plugins that can be added could not be read because a file was lost, and read them again at a press (${panels.length} attached)`, async () => {
+      const node = createTestNode({ chart: 'sample', now: new Date('2026-11-24T12:00:00Z'), plugins: 'sample', unitPanels: panels })
+      let isLost = true
+      const client = createApiClient((request) => (isLost && new URL(request.url).pathname === '/api/plugins' ? Promise.reject(new FilesLostError()) : node.handle(request)))
+      renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+      const plugins = within(await screen.findByRole('region', { name: 'Plugins' }))
+      const notice = within(await plugins.findByRole('alert', undefined, { timeout: 5000 }))
+      expect(notice.getByText('This part could not be loaded.')).toBeInTheDocument()
+      expect(plugins.queryAllByRole('listitem', { name: 'Uptime' })).toHaveLength(panels.length)
+      isLost = false
+      await userEvent.click(notice.getByRole('button', { name: 'Load again' }))
+      await waitFor(() => expect(screen.queryByText('This part could not be loaded.')).not.toBeInTheDocument())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  }
 
   it('say it in Japanese', async () => {
     open('app', { unitPanels: [own] }, 'ja')
