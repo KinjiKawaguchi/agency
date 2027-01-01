@@ -47,7 +47,7 @@ function becameOf(kind: ChangeKind, about: ChangeSubject, became: ChangeOutcome,
   if (kind === 'added') return undefined
   if ('root' in became) return about === 'root' ? words.root[became.root] : undefined
   if ('node' in became) return about === 'team' && became.node !== '' ? words.movedToNode(became.node) : undefined
-  if (became.unit === '') return undefined
+  if (!('unit' in became) || became.unit === '') return undefined
   return MOVES_UNDER.has(about) ? words.movedUnder(became.unit) : MOVES_INTO.has(about) ? words.movedTo(became.unit) : undefined
 }
 
@@ -91,13 +91,19 @@ const plainOf = ({ about, id, name, member }: HistoryChange): readonly string[] 
   about === 'org' ? [`rename the org to ${name}`] : about === 'device' ? [`change device ${id} of ${member}`] : about === 'member' ? [`change member ${id}`, `add member ${id} (${name})`] : [`change ${about} ${id}`]
 
 /**
- * The node's sentence where it says more than the page does in the viewer's words: a right that somebody got or lost is never only "changed". A sentence that is not known is one of these. What a
- * budget became stands in the entry's record alone: the page says already that the budget changed.
+ * The node's sentence where it says more than the page does in the viewer's words: a right that somebody got or lost is never only "changed". The node marks each line whose fields say all of its
+ * sentence; what became of the thing is then in them, and where `saying` has no words for that, the sentence has. A sentence that is known to say only that the thing changed never stands beside the
+ * page's words. From a node that gives no mark, a sentence that is not known says more; what a budget became stands in the entry's record alone there, since the page says already that the budget
+ * changed.
  */
-export function moreOf(said: string, fields: HistoryChange): string | undefined {
-  const { kind, about } = fields
+export function moreOf(said: string, fields: HistoryChange, saying?: Saying): string | undefined {
+  const { kind, about, saysAll } = fields
+  if (plainOf(fields).includes(said)) return undefined
+  if (saysAll === false) return said
+  if (saying?.isWhole === true) return undefined
+  if (saysAll === true) return fields.became === undefined ? undefined : said
   const canSayMore = about === 'unitKey' || (kind === 'changed' && MANY_WAYS.has(about)) || (kind === 'added' && about === 'member')
-  return canSayMore && !plainOf(fields).includes(said) ? said : undefined
+  return canSayMore ? said : undefined
 }
 
 /**

@@ -10,9 +10,9 @@ export const APPROVAL_LIFE_MS = 10 * 60_000
 
 const encoder = new TextEncoder()
 
-/** The canonical text a held change is digested from: its fields as the node gives them, without its English words and when it came (`held_change_text`). */
+/** The canonical text a held change is digested from: its fields as the node gives them, without its English words, the fields of its lines and when it came (`held_change_text`). */
 export function heldChangeText(change: RootChangeRef): string {
-  const { what: _what, receivedAt: _receivedAt, ...fields } = change
+  const { what: _what, changeDetails: _changeDetails, receivedAt: _receivedAt, ...fields } = change
   return canonicalJson(fields as Json)
 }
 

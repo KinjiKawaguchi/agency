@@ -28,6 +28,11 @@ describe('an approval of a held change, as the browser makes it', () => {
     expect(await heldChangeDigest(terms.change)).toBe(vector.change.digest)
   })
 
+  it('digests a change the same with the fields of its lines and without them, as the protocol does', () => {
+    const { change } = readHeldTerms(VECTOR_TERMS)
+    expect(heldChangeText({ ...change, changeDetails: [{ kind: 'added', about: 'member', id: 'bob' }] })).toBe(vector.change.canonical)
+  })
+
   it('makes the vector’s approval body, its signed text and its signature with the browser’s key', async () => {
     const key = await browserKey()
     expect(key.publicKey).toBe(vector.browser.publicKey)
