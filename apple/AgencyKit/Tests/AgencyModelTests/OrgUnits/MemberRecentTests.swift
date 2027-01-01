@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// The recent activity of a member (`web/src/pages/org-chart/ui/person/recent.test.ts`, `heldRefs.test.ts`, and the section of `PersonPage.tsx`): the events that are theirs by the name their team gives them,
+/// The recent activity of a member: the events that are theirs by the name their team gives them,
 /// newest first, within six hours, at most eight, and what the section says of a read that has not answered.
 @Suite("The recent activity of a member")
 struct MemberRecentTests {

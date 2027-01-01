@@ -150,7 +150,7 @@ public enum ProjectProgressRows {
         }
     }
 
-    /// A span in the unit that reads best: minutes under an hour, hours under two days, days above; one decimal under ten, none above (`web/src/evaluation/formatDuration.ts`).
+    /// A span in the unit that reads best: minutes under an hour, hours under two days, days above; one decimal under ten, none above (`web/src/pages/org-chart/model/trends/formatDuration.ts`).
     public static func duration(seconds: Int) -> String {
         if seconds < hourSeconds { return Ja.ProjectProgress.minutes(JaFormat.integer(WireNumber.rounded(Double(seconds) / 60))) }
         if seconds < 2 * 24 * hourSeconds { return Ja.ProjectProgress.hours(tidy(Double(seconds) / Double(hourSeconds))) }
