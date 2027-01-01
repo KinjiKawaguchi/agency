@@ -54,13 +54,20 @@ async function bringNeeded(paths: readonly string[]): Promise<void> {
 /**
  * Imports a script once the scripts it needs are here, or fails without importing. WebKit keeps the failure of a script that another one needs for as long as the page is open, and then the
  * import never works again, however often it is asked for (e2e-browsers/importAgain.spec.ts). A request ahead leaves no such mark. Whatever did not come is a `FilesLostError`.
+ *
+ * `withStyles` is the build's own loader: it asks for the style sheets and calls what it is given once they are here. Both are asked for at once, so that a page waits for the slower and not for one after the other.
  */
-export async function importOnceHere<Loaded>(paths: readonly string[], load: () => Promise<Loaded>): Promise<Loaded> {
-  await bringNeeded(paths)
-  try {
-    return await load()
-  } catch (reason) {
-    // A script that did not come is a `TypeError` in every browser; anything else is the script's own failure.
-    throw reason instanceof TypeError ? new FilesLostError(undefined, { cause: reason }) : reason
-  }
+export async function importOnceHere<Loaded>(paths: readonly string[], load: () => Promise<Loaded>, withStyles: (load: () => Promise<Loaded>) => Promise<Loaded>): Promise<Loaded> {
+  const needed = bringNeeded(paths)
+  // Where a style sheet is lost nobody waits for the scripts any more: their failure is told at the next try.
+  needed.catch(() => undefined)
+  return withStyles(async () => {
+    await needed
+    try {
+      return await load()
+    } catch (reason) {
+      // A script that did not come is a `TypeError` in every browser; anything else is the script's own failure.
+      throw reason instanceof TypeError ? new FilesLostError(undefined, { cause: reason }) : reason
+    }
+  })
 }

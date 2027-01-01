@@ -14,7 +14,7 @@ const standing = async (promise: Promise<unknown>): Promise<unknown> => {
 }
 
 describe('an import that waits for the scripts it needs', () => {
-  let importOnceHere: Needed['importOnceHere']
+  let importOnceHere: <Loaded>(paths: readonly string[], load: () => Promise<Loaded>, withStyles?: (load: () => Promise<Loaded>) => Promise<Loaded>) => Promise<Loaded>
   let isKnown: boolean
   const send = vi.fn<typeof fetch>()
 
@@ -23,7 +23,8 @@ describe('an import that waits for the scripts it needs', () => {
     vi.resetModules()
     vi.stubGlobal('fetch', send.mockReset())
     Object.defineProperty(HTMLLinkElement.prototype, 'relList', { configurable: true, value: { supports: () => isKnown } })
-    ;({ importOnceHere } = await import('./neededFiles'))
+    const needed: Needed = await import('./neededFiles')
+    importOnceHere = (paths, load, withStyles = (once) => once()) => needed.importOnceHere(paths, load, withStyles)
   })
   afterEach(() => {
     links().forEach((link) => link.remove())
@@ -96,6 +97,35 @@ describe('an import that waits for the scripts it needs', () => {
       await expect(importOnceHere(['/assets/below.js'], load)).resolves.toBe('part')
     })
   }
+
+  it('asks for the scripts and the style sheets at once, and imports once both are here', async () => {
+    const load = vi.fn(() => Promise.resolve('part'))
+    let dress = (): void => undefined
+    const asked = importOnceHere(['/assets/part.js'], load, async (once) => {
+      expect(links().map(pathOf)).toEqual(['/assets/part.js'])
+      await new Promise<void>((done) => { dress = done })
+      return once()
+    })
+    end('/assets/part.js', 'load')
+    expect(await standing(asked)).toBe('waiting')
+    expect(load).not.toHaveBeenCalled()
+    dress()
+    await expect(asked).resolves.toBe('part')
+  })
+
+  it('tells the loss of a style sheet, and leaves no failure untold where the scripts were lost with it', async () => {
+    const untold = vi.fn()
+    process.on('unhandledRejection', untold)
+    const load = vi.fn(() => Promise.resolve('part'))
+    const lostStyle = new Error('Unable to preload CSS')
+    const asked = importOnceHere(['/assets/part.js'], load, () => Promise.reject(lostStyle))
+    await expect(asked).rejects.toBe(lostStyle)
+    end('/assets/part.js', 'error')
+    await new Promise((done) => setTimeout(done, 20))
+    process.off('unhandledRejection', untold)
+    expect(untold).not.toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
+  })
 
   it('leaves the asking to the import in a browser that does not say how a request ahead ended', async () => {
     isKnown = false

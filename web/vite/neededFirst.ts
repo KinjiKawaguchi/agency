@@ -8,7 +8,7 @@ const NEEDED = fileURLToPath(new URL('../src/shared/lib/loading/neededFiles.ts',
 
 /**
  * Makes every `import()` of the built client wait until the scripts it needs are here (src/shared/lib/loading/neededFiles.ts), in the one place they all go through. Vite's loader asks for
- * them ahead too, but imports whether they come or not; it finds them asked for and goes on with the style sheets. The build stops where the loader is no longer written as this expects.
+ * them ahead too, but imports whether they come or not; it finds them asked for, and sees to the style sheets at the same time. The build stops where the loader is no longer written as this expects.
  */
 export function neededFirst(): Plugin {
   let isIn = false
@@ -25,7 +25,7 @@ export function neededFirst(): Plugin {
         isIn = true
         return {
           code: `import { importOnceHere } from ${JSON.stringify(NEEDED)};${code.replace(EXPORT, 'const vitePreload = ')};
-export const __vitePreload = (load, files, importer) => importOnceHere((files ?? []).map((file) => assetsURL(file, importer)), () => vitePreload(load, files, importer))`,
+export const __vitePreload = (load, files, importer) => importOnceHere((files ?? []).map((file) => assetsURL(file, importer)), load, (once) => vitePreload(once, files, importer))`,
           map: null,
         }
       },
