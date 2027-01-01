@@ -61,7 +61,7 @@ pub const UNNAMED_WORDS: &str = "change something these words do not name";
 
 /// Where the prompt names `change`, the smallest first; `None` for one that may be counted. Beside the leading kinds,
 /// a claim, a change to how an agent or a team works, any change to the org's nodes and any change to a team (a
-/// harness's place, its head, and who writes to it) are always named.
+/// harness's place, who heads it, and who writes to it) are always named.
 fn place_in_the_prompt(change: &Change) -> Option<u8> {
     if change.kind == UNNAMED {
         return Some(UNNAMED_RANK);

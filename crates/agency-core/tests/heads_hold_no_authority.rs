@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 45] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 46] = [
     (
         "crates/agency-node/src/mcp/org_changes.rs",
         "change_org's schema names a unit's head as a field of the change, and refuses a change of the org's head before signing; who may sign comes from the root's delegation, which the root's node checks, never from who heads a unit",
@@ -127,7 +127,7 @@ const MAY_NAME_A_HEAD: [(&str, &str); 45] = [
         "the command that sets a department's head",
     ),
     (
-        "crates/agency-core/src/change_words.rs",
+        "crates/agency-core/src/change_words/teams.rs",
         "the history's words: a version that names another head",
     ),
     (
@@ -160,7 +160,11 @@ const MAY_NAME_A_HEAD: [(&str, &str); 45] = [
     ),
     (
         "crates/agency-core/src/change_words/places_tests.rs",
-        "tests that history describes a department changing both parent and head as more than a move",
+        "tests that a department changing both parent and head has a line in the history for each",
+    ),
+    (
+        "crates/agency-core/src/change_words/weight_tests.rs",
+        "tests that a new head is named in the prompt beside many other changes",
     ),
     (
         "crates/agency-core/src/change_words/property_tests.rs",
