@@ -2,6 +2,10 @@
 //! that is how another node tells this node's own failure from that of a proxy in front of it. The routes write it
 //! themselves (`respond`). What the HTTP library answers on its own, as plain text, is given the same shape here, and so
 //! is a route that panics, which would break the connection off with no answer.
+//!
+//! The routes an agent calls with its key are left out: no node asks them, and there a broken connection says what is
+//! true. The command cannot know whether the node kept the message, and a 500 would read as a refusal, after which the
+//! agent writes it again.
 use axum::extract::Request;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::StatusCode;
@@ -21,7 +25,8 @@ pub(super) async fn answered(request: Request, next: Next) -> Response {
     in_own_words(answer.unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()))
 }
 
-/// `response`, with a node's refusal as its body when it is a 5xx that holds none.
+/// `response`, with a node's refusal as its body when it is a 5xx that holds none. The headers of the answer it
+/// replaces are not kept: what the library or a panic answers has none that the asking node reads.
 fn in_own_words(response: Response) -> Response {
     let is_json = response
         .headers()

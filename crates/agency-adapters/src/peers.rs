@@ -524,6 +524,22 @@ mod tests {
         (300u16..600).prop_map(|status| reqwest::StatusCode::from_u16(status).unwrap())
     }
 
+    /// What proxies do write: JSON, with an `error` that is no text or with none.
+    #[test]
+    fn a_5xx_in_json_without_the_node_s_words_is_no_answer() {
+        let bodies = [
+            r#"{"error":{"code":502}}"#,
+            r#"{"error":null}"#,
+            r#"{"message":"bad gateway"}"#,
+            "[]",
+        ];
+        for body in bodies {
+            let failure = failure_of(reqwest::StatusCode::BAD_GATEWAY, body.as_bytes());
+            let no_answer = PeerError::Unreachable("no answer of the node's own (502)".into());
+            assert_eq!(failure, no_answer, "{body}");
+        }
+    }
+
     proptest! {
         /// Whatever stands in front of a node writes, a 5xx that is not a node's refusal is no answer of the node's, and
         /// none of its text is kept.

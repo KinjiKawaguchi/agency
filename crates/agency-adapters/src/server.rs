@@ -716,8 +716,9 @@ pub fn router_with_log(node: Arc<Node>, refusals: RefusalLog) -> Router {
             "/fed/v1/teams/{org}/{team}/conversations",
             get(get_conversations),
         )
+        .layer(axum::middleware::from_fn(own_errors::answered))
+        // Merged after that layer: an agent's command is their only caller, and a panic breaks its connection off.
         .merge(agent_calls::routes())
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
-        .layer(axum::middleware::from_fn(own_errors::answered))
         .with_state(Arc::new(Fed { node, refusals }))
 }
