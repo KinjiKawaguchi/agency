@@ -9,9 +9,6 @@ import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/kpiTrend'
 import './kpiTrend.css'
 
-/** From here up (in percent of the plot) there is no room for a word over the target's line, and it stands under it. */
-const NAME_ROOM = 18
-
 /**
  * The course of a KPI's numbers over the days they are of. A line joins the numbers there are: a day without one has no point, and is not told as one. The target, where it is
  * given, is a dashed line across. Pointing at the plot, or an arrow key in it, tells the number of the nearest day.
@@ -39,7 +36,7 @@ export function KpiTrend({ series, target }: { series: Pick<KpiSeries, 'kpi' | '
   }
   return (
     <div className="kpi-trend">
-      <div className="kpi-trend-ticks" aria-hidden="true">
+      <div className="kpi-trend-ticks" data-longest={longestOf(ticks.map(format))} aria-hidden="true">
         {ticks.map((tick) => <span key={tick} style={{ top: `${down(tick)}%` }}>{format(tick)}</span>)}
       </div>
       <div className="kpi-trend-plot" role="group" aria-label={t.outcomes.trend(kpi.label)} onPointerMove={point} onPointerDown={point} onPointerLeave={() => setTold(undefined)} onKeyDown={days.onKeyDown}>
@@ -49,7 +46,7 @@ export function KpiTrend({ series, target }: { series: Pick<KpiSeries, 'kpi' | '
           {target === undefined ? null : <path className="kpi-trend-target" d={`M0 ${down(target).toFixed(2)}H100`} />}
           <path className="kpi-trend-line" d={line} />
         </svg>
-        {target === undefined ? null : <span className={down(target) < NAME_ROOM ? 'kpi-trend-name under' : 'kpi-trend-name'} style={{ top: `${down(target)}%` }}>{t.kpiTrend.target(show(target))}</span>}
+        {target === undefined ? null : <span className="kpi-trend-name" style={{ top: `${down(target)}%` }}>{t.kpiTrend.target(show(target))}</span>}
         {told === undefined ? null : <i className="kpi-trend-at" style={{ left: `${at}%` }} />}
         <i className="kpi-trend-dot" style={{ left: `${at}%`, top: `${down(shown.value)}%` }} />
         {points.map((one, index) => (
@@ -61,6 +58,9 @@ export function KpiTrend({ series, target }: { series: Pick<KpiSeries, 'kpi' | '
     </div>
   )
 }
+
+/** The text that takes the most room, by its characters. */
+const longestOf = (texts: readonly string[]): string | undefined => texts.toSorted((one, other) => other.length - one.length)[0]
 
 function TrendTip({ left, top, value, date }: { left: number; top: number; value: string; date: string }) {
   return (

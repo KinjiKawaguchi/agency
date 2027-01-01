@@ -2,6 +2,7 @@ import type { KpiInfo, Reading } from '@/api/outcomesApi'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Info } from '@/shared/ui/info'
+import { DoneMark } from '../../marks'
 import { effectOf } from './figureModel'
 import { formatGoalValue } from './format'
 import { Moved } from './figureParts'
@@ -53,7 +54,7 @@ export function WorkEffects({ kpi, works, teamLabels }: { kpi: KpiInfo; works: r
       {ready.length === 0 ? null : (
         <section className="unit-goal-works" aria-label={t.unitFigures.works}>
           <div className="unit-goal-works-head">
-            <Icon name="check" />
+            <DoneMark />
             <h5>{t.unitFigures.works}</h5>
             <Info label={t.unitFigures.worksAboutLabel}>{t.unitFigures.worksAbout}</Info>
           </div>

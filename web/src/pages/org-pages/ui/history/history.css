@@ -19,7 +19,7 @@
 .hs-signer b { font-weight: var(--weight-strong); }
 .hs-unknown { min-width: 0; color: var(--ink-2); font-weight: var(--weight-normal); overflow-wrap: anywhere; }
 .hs-when { display: flex; flex: none; align-items: center; gap: var(--space-8); margin-left: auto; color: var(--ink-3); font-size: var(--text-note); font-variant-numeric: tabular-nums; }
-.hs-when > time { min-width: 3.4em; text-align: right; }
+.hs-when > time { min-width: 2.6em; text-align: right; }
 /* The card of a mark: a line for each thing, and a long one scrolls in itself. */
 .hs-card { display: grid; gap: var(--space-4); max-height: 50vh; overflow-y: auto; overflow-wrap: anywhere; }
 .hs-whose { color: var(--ink-2); font-size: var(--text-note); }

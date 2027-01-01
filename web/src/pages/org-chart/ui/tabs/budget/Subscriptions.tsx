@@ -13,6 +13,7 @@ import { reportsRunOut, type BudgetFunding } from './fundingAnswers'
 import { SubscriptionCard } from '../../subscription/SubscriptionCard'
 import { reachesAt } from '../../subscription/forecast'
 import { IconButton } from '@/icons/IconButton'
+import { PlanMark } from '../../marks'
 import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/unitBudget'
 
@@ -37,7 +38,7 @@ function FundingRead({ org, teams }: { org: string; teams: readonly ChartUnit[] 
   const nodes = data.funding.nodes.filter(one => origins.has(originOf(one.node.origin)))
   if (nodes.length === 0) return <Nothing icon="clock">{t.unitBudget.unavailable}</Nothing>
   const now = Date.now()
-  return <Part title={t.unitBudget.subscriptions} icon="clock">
+  return <Part title={t.unitBudget.subscriptions} icon={<PlanMark />}>
     {nodes.map(node => <FundingNode key={node.node.origin} node={node} data={data} now={now} retry={() => void refetch()} />)}
   </Part>
 }

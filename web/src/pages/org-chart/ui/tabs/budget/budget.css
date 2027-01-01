@@ -19,6 +19,7 @@
 .budget-weekly .gauge-ends { display: none; }
 .budget-weekly .budget-number { color: var(--ink); line-height: 1.3; }
 .budget-sum > small { margin-left: auto; font-size: var(--text-support); }
+.unit-budget :is(.budget-sum, .part-end) > .muted { color: var(--ink-2); }
 .unit-budget .part .budget-number { font-size: var(--text-figure); font-weight: var(--weight-heading); font-variant-numeric: tabular-nums; }
 .budget-notice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); box-sizing: border-box; min-width: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-panel); background: var(--hover); font-size: var(--text-body); overflow-wrap: anywhere; }
 .budget-notice > strong { color: var(--hold); font-weight: var(--weight-strong); }
@@ -42,6 +43,7 @@
 .unit-budget [data-stand='over'] .gauge > i { background: var(--destructive-text); }
 /* A unit below: its name, what it spent against its own budget as a bar, and the two amounts. */
 .share-row { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(116px, auto); gap: var(--space-16); }
+.share-row > span:first-child:has(+ .share-none) { color: var(--ink-2); }
 .share-row > a { font-weight: var(--weight-strong); }
 .share-sum { font-size: var(--text-support); color: var(--ink-2); text-align: right; white-space: nowrap; }
 .share-sum b { color: var(--ink); font-size: var(--text-body); }
@@ -67,5 +69,12 @@
 .budget-failed { flex-direction: row; align-items: center; }
 .budget-failed .icon-button { margin-left: auto; }
 .unit-budget .budget-quiet { display: flex; gap: var(--space-12); align-items: center; padding: var(--space-4) 0; color: var(--ink-2); font-size: var(--text-support); }
-.unit-budget .sub-card { border-top: 0; }
+.unit-budget .sub-card { gap: var(--space-4); padding-block: var(--space-4); border-top: 0; }
+.unit-budget .sub-head h3 { font-size: var(--text-support); font-weight: var(--weight-strong); }
+.unit-budget .sub-kind, .unit-budget .sub-facts { font-size: var(--text-note); }
+/* The bars of all windows begin and end under each other. */
+.unit-budget .sub-window { grid-template-columns: minmax(5.5em, max-content) minmax(0, 1fr) 2.75em; padding-bottom: var(--space-8); font-size: var(--text-support); }
+.unit-budget .sub-pct { text-align: right; }
+.unit-budget .sub-window .gauge { height: 6px; }
+.unit-budget .sub-window:not([data-stand]) .gauge > i { background: var(--ink); }
 .budget-ring { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px dashed var(--ink-3); }

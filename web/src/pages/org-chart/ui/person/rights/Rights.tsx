@@ -5,10 +5,12 @@ import { place, rowsOf } from './rows'
 import { Icon } from '@/icons/Icon'
 import type { Labels } from './labels'
 import { Limits } from './Limits'
+import { SightMark } from '../../marks'
 import '@/i18n/areas/orgPermissions'
 
 function GroupIcon({ group }: { group: PermissionGroup['id'] }) {
-  const name = group === 'see' ? 'org-chart' : group === 'work' ? 'inbox' : group === 'change' ? 'edit' : 'key'
+  if (group === 'see') return <SightMark />
+  const name = group === 'work' ? 'inbox' : group === 'change' ? 'edit' : 'key'
   return <Icon name={name} />
 }
 
