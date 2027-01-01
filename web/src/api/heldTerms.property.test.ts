@@ -74,6 +74,13 @@ describe('the terms of an approval, read for the sheet and the digest at once', 
     expect(() => readHeldTerms(termsOf({ ...VECTOR_TERMS.change, newKpi }))).toThrow()
   })
 
+  it('refuse the fields of a version\'s lines, since the digest leaves them out', () => {
+    const changes = ['add member bob (Bob)']
+    const changeDetails = [{ kind: 'added', about: 'member', id: 'bob', name: 'Bob' }]
+    expect(() => readHeldTerms(termsOf({ ...VECTOR_TERMS.change, changes }))).not.toThrow()
+    expect(() => readHeldTerms(termsOf({ ...VECTOR_TERMS.change, changes, changeDetails }))).toThrow()
+  })
+
   it('refuse terms whose custody is not one of the three, or whose version is not a whole number', () => {
     expect(() => readHeldTerms({ ...VECTOR_TERMS, custody: 'phone' })).toThrow()
     expect(() => readHeldTerms({ ...VECTOR_TERMS, after: 2.5 })).toThrow()

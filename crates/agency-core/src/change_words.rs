@@ -14,6 +14,8 @@ mod agent_keys;
 mod complete_tests;
 #[cfg(test)]
 mod fields_tests;
+#[cfg(test)]
+mod held_tests;
 mod nodes;
 mod people;
 mod places;
@@ -437,11 +439,28 @@ pub fn place_in_a_list(words: &str, fields: &HistoryChange) -> u8 {
     lead_rank(fields).unwrap_or(AFTER_THE_LEADING)
 }
 
-/// `every_change`, those that lead first: a list the owner reads before signing.
-pub fn every_change_leading_first(before: &OrgDefinition, after: &OrgDefinition) -> Vec<String> {
+/// `every_change_with_fields`, those that lead first: a list the owner reads before signing.
+pub fn every_change_leading_first(
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+) -> Vec<(String, HistoryChange)> {
     let mut changes = every_change_with_fields(before, after);
     changes.sort_by_key(|(words, fields)| place_in_a_list(words, fields));
-    changes.into_iter().map(|(words, _)| words).collect()
+    changes
+}
+
+/// The fields of `said`, the sentences that `every_change_leading_first` gave for `before` and `after`, in their order.
+/// `None` unless it gives the very same sentences now: where a release words them otherwise, no field is said of any.
+pub fn fields_of_sentences(
+    said: &[String],
+    before: &OrgDefinition,
+    after: &OrgDefinition,
+) -> Option<Vec<HistoryChange>> {
+    let (sentences, fields): (Vec<String>, Vec<HistoryChange>) =
+        every_change_leading_first(before, after)
+            .into_iter()
+            .unzip();
+    (sentences == said).then_some(fields)
 }
 
 /// The changes from `before` to `after`, for org `after.org`: up to `MOST_NAMED` named one by one, and the

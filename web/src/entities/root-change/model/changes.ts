@@ -9,7 +9,7 @@ export type HeldKpi = { label: string; goodWhen: 'higher' | 'lower' } & ({ unit:
  * A held change as the page reads it from the node's answer. The generated type is what this client is built for; what comes
  * over the wire is checked, since a node newer than the page may send a kind of change it has no words for, or leave a field out.
  */
-export type HeldChange = Omit<RootChangeRef, 'kind' | 'member' | 'what' | 'custody' | 'changes' | 'weeklyBudgetUsd' | 'newKpi'> & {
+export type HeldChange = Omit<RootChangeRef, 'kind' | 'member' | 'what' | 'custody' | 'changes' | 'changeDetails' | 'weeklyBudgetUsd' | 'newKpi'> & {
   /** The KPI an `addKpi` asks for. */
   newKpi?: HeldKpi
   kind?: string

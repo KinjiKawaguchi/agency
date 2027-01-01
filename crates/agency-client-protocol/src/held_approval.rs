@@ -82,6 +82,10 @@ fn parse_terms(json: &str) -> Result<HeldApprovalTerms, ProtocolError> {
     if terms.change.new_kpi.is_some() {
         return Err(invalid());
     }
+    // The digest leaves these out, so no sheet says words from them, and no device approves a change that has them.
+    if terms.change.change_details.is_some() {
+        return Err(invalid());
+    }
     check_change_keys(json, &terms)?;
     Ok(terms)
 }

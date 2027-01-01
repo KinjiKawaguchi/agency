@@ -1,6 +1,7 @@
 //! Root signatures that someone else asked for (a join, a device change), held by a root's node whose root
 //! key needs the owner's presence until the owner signs them together (docs/protocol.md, "Pending root
 //! changes").
+use crate::history::HistoryChange;
 use crate::ids::Id;
 use crate::org::SignedOrg;
 use crate::outcome::{Currency, GoodWhen, Kpi, KpiKind, KpiUnit};
@@ -91,6 +92,12 @@ pub struct RootChangeRef {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(optional, as = "Option<Vec<String>>")]
     pub changes: Vec<String>,
+    /// Each of `changes` as fields, in the same order (capability `heldChangeDetails`), as the history gives them; left
+    /// out as a whole where the node cannot say them of every line, and the lines are then the node's sentences alone.
+    /// The digest of an approval leaves them out, so no device approves a change that carries them
+    /// (`held_approval::rank_needed`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change_details: Option<Vec<HistoryChange>>,
     /// The custodies a `setTalkCustody` lets write to the agents of `team`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custody: Option<Vec<crate::org::Custody>>,
