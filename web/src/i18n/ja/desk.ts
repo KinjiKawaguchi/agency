@@ -7,6 +7,8 @@ export const desk: Messages['desk'] = {
   recovery: {
     label: '組織の鍵の復旧',
     started: (org) => `${org} の組織の鍵の復旧が始まりました。`,
+    startedMany: (count) => `${count} 組織で、組織の鍵の復旧が始まりました。`,
+    canCancel: '取り消せます',
     canFinishFrom: (time) => `${time}から復旧の手続きを終えられます。`,
     ifNotYou: '心当たりがないときは、組織の鍵のノードで取り消してください:',
     cancelByName: ['心当たりがないときは、組織の鍵のノードで、この組織を指定して ', ' を実行し、取り消してください。'],
