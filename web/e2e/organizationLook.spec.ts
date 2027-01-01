@@ -21,6 +21,14 @@ async function boxOf(one: Locator) {
   return box
 }
 
+/** The boxes of two parts at the same moment, once what came in has come to rest: a picker takes its parts with it while it grows, so two reads one after the other are of two places. */
+async function boxesAtOnce(page: Page, ...parts: [Locator, Locator]) {
+  const nodes = await Promise.all(parts.map((one) => one.elementHandle()))
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && one.effect?.getTiming().iterations !== Infinity).length)).toBe(0)
+  const [first, second] = await page.evaluate((all) => all.map((one) => one!.getBoundingClientRect().toJSON() as DOMRect), nodes)
+  return [first!, second!] as const
+}
+
 /** What a colour of the theme is where it is used. */
 const themeColor = (page: Page, name: string) =>
   page.evaluate((variable) => {
@@ -58,7 +66,7 @@ test('says that nothing was found in line with the words of the search', async (
   await field.fill('zzzz')
   const said = page.locator('.unit-found')
   await expect(said).toHaveText('Nothing found')
-  const [above, below] = await Promise.all([boxOf(field), boxOf(said)])
+  const [above, below] = await boxesAtOnce(page, field, said)
   expect(below.y - (above.y + above.height)).toBeGreaterThanOrEqual(24)
   expect(below.x - above.x).toBe(12)
 })
@@ -79,7 +87,7 @@ test('offers what can be added in plain weight, and marks a name that is taken',
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Add to Development', exact: true }).click()
   await menu.getByRole('button', { name: 'Member', exact: true }).click()
-  const [about, name] = await Promise.all([boxOf(menu.getByRole('button', { name: /^About/ })), boxOf(menu.getByRole('textbox'))])
+  const [about, name] = await boxesAtOnce(page, menu.getByRole('button', { name: /^About/ }), menu.getByRole('textbox'))
   expect(about.y + about.height).toBeLessThanOrEqual(name.y)
 })
 
@@ -92,7 +100,7 @@ test('leads a line from each team to what is in it where a lead is chosen', asyn
   await page.locator('.team-settings').getByRole('button', { name: 'Lead', exact: true }).click()
   const picker = page.getByRole('dialog', { name: 'Lead', exact: true })
   const field = picker.getByRole('searchbox')
-  const [mark, box] = await Promise.all([boxOf(picker.locator('.team-seek > .icon')), boxOf(field)])
+  const [mark, box] = await boxesAtOnce(page, picker.locator('.team-seek > .icon'), field)
   expect(mark.x).toBeGreaterThan(box.x)
   expect(mark.y + mark.height / 2).toBeCloseTo(box.y + box.height / 2, 0)
   const inside = picker.locator('.team-picker-tree li li').first()
@@ -109,7 +117,7 @@ test('has the name of the target over its line, also where the line is at the to
   const card = page.getByRole('article', { name: 'Activation' })
   const name = card.getByText('Target 50%', { exact: true })
   await expect(name).toBeVisible()
-  const [words, line] = await Promise.all([boxOf(name), boxOf(card.locator('.kpi-trend-target'))])
+  const [words, line] = await boxesAtOnce(page, name, card.locator('.kpi-trend-target'))
   expect(words.y + words.height).toBeLessThanOrEqual(line.y + 1)
   await expect(card).toHaveCSS('padding-left', '20px')
   const column = await boxOf(card.locator('.kpi-trend-ticks'))

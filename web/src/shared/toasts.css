@@ -18,7 +18,7 @@
   border-left: 3px solid var(--ink-3);
   border-radius: var(--radius-panel);
   background: var(--panel);
-  font-size: 13.5px;
+  font-size: var(--text-body);
 }
 
 .toast.error {

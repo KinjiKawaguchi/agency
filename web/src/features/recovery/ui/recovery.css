@@ -15,7 +15,7 @@
 
 .recovery-mark {
   color: var(--destructive-text);
-  font-size: 20px;
+  font-size: var(--text-heading);
   line-height: 1.3;
 }
 
@@ -52,5 +52,5 @@
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--accent-soft);
-  font-size: 13px;
+  font-size: var(--text-support);
 }
