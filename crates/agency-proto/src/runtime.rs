@@ -481,6 +481,10 @@ impl RuntimeError {
     /// another team or beyond the limits, a runtime that speaks another version.
     pub const UNTAKEN_PREFIX: &'static str = "the team runtime's answer is not taken";
 
+    /// What the message of a call begins with whose process ran and ended without a response.
+    pub const NO_RESPONSE_PREFIX: &'static str =
+        "the team runtime did not write an agency-runtime/1 response";
+
     /// 400 and 404 are refusals: the same decision will never succeed, so it is not retried.
     pub fn is_refusal(&self) -> bool {
         matches!(self.status, 400 | 404)
@@ -490,6 +494,18 @@ impl RuntimeError {
     /// when the whole machine stalls: a runtime that answered, even with a refusal, is not one.
     pub fn is_stall(&self) -> bool {
         self.status == 503 && self.message.starts_with(Self::STALL_PREFIX)
+    }
+
+    /// Whether the runtime was given the call and may have done it, though no answer says so: it did not answer in time,
+    /// ended without a response, or wrote one that is not taken. A runtime that says itself that it cannot act now, and
+    /// one that could not be started, did nothing.
+    pub fn may_have_acted(&self) -> bool {
+        let begins = [
+            Self::STALL_PREFIX,
+            Self::NO_RESPONSE_PREFIX,
+            Self::UNTAKEN_PREFIX,
+        ];
+        self.status == 503 && begins.iter().any(|begin| self.message.starts_with(begin))
     }
 
     /// Whether the call came back with no word of the runtime about the team: it did not answer in time, could not be

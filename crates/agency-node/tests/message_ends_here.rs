@@ -107,6 +107,29 @@ async fn a_message_whose_tries_run_out_is_refused_with_why() {
     }
 }
 
+#[tokio::test]
+async fn a_message_that_was_told_as_refused_is_not_handed_over_after_a_stop() {
+    let (alice, memory, _) = queued().await;
+    let parcel = alice.node.store().pending_parcels().unwrap().remove(0);
+    memory.lock().unwrap().refuses_message = Some(RuntimeError {
+        status: 503,
+        message: "the harness is busy".into(),
+    });
+    all_tries(&alice).await;
+    let told = state(&alice);
+    assert_eq!(told.0, MessageState::Refused);
+
+    // The node stopped before its outbox let the message go, and the runtime takes messages again.
+    alice.node.store().put_parcel(&parcel).unwrap();
+    memory.lock().unwrap().refuses_message = None;
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(
+        (memory.lock().unwrap().messages.len(), waiting(&alice)),
+        (0, 0)
+    );
+    assert_eq!(state(&alice), told);
+}
+
 /// The node stopped after the runtime took the message, before the outbox let it go.
 #[tokio::test]
 async fn a_message_the_runtime_took_is_not_said_to_be_lost() {

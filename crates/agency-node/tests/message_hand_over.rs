@@ -3,7 +3,7 @@
 mod common;
 
 use agency_adapters::memory::{AgentMessageGate, MemoryRuntimeState};
-use agency_core::conversations::{accept_message, read_runtime};
+use agency_core::conversations::{accept_message, read_runtime, read_team_node};
 use agency_core::conversations::{MessageState, RecordEntry, MESSAGES_PER_HOUR};
 use agency_core::decisions::Accepted;
 use agency_core::error::ErrorKind;
@@ -63,6 +63,14 @@ fn stall() -> Option<RuntimeError> {
     Some(RuntimeError {
         status: 503,
         message: format!("{} 20 seconds", RuntimeError::STALL_PREFIX),
+    })
+}
+
+/// The runtime's process ended without an answer: it may have stored the message too.
+fn died() -> Option<RuntimeError> {
+    Some(RuntimeError {
+        status: 503,
+        message: format!("{} (exit status: 1): ", RuntimeError::NO_RESPONSE_PREFIX),
     })
 }
 
@@ -381,17 +389,52 @@ async fn a_late_failure_does_not_undo_what_the_runtime_told_meanwhile() {
 }
 
 #[tokio::test]
-async fn a_message_whose_runtime_did_not_answer_in_time_keeps_its_entry() {
-    let (alice, bob, memory, phone) = remote().await;
-    let signed = written(&alice, &phone, "web", "Where are we?");
-    memory.lock().unwrap().refuses_message = stall();
-    let first = first_try(&bob, &signed).await.unwrap();
-    assert_eq!(first, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(state_at(&bob, &signed), Some(MessageState::Queued));
+async fn a_message_whose_runtime_gave_no_answer_keeps_its_entry() {
+    for failure in [stall(), died()] {
+        let (alice, bob, memory, phone) = remote().await;
+        let signed = written(&alice, &phone, "web", "Where are we?");
+        memory.lock().unwrap().refuses_message = failure;
+        let first = first_try(&bob, &signed).await.unwrap();
+        assert_eq!(first, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(state_at(&bob, &signed), Some(MessageState::Queued));
 
-    memory.lock().unwrap().refuses_message = None;
-    assert_eq!(first_try(&bob, &signed).await.unwrap(), StatusCode::OK);
-    assert_eq!(taken(&memory), 1);
+        memory.lock().unwrap().refuses_message = None;
+        assert_eq!(first_try(&bob, &signed).await.unwrap(), StatusCode::OK);
+        assert_eq!(taken(&memory), 1);
+    }
+}
+
+/// The member's home node reads what the team's node keeps of their messages.
+async fn read_at_home(alice: &Running) {
+    read_team_node(&alice.node, &id("acme"), &id("web"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_message_read_as_delivered_at_home_does_not_expire_there() {
+    let (alice, bob, memory, phone) = remote().await;
+    let gate = gate(&memory);
+    let signed = queued(&alice, &phone).await;
+    let first = first_try(&bob, &signed);
+    entered(&gate).await;
+    deliver_due(&alice.node).await.unwrap();
+    let_all_through(&memory, &gate);
+    assert_eq!(first.await.unwrap(), StatusCode::OK);
+    told(&bob, &memory, delivered(&alice, &signed.body.id)).await;
+    read_at_home(&alice).await;
+    assert_eq!(state_at(&alice, &signed), Some(MessageState::Delivered));
+    assert_eq!(waiting(&alice), 1, "its next try comes after its hour");
+
+    later([&alice, &bob], 61 * 60);
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(waiting(&alice), 0);
+    assert_eq!(state_at(&alice, &signed), Some(MessageState::Delivered));
+
+    told(&bob, &memory, reply(&alice, "r-1", &signed.body.id)).await;
+    read_at_home(&alice).await;
+    let kept = alice.node.store().conversation(&id("acme"), &id("web"));
+    assert_eq!(kept.unwrap().len(), 2, "the message and its reply");
 }
 
 #[tokio::test]

@@ -66,6 +66,11 @@ fn unavailable(message: impl Into<String>) -> RuntimeError {
     }
 }
 
+/// The failure of a call whose process ran and ended without a response, with what is known of it.
+fn no_response(known: impl std::fmt::Display) -> RuntimeError {
+    unavailable(format!("{}{known}", RuntimeError::NO_RESPONSE_PREFIX))
+}
+
 /// The failure of a call whose answer came and is not taken, with what is wrong with it.
 fn untaken(wrong: impl std::fmt::Display) -> RuntimeError {
     unavailable(format!("{}: it {wrong}", RuntimeError::UNTAKEN_PREFIX))
@@ -201,12 +206,12 @@ async fn answer_of<T: DeserializeOwned>(
         stdin
             .write_all(&input)
             .await
-            .map_err(|error| unavailable(format!("cannot write to the team runtime: {error}")))?;
+            .map_err(|error| no_response(format!(": cannot write to it: {error}")))?;
     }
     let output = tokio::time::timeout(timeout, child.wait_with_output())
         .await
         .map_err(|_| stalled(timeout))?
-        .map_err(|error| unavailable(format!("the team runtime failed: {error}")))?;
+        .map_err(|error| no_response(format!(": it failed: {error}")))?;
     serde_json::from_slice::<RuntimeResponse<T>>(&output.stdout).map_err(|_| {
         let stderr: String = scrubbed(&String::from_utf8_lossy(&output.stderr), hidden)
             .trim()
@@ -220,10 +225,7 @@ async fn answer_of<T: DeserializeOwned>(
                 output.status
             ));
         }
-        unavailable(format!(
-            "the team runtime did not write an agency-runtime/1 response ({}): {stderr}",
-            output.status
-        ))
+        no_response(format!(" ({}): {stderr}", output.status))
     })
 }
 
