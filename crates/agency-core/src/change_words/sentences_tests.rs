@@ -259,7 +259,7 @@ proptest! {
 fn each_change_alone_is_said_by_its_fields_both_ways() {
     let before = with(&[]);
     for one in every_change_here() {
-        let after = with(&[one.clone()]);
+        let after = with(std::slice::from_ref(&one));
         let (made, taken_back) = (unsaid(&before, &after), unsaid(&after, &before));
         assert!(
             made.is_empty() && taken_back.is_empty(),
