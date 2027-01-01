@@ -46,7 +46,7 @@ function Summary({ org, chart, member }: Props) {
     orgChanges: text.rootKeyHere,
   }
   return (
-    <Part title={text.title} icon="shield">
+    <Part title={text.title} icon="permissions">
       <ul className="person-rows">
         {items.map((item) => (
           <li key={item} className="person-row">
