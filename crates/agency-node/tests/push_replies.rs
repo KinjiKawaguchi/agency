@@ -92,6 +92,7 @@ fn record(member: &str, participant: &str, at: &str, entry: RecordEntry) -> Conv
         taken_at: at.into(),
         entry,
         seq: 0,
+        handed: None,
     }
 }
 

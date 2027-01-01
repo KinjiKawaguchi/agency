@@ -257,6 +257,7 @@ fn reply_taken(
         taken_at: clock::format(now),
         entry: kept,
         seq: 0,
+        handed: None,
     })
 }
 

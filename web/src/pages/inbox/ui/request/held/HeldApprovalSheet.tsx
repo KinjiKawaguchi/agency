@@ -1,10 +1,10 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useI18n } from '@/i18n'
 import '@/i18n/areas/deviceCustody'
 import '@/i18n/areas/heldApproval'
 import '@/i18n/areas/rootChanges'
 import type { ShownField } from '@/i18n/en/heldApproval'
-import { pageWordsOf, useHeldNames } from '@/entities/root-change-wording'
+import { pageWordsOf, useHeldNames, type HeldNames } from '@/entities/root-change-wording'
 import type { HeldTerms, ReadChange } from '@/api/heldTerms'
 import { printable } from '@/shared/printable'
 import { DecideSheet } from '@/shared/sheet'
@@ -22,13 +22,28 @@ interface HeldApprovalSheetProps {
 }
 
 /**
+ * The names for the sentence over the fields. A seat has its id beside its name, whatever the name is, and its name only from the version the approval names (`after`): another version may call
+ * it something else, and then the id stands alone. It is said as it was when the sheet opened: what the owner reads before they approve does not change under them.
+ */
+function useNamesOnSheet({ change, after }: HeldTerms): HeldNames {
+  const names = useHeldNames([change])
+  const [atOpening] = useState(names)
+  if (change.kind !== 'claimSeat') return names
+  const seat: HeldNames['seat'] = (org, id) => {
+    const named = atOpening.version(org) === after ? atOpening.seat(org, id) : undefined
+    return named === undefined ? undefined : { ...named, isAlone: false }
+  }
+  return { ...atOpening, seat, isReading: () => false }
+}
+
+/**
  * The change as the root's node holds it, drawn from the very object whose digest the approval names: every field, as it came (made printable), and above them the page's own
  * sentence for the kind when it has one. The node's English words are not shown here: they are not what is approved.
  */
 export function HeldApprovalSheet({ terms, orgLabel, isSending, onConfirm, onCancel }: HeldApprovalSheetProps) {
   const { t } = useI18n()
   const text = t.heldApproval
-  const names = useHeldNames([terms.change])
+  const names = useNamesOnSheet(terms)
   const sentence = pageWordsOf(terms.change, t.rootChanges, names)
   return (
     <DecideSheet title={text.sheetTitle} onClose={onCancel}>

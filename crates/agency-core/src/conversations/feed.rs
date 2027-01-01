@@ -203,6 +203,7 @@ mod tests {
                 reason: None,
             },
             seq,
+            handed: None,
         }
     }
 

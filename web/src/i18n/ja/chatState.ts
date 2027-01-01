@@ -27,6 +27,7 @@ export const chatState: Messages['chatState'] = {
   homeRefused: (reason) => `ホームノードが受け付けませんでした: 「${reason}」`,
   checking: '届いたか確認しています',
   checkingWhy: 'メッセージが届いたかどうか、まだ確認できていません。',
+  teamNodeSilent: 'チームのノードから、まだ応答がありません。',
   unknownWhy: 'このブラウザでは、ノードが返したメッセージの状態を読み取れません。',
   noReplyWhy: 'メッセージは届いています。もう一度送ると、同じ文を新しいメッセージとして送ります。',
   register: 'ブラウザを登録する',

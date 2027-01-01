@@ -15,6 +15,7 @@ export const rootChanges: Messages['rootChanges'] = {
   // The kinds beyond the four above, from the owner's table (the answer to agency#3829): a name is said as the org's definition gives it, or its id.
   held: {
     claimSeat: (seat, label) => `まだ参加していない人 ${seat} を、組織のメンバーにする（ブラウザやアプリ「${label}」で参加）`,
+    claimNamedSeat: (name, id, label) => `まだ参加していない人「${name}」${id === undefined ? '' : `（${id}）`}を、組織のメンバーにする（ブラウザやアプリ「${label}」で参加）`,
     setAim: (team, epic, kpi) => `チーム「${team}」の方針で、プロジェクト「${epic}」の狙いを KPI「${kpi}」にする`,
     changeAim: (team, epic, from, to) => `チーム「${team}」の方針で、プロジェクト「${epic}」の狙いを KPI「${from}」から KPI「${to}」に変える`,
     clearAim: (team, epic, kpi) => `チーム「${team}」の方針から、プロジェクト「${epic}」の KPI「${kpi}」への狙いを外す`,

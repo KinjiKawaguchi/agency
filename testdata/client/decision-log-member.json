@@ -11,7 +11,11 @@
         "attempts": 1,
         "kind": "queued",
         "lastError": "error sending request",
-        "nextAt": "2026-11-24T12:00:15Z"
+        "nextAt": "2026-11-24T12:00:15Z",
+        "waitsOn": {
+          "part": "teamNode",
+          "since": "2026-11-24T12:01:00Z"
+        }
       },
       "target": "r-1",
       "team": "app",

@@ -52,7 +52,11 @@
       "id": "0123456789abcdef0123456789abcdef",
       "at": "2026-11-29T12:05:00Z",
       "text": "Send me the link when it is up.",
-      "state": "queued"
+      "state": "queued",
+      "waitsOn": {
+        "part": "teamNode",
+        "since": "2026-11-29T12:04:30Z"
+      }
     }
   ]
 }
