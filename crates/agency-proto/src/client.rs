@@ -1,5 +1,6 @@
 //! The Client API between a client (web, iOS, desktop) and its home node (`/api`). See "Client API" in
 //! docs/protocol.md. Every `Option` is omitted from JSON when absent.
+use crate::device_client::DeviceClient;
 use crate::envelope::{Envelope, EnvelopeKind};
 use crate::ids::Id;
 use crate::keys::PublicKey;
@@ -7,6 +8,7 @@ use crate::org::Device;
 use crate::signed::Signed;
 use crate::timestamp::Timestamp;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 /// What a client needs before it writes: the write token, and the node's clock, which an envelope's `at`
@@ -530,6 +532,11 @@ pub enum RequestVia {
 pub struct DeviceList {
     pub orgs: Vec<OrgDevices>,
     pub requests: Vec<DeviceRequest>,
+    /// What kind of client a device of `orgs` is, by the device's id, where it is known: a hint for the icon, not proven
+    /// (docs/protocol.md, "What a device is, for the eye"). Left out when none is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[ts(as = "Option<BTreeMap<Id, DeviceClient>>", optional)]
+    pub clients: BTreeMap<Id, DeviceClient>,
     /// Where and how to approve a device on this node's terminal. Only the node's owner is given it
     /// (the command holds the path of the running program, which can hold a user name).
     #[serde(default, skip_serializing_if = "Option::is_none")]

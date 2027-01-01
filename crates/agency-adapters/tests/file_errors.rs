@@ -7,9 +7,9 @@ use agency_adapters::files::DataDir;
 use agency_core::plugins::AttachmentOf;
 use agency_core::ports::{
     AboutStore, AgentKeyStore, AppliedLog, BoundReaderStore, ClaimStore, ClientsSeenStore,
-    ConfigStore, ConversationStore, DecisionLogStore, DeviceRequestStore, GuestStore, InviteStore,
-    OrgStore, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore, PluginStore, PushStore,
-    ReleaseStore, ReplicaStore, ShipLedger, TimelineStore,
+    ConfigStore, ConversationStore, DecisionLogStore, DeviceClientStore, DeviceRequestStore,
+    GuestStore, InviteStore, OrgStore, OutboxStore, OutcomeStore, OwnOriginStore, PendingRootStore,
+    PluginStore, PushStore, ReleaseStore, ReplicaStore, ShipLedger, TimelineStore,
 };
 use agency_core::{Error, Result};
 use agency_proto::client::GuestRef;
@@ -142,6 +142,9 @@ fn records_of_who_may_do_what() -> Vec<Read> {
         one("agent-asks.json", |data| data.agent_asks().map(|_| ())),
         one("device-requests.json", |data| {
             data.device_requests().map(|_| ())
+        }),
+        one("device-clients.json", |data| {
+            data.device_clients().map(|_| ())
         }),
         one("first-device-approvals.json", |data| {
             data.taken_approvals().map(|_| ())

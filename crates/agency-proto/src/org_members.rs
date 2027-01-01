@@ -2,6 +2,7 @@
 //! seats"): the members with their roles and devices, the open seats, the external parties, and the changes
 //! that wait for the root key. It holds labels, ids and key kinds only: no key, no account, no sign-in
 //! address, and no email or phone number. Changing any of it stays the root's signed versions.
+use crate::device_client::DeviceClient;
 use crate::ids::Id;
 use crate::org::Role;
 use crate::root_change::RootChangeRef;
@@ -28,6 +29,11 @@ pub struct MemberDevice {
     pub label: String,
     pub key_kind: KeyKind,
     pub added_at: Timestamp,
+    /// What kind of client it is, where the node knows: a hint for the icon, not proven (docs/protocol.md, "What a
+    /// device is, for the eye").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub client: Option<DeviceClient>,
 }
 
 /// A member of the org.

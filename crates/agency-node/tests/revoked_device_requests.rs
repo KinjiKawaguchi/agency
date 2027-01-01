@@ -21,7 +21,7 @@ fn input(key: &PublicKey) -> DeviceRequestInput {
 }
 
 fn ask(node: &Node, caller: &Caller, key: &PublicKey) -> agency_core::Result<()> {
-    request_device_as(node, caller, input(key), Some(RequestVia::Local)).map(|_| ())
+    request_device_as(node, caller, input(key), Some(RequestVia::Local), None).map(|_| ())
 }
 
 /// Puts `keys` in acme's revoked list, as removing their devices does.

@@ -22,7 +22,7 @@ fn ask(
         public_key: key.clone(),
         custody,
     };
-    request_device_as(node, caller, input, Some(via)).unwrap()
+    request_device_as(node, caller, input, Some(via), None).unwrap()
 }
 
 fn through(email: &str) -> RequestVia {
