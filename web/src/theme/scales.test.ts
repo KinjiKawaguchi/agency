@@ -47,14 +47,8 @@ describe('scales', () => {
     expect(unknown).toEqual([])
   })
 
-  // The screens that have not moved to the scales. A stylesheet leaves the list when it moves, and none is added.
-  it('breaks at the two breakpoints, except in the stylesheets that have not moved', () => {
-    const odd = stylesheets.flatMap((file) => oddWidths(source(file)).map((width) => `${file}: ${width}`))
-    expect(odd).toEqual([
-      'pages/claim/ui/claim.css: max 480px',
-      'pages/org-chart/ui/plugins/pluginSheet.css: max 520px',
-      'pages/org-chart/ui/tabs/goal/targetSheet.css: max 520px',
-      'theme/tokens.css: max 720px',
-    ])
+  it('breaks at the two breakpoints and at no other', () => {
+    expect(stylesheets.flatMap((file) => oddWidths(source(file)).map((width) => `${file}: ${width}`))).toEqual([])
+    expect(oddWidths('@media (max-width: 719px) { } @media (max-width: 520px) { } @media (width <= 600px) { }')).toEqual(['max 520px', 'width <= 600px'])
   })
 })

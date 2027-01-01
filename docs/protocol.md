@@ -1226,6 +1226,7 @@ The node writes the real reason for such a refusal to its own log, never to the 
 
 Once the request is authenticated, refusals are specific (an expired envelope, a version that is not the next one, a node that does not hold the root key).
 A request whose signature is well formed spends one signature check even when the org, team, member, or device is missing, so the time of an answer does not tell either (apart from reading the node's files).
+**Refusals of a federation route.** A node writes `{ "error": <text> }` with every 5xx of a federation route, whatever failed, and every release has. So a 5xx without it was not written by the node, and the node that asked takes it as no answer at all: it tries again as it does when it cannot reach the other node, and keeps none of the text. A refusal by a 4xx is the node's, whatever its body is.
 The checks that do not depend on what the node holds come first and answer as they always do: a malformed body (400), an envelope whose org and team differ from the path (400), and a join request (whose invite code is its credential: 403 for an unknown, used, or expired code, also in an org the node does not have).
 
 ## TeamView
@@ -2666,7 +2667,7 @@ Some words in an answer are a sentence one node wrote about another: why a repli
 
 | Code | Means |
 |---|---|
-| `couldNotReach` | The node gave no answer: it could not be reached, or what it answered did not parse at all. |
+| `couldNotReach` | The node gave no answer: it could not be reached, what it answered did not parse at all, or a 5xx came back that holds no refusal of a node's (see "Refusals of a federation route"): a proxy or a tunnel in front of a node that is down answers so in its place. |
 | `refused` | The node answered with an error. |
 | `notServed` | The node does not serve what was asked: it answered 404 (no such route; an older node answers so for a route it does not have), or it does not list the capability. |
 | `badAnswer` | The node answered, and the answer parsed, but it is beyond the limits or not what was asked for (another team, an answer of "unchanged" to a read that held none). |
