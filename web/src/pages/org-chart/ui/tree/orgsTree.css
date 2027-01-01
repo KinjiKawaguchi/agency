@@ -2,7 +2,7 @@
 .org-part { position: relative; min-width: 0; }
 .org-part[hidden] { display: none; }
 .org-part:not([hidden]) ~ .org-part:not([hidden]) { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.org-part .org-row .unit-name { font-size: 16px; }
+.org-part .org-row .unit-name { font-size: var(--text-title); }
 .org-part > .region-failed { padding: 4px 10px 4px 36px; font-size: var(--text-body); }
 /* The units above the row being read stay over their own organization, and leave the top with its last row. */
 .org-part > .unit-stack-slot { position: absolute; inset: 0; height: auto; pointer-events: none; }
@@ -11,5 +11,5 @@
 .orgs-place { display: contents; }
 .orgs-place > * { flex: none; }
 /* Why this organization has no controls. A narrow list cuts it short; it is whole on resting the pointer, and read aloud with the row. */
-.org-fixed { flex: 0 0 auto; max-width: 60%; overflow: hidden; color: var(--ink-3); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.org-fixed { flex: 0 0 auto; max-width: 60%; overflow: hidden; color: var(--ink-3); font-size: var(--text-note); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .org-row:hover > .unit-only { opacity: 1; } }
