@@ -326,13 +326,14 @@ describe('the org’s definition', () => {
     expect(isRefused(readOrgDefinition, { people: [], teams: [{ id: 'app' }] })).toBe(false)
   })
 
-  it('refuses what the screens would index into: people, a person without an id or an account, teams, a team without its id, a plan without what it holds, aims and KPIs that are not lists', () => {
+  it('refuses what the screens would index into: people, a person without an id, an account or a name, teams, a team without its id, a plan without what it holds, aims, KPIs, seats and external parties that are not lists', () => {
     const plan = { allocation: { build: 100 }, weeklyBudgetUsd: 100 }
     const refused = (definition: object): boolean => isRefused(readOrgDefinition, { people: [], ...definition })
     expect(isRefused(readOrgDefinition, { teams: [] })).toBe(true)
     expect(refused({ teams: [], people: {} })).toBe(true)
-    expect(refused({ teams: [], people: [{ id: 'owner' }] })).toBe(true)
-    expect(refused({ teams: [], people: [{ account: 'alice' }] })).toBe(true)
+    const person = { id: 'owner', account: 'alice', label: 'Alice' }
+    expect(refused({ teams: [], people: [person] })).toBe(false)
+    for (const field of Object.keys(person)) expect(refused({ teams: [], people: [{ ...person, [field]: undefined }] }), field).toBe(true)
     expect(refused({})).toBe(true)
     expect(refused({ teams: {} })).toBe(true)
     expect(refused({ teams: [{ plan }] })).toBe(true)
@@ -341,6 +342,10 @@ describe('the org’s definition', () => {
     expect(refused({ teams: [{ id: 'app', plan: { ...plan, aims: [{ epic: 'e' }] } }] })).toBe(true)
     expect(refused({ teams: [], kpis: {} })).toBe(true)
     expect(refused({ teams: [], kpis: [{ label: 'no id' }] })).toBe(true)
+    for (const listed of ['seats', 'externals']) {
+      expect(refused({ teams: [], [listed]: [{ id: 's1', label: 'Dana' }] })).toBe(false)
+      for (const wrong of [{}, [{ id: 's1' }], [{ label: 'Dana' }]]) expect(refused({ teams: [], [listed]: wrong }), listed).toBe(true)
+    }
     expect(refused({ teams: [{ id: 'app', plan: null }] })).toBe(true)
   })
 })
