@@ -64,6 +64,8 @@ export const chatState: Messages['chatState'] = {
   latestFailed: '最新の返信を読み込めませんでした',
   agentsMissing: '一部のチームのエージェントを読み込めませんでした',
   agentsMissingFrom: (team) => `${team}のエージェントを読み込めませんでした`,
+  agentsMissingFromMany: (count) => `${count} チームのエージェントを読み込めませんでした`,
+  agentsMissingUnnamed: (count) => `名前がわからない ${count} チーム`,
   toNewest: '最新へ',
   newReply: '新しい返信',
   whole: { enter: '全画面にする', leave: '元の大きさに戻す' },

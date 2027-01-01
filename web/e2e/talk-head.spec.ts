@@ -130,6 +130,69 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
+test.describe('with many teams that could not be read', () => {
+  const nameOf = (n: number) => (n === 2 ? 'The team for the delivery plans and the stock reservations of the region 2' : `Team ${n}`)
+  async function withMissing(page: Page, count: number): Promise<void> {
+    const teams = Array.from({ length: count }, (_, index) => ({ id: `t${index + 1}`, label: nameOf(index + 1) }))
+    await page.route('**/api/me', async (route) => {
+      const response = await route.fetch()
+      const me = (await response.json()) as { orgs: { id: string; teams: object[] }[] }
+      await route.fulfill({ response, json: { ...me, orgs: me.orgs.map((org) => (org.id === 'acme' ? { ...org, teams: [...org.teams, ...teams.map((team) => ({ ...org.teams[0], ...team }))] } : org)) } })
+    })
+    const agents = [{ org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label: 'Lead', isAwaitingReply: false, takesCustody: ['browser'] }]
+    await page.route('**/api/conversations', (route) => route.fulfill({ json: { agents, unavailable: teams.map(({ id }) => ({ org: 'acme', team: id })) } }))
+  }
+  const LINE = /^Could not read agents from \d+ teams$/
+
+  for (const { name, width, height } of VIEWPORTS) {
+    test(`takes one line for three as for forty, and its list scrolls in itself, at ${name} width`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'sample', conversations: true })
+      await page.setViewportSize({ width, height })
+      const heights: number[] = []
+      for (const count of [3, 40]) {
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
+        await withMissing(page, count)
+        await page.goto('/talk')
+        await expect(page.locator('.talk-missing')).toContainText(`from ${count} teams`)
+        heights.push((await page.locator('.talk-missing').boundingBox())!.height)
+        expect(await pageScrollsSideways(page)).toBe(false)
+        expect(await stickingOut(page)).toEqual([])
+      }
+      expect(heights[1]).toBe(heights[0])
+      const words = (await page.getByRole('button', { name: LINE }).boundingBox())!
+      const again = (await page.locator('.talk-missing').getByRole('button', { name: 'Read again' }).boundingBox())!
+      expect(again.x).toBeGreaterThanOrEqual(words.x + words.width)
+      expect(again.y).toBeLessThan(words.y + words.height)
+      await page.getByRole('button', { name: LINE }).click()
+      const card = page.getByRole('dialog', { name: 'About what could not be read' })
+      await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2))
+      const last = card.getByText('Team 40', { exact: true })
+      await expect(last).not.toBeInViewport()
+      await card.hover()
+      await page.mouse.wheel(0, 5000)
+      await expect(last).toBeInViewport({ ratio: 1 })
+    })
+  }
+
+  test('is read to its end by the keys alone', async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    await withMissing(page, 40)
+    await page.goto('/talk')
+    const line = page.getByRole('button', { name: LINE })
+    await line.focus()
+    await page.keyboard.press('Enter')
+    const card = page.getByRole('dialog', { name: 'About what could not be read' })
+    await expect(card).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(card.getByRole('list')).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(card.getByText('Team 40', { exact: true })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(card).toBeHidden()
+    await expect(line).toBeFocused()
+  })
+})
+
 test('keeps the Japanese heading on one line on a small phone and unread counts in the rows', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true })
   const agents = Array.from({ length: 12 }, (_, index) => ({ org: 'acme', team: 'app', teamLabel: 'App', talkWith: `swe-${index}`, label: `SWE ${index}`, state: 'idle', isAwaitingReply: true, unread: 9 }))
