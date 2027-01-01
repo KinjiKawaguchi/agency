@@ -263,6 +263,19 @@ async fn a_root_that_does_not_take_the_version_is_said_in_words_that_cover_an_ol
     );
 }
 
+#[tokio::test]
+async fn a_root_that_gives_no_answer_is_named() {
+    let (mut alice, bob, _) = delegated().await;
+    let root_node = alice.url();
+    alice.stop().await;
+    let failed = unit_changes::apply(&bob.node, &acme(), &id("dev"), &add("web"))
+        .await
+        .unwrap_err();
+    assert_eq!(failed.kind, ErrorKind::Unavailable, "{failed}");
+    let said = failed.to_string();
+    assert!(said.contains(&format!("{root_node}: ")), "{said}");
+}
+
 /// alice's own org in units, alice the head of `dev` and the holder of its key: her node holds the org's root key and
 /// has no entry for a root's node, as no node has for an org it is the root of.
 async fn root_holds_its_own_unit() -> Running {
