@@ -1,4 +1,4 @@
-import { keptKey, useOutbox } from '@/entities/outbox'
+import { keptKey, useOutbox, type KeptDecision } from '@/entities/outbox'
 import { useDecision } from './decide/useDecision'
 import { useQueryClient } from '@tanstack/react-query'
 import type { StepOptions } from '@/shared/lib/steps'
@@ -18,6 +18,7 @@ import { NO_CONDITIONS, type Conditions } from '../model/conditions'
 import { useOrgChoice } from '@/shared/orgChoice'
 import { signEntryOf, type SignEntry } from '../model/entries'
 import type { RunPlace } from './run/RunPlace'
+import { useSigningNow } from './run/signing'
 import { takeUnsent, unsentNotice } from './run/unsent'
 import { rootChangesOf } from '@/entities/root-change'
 import { InboxItemSkeleton, InboxPageSkeleton, PHONE } from './InboxSkeleton'
@@ -76,7 +77,9 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   }, [])
   // Stryker restore ArrayDeclaration
 
-  const items = useMemo(() => openItems(teams), [teams])
+  // What was answered one by one and is being signed is off the pile, as it is once it was signed.
+  const signing = useSigningNow((item, kept) => keepAnswer(item, kept))
+  const items = useMemo(() => openItems(teams).filter(({ key }) => !signing.some((one) => one.key === key)), [teams, signing])
   // Where the keys and a decision go on to: only what the list shows as given or by the filter. A request that a link names is looked up among all of them.
   const offered = useMemo(() => items.filter((item) => isWaiting(item) || (!item.isMine && conditions.hasOthers)), [items, conditions.hasOthers])
   // Where a request that was put off leads on to: the first that waits, never one that was put off too or is in talk.
@@ -102,10 +105,12 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   const restored = kept?.kind === 'answer' && reported !== undefined && (keptKey(kept) === reported.key || reported.request.options.length === 0)
     ? { item: reported, id: kept.id, choice: kept.chosenLabel, note: kept.text }
     : undefined
+  const signedHere = signing.find(({ key }) => key === requested)
   const shownAnswer = failure !== undefined && failedItem !== undefined ? { item: failedItem, id: failure.id, choice: failure.chosenLabel, note: failure.text } : (answer ?? restored)
   const current = shownAnswer === undefined ? listed : undefined
+  const keepAnswer = (item: DeskItem, kept: KeptDecision): void => setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account })
   const decision = useDecision(current, (item, _draft, kept, asComment) => {
-    if (!asComment) setAnswer({ item, id: kept.id, choice: kept.chosenLabel, note: kept.text, account: kept.envelope.body.account })
+    if (!asComment) keepAnswer(item, kept)
   })
   const { drafts, setDrafts, draftStorage, draft, change, confirm, requestSend, watching } = decision
   const recover = (key: string, recovered: Draft, id: string): void => {
@@ -163,7 +168,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   }, running !== undefined)
 
   // What is open can have the whole window, which it keeps as the next one opens in its place.
-  const whole = useWhole(current !== undefined || shownAnswer !== undefined || selectedSign !== undefined || decidedId !== undefined)
+  const whole = useWhole(current !== undefined || signedHere !== undefined || shownAnswer !== undefined || selectedSign !== undefined || decidedId !== undefined)
   const list = useSidebar(SIDEBARS.inbox)
   // Before the viewer is known the page keeps the frame it stood in while its files came, so that nothing moves; a failure to read them is said in its place.
   const unread = error ?? failing
@@ -199,7 +204,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         </Sidebar>
         {isListAlone ? null : (
           <OnDemandPart source={deskDocument} shape={<InboxItemSkeleton />}>
-            {(DeskDocument) => <DeskDocument me={me} current={current} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} requestRead={requestRead} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} onRecover={recover} isPhone={isPhone} />}
+            {(DeskDocument) => <DeskDocument me={me} current={current} signed={signedHere} answer={shownAnswer} selectedSign={selectedSign} decidedId={decidedId} teams={teams} decision={decision} conditions={conditions} onConditionsChange={setConditions} whole={whole} sendPlaces={sendPlaces} isCovered={running !== undefined} isLoading={isLoading} requestRead={requestRead} onNext={nextWaiting === undefined ? undefined : () => onSelect(nextWaiting.key)} onBack={() => onSelect(undefined)} onRecover={recover} isPhone={isPhone} />}
           </OnDemandPart>
         )}
       </div>
@@ -212,6 +217,7 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
         <running.Place
           me={me}
           conditions={conditions}
+          watches={decision.watches}
           keys={running.keys}
           items={items}
           signs={signs}

@@ -15,9 +15,8 @@ import type { Conditions } from '../../model/conditions'
 import type { SignEntry } from '../../model/entries'
 import type { ConfirmSendProps } from '../decide/ConfirmSend'
 import { InboxItemSkeleton } from '../InboxSkeleton'
-import { explanationKey } from '../request/explanation/explanationKey'
-import { useExplanationWatch } from '../request/explanation/useExplanationWatch'
-import { useRichRequests } from '../request/explanation/useRichRequests'
+import type { Watches } from '../request/explanation/useExplanationWatch'
+import { useShownRequest } from '../request/explanation/useShownRequest'
 import { openRequest, signDetail } from '../request/parts'
 import { choiceOf, standingOf, type Choice } from './choice'
 import { Dock, SignDock } from './Dock'
@@ -32,6 +31,8 @@ import './run.css'
 export interface RunScreenProps extends RunInput {
   me: Me
   conditions: Conditions
+  /** What the viewer was shown of each request, here and on the request itself. */
+  watches: Watches
   /** Told which one is open, so that the list knows that it was seen. */
   onOpen: (key: string | undefined) => void
   /** Told as the screen is left, with the keys of what was settled. */
@@ -42,7 +43,7 @@ export interface RunScreenProps extends RunInput {
 const NOT_WHOLE: Whole = { whole: undefined, toggle: () => undefined, leave: () => undefined }
 
 /** The inbox gone through one request after another: each is read and settled in one place, over the whole window, and the next comes by itself. */
-export function RunScreen({ me, conditions, onOpen, onClose, ...input }: RunScreenProps) {
+export function RunScreen({ me, conditions, watches, onOpen, onClose, ...input }: RunScreenProps) {
   const { t } = useI18n()
   const text = t.oneByOne
   const run = useRun(input)
@@ -86,55 +87,60 @@ export function RunScreen({ me, conditions, onOpen, onClose, ...input }: RunScre
         <span className="run-left">{open === undefined ? text.done : text.left(total - settled.size)}</span>
       </header>
       <div className="run-one" key={open} ref={one} tabIndex={-1}>
-        {item !== undefined ? <OneRequest me={me} item={item} draft={input.draftOf(item.key)} conditions={conditions} run={run} onDraft={input.onDraft} /> : sign !== undefined ? <OneChange me={me} entry={sign} run={run} /> : <Summary results={run.results} />}
+        {item !== undefined ? <OneRequest me={me} item={item} draft={input.draftOf(item.key)} conditions={conditions} watches={watches} run={run} onDraft={input.onDraft} /> : sign !== undefined ? <OneChange me={me} entry={sign} run={run} /> : <Summary results={run.results} />}
       </div>
     </section>
   )
 }
 
-function useRequestActions(item: DeskItem, run: Run) {
+/** What a confirmation is asked about: an answer, or a comment. */
+interface Asked {
+  choice: Choice
+  isComment: boolean
+}
+
+function useRequestActions(item: DeskItem, draft: Draft, watches: Watches, run: Run) {
   const { t } = useI18n()
   const toast = useToast()
   const signing = useSigningState(item.view.org)
-  const { explanation } = item.request
-  const isRich = useRichRequests(explanation !== undefined)
-  const watching = useExplanationWatch(`${item.key}|${isRich}`, explanationKey(isRich ? explanation : undefined))
-  // Only the first answer after the explanation was replaced and read again is asked back: every other can be taken back for a while instead.
-  const [asked, setAsked] = useState<Choice>()
-  const changed = asked !== undefined && standingOf(asked, [item]) !== 'same'
+  const watching = useShownRequest(watches, item)
+  // Only what is sent first after a changed request was read is asked back: every other answer can be taken back for a while instead.
+  const [asked, setAsked] = useState<Asked>()
+  const changed = asked !== undefined && standingOf(asked.choice, [item]) !== 'same'
   useEffect(() => {
     if (asked === undefined || (!watching.isHeld && !changed)) return
     setAsked(undefined)
     if (changed && !watching.isHeld) toast(t.oneByOne.changed, 'error')
   }, [asked, changed, t, toast, watching.isHeld])
-  const answer = (next: Draft): void => {
+  const sendOrAsk = (next: Draft, isComment: boolean, send: () => void): void => {
     stopListening()
     if (watching.isHeld) return
-    if (!shouldConfirm(false, watching.isConfirmationForced)) return run.answer(item, next)
-    watching.confirmationAsked()
-    setAsked(choiceOf(item, next))
+    if (shouldConfirm(false, watching.isConfirmationForced)) setAsked({ choice: choiceOf(item, next), isComment })
+    else send()
   }
-  const comment = (_asComment: boolean, shownText?: string): void => {
-    stopListening()
-    if (!watching.isHeld) run.comment(item, shownText)
-  }
+  const answer = (next: Draft): void => sendOrAsk(next, false, () => run.answer(item, next))
+  const comment = (_asComment: boolean, shownText = draft.text): void => sendOrAsk({ ...draft, choice: null, text: shownText }, true, () => run.comment(item, shownText))
   const isOff = watching.isHeld || signing === 'not-added' || signing === 'unsupported'
   return { signing, watching, asked: changed ? undefined : asked, setAsked, answer, comment, isOff }
 }
 
 /** One request, with what can be done with it at its foot. */
-function OneRequest({ me, item, draft, conditions, run, onDraft }: { me: Me; item: DeskItem; draft: Draft; conditions: Conditions; run: Run; onDraft: RunInput['onDraft'] }) {
-  const { signing, watching, asked, setAsked, answer, comment, isOff } = useRequestActions(item, run)
+function OneRequest({ me, item, draft, conditions, watches, run, onDraft }: { me: Me; item: DeskItem; draft: Draft; conditions: Conditions; watches: Watches; run: Run; onDraft: RunInput['onDraft'] }) {
+  const { signing, watching, asked, setAsked, answer, comment, isOff } = useRequestActions(item, draft, watches, run)
   const change = (next: Partial<Draft>): void => onDraft(item.key, next)
   const confirm: ConfirmSendProps | null = asked === undefined || watching.isHeld ? null : {
     item,
-    draft: asked.draft,
-    onCancel: () => setAsked(undefined),
+    draft: asked.choice.draft,
+    onCancel: () => {
+      setAsked(undefined)
+      watching.confirmationAsked()
+    },
     onSend: (isSkipped) => {
       setAsked(undefined)
-      if (watching.isHeld) return
+      watching.confirmationAsked()
       if (isSkipped) setConfirmBefore(false)
-      run.answer(item, asked.draft)
+      if (asked.isComment) run.comment(item, asked.choice.draft.text)
+      else run.answer(item, asked.choice.draft)
     },
   }
   return (

@@ -86,15 +86,17 @@ interface ReceiptProps extends AnswerProps {
   item: DeskItem
   choice: string | undefined
   note: string
+  /** The device still signs it: neither the outbox nor the log has it. */
+  isSigning?: boolean
   onNext: (() => void) | undefined
   onRecover: DecidedDetailProps['onRecover']
 }
 
 /** The signed answer stays beside its request while the outbox and the inbox's own log report where it stands. */
-export function Receipt({ item, me, id, choice, note, onNext, onRecover, ...frame }: ReceiptProps) {
+export function Receipt({ item, me, id, choice, note, isSigning, onNext, onRecover, ...frame }: ReceiptProps) {
   const { t } = useI18n()
   const action = onNext === undefined ? null : <PlainButton look="outline" onClick={onNext}>{t.putOff.next}</PlainButton>
-  const card = <ReceiptCard id={id} itemKey={item.key} me={me} choice={choice} note={note} teamLabel={item.view.label} onRecover={onRecover} action={action} />
+  const card = <ReceiptCard id={id} itemKey={item.key} me={me} choice={choice} note={note} isSigning={isSigning} teamLabel={item.view.label} onRecover={onRecover} action={action} />
   const meta = <DecidedMeta me={me} item={item} entry={{ org: item.view.org, team: item.view.team, decidedAt: item.request.createdAt }} />
   return <Decided {...frame} id={id} me={me} item={item} title={item.request.title} meta={meta} card={card} />
 }

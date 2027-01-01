@@ -14,8 +14,10 @@ import { sendFailureText, useSendAnswer } from '../decide/useSendAnswer'
 import type { PuttingOff } from '../put-off/useHold'
 import { heldWords } from '../put-off/words'
 import { choiceOf, standingOf, type Choice } from './choice'
+import { forgetHeld, keepHeld } from './heldNote'
 import { lastIn, nextAfter, openIn, queueOf, skipIn } from './queue'
-import { forgetHeld, keepHeld } from './unsent'
+import { signingNow } from './signing'
+import { whileSigning } from './whileSigning'
 import { AnswerCheckError } from '../decide/useCheckAnswer'
 import { unsentWords } from './UnsentNotice'
 import { HELD_MS, useHeldBack, type NotSent, type Sent } from './useHeldBack'
@@ -179,7 +181,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
       return { isSent: false, why: words[standing], canSendAgain: false }
     }
     try {
-      const kept = await sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer)
+      const kept = await whileSigning(choice, () => sendAnswer(choice.item, choice.draft, choice.draft, isToAnswer))
       settle(choice.key, { is: 'decided', freed: freedBy(choice.item), answerId: kept.id })
       forgetHeld(titleOf(choice))
       onSent(choice.key, choice.draft)
@@ -201,7 +203,7 @@ function useAnswers({ items, onSent }: RunInput, { settle, unsettle }: Order, se
     onFailedAfterLeave: (choice, { why }) => toast(words.failedAfterLeave(titleOf(choice), why), 'error'),
   })
   const { held, sending } = back
-  useLayoutEffect(() => keepHeld([...held, ...sending].map(titleOf)), [held, sending])
+  useLayoutEffect(() => keepHeld([...held, ...signingNow()].map(titleOf)), [held, sending])
   return back
 }
 
