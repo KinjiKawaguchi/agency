@@ -11,7 +11,8 @@
 
 /*
  * A figure stays on one line. What decides how they stand is the room of the part alone, never their values, so that the stand-in stands as they will: three in a row, and the cost, the
- * longest, over the rest of the second row; all five in one row where a cost of five digits has room in a fifth of it.
+ * longest, over the rest of the second row; all five in one row where there is room for it, the cost with half as much again as each other one, since a cost of five digits is as wide as
+ * 101 to 128px with the letters of one machine or another.
  */
 .op-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .op-figure { display: flex; flex-direction: column; min-width: 0; }
@@ -24,7 +25,7 @@
 .op-figure span { font-size: var(--text-note); color: var(--ink-3); }
 
 @container progress (min-width: 660px) {
-  .op-figures { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .op-figures { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); }
   .op-figure:last-child { grid-column: auto; }
 }
 
