@@ -26,19 +26,22 @@ const IN_FIELDS = ['shared/ui/write-box.css: 16px', 'theme/base.css: 16px']
 const COLOURS = 'theme/tokens.css'
 // The picture of the recovery key shows a terminal and a sheet of paper, which look the same in both themes.
 const IN_FIXED_COLOURS = 'features/recovery/ui/recoveryPicture.css'
-// The mark of a task's state has two oranges of its own.
-const IN_MARKS = ['entities/task/ui/stateIcon.css: #cf5312', 'entities/task/ui/stateIcon.css: #f08748']
+// The mark of a task's state has two oranges of its own, and the bar of its progress begins with a little white.
+const IN_TASKS = ['entities/task/ui/stateIcon.css: #cf5312', 'entities/task/ui/stateIcon.css: #f08748', 'pages/org-chart/ui/tabs/tasks/progress/progress.css: white']
 
+const COMMENT = /\/\*[\s\S]*?\*\//g
 const CONTROL = /<(?:button|input|select|textarea)\b/g
 const TEXT_SIZE = /\bfont(?:-size)?:[^;}]*?([\d.]+(?:px|r?em|pt))/g
 // A size written where the part is drawn: a class in brackets, or a style.
 const TEXT_SIZE_DRAWN = /\btext-\[[\d.]+[a-z]+\]|\bfontSize\b/g
-const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/gi
+// White and black are colours too where they are written as words, in a value (`white-space` is none).
+const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(|(?<![\w-])(?:white|black)(?![\w-])/gi
+const COLOUR_DRAWN = /(?<=[a-z]-)(?:white|black)\b(?!-)|-\[#[0-9a-f]{3,8}\]/g
 
 const files = (end: RegExp) =>
   readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' })
     .filter((file) => end.test(file) && !file.includes('.test.'))
-    .map((file) => ({ file, text: readFileSync(join(process.cwd(), 'src', file), 'utf8') }))
+    .map((file) => ({ file, text: readFileSync(join(process.cwd(), 'src', file), 'utf8').replace(COMMENT, '') }))
 const found = (end: RegExp, what: RegExp): string[] => files(end).flatMap(({ file, text }) => [...text.matchAll(what)].map((one) => `${file}: ${one[1] ?? one[0]}`))
 
 describe('the whole client', () => {
@@ -51,12 +54,17 @@ describe('the whole client', () => {
     expect('text-[15px] text-sm fontSize: 15'.match(TEXT_SIZE_DRAWN)).toEqual(['text-[15px]', 'fontSize'])
   })
 
-  it('has no colour but the theme’s, save in the picture of the recovery key and in the mark of a task', () => {
+  it('has no colour but the theme’s, save in the picture of the recovery key and on a task', () => {
     const colours = found(/\.css$/, COLOUR)
     expect(colours.filter((one) => one.startsWith(`${COLOURS}: `)).length).toBeGreaterThan(50)
     expect(colours.filter((one) => one.startsWith(`${IN_FIXED_COLOURS}: `)).length).toBeGreaterThan(0)
-    expect(colours.filter((one) => ![COLOURS, IN_FIXED_COLOURS].some((file) => one.startsWith(`${file}: `))).sort()).toEqual(IN_MARKS)
-    expect('#fff rgb(0 0 0) OKLCH(1 0 0) #root'.match(COLOUR)).toEqual(['#fff', 'rgb(', 'OKLCH('])
+    expect(colours.filter((one) => ![COLOURS, IN_FIXED_COLOURS].some((file) => one.startsWith(`${file}: `))).sort()).toEqual(IN_TASKS)
+    expect('#fff rgb(0 0 0) OKLCH(1 0 0) #root white white-space off-white'.match(COLOUR)).toEqual(['#fff', 'rgb(', 'OKLCH(', 'white'])
+  })
+
+  it('has no colour where a part is drawn', () => {
+    expect(found(/\.tsx$/, COLOUR_DRAWN)).toEqual([])
+    expect('bg-black/40 text-white bg-[#fff] white-space whitespace-nowrap'.match(COLOUR_DRAWN)).toEqual(['black', 'white', '-[#fff]'])
   })
 
   // The common parts draw the controls. The node of the tests (mock, test), the tests and the stories are not the client.
