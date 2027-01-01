@@ -21,11 +21,36 @@ resolver_network() {
     echo IPv4 redirect counters; iptables -t nat -nvxL OUTPUT
     echo IPv6 redirect counters; ip6tables -t nat -nvxL OUTPUT' || true
 }
+# Whether the device has a way out at all, and how it came to it: its addresses, routes and rules, and what the system noted of the network since the boot.
+device_network() {
+  device shell 'echo Addresses; ip addr
+    echo Rules; ip rule
+    echo IPv4 routes; ip route show table all
+    echo Connectivity; dumpsys connectivity
+    echo Network stack; dumpsys network_stack' > "$output/device-network-$1.txt" 2>&1 || true
+}
+# What became of the lookup that the test's resolver did not receive. It reads the kept files, and says nothing when the resolver received it.
+say_what_became_of_the_lookup() {
+  grep -q 'received no device DNS lookup' "$output/page-host-run.txt" 2>/dev/null || return 0
+  local sent unreachable
+  # The counter of the last table is the one read after the measurement.
+  sent="$(awk '$3 == "REDIRECT" { packets = $1 } END { print packets + 0 }' "$output/resolver-network.txt")"
+  unreachable="$(grep -c 'res_nsend: .*terrno: 101' "$output/logcat.txt" || true)"
+  if (( sent > 0 )); then
+    echo "The device sent lookups ($sent packets were redirected to the test's resolver): the failure of the test says whether the one of the test came late" >&2
+  elif (( unreachable > 0 )); then
+    echo "The lookup was lost, not late: the device had no way out ($unreachable lookups ended with 'network is unreachable') and sent none. See device-network-before.txt" >&2
+  else
+    echo 'The device sent no lookup, and its log does not say why. See device-network-before.txt and logcat.txt' >&2
+  fi
+}
 cleanup() {
   if [[ "$measuring_dns" == true ]]; then
     resolver_network after >> "$output/resolver-network.txt" 2>&1
+    device_network after
   fi
   device logcat -d > "$output/logcat.txt" 2>&1 || true
+  say_what_became_of_the_lookup || true
   device pull /sdcard/Android/data/agency.android.inbox.test/files/mock-captures "$output/captures" || true
   if [[ -n "$emulator_pid" ]]; then
     kill "$emulator_pid" 2>/dev/null || true
@@ -104,7 +129,7 @@ test "${discarded_count:-0}" -ge 12
 device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.NameSinkTest' \
   agency.android.inbox.test/androidx.test.runner.AndroidJUnitRunner | tee "$output/name-sink-run.txt"
-grep -q 'OK (4 tests)' "$output/name-sink-run.txt"
+grep -q 'OK (5 tests)' "$output/name-sink-run.txt"
 # Check the timing control, including a deliberate block of the app's main thread.
 device shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.StallTimerTest' \
@@ -142,6 +167,7 @@ prepare_name_sink_redirect() {
 measuring_dns=true
 prepare_name_sink_redirect 2>&1 | tee "$output/resolver-setup.txt" || { echo 'The test emulator DNS redirect could not be verified: page reach was not measured' >&2; exit 1; }
 resolver_network before > "$output/resolver-network.txt" 2>&1
+device_network before
 device shell ip addr add 169.254.169.254/32 dev lo || { echo 'No link-local address was given to the test emulator: page reach was not measured' >&2; exit 1; }
 timeout 1500 "$sdk/platform-tools/adb" -P 4707 -s "$serial" shell am instrument -w -r \
   -e class 'agency.android.inbox.item.explanation.PageHostMeasurementTest#measureWhatAPageCanReach' \
