@@ -26,7 +26,8 @@ export function useTargetDraft(kpi: Kpi, own: Target | undefined, startDay: stri
   const sent = isDuration ? (own !== undefined && value === ownText ? own.value : durationSeconds(value, t.durationUnits)) : value
   const problem = value === '' ? undefined : isDuration ? (sent === undefined ? 'duration' as const : undefined) : valueProblem(value)
   const isDay = isCalendarDay(day)
-  const input = sent !== undefined && value !== '' && problem === undefined && isDay ? { kpi: kpi.id, value: sent, by: day } : undefined
+  const stated = value === '' || problem !== undefined ? undefined : sent
+  const input = stated !== undefined && isDay ? { kpi: kpi.id, value: stated, by: day } : undefined
   return {
     value,
     setValue,
@@ -38,6 +39,8 @@ export function useTargetDraft(kpi: Kpi, own: Target | undefined, startDay: stri
     isDayInvalid: isDayTouched && !isDay,
     isDuration,
     problem,
+    /** The value in the KPI's own unit, once it is written in order; the day has no part in it. */
+    stated,
     input,
     isChanged: own === undefined || value !== ownText || day !== own.by,
   }
