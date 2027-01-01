@@ -16,7 +16,7 @@ const QUESTION_KEY = 'acme:app:r-20261124-110000-a1b2'
 type Drafts = readonly (readonly [string, { text: string; choice: string | null }])[]
 
 /** What an earlier visit left picked and written. */
-const keep = (drafts: Drafts): void => window.sessionStorage.setItem('agency.drafts', JSON.stringify(drafts))
+const keep = (drafts: Drafts): void => window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify(drafts))
 const pressKey = (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Meta>}{Enter}{/Meta}')
 /** Time for a decision that should not be there to be signed and kept. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150))
