@@ -43,7 +43,7 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="item-description"
       className={cn(
-        "text-[13px] leading-normal text-muted-foreground wrap-anywhere",
+        "text-(length:--text-support) leading-normal text-muted-foreground wrap-anywhere",
         className
       )}
       {...props}

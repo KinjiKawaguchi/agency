@@ -31,7 +31,7 @@
 /* What the node says it is, beside the name. */
 .nav-name small {
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: var(--text-note);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -130,7 +130,7 @@
   padding: 0 var(--gutter);
   overflow: hidden;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--text-note);
   line-height: 24px;
   white-space: nowrap;
 }
@@ -166,7 +166,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: var(--text-note);
   font-weight: 650;
   line-height: 20px;
   text-overflow: ellipsis;

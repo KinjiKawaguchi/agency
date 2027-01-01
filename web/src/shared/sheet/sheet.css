@@ -31,7 +31,7 @@
 
 .inbox-sheet-top h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-name);
 }
 
 @media (min-width: 720px) {
