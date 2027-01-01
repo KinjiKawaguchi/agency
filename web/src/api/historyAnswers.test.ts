@@ -57,6 +57,14 @@ describe('reading the history answer', () => {
     }
   })
 
+  it('takes the fields for the whole of the sentence only where the node says so and the app knows each of them', () => {
+    expect(changeWith({})).not.toHaveProperty('saysAll')
+    for (const saysAll of [true, false]) expect(changeWith({ saysAll })?.saysAll).toBe(saysAll)
+    expect(changeWith({ saysAll: true, became: { role: 'member' } })?.saysAll).toBe(true)
+    for (const more of [{ became: {} }, { became: { head: { id: 'bob' } } }, { became: { role: 'observer' } }, { colour: 'red' }]) expect(changeWith({ saysAll: true, ...more })?.saysAll).toBe(false)
+    expect(changeWith({ colour: 'red' })).not.toHaveProperty('saysAll')
+  })
+
   it('reads a valid signature with its signer, and an invalid or unchecked one with none: the node gives the signer for a valid signature only', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).toMatchObject({ signature: 'valid', signedBy: 'root key 3f9c' })
     const { signedBy: _none, ...unsigned } = entry
@@ -78,6 +86,7 @@ describe('reading the history answer', () => {
     ['node that is not text', { became: { node: null } }],
     ['role that is not text', { became: { role: 1 } }],
     ['step of the root that is not text', { became: { root: {} } }],
+    ['mark that is neither', { saysAll: 'yes' }],
   ] as const)('refuses a change with a %s', (_what, more) => {
     expect(() => changeWith(more)).toThrow(MalformedAnswer)
   })

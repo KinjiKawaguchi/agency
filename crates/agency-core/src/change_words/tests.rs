@@ -1,4 +1,5 @@
 use super::*;
+use agency_proto::history::NamedId;
 use agency_proto::org::Person;
 use agency_proto::org::Root;
 use agency_proto::AccountKey;
@@ -239,7 +240,14 @@ fn agents_and_heads_in_units_are_said() {
         ],
         "{said:?}"
     );
-    let named = |about| HistoryChange::new(agency_proto::history::ChangeKind::Changed, about);
+    let headed = |about| {
+        HistoryChange::new(agency_proto::history::ChangeKind::Changed, about)
+            .with_outcome(ChangeOutcome::Head(NamedId::new(
+                Id::parse("lead").unwrap(),
+                Some("Lead"),
+            )))
+            .with_says_all(true)
+    };
     let fields: Vec<_> = every_change_with_fields(&before, &after)
         .into_iter()
         .map(|(_, fields)| fields)
@@ -247,8 +255,8 @@ fn agents_and_heads_in_units_are_said() {
     assert_eq!(
         fields[1..],
         [
-            named(ChangeSubject::Team).with_id("app").with_name("App"),
-            named(ChangeSubject::Org).with_name("Acme"),
+            headed(ChangeSubject::Team).with_id("app").with_name("App"),
+            headed(ChangeSubject::Org).with_name("Acme"),
         ]
     );
 }

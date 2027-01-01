@@ -139,4 +139,32 @@ describe('the node’s sentence beside a change', () => {
   ] as const satisfies readonly (readonly [string, HistoryChange])[])('does not for "%s", which the page says whole or keeps in the record', (sentence, fields) => {
     expect(moreOf(sentence, fields)).toBeUndefined()
   })
+
+  describe('of a node that marks the lines whose fields say all', () => {
+    const KEY = { kind: 'added', about: 'unitKey', id: 'finance', name: 'Finance' } as const
+    it.each([
+      ['set a key of unit finance for agent scout (pairing code 1, weekly budgets up to 50 USD)', { ...KEY, saysAll: false }],
+      ['revoke 1 key(s)', { kind: 'removed', about: 'revokedKeys', saysAll: false }],
+      ['make bob the head of team app', { kind: 'changed', ...APP, became: { head: { id: 'bob', name: 'Bob' } }, saysAll: true }],
+    ] as const satisfies readonly (readonly [string, HistoryChange])[])('stands there for "%s", which the page does not say whole', (sentence, fields) => {
+      expect(moreOf(sentence, fields, sayingOf(fields, names, ja))).toBe(sentence)
+    })
+
+    it.each([
+      ['remove the key of unit finance', { ...KEY, kind: 'removed', saysAll: true }],
+      ['make carol an answerer', { kind: 'changed', ...BOB, became: { role: 'answerer' }, saysAll: true }],
+      // The sentence says only that it changed, and the page says that.
+      ['change member bob', { kind: 'changed', ...BOB, saysAll: false }],
+    ] as const satisfies readonly (readonly [string, HistoryChange])[])('does not for "%s", which the page says whole', (sentence, fields) => {
+      expect(moreOf(sentence, fields, sayingOf(fields, names, ja))).toBeUndefined()
+    })
+
+    it('goes by the mark before what the page takes for whole', () => {
+      const fields: HistoryChange = { kind: 'changed', ...BOB, became: { role: 'answerer' } }
+      const saying = sayingOf(fields, names, ja)
+      expect(saying?.isWhole).toBe(true)
+      expect(moreOf('make bob an answerer, and more', { ...fields, saysAll: false }, saying)).toBe('make bob an answerer, and more')
+      expect(moreOf('make bob an answerer', fields, saying)).toBeUndefined()
+    })
+  })
 })
