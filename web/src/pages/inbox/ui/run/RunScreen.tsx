@@ -51,9 +51,11 @@ export function RunScreen({ me, conditions, onOpen, onClose, ...input }: RunScre
   const one = useRef<HTMLDivElement>(null)
   useAlone(box)
   useLayoutEffect(() => grow(box.current), [])
-  // What had the focus went with the last request: it goes to the next one, or to what came of it all.
+  // What had the focus went with the last request: it goes to the next one, or to what came of it all. One that was taken back is written on in its words, where they are in sight.
   useEffect(() => {
-    one.current?.focus({ preventScroll: true })
+    const note = run.takenBack === open ? one.current?.querySelector<HTMLElement>('.dock-words textarea') : null
+    const next = note ?? one.current
+    next?.focus({ preventScroll: true })
     onOpen(open)
   }, [open])
   const isLeaving = useRef(false)

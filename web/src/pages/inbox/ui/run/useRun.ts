@@ -80,6 +80,8 @@ export interface RunInput {
 export interface Run {
   /** The key of the one that is open; none once nothing waits. */
   open: string | undefined
+  /** The key of the one that was last taken back, until one is left for last. */
+  takenBack: string | undefined
   total: number
   settled: ReadonlyMap<string, Settled>
   results: readonly RunResult[]
@@ -127,6 +129,7 @@ function useOrder({ keys, items, signs }: Pick<RunInput, 'keys' | 'items' | 'sig
   const [settled, setSettled] = useState<ReadonlyMap<string, Settled>>(() => new Map())
   // One that was taken back is opened again as soon as it waits: at once, or once the node has said so.
   const [wanted, setWanted] = useState<string>()
+  const [takenBack, setTakenBack] = useState<string>()
   const waiting = useMemo(() => new Set([...items.filter(isToAnswer).map((item) => item.key), ...signs.map((entry) => entry.key)].filter((key) => !settled.has(key))), [items, signs, settled])
   const isWaiting = (key: string): boolean => waiting.has(key)
   if (wanted !== undefined && isWaiting(wanted)) {
@@ -138,6 +141,7 @@ function useOrder({ keys, items, signs }: Pick<RunInput, 'keys' | 'items' | 'sig
   if (open !== undefined && open !== queue.at && wanted === undefined) setQueue({ ...queue, at: open })
   return {
     open,
+    takenBack,
     settled,
     total: queue.order.filter((key) => settled.has(key) || isWaiting(key)).length,
     settle: (key: string, how: Settled): void => setSettled((now) => new Map([...now, [key, how]])),
@@ -147,8 +151,14 @@ function useOrder({ keys, items, signs }: Pick<RunInput, 'keys' | 'items' | 'sig
       setSettled((now) => new Map([...now].filter(([one, came]) => one !== key || came !== how)))
       setQueue((now) => lastIn(now, key))
     },
-    reopen: setWanted,
-    skip: nextAfter(queue.order, open, isWaiting) === undefined ? undefined : (): void => setQueue(skipIn(queue, isWaiting)),
+    reopen: (key: string): void => {
+      setWanted(key)
+      setTakenBack(key)
+    },
+    skip: nextAfter(queue.order, open, isWaiting) === undefined ? undefined : (): void => {
+      setTakenBack(undefined)
+      setQueue(skipIn(queue, isWaiting))
+    },
   }
 }
 
@@ -259,7 +269,7 @@ export function useRun(input: RunInput): Run {
   const { t } = useI18n()
   const outbox = useOutbox()
   const order = useOrder(input)
-  const { open, settled, total, settle, skip } = order
+  const { open, takenBack, settled, total, settle, skip } = order
   const [said, say, sayNothing] = useSaid()
   const sendAnswer = useSendAnswer()
   const back = useAnswers(input, order, sendAnswer)
@@ -270,6 +280,7 @@ export function useRun(input: RunInput): Run {
   const results = [...settled.values()].map((result) => resultOf(result, outbox, outcomes))
   return {
     open,
+    takenBack,
     settled,
     results,
     total,
