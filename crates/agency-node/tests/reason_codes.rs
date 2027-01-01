@@ -32,6 +32,17 @@ async fn node_answering(status: u16, answer: Value) -> String {
     origin
 }
 
+/// A proxy, or a tunnel, in front of a node that is down: it answers every read with `status` and a page of its own.
+async fn proxy_answering(status: u16) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let status = axum::http::StatusCode::from_u16(status).unwrap();
+    let app = axum::Router::new()
+        .fallback(move || async move { (status, axum::response::Html("<h1>Host is down</h1>")) });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    origin
+}
+
 fn place_team(alice: &Running, team: &str, origin: &str) {
     orgs::add_team(
         &alice.node,
@@ -64,6 +75,11 @@ async fn a_replica_that_could_not_be_read_says_why_as_a_code_next_to_its_words()
             "broken",
             node_answering(500, json!({ "error": "disk is full" })).await,
             ReasonCode::Refused,
+        ),
+        (
+            "proxied",
+            proxy_answering(530).await,
+            ReasonCode::CouldNotReach,
         ),
         (
             "missing",
