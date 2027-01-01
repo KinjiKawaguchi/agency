@@ -1,0 +1,16 @@
+/* The ones that ask to be added: a list with a height of its own, which scrolls in itself, and the card of the open one under it. */
+.signers-lines { max-height: 249px; margin: 8px 0 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-panel); list-style: none; }
+.signers-lines > li + li { border-top: 1px solid var(--border); }
+.signers-line { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 4px 16px; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--text-body); text-align: left; }
+.signers-line:hover { background: var(--hover); }
+.signers-line[aria-expanded='true'] { background: var(--accent-soft); }
+.signers-line:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--radius-panel); }
+.signers-line[aria-disabled] { background: none; cursor: default; opacity: 0.45; }
+.signers-line-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.signers-line-at { flex: none; color: var(--ink-3); font-size: var(--text-support); }
+.signers-line-turn { flex: none; width: 7px; height: 7px; margin: 0 2px 3px; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.signers-line[aria-expanded='true'] .signers-line-turn { margin-bottom: -3px; transform: rotate(225deg); }
+
+.signers-requests { margin: 0; padding: 0; list-style: none; }
+.signers-requests .signers-card { margin-top: 4px; }
+.signers-lines + div .signers-card { margin-top: 8px; }

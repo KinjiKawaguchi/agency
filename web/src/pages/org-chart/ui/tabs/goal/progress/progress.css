@@ -1,5 +1,5 @@
 /* The progress of the org on the goals tab of its top unit (shared/part.css). Flat: hairlines between parts, a thin left rule for a failure, bars in the flow colour. */
-.op { gap: var(--space-12); }
+.op { container: progress / inline-size; gap: var(--space-12); }
 /* The title stays whole: where the buttons for the period do not fit beside it, they go under it. */
 .op > .part-head { flex-wrap: wrap; }
 .op > .part-head h3 { flex: 1 1 auto; }
@@ -9,11 +9,25 @@
 .op-period-room { display: inline-flex; gap: var(--space-8); visibility: hidden; }
 .op-period-room span { padding: 0 13px; font-size: var(--text-body); font-weight: var(--weight-heading); line-height: 32px; white-space: nowrap; }
 
-.op-figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+/*
+ * A figure stays on one line. What decides how they stand is the room of the part alone, never their values, so that the stand-in stands as they will: three in a row, and the cost, the
+ * longest, over the rest of the second row; all five in one row where there is room for it, the cost with half as much again as each other one, since a cost of five digits is as wide as
+ * 101 to 128px with the letters of one machine or another.
+ */
+.op-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .op-figure { display: flex; flex-direction: column; min-width: 0; }
-.op-figure b { font-size: var(--text-figure); font-weight: var(--weight-heading); line-height: var(--leading-heading); font-variant-numeric: tabular-nums; }
+.op-figure:last-child { grid-column: span 2; }
+/* As high as a line of it while a bar stands for the value. */
+.op-figure b { min-height: calc(var(--text-figure) * var(--leading-heading)); white-space: nowrap; font-size: var(--text-figure); font-weight: var(--weight-heading); line-height: var(--leading-heading); font-variant-numeric: tabular-nums; }
+/* The bar is where the digits come, in the middle of the line. */
+.op-figure .skeleton { margin-top: 12px; }
 .op-figure small { font-size: var(--text-body); color: var(--ink-3); font-weight: var(--weight-normal); }
 .op-figure span { font-size: var(--text-note); color: var(--ink-3); }
+
+@container progress (min-width: 660px) {
+  .op-figures { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); }
+  .op-figure:last-child { grid-column: auto; }
+}
 
 .op-days { display: grid; gap: 8px; height: 128px; align-items: end; margin: 0; padding: 14px 0 0; list-style: none; border-bottom: 1px solid var(--border-strong); }
 .op-days li { display: grid; grid-template-columns: minmax(0, 100%); grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: end; height: 100%; gap: 4px; min-width: 0; font-size: var(--text-note); color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -36,7 +50,6 @@
 .op-fail .icon-button { margin-left: auto; }
 
 @media (max-width: 719px) {
-  .op-figures { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .op-team { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name n cost' 'track track track' 'wait wait wait'; gap: 6px 12px; }
   .op-name { grid-area: name; }
   .op-track { grid-area: track; }
