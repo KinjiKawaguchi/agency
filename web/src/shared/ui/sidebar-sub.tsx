@@ -2,7 +2,7 @@ import * as React from "react"
 import { cn } from "./plain-cn"
 import { useSidebar } from "./sidebar"
 
-/** What waits under an entry, on a line that comes down from the entry's icon and branches to each row. It grows into its place when it comes, unless its room was held for it (`isRoomHeld`), and folds away with the sidebar. A phone's bar has no room for it: do not draw it there. */
+/** What waits under an entry, on a line that comes down from the entry's icon and branches to each row. It grows into its place when it comes, unless its room was held for it (`isRoomHeld`), and folds away with the sidebar, the little room under the rows too. A phone's bar has no room for it: do not draw it there. */
 function SidebarMenuSub({
   className,
   isRoomHeld = false,
@@ -20,7 +20,7 @@ function SidebarMenuSub({
     >
       <ul
         data-slot="sidebar-menu-sub"
-        className={cn("ml-5 min-h-0 min-w-0 list-none overflow-hidden pl-2.5", className)}
+        className={cn("ml-5 min-h-0 min-w-0 list-none overflow-hidden pl-2.5 after:block after:h-1.5", className)}
         {...props}
       />
     </div>

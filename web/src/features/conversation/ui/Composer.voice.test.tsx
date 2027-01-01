@@ -113,7 +113,7 @@ describe('speaking a message into the composer', () => {
       hear(guess('check the bui'))
       expect(await field()).toHaveValue('check the bui')
       expect(document.querySelectorAll('.voice-bars i')).toHaveLength(5)
-      expect(window.sessionStorage.getItem('agency.drafts') ?? '').not.toContain('bui')
+      expect(window.sessionStorage.getItem('agency.drafts.alice') ?? '').not.toContain('bui')
       hear(final('check the build'))
       expect(document.querySelector('.talk-interim')).toBeNull()
       expect(await field()).toHaveValue('check the build')
@@ -267,7 +267,7 @@ describe('speaking a message into the composer', () => {
       const user = userEvent.setup()
       const other = { ...sample, talkWith: 'swe-1', label: 'SWE 1', entries: [] }
       const node = createTestNode({ conversations: true, conversationAnswers: { conversations: [sample, other] } })
-      window.sessionStorage.setItem('agency.drafts', JSON.stringify([['talk:acme:app:swe-1', { text: 'hello world', choice: null }]]))
+      window.sessionStorage.setItem('agency.drafts.alice', JSON.stringify([['talk:acme:app:swe-1', { text: 'hello world', choice: null }]]))
       const { history } = renderApp({ path: PATH, node, enrolled: true })
       await user.type(await field(), 'ab')
       await listen(user)

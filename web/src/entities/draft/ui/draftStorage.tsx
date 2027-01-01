@@ -1,39 +1,22 @@
-import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
 import { useI18n } from '@/i18n'
-import { readStoredDrafts, saveDrafts, type Drafts } from '../model/drafts'
-
-/** How the drafts of the tab stand in its storage, for the fields that hold one. */
-export interface DraftStorage {
-  /** The last write of the drafts worked: false once one failed, until a write works again. */
-  isKept: boolean
-  /** The store held a value that could not be read, and no write has replaced it yet. */
-  isUnreadable: boolean
-}
+import type { Drafts } from '../model/drafts'
+import { changeDrafts, keptDrafts, NO_DRAFTS, onDraftsChange, type DraftStorage } from '../model/keptDrafts'
 
 const WORKING: DraftStorage = { isKept: true, isUnreadable: false }
 const DraftStorageContext = createContext<DraftStorage>(WORKING)
 export const DraftStorageProvider = DraftStorageContext.Provider
 export const useDraftStorage = (): DraftStorage => useContext(DraftStorageContext)
 
-/**
- * The drafts of the tab, read from its storage once and written whenever they change. A stored value that could not be read is left as it is until the person writes: the first write
- * that works replaces it.
- */
-export function useStoredDrafts(): [Drafts, Dispatch<SetStateAction<Drafts>>, DraftStorage] {
-  const [initial] = useState(readStoredDrafts)
-  const [drafts, setDrafts] = useState<Drafts>(initial.drafts)
-  const [storage, setStorage] = useState<DraftStorage>({ isKept: true, isUnreadable: initial.isUnreadable })
-  const isFirst = useRef(true)
-  const written = useRef<Drafts | undefined>(undefined)
-  useEffect(() => {
-    const isOpening = isFirst.current
-    isFirst.current = false
-    if (isOpening && initial.isUnreadable) return
-    const isKept = saveDrafts(drafts, written.current)
-    written.current = drafts
-    setStorage((now) => ({ isKept, isUnreadable: now.isUnreadable && !isKept }))
-  }, [drafts, initial.isUnreadable])
-  return [drafts, setDrafts, storage]
+export type ChangeDrafts = (how: (drafts: Drafts) => Drafts) => void
+
+/** The drafts of an account, and the way to change them: that one stays the account's own, also once the page or its viewer has gone. None while the account is not read yet. */
+export function useStoredDrafts(account: string | undefined): [Drafts, ChangeDrafts, DraftStorage] {
+  const kept = useSyncExternalStore(onDraftsChange, () => (account === undefined ? NO_DRAFTS : keptDrafts(account)))
+  const change = useCallback<ChangeDrafts>((how) => {
+    if (account !== undefined) changeDrafts(account, how)
+  }, [account])
+  return [kept.drafts, change, kept]
 }
 
 /**

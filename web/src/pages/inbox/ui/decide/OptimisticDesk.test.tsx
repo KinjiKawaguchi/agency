@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
-import { loadDrafts, draftOf } from '@/entities/draft'
+import { keptDrafts, draftOf } from '@/entities/draft'
 import type { createMockNode } from '@/mock/node'
 import { handledNow, openDecide } from '@/test/inboxMenus'
 import { pile } from '@/test/pile'
@@ -218,7 +218,7 @@ describe('deciding without waiting for the node', () => {
     await user.type(screen.getByRole('textbox', { name: /^Comment/ }), 'Go.')
     await user.click(screen.getByRole('button', { name: /^Decide with/ }))
     await waitFor(() => expect(loadOutbox()).toHaveLength(1))
-    expect(draftOf(loadDrafts(), 'acme:app:r-20261124-113000-c3d4')).toEqual({ text: '', choice: null })
+    expect(draftOf(keptDrafts('alice').drafts, 'acme:app:r-20261124-113000-c3d4')).toEqual({ text: '', choice: null })
   })
 
   it('signs once when the button is pressed twice, and holds up nothing while it is signed', async () => {
