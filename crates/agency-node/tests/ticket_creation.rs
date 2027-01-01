@@ -158,6 +158,42 @@ async fn a_call_whose_answer_was_lost_is_made_again_with_the_same_id_and_makes_o
     );
 }
 
+/// The node stops while the runtime makes the ticket, twice: before it is made, and after. Nobody has to look, as with a
+/// decision that carries no id: each try after a stop hands over the same id.
+#[tokio::test]
+async fn a_ticket_whose_node_stopped_in_the_middle_is_handed_over_again_and_made_once() {
+    let (mut alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = create(&alice, &key, 8, "app#10", "Stopped", None);
+    let gate = agency_adapters::memory::AgentMessageGate::default();
+    memory.lock().unwrap().decision_gate = Some(gate.clone());
+    for is_made in [false, true] {
+        let (node, copy) = (alice.node.clone(), signed.clone());
+        let open = tokio::spawn(async move {
+            accept_envelope(&node, &id("acme"), &id("app"), copy)
+                .await
+                .map(|_| ())
+        });
+        let entered = gate.entered.notified();
+        let entered = tokio::time::timeout(std::time::Duration::from_secs(10), entered);
+        entered.await.expect("the runtime is asked");
+        let busy = accept(&alice, signed.clone()).await.unwrap_err();
+        assert_eq!(busy.kind, ErrorKind::Unavailable, "a copy comes again");
+        open.abort();
+        assert!(open.await.is_err(), "it never ended");
+        if !is_made {
+            memory.lock().unwrap().created.clear();
+        }
+        alice.restart().await;
+    }
+    memory.lock().unwrap().decision_gate = None;
+
+    let again = accept(&alice, signed.clone()).await.unwrap();
+    assert_eq!((again, made(&memory).len()), (Accepted::Applied, 1));
+    assert_eq!(accept(&alice, signed).await.unwrap(), Accepted::Duplicate);
+    assert_eq!(made(&memory).len(), 1);
+}
+
 #[tokio::test]
 async fn a_runtime_that_cannot_take_a_ticket_refuses_it_and_the_refusal_is_not_retried() {
     let (alice, memory) = alice().await;

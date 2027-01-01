@@ -58,6 +58,8 @@ impl AppliedLog for DataDir {
                 .retain(|_, recorded| agency_proto::envelope::is_still_replayable(recorded, now));
         }
         applied.insert(id.as_str().to_owned(), at.to_owned());
+        // One that was cut short is in hand again.
+        applied.remove(&format!("{CUT_SHORT}{}", id.as_str()));
         applied.insert(format!("{IN_HAND}{}", id.as_str()), at.to_owned());
         write_json(&self.applied_path(), &applied)
     }

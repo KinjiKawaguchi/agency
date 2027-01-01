@@ -153,14 +153,17 @@ pub enum Accepted {
 /// What a copy of an envelope is told, before anything of it is applied: that it is a duplicate once its effect ended;
 /// to come again while this node, or a command beside it, applies it; and, when the node stopped in the middle, that
 /// nobody can know whether it took effect. That refusal is final: a decision is never applied again by itself, since an
-/// answer or a judgement carries no id the runtime could catch a copy by, and its person looks and decides.
-fn refuse_a_copy(node: &Node, id: &EnvelopeId) -> Result<Option<Accepted>> {
+/// answer or a judgement carries no id the runtime could catch a copy by, and its person looks and decides. A new ticket
+/// is the exception: it is handed over again, since the runtime makes at most one for an envelope's id.
+fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
+    let id = &envelope.id;
     if !crate::strict_records::is_applied(node, id)? {
         return Ok(None);
     }
     match crate::strict_records::applying(node, id)? {
         None => Ok(Some(Accepted::Duplicate)),
         Some(Applying::InHand) => Err(in_hand()),
+        Some(Applying::CutShort) if envelope.kind == EnvelopeKind::CreateTicket => Ok(None),
         Some(Applying::CutShort) => {
             Err(Error::new(ErrorKind::Conflict, CUT_SHORT).with_code(RefusalCode::EnvelopeCutShort))
         }
@@ -422,7 +425,7 @@ pub(crate) async fn accept_envelope_for(
         return Err(in_hand());
     }
     let _guard = node.write_lock().lock().await;
-    if let Some(copy) = refuse_a_copy(node, &envelope.id)? {
+    if let Some(copy) = refuse_a_copy(node, envelope)? {
         return Ok((copy, Answered::default()));
     }
     if !envelope.kind.answers_a_request() {
