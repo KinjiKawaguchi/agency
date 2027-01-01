@@ -99,8 +99,16 @@ async fn a_message_whose_first_try_fails_late_arrives_with_a_later_one() {
     let first = first_try(&bob, &signed);
     entered(&gate).await;
 
+    // A copy is told so before the runtime is asked for anything.
+    memory.lock().unwrap().views_fail = true;
     deliver_due(&alice.node).await.unwrap();
-    assert_eq!(waiting(&alice), 1, "a copy of what is in hand stays queued");
+    memory.lock().unwrap().views_fail = false;
+    let parcels = alice.node.store().pending_parcels().unwrap();
+    let said = parcels[0].last_error.clone().unwrap();
+    assert!(
+        said.contains("is being handed to the team's runtime"),
+        "{said}"
+    );
     memory.lock().unwrap().refuses_message = cannot_act();
     let_all_through(&memory, &gate);
     assert_eq!(first.await.unwrap(), StatusCode::SERVICE_UNAVAILABLE);
@@ -289,6 +297,13 @@ struct Way {
 }
 
 impl Way {
+    /// What a copy is told. One that reached the runtime would wait at the gate: the wait is bounded, so that the test
+    /// fails instead of hanging.
+    async fn copy(&self) -> Result<Accepted, ErrorKind> {
+        let answer = tokio::time::timeout(std::time::Duration::from_secs(10), self.sent()).await;
+        answer.expect("a copy is not handed over").unwrap()
+    }
+
     fn sent(&self) -> tokio::task::JoinHandle<Result<Accepted, ErrorKind>> {
         let (node, signed) = (self.bob.node.clone(), self.signed.clone());
         let (acme, web, asker) = (id("acme"), id("web"), Asker::Federation);
@@ -301,14 +316,14 @@ impl Way {
     async fn step(&mut self, step: Step) {
         match (step, self.open.take()) {
             (Step::Try, None) if self.is_settled => {
-                assert_eq!(self.sent().await.unwrap(), Ok(Accepted::Duplicate));
+                assert_eq!(self.copy().await, Ok(Accepted::Duplicate));
             }
             (Step::Try, None) => {
                 self.open = Some(self.sent());
                 entered(&self.gate).await;
             }
             (Step::Try, Some(open)) => {
-                assert_eq!(self.sent().await.unwrap(), Err(ErrorKind::Unavailable));
+                assert_eq!(self.copy().await, Err(ErrorKind::Unavailable));
                 self.open = Some(open);
             }
             (Step::Stop, Some(open)) => {
