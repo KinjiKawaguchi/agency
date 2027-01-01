@@ -22,13 +22,18 @@ interface HeldApprovalSheetProps {
 }
 
 /**
- * The names for the sentence over the fields. A seat is said as it was when the sheet opened, by its name or, where that was not known yet, by its id: what the owner reads before they
- * approve does not change under them.
+ * The names for the sentence over the fields. A seat has its id beside its name, whatever the name is, and its name only from the version the approval names (`after`): another version may call
+ * it something else, and then the id stands alone. It is said as it was when the sheet opened: what the owner reads before they approve does not change under them.
  */
-function useNamesOnSheet(change: ReadChange): HeldNames {
+function useNamesOnSheet({ change, after }: HeldTerms): HeldNames {
   const names = useHeldNames([change])
   const [atOpening] = useState(names)
-  return change.kind === 'claimSeat' ? { ...atOpening, isReading: () => false } : names
+  if (change.kind !== 'claimSeat') return names
+  const seat: HeldNames['seat'] = (org, id) => {
+    const named = atOpening.version(org) === after ? atOpening.seat(org, id) : undefined
+    return named === undefined ? undefined : { ...named, isAlone: false }
+  }
+  return { ...atOpening, seat, isReading: () => false }
 }
 
 /**
@@ -38,7 +43,7 @@ function useNamesOnSheet(change: ReadChange): HeldNames {
 export function HeldApprovalSheet({ terms, orgLabel, isSending, onConfirm, onCancel }: HeldApprovalSheetProps) {
   const { t } = useI18n()
   const text = t.heldApproval
-  const names = useNamesOnSheet(terms.change)
+  const names = useNamesOnSheet(terms)
   const sentence = pageWordsOf(terms.change, t.rootChanges, names)
   return (
     <DecideSheet title={text.sheetTitle} onClose={onCancel}>

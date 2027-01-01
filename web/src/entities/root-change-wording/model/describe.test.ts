@@ -20,6 +20,7 @@ const NAMES: HeldNames = {
   team: (org, id) => (org === 'acme' ? TEAMS[id] : undefined),
   kpi: (org, id) => (org === 'acme' ? KPIS[id] : undefined),
   seat: () => undefined,
+  version: () => undefined,
   memberOf: () => undefined,
   target: (org, unit, kpi) => (org === 'acme' && unit === 'web' && kpi === 'signups' ? { value: '300', by: '2026-12-01' } : undefined),
   budget: (org, unit) => (org === 'acme' && unit === 'web' ? 300 : undefined),
@@ -67,13 +68,17 @@ describe('what a held change says in Japanese, from its kind and fields (agency#
     expect(describeChange(change({ kind: 'claimSeat', member: 's1', label: 'iPhone', device: 'd1' }), JA)).toBe('まだ参加していない人 s1 を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）')
   })
 
+  type Listed = [id: string, label: string]
+  /** What is said of the seat `s1` of an org with these seats, members and external parties. */
+  const seatSaid = (listed: { seats: Listed[]; people?: Listed[]; externals?: Listed[] }): string => {
+    const named: object = Object.fromEntries(Object.entries(listed).map(([what, all]) => [what, all.map(([id, label]) => ({ id, label }))]))
+    const other = { people: [], teams: [], seats: [{ id: 's1', label: 'Of another org' }] }
+    const names = namesOf(new Map([['lab', other], ['acme', { ...other, ...named }]]) as unknown as Map<string, OrgDefinition>)
+    return describeChange(change({ kind: 'claimSeat', member: 's1', label: 'iPhone', device: 'd1' }), JA, names).replace('を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）', '')
+  }
+
   it('names the seat by its definition, and adds the id where the name alone does not tell which seat it is', () => {
-    const said = (...seats: [id: string, label: string][]) => {
-      const held = seats.map(([id, label]) => ({ id, label }))
-      const other = { people: [], teams: [], seats: [{ id: 's1', label: 'Of another org' }] }
-      const names = namesOf(new Map([['lab', other], ['acme', { people: [], teams: [], seats: held }]]) as unknown as Map<string, OrgDefinition>)
-      return describeChange(change({ kind: 'claimSeat', member: 's1', label: 'iPhone', device: 'd1' }), JA, names).replace('を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）', '')
-    }
+    const said = (...seats: Listed[]) => seatSaid({ seats })
     expect(said(['s1', 'Dana'], ['s2', 'Erin'])).toBe('まだ参加していない人「Dana」')
     expect(said(['s1', 'Da\u202Ena '])).toBe('まだ参加していない人「Da?na」')
     expect(said(['s1', 'Dana'], ['s2', 'Dana'])).toBe('まだ参加していない人「Dana」（s1）')
@@ -82,6 +87,20 @@ describe('what a held change says in Japanese, from its kind and fields (agency#
     expect(said(['s1', 's2'], ['s2', 'Erin']), 'the id of another seat').toBe('まだ参加していない人「s2」（s1）')
     expect(said(['s1', 's1'])).toBe('まだ参加していない人「s1」')
     for (const unnamed of [said(), said(['s2', 'Dana']), said(['s1', '  '])]) expect(unnamed).toBe('まだ参加していない人 s1 ')
+  })
+
+  it('adds the id to a name that holds a mark of the sentence, which could read as the name and the id of another seat', () => {
+    expect(seatSaid({ seats: [['s1', 'Dana」（s2）'], ['s2', 'Erin']] })).toBe('まだ参加していない人「Dana」（s2）」（s1）')
+    for (const mark of '「」（）') expect(seatSaid({ seats: [['s1', `Da${mark}na`]] }), mark).toBe(`まだ参加していない人「Da${mark}na」（s1）`)
+    expect(seatSaid({ seats: [['s1', 'Dana (legal)']] })).toBe('まだ参加していない人「Dana (legal)」')
+  })
+
+  it.each(['people', 'externals'] as const)('adds the id to a name that is the shown name or the id of one of the %s', (who) => {
+    const beside = (name: string, other: Listed) => seatSaid({ seats: [['s1', name]], [who]: [['carol', 'Carol'], other] })
+    expect(beside('Dana', ['d1', ' Dana '])).toBe('まだ参加していない人「Dana」（s1）')
+    expect(beside('Da\u202Ena', ['d1', 'Da\u200Bna']), 'alike once they are printed').toBe('まだ参加していない人「Da?na」（s1）')
+    expect(beside('dana', ['dana', 'Dana B.'])).toBe('まだ参加していない人「dana」（s1）')
+    expect(beside('Dana', ['d1', 'Dan'])).toBe('まだ参加していない人「Dana」')
   })
 
   it('words an aim by the team’s and the KPIs’ names, and moves one', () => {

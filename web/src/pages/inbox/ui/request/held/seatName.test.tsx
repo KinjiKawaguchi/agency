@@ -9,12 +9,18 @@ beforeAll(() => warmInbox())
 
 const WHAT = 'host seat s1 ("Dana") as a member, with device iPhone (d1)'
 const CLAIM = { id: 'held-1', org: 'acme', kind: 'claimSeat', member: 's1', label: 'iPhone', device: 'd1', key: 'p256:AAAA', keyCustody: 'hardware', what: WHAT, receivedAt: new Date(Date.now() - 300_000).toISOString() }
-const BY_NAME = 'まだ参加していない人「Dana」を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）'
-const BY_ID = 'まだ参加していない人 s1 を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）'
+const wordsOf = (seat: string): string => `まだ参加していない人${seat}を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）`
+const BY_NAME = wordsOf('「Dana」')
+const BY_NAME_AND_ID = wordsOf('「Dana」（s1）')
+const BY_ID = wordsOf(' s1 ')
+/** The version that the mock node's terms say the change is signed after. */
+const APPROVED_AFTER = 2
 
-interface Seat { id: string; label: string }
+interface Listed { id: string; label: string }
 type Answer = () => Response | Promise<Response>
-const definition = (...seats: Seat[]): Response => new Response(JSON.stringify({ org: 'acme', people: [], teams: [], seats }), { headers: { 'content-type': 'application/json' } })
+const answerOf = (fields: object): Response =>
+  new Response(JSON.stringify({ org: 'acme', version: APPROVED_AFTER, people: [], teams: [], ...fields }), { headers: { 'content-type': 'application/json' } })
+const definition = (...seats: Listed[]): Response => answerOf({ seats })
 const failed = (): Response => new Response('{"error":"no"}', { status: 403, headers: { 'content-type': 'application/json' } })
 
 /** The inbox with the seat's change open; `answer` is the node's definition of the org. The orgs whose definition was asked for are kept. */
@@ -41,21 +47,27 @@ const sentenceOf = (sheet: HTMLElement): string | null | undefined => sheet.quer
 const expectIdField = (sheet: HTMLElement): void => expect(within(sheet.querySelector('dl') as HTMLElement).getByText('s1')).toBeInTheDocument()
 
 describe('the seat in a change that waits for the signature (agency#5562)', () => {
-  it('has its name in the list, the detail and the sheet, and its id as a field of the sheet', async () => {
+  it('has its name alone in the list and the detail, and its name and its id on the sheet', async () => {
     const { user, asked, detail } = await opened(() => definition({ id: 's1', label: 'Dana' }, { id: 's2', label: 'Erin' }))
     expect(await within(detail).findByText(BY_NAME, { selector: 'p' })).toBeInTheDocument()
-    expect(await screen.findByRole('option', { name: /「Dana」/ })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /「Dana」を、/ })).toBeInTheDocument()
     const sheet = await openSheet(user)
-    expect(sentenceOf(sheet)).toBe(BY_NAME)
+    expect(sentenceOf(sheet)).toBe(BY_NAME_AND_ID)
     expectIdField(sheet)
     // The viewer is in more orgs than the one the change is of.
     expect(new Set(asked)).toEqual(new Set(['acme']))
   })
 
-  it('has its id beside the name where another seat has the same', async () => {
-    const { user, detail } = await opened(() => definition({ id: 's1', label: 'Dana' }, { id: 's2', label: ' Dana ' }))
-    const words = BY_NAME.replace('」を', '」（s1）を')
+  it.each<[string, string, object]>([
+    ['another seat has the same', 'Dana', { seats: [{ id: 's1', label: 'Dana' }, { id: 's2', label: ' Dana ' }] }],
+    ['a member has the same', 'Dana', { seats: [{ id: 's1', label: 'Dana' }], people: [{ id: 'dana', account: 'dana', label: 'Dana' }] }],
+    ['an external party has the same', 'Dana', { seats: [{ id: 's1', label: 'Dana' }], externals: [{ id: 'e1', label: 'Dana' }] }],
+    ['it imitates the name and the id of another seat', 'Dana」（s2）', { seats: [{ id: 's1', label: 'Dana」（s2）' }, { id: 's2', label: 'Dana' }] }],
+  ])('has its id beside the name in the list, the detail and the sheet where %s', async (_, name, fields) => {
+    const { user, detail } = await opened(() => answerOf(fields))
+    const words = wordsOf(`「${name}」（s1）`)
     expect(await within(detail).findByText(words, { selector: 'p' })).toBeInTheDocument()
+    expect((await screen.findByRole('option', { name: /まだ参加していない人/ })).textContent).toContain(`「${name}」（s1）を、`)
     expect(sentenceOf(await openSheet(user))).toBe(words)
   })
 
@@ -82,15 +94,33 @@ describe('the seat in a change that waits for the signature (agency#5562)', () =
     expect(sentenceOf(sheet)).toBe(BY_ID)
   })
 
-  it('keeps the name a sheet was opened with when the seat is renamed', async () => {
-    let label = 'Dana'
-    const { user, detail } = await opened(() => definition({ id: 's1', label }))
+  it.each([
+    ['an earlier version', APPROVED_AFTER - 1],
+    ['a later version', APPROVED_AFTER + 1],
+    ['a version that the answer does not tell', undefined],
+  ])('has its id alone on a sheet whose names are of %s than the approval is for, also once the right one has come', async (_, version) => {
+    let current: Answer = () => answerOf({ version, seats: [{ id: 's1', label: 'Erin' }] })
+    const { user, detail } = await opened(() => current())
+    await within(detail).findByText(wordsOf('「Erin」'), { selector: 'p' })
+    const sheet = await openSheet(user)
+    expect(sentenceOf(sheet)).toBe(BY_ID)
+    expectIdField(sheet)
+    // The seat was renamed in the version that the approval is for.
+    current = () => definition({ id: 's1', label: 'Dana' })
+    await refreshQueries(['org-definition'])
+    expect(await within(detail).findByText(BY_NAME, { selector: 'p' })).toBeInTheDocument()
+    expect(sentenceOf(sheet)).toBe(BY_ID)
+  })
+
+  it('keeps the name of the version the approval is for when the seat is renamed while the sheet is open', async () => {
+    let current: Answer = () => definition({ id: 's1', label: 'Dana' })
+    const { user, detail } = await opened(() => current())
     await within(detail).findByText(BY_NAME, { selector: 'p' })
     const sheet = await openSheet(user)
-    label = 'Erin'
+    current = () => answerOf({ version: APPROVED_AFTER + 1, seats: [{ id: 's1', label: 'Erin' }] })
     await refreshQueries(['org-definition'])
-    expect(await within(detail).findByText(BY_NAME.replace('Dana', 'Erin'), { selector: 'p' })).toBeInTheDocument()
-    expect(sentenceOf(sheet)).toBe(BY_NAME)
+    expect(await within(detail).findByText(wordsOf('「Erin」'), { selector: 'p' })).toBeInTheDocument()
+    expect(sentenceOf(sheet)).toBe(BY_NAME_AND_ID)
   })
 
   it('leaves the sentence of another kind to the definition, which it waits for as before', async () => {
@@ -99,7 +129,7 @@ describe('the seat in a change that waits for the signature (agency#5562)', () =
     const { user } = await opened(() => new Promise((resolve) => { arrive = resolve }), 'ja', clearTarget)
     const sheet = await openSheet(user)
     expect(sentenceOf(sheet)).toBeUndefined()
-    arrive(new Response(JSON.stringify({ org: 'acme', people: [], teams: [], kpis: [{ id: 'k-1', label: 'Sign-ups' }] }), { headers: { 'content-type': 'application/json' } }))
+    arrive(answerOf({ version: APPROVED_AFTER - 1, kpis: [{ id: 'k-1', label: 'Sign-ups' }] }))
     await waitFor(() => expect(sentenceOf(sheet)).toBe('チーム「app」から、KPI「Sign-ups」の目標を外す'))
   })
 

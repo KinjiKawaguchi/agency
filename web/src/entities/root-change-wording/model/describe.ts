@@ -40,7 +40,7 @@ function kpiUnit(kpi: HeldKpi, words: NonNullable<Words['held']>): string {
   return kpi.currency === 'USD' ? words.kpiUnits.usd : printable(kpi.currency)
 }
 
-/** A seat that becomes a member: by its name, with its id where another seat could be meant by the name, or by its id alone. */
+/** A seat that becomes a member: by its name, with its id where the name alone does not tell who is meant, or by its id alone. */
 function claimWords(id: string, label: string, words: NonNullable<Words['held']>, seat: SeatName | undefined): string {
   if (seat === undefined) return words.claimSeat(printable(id), printable(label))
   return words.claimNamedSeat(seat.name, seat.isAlone ? undefined : printable(id), printable(label))
