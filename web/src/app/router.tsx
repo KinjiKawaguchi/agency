@@ -26,6 +26,7 @@ import { approvalsToSay, EntryCountsProvider, useCountsOfEntries } from './Entry
 import { MainNav, PHONE } from './MainNav'
 import { NodeNoticeLine } from './NodeNoticeLine'
 import { useNodeNotice } from './nodeNotice'
+import { OneAccount } from './OneAccount'
 import { PageFailed } from './PageFailed'
 import { isClaimPath } from './readAhead'
 import { ShellTop } from './ShellTop'
@@ -38,7 +39,9 @@ function Shell() {
   return isClaimPath(path) ? (
     <Outlet />
   ) : (
-    <AppShell path={path} />
+    <OneAccount>
+      <AppShell path={path} />
+    </OneAccount>
   )
 }
 

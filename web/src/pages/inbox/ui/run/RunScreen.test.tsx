@@ -120,7 +120,7 @@ describe('going through the requests one after another', () => {
     try {
       await user.keyboard('{Escape}')
       expect(animation).toHaveBeenCalledOnce()
-      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull()
+      expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBeNull()
       expect(await screen.findByText(/was not sent/)).toBeInTheDocument()
       await pass(HELD_MS)
       expect(node.decisions()).toHaveLength(0)
@@ -164,7 +164,7 @@ describe('going through the requests one after another', () => {
   })
 
   it('says after a reload that an answer that was held back was not sent, once', async () => {
-    window.sessionStorage.setItem('agency.heldAnswers', JSON.stringify([PROPOSAL]))
+    window.sessionStorage.setItem('agency.heldAnswers.alice', JSON.stringify([PROPOSAL]))
     const { unmount } = renderApp({ path: '/desk' })
     expect(await screen.findByText(`Your choice on “${PROPOSAL}” was not sent. The request is still in the inbox.`)).toBeInTheDocument()
     unmount()
@@ -177,9 +177,9 @@ describe('going through the requests one after another', () => {
     const { user } = await start()
     await user.click(await option(/Approve/))
     await pass(PRESSED)
-    expect(window.sessionStorage.getItem('agency.heldAnswers')).toBe(JSON.stringify([PROPOSAL]))
+    expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBe(JSON.stringify([PROPOSAL]))
     await pass(HELD_MS)
-    await waitFor(() => expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull())
+    await waitFor(() => expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBeNull())
   })
 
   it('keeps the unsent note while signing and removes it once the answer reaches the outbox', async () => {
@@ -195,11 +195,11 @@ describe('going through the requests one after another', () => {
       await user.click(await option(/Approve/))
       await pass(PRESSED + HELD_MS)
       expect(sign).toHaveBeenCalledOnce()
-      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBe(JSON.stringify([PROPOSAL]))
+      expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBe(JSON.stringify([PROPOSAL]))
       expect(node.decisions()).toEqual([])
       await act(async () => release())
       await waitFor(() => expect(node.decisions()).toHaveLength(1))
-      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull()
+      expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBeNull()
     } finally {
       release()
       sign.mockRestore()
