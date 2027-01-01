@@ -40,12 +40,16 @@
   .person-where:has(.person-state + .person-state) .place-end { max-width: 6em; }
   body:has(.tw-pill) .unit-body.person-body { padding-bottom: 96px; }
 }
+/* On the narrowest phone there is no room for a place beside a state with its time: the place is its mark alone, and the words of the state wrap beside it before any of them is cut. */
 @container (max-width: 340px) {
+  .person-where:has(.person-state) { column-gap: var(--space-4); padding-right: 0; }
+  .person-where > .person-state { flex: 0 1 auto; min-width: 0; line-height: var(--leading-heading); white-space: normal; }
+  .person-where:has(.person-state) > .place-line { flex: none; }
+  .person-where:has(.person-state) > .place-line::before { content: '…'; }
+  .person-where:has(.person-state) > .place-line > span { display: none; }
   .person-where:has(.person-state + .person-state) { flex-wrap: wrap; gap: 0 var(--space-4); padding-inline: var(--space-4) 0; }
-  .person-where:has(.person-state + .person-state) > .person-state { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .person-where:has(.person-state + .person-state) > .person-state { flex: none; line-height: inherit; max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
   .person-where:has(.person-state + .person-state) > .place-line { flex: none; margin: 0; padding-inline: 0; font-size: var(--text-note); }
-  .person-where:has(.person-state + .person-state) > .place-line::before { content: '…'; }
-  .person-where:has(.person-state + .person-state) > .place-line > span { display: none; }
 }
 .person-state[data-state='working'] { color: var(--flow); }
 /* "Talk to" with its word is as low as a button where there is a pointer. It is 44 px across where a finger presses it, and where the bar has no room for the word and the icon is all there is. */
