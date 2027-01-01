@@ -25,7 +25,8 @@ import { raisersOf } from './narrow/people'
 import type { RunPlace } from '../run/RunPlace'
 import { isToAnswer } from '../../model/toAnswer'
 import { unreadOf, useSeen } from './seen'
-import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
+import { TeamsUnread } from '@/shared/TeamsUnread'
+import type { TroubledTeam } from '@/shared/useTeamsUnread'
 import { useSaysHere } from '@/shared/saidByPage'
 import { ReadFailed } from '@/shared/ui/read-failed'
 import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
@@ -208,7 +209,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
       {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
-        <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />
+        <TeamsUnread isSeen={isSeen} teams={troubled} />
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} isListLost={isListLost} />
       )}

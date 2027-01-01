@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Me } from '@/api/clientApi'
 import * as envelope from '@/device/envelope'
+import { loadOutbox } from '@/entities/outbox'
 import { openDecide } from '@/test/inboxMenus'
 import { playPopovers } from '@/test/popovers'
 import { refreshQueries, renderApp } from '@/test/render'
@@ -103,7 +104,7 @@ describe('an answer that is being signed as the inbox is left', () => {
   })
 
   it('is nothing to another account on the page, which has the request in its list', async () => {
-    const { signInAs, sign } = await leaveWhileSigning()
+    const { node, signInAs, sign } = await leaveWhileSigning()
     await screen.findByText('Sending the decision')
     await signInAs('bob')
     await waitFor(() => expect(screen.queryByText('Sending the decision')).not.toBeInTheDocument())
@@ -111,8 +112,11 @@ describe('an answer that is being signed as the inbox is left', () => {
     expect(screen.queryByText('For two weeks.')).not.toBeInTheDocument()
     expect(await screen.findByRole('option', { name: new RegExp(PROPOSAL) })).toBeInTheDocument()
     await sign()
+    // It is kept for its own account. The test waits for that: a signature that ends after it would go out in the next one.
+    await waitFor(() => expect(loadOutbox().map((entry) => entry.kind === 'answer' && entry.envelope.body.account)).toEqual(['alice']))
     await pass(PRESSED)
     expect(screen.queryByText('Decided on “Approve”')).not.toBeInTheDocument()
+    expect(node.decisions()).toHaveLength(0)
   })
 
   it('leaves the request open with its words and its choice where it did not go out, and says why', async () => {

@@ -16,7 +16,7 @@ import { openItems, type DeskItem } from '@/entities/request'
 import { openMenu } from '@/test/inboxMenus'
 import { controls } from './controls/controls'
 import { filterTree } from './narrow/menus'
-import type { TroubledTeam } from '@/shared/TeamsUnread'
+import type { TroubledTeam } from '@/shared/useTeamsUnread'
 
 beforeAll(() => Promise.all([controls.load(), filterTree.load(), signWords.load()]))
 
