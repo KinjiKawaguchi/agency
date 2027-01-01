@@ -1,5 +1,5 @@
 import '@/i18n/areas/unitBudgetEditor'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { TabProps } from '..'
 import type { UnitBudgets } from '@/api/clientApi'
@@ -9,6 +9,7 @@ import { MalformedAnswer } from '@/api/malformedAnswer'
 import { useI18n } from '@/i18n'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
+import { PlainDialog } from '@/shared/ui/plain-dialog'
 import { budgetAmount, budgetChangeCalls, type BudgetChangeAnswer } from './budgetChanges'
 import { BudgetFailure } from './BudgetFailure'
 import { parentBudget } from './budgetHint'
@@ -35,22 +36,11 @@ function useBudgetWrite({ org, unit, onComplete }: Props) {
 export default function BudgetSheet(props: Props) {
   const mutation = useBudgetWrite(props)
   const { t } = useI18n()
-  const dialog = useRef<HTMLDialogElement>(null)
   const unit = props.chart.units.find(one => one.id === props.unit)
-  useEffect(() => {
-    const element = dialog.current
-    const opener = document.activeElement
-    element?.showModal()
-    return () => { element?.close(); if (opener instanceof HTMLElement) opener.focus() }
-  }, [])
   if (unit === undefined) throw new MalformedAnswer('missing budget unit')
-  return <dialog ref={dialog} className="budget-sheet" aria-label={t.unitBudgetEditor.budgetSheetTitle(unit.label)} onCancel={event => {
-    if (mutation.isPending) event.preventDefault()
-    else props.onClose()
-  }}>
-    <h2>{t.unitBudgetEditor.budgetSheetTitle(unit.label)}</h2>
+  return <PlainDialog title={t.unitBudgetEditor.budgetSheetTitle(unit.label)} onLeave={() => { if (!mutation.isPending) props.onClose() }}>
     <BudgetForm {...props} mutation={mutation} />
-  </dialog>
+  </PlainDialog>
 }
 
 function BudgetForm(props: Props & { mutation: ReturnType<typeof useBudgetWrite> }) {
@@ -63,7 +53,7 @@ function BudgetForm(props: Props & { mutation: ReturnType<typeof useBudgetWrite>
   const amount = budgetAmount(draft)
   const refused = mutation.error instanceof ApiError && (mutation.error.status === 403 || mutation.error.status === 404)
   const disabled = props.isWaiting || mutation.isPending || refused
-  return <form aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); if (!disabled && amount !== undefined && amount !== cap) mutation.mutate(amount) }}>
+  return <form className="budget-sheet" aria-busy={mutation.isPending} onSubmit={event => { event.preventDefault(); if (!disabled && amount !== undefined && amount !== cap) mutation.mutate(amount) }}>
     <label htmlFor={inputId}>{t.unitBudgetEditor.budgetInput}</label>
     <Input id={inputId} inputMode="numeric" min="0" step="1" autoFocus value={draft} disabled={disabled}
       aria-invalid={touched && amount === undefined} aria-describedby={`${inputId}-hint${touched && amount === undefined ? ` ${inputId}-error` : ''}`}
