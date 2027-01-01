@@ -173,7 +173,7 @@ button.inbox-card.is-selected {
 
 .inbox-sub .participant-name small {
   margin-inline-start: 3px;
-  font-size: 11px;
+  font-size: var(--text-note);
 }
 
 .inbox-sub .icon {

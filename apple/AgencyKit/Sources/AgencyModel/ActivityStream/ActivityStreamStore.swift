@@ -10,7 +10,7 @@ public protocol ActivitySource: Sendable {
 extension NodeClient: ActivitySource {}
 
 /// What moved in the teams of the account, kept up to date by rounds: each round reads every team on its own (one that is slow to answer holds back no other), from a second before the last
-/// event seen, and each event is kept once by its id. The twin of `ActivityStream` of `web/src/activity/stream.ts`; the rounds are asked for by the screen (`refresh(teams:)`, on its polling), and the
+/// event seen, and each event is kept once by its id. The rounds are asked for by the screen (`refresh(teams:)`, on its polling), and the
 /// store keeps nothing outside memory. A team the node refuses the activity (403) is not asked again while the store lives; one whose node does not report it (404) is asked every sixth round.
 @MainActor
 @Observable

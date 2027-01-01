@@ -16,7 +16,7 @@ body:has(main.page .talk-chat) .shell-body > main.page { flex: 1; width: 100%; d
 .talk-head-who h1 button:focus-visible { outline: none; }
 .talk-head-who h1 button:focus-visible::after { outline: 2px solid var(--ink); outline-offset: 2px; }
 .talk-head-text { min-width: 0; line-height: var(--leading-heading); }
-.talk-head h1 { overflow: hidden; font-size: 15px; font-weight: var(--weight-strong); line-height: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.talk-head h1 { overflow: hidden; font-size: var(--text-read); font-weight: var(--weight-strong); line-height: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .talk-facts { display: flex; gap: 0 10px; min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
 .talk-state { flex: none; }
 .talk-state[data-state='working'] { color: var(--flow); }

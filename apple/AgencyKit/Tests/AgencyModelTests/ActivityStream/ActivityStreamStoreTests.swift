@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// The twin of `web/src/activity/stream.test.ts`, on the store that keeps what moved in the teams (agency#2288): rounds per team, where each read starts, what is new, and which team could not be read.
+/// The store that keeps what moved in the teams (agency#2288): rounds per team, where each read starts, what is new, and which team could not be read.
 @MainActor
 @Suite("The activity stream store")
 struct ActivityStreamStoreTests {

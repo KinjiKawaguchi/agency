@@ -15,7 +15,7 @@ import { goalsOf } from './goalModel'
 import { GoalCard, type CardEdit, type CardUnit, type Numbers } from './GoalCard'
 import type { Goal } from './goalModel'
 import type { SheetMode } from './TargetSheet'
-import { heldLineId, TargetNotices } from './TargetNotices'
+import { heldBy, TargetNotices } from './TargetNotices'
 import { useTargetChanges } from './useTargetChanges'
 import { ReadingsSection } from './ReadingsSection'
 import { OrgNumbers } from './OrgNumbers'
@@ -34,7 +34,6 @@ import { usePluginSpecs, useUnitPlugins } from '../../plugins/useUnitPlugins'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitResults'
 import '@/i18n/areas/unitTargetEditor'
-import '@/theme/flat.css'
 import './goal.css'
 import './kpiNumbers.css'
 
@@ -72,7 +71,7 @@ export default function GoalTab(props: TabProps) {
     const own = goal.own
     if (!changes.isOffered || own === undefined) return undefined
     const isHeld = changes.held.some((one) => one.kpi === goal.kpi.id)
-    return { isDisabled: isHeld, describedBy: isHeld ? heldLineId(goal.kpi.id) : undefined, onEdit: () => setSheet({ kpi: goal.kpi, own }) }
+    return { isDisabled: isHeld, describedBy: isHeld ? heldBy(goal.kpi.id) : undefined, onEdit: () => setSheet({ kpi: goal.kpi, own }) }
   }
   const read = useRead(outcomesQuery(api, org, DAYS))
   // The org's numbers have a check of their own: a viewer the node refuses them to has the targets, and nothing here says there is more.

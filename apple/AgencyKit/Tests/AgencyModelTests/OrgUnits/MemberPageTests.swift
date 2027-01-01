@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// What the page of one member says (`web/src/pages/org-chart/ui/person/presence.ts` and `PersonPage.tsx`): the head's word and its time, the request that holds the member up, and when the state is a bar.
+/// What the page of one member says (`web/src/entities/presence/model/presence.ts` and `PersonPage.tsx`): the head's word and its time, the request that holds the member up, and when the state is a bar.
 @Suite("The page of a member")
 struct MemberPageTests {
     private struct Participant {

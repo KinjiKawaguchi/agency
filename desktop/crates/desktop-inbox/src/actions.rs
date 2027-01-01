@@ -1,5 +1,5 @@
 //! What the box's buttons offer for a request, from its kind and what the person has picked and written
-//! (`actionsOf` in `web/src/desk/inbox/DecideBox.tsx`, which it follows rule for rule).
+//! (`actionsOf` in `web/src/pages/inbox/ui/decide/DecideBox.tsx`, which it follows rule for rule).
 use crate::RequestDetail;
 pub use agency_proto::envelope::MAX_TEXT;
 use desktop_decide::Draft;

@@ -30,7 +30,7 @@ public struct TaggedActivity: Equatable, Sendable, Identifiable {
     public var id: String { "\(org)/\(team)/\(event.id)" }
 }
 
-/// What the stream knows of one team (`TeamFeed` of `web/src/activity/stream.ts`).
+/// What the stream knows of one team.
 struct ActivityFeed {
     /// Which feed this is of the store's: a team the account drops and lists again has a new one, so that a read that began on the old one can tell its feed is gone.
     let id: Int

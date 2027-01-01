@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { PROPOSAL_AT, enrolBrowser, openDecide, pageScrollsSideways, resetNode, stickingOut } from './helpers'
+import { HAIR, PROPOSAL_AT, enrolBrowser, openDecide, pageScrollsSideways, resetNode, stickingOut } from './helpers'
 
 // What went wrong stands over the list in one frame, whose height does not grow with how many teams or replies it is about.
 
@@ -55,7 +55,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1280, hei
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
     }
-    expect(heights).toEqual([heights[0], heights[0], heights[0]])
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(HAIR)
   })
 
   test(`opens the forty in a list that scrolls in itself and covers no more than half the window, at ${width}px`, async ({ page, request }) => {
@@ -66,7 +66,7 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1280, hei
     await frameOf(page).getByRole('button', { name: LINE }).click()
     const card = page.getByRole('dialog', { name: 'About what could not be read' })
     await expect(card).toBeVisible()
-    await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2))
+    await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThanOrEqual(Math.min(320, height / 2) + HAIR)
     const box = (await card.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(width)

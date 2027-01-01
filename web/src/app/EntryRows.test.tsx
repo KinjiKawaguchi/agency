@@ -172,6 +172,38 @@ describe('what waits under the entries of the main menu', () => {
     expect(await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })).toBeInTheDocument()
   })
 
+  it('has the rows of the teams that were read while another is still asked, with the rest of their room under them', async () => {
+    localStorage.setItem('agency.menu.lines.desk', '5')
+    const node = createTestNode()
+    const { client, release } = heldNode(node, [/\/teams\/site\/view$/])
+    renderApp({ path: '/org', node, client, enrolled: true })
+    const main = await menu()
+    const list = await within(main).findByRole('list', { name: /^Inbox/ })
+    const names = rowsUnder(list)
+    const room = () => main.querySelector('[data-slot=sidebar-menu-sub-room]')
+    expect(main.querySelector('.skeleton-count')).not.toBeNull()
+    expect(list.children.length).toBeLessThan(5)
+    expect(list.children.length + (room()?.children.length ?? 0)).toBe(5)
+    // Nothing is kept for the next visit before every team has said what it has.
+    expect(localStorage.getItem('agency.menu.lines.desk')).toBe('5')
+    await act(() => release())
+    const whole = await within(main).findByRole('list', { name: /^Inbox, \d+ waiting/ })
+    expect(rowsUnder(whole)).toEqual(names)
+    expect(room()).toBeNull()
+  })
+
+  it('has no signature alone before a request was read, which would push it from its place', async () => {
+    const node = createTestNode({ rootChanges: [{ id: 'join', org: 'acme', receivedAt: '2026-11-24T12:00:00Z', kind: 'addMember', label: 'A new member' }] })
+    const { client, release } = heldNode(node, [/\/teams\/app\/view$/])
+    renderApp({ path: '/org', node, client, enrolled: true })
+    const main = await menu()
+    await waitFor(() => expect(main.querySelector('.skeleton-count')).not.toBeNull())
+    expect(within(main).queryByRole('list', { name: /^Inbox/ })).not.toBeInTheDocument()
+    await act(() => release())
+    const list = await within(main).findByRole('list', { name: /^Inbox, 4 waiting/ })
+    expect(within(list).getByRole('link', { name: 'Add A new member to the organization' })).toBeInTheDocument()
+  })
+
   describe('the room of the rows while they are read', () => {
     const room = (main: HTMLElement) => main.querySelector('[data-slot=sidebar-menu-sub-room]')
     /** The menu while the requests of one team are held back. */

@@ -133,6 +133,9 @@ export function trackErrors(page: Page): () => string[] {
   return () => [...errors, ...missing.values()]
 }
 
+/** What two measures of the same size may differ by: a browser gives them as fractions, and not always to the last digit. */
+export const HAIR = 0.05
+
 /** True when the page itself scrolls sideways. A chart may scroll inside its own frame, but the page may not. */
 export const pageScrollsSideways = (page: Page): Promise<boolean> =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
