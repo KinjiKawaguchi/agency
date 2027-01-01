@@ -1,41 +1,25 @@
 import { useMemo, type ReactNode } from 'react'
 import { useApi } from '@/api/context'
-import type { Device, DeviceList, DeviceRequest } from '@/api/clientApi'
+import type { Device, DeviceList } from '@/api/clientApi'
 import { DEVICES_LIVE_MS, devicesQuery } from '@/api/queries'
 import { deviceKeyCapabilities, type DeviceKey } from '@/device/deviceKey'
-import { enrollmentOf, requestsFromOthers } from '@/device/enrollment'
+import { enrollmentOf } from '@/device/enrollment'
 import { useKeyKeeping } from '@/device/keyKeeping'
 import { useDeviceKey } from '@/device/useDeviceKey'
 import { useI18n } from '@/i18n'
 import { useRead } from '@/shared/reading'
 import { WaitingRows } from '@/shared/ui/waiting-rows'
-import { MovingPart, MovingRows } from '../parts/MovingRows'
+import { MovingRows } from '../parts/MovingRows'
 import { Section } from '../parts/Section'
 import { Trouble } from '../parts/Trouble'
 import { MissingOrgs, OwnBrowser } from './OwnBrowser'
-import { RequestCard } from './RequestCard'
+import { Requests } from './Requests'
 import { SignerRow } from './SignerRow'
 import './signers.css'
 import '@/i18n/areas/devicesPage'
 import '@/i18n/areas/settingsSigners'
 
-const requestKey = (request: DeviceRequest): string => request.publicKey
 const deviceKeyOf = (device: Device): string => device.id
-
-/** The ones that ask to be added, for this browser to approve: nothing while none does. */
-function Requests({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList }) {
-  const { t } = useI18n()
-  const requests = requestsFromOthers(list, deviceKey.publicKey)
-  return (
-    <MovingPart isThere={requests.length > 0}>
-      <Section title={t.settingsSigners.waiting} icon="clock">
-        <MovingRows className="signers-requests" items={requests} keyOf={requestKey}>
-          {(request) => <RequestCard request={request} deviceKey={deviceKey} list={list} />}
-        </MovingRows>
-      </Section>
-    </MovingPart>
-  )
-}
 
 function Added({ deviceKey, list }: { deviceKey: DeviceKey; list: DeviceList }) {
   const devices = useMemo(() => [...new Map(list.orgs.flatMap((org) => org.devices).map((device) => [device.id, device])).values()], [list])
@@ -69,10 +53,9 @@ function WithDeviceKey({ deviceKey }: { deviceKey: DeviceKey }) {
   if (devices.status !== 'complete') return <SignerList><WaitingRows count={3} /></SignerList>
   if (enrollmentOf(deviceKey.publicKey, devices.value).status !== 'enrolled') return <OwnBrowser deviceKey={deviceKey} list={devices.value} />
   return (
-    <>
-      <Requests deviceKey={deviceKey} list={devices.value} />
+    <Requests deviceKey={deviceKey} list={devices.value}>
       <Added deviceKey={deviceKey} list={devices.value} />
-    </>
+    </Requests>
   )
 }
 

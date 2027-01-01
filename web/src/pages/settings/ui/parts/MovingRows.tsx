@@ -25,13 +25,15 @@ interface MovingRowsProps<T> {
   /** A line of another kind, over the others: it neither comes nor goes. */
   before?: ReactNode
   items: readonly T[]
+  /** One that is added stands there at once: it was asked for by a press. */
+  isStill?: boolean
   /** What tells one item from another; one function for the life of the list. */
   keyOf: (item: T) => string
   children: (item: T) => ReactNode
 }
 
 /** The lines of a list: one that is added grows into its place, and one that goes folds away. What the list holds when it is first drawn stands there at once. */
-export function MovingRows<T>({ className = 'settings-rows', label, before, items, keyOf, children }: MovingRowsProps<T>) {
+export function MovingRows<T>({ className = 'settings-rows', label, before, items, isStill = false, keyOf, children }: MovingRowsProps<T>) {
   const [shown, setShown] = useState<readonly MovingRow<T>[]>(() => items.map((item) => ({ key: keyOf(item), item, phase: 'here' })))
   const rows = mergedRows(shown, items, keyOf)
   useEffect(() => setShown((now) => mergedRows(now, items, keyOf)), [items, keyOf])
@@ -53,7 +55,7 @@ export function MovingRows<T>({ className = 'settings-rows', label, before, item
       {before}
       {rows.map(({ key, item, phase }) => (
         <li key={key} aria-hidden={phase === 'going' || undefined}>
-          <Fold isOpen={phase === 'here'}>{children(item)}</Fold>
+          <Fold isOpen={phase === 'here' || (isStill && phase === 'coming')}>{children(item)}</Fold>
         </li>
       ))}
     </ul>

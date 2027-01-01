@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 import type { DeviceList, DeviceRequest } from '@/api/clientApi'
 import { useApi } from '@/api/context'
@@ -83,11 +83,20 @@ interface Props {
   list: DeviceList
 }
 
-function useApproval({ request, deviceKey, list }: Props) {
+interface CardProps extends Props {
+  /** Whether the card stands there. One whose line was left keeps its approval on its way. */
+  isOpen: boolean
+}
+
+function useApproval({ request, deviceKey, list, isOpen }: CardProps) {
   const { t } = useI18n()
   const api = useApi()
   const queryClient = useQueryClient()
   const toast = useToast()
+  const isInSight = useRef(isOpen)
+  useEffect(() => {
+    isInSight.current = isOpen
+  }, [isOpen])
   const me = useRead(meQuery(api))
   // The node's account and what it holds, once read; an approval waits for it.
   const viewer = completeOf(me)
@@ -111,6 +120,10 @@ function useApproval({ request, deviceKey, list }: Props) {
     onSuccess: (waiting) => {
       if (waiting.length === 0) toast(t.devicesPage.confirmed(request.label))
     },
+    // The card says it. Somebody who went on to another request is told here, and does not take this one for added.
+    onError: (error) => {
+      if (!isInSight.current) toast(deviceWriteFailure(t, t.devicesPage.confirmFailed, error), 'error')
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY }),
   })
   return { confirm, held, viewer, pendingWords }
@@ -131,9 +144,9 @@ function Held({ messages, pendingWords }: { messages: readonly string[]; pending
 }
 
 /** A code stays with its warning and confirmation until the request has been approved. */
-export function RequestCard({ request, deviceKey, list }: Props) {
+export function RequestCard({ request, deviceKey, list, isOpen }: CardProps) {
   const { t } = useI18n()
-  const { confirm, held, viewer, pendingWords } = useApproval({ request, deviceKey, list })
+  const { confirm, held, viewer, pendingWords } = useApproval({ request, deviceKey, list, isOpen })
   const claim = claimOf(request)
   return (
     <div className="signers-card">
