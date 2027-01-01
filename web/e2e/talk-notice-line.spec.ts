@@ -44,3 +44,86 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await colorOf('svg')).not.toBe(await line.evaluate((one) => getComputedStyle(one).color))
   })
 }
+
+test.describe('the ⓘ of a line whose card comes in a file of its own', () => {
+  // The service worker would answer for the files it keeps; here the network is what answers.
+  test.use({ serviceWorkers: 'block' })
+
+  for (const when of ['once its file is here', 'while its file is on the way'] as const) {
+    test(`opens at the first press, pressed ${when}`, async ({ page, request }) => {
+      await resetNode(request, { chart: 'sample', conversations: true })
+      await enrolBrowser(page, request)
+      let release = (): void => undefined
+      const held = new Promise<void>((resolve) => { release = resolve })
+      let isAsked = false
+      await page.route(/\/assets\/info-[^/]+\.js$/, async (route) => {
+        isAsked = true
+        await held
+        await route.continue()
+      })
+      await open(page)
+      const mark = page.locator('.talk-status.is-refused').getByRole('button')
+      await expect(mark).toBeVisible()
+      // The file is asked for ahead of the press.
+      await expect.poll(() => isAsked).toBe(true)
+      if (when === 'once its file is here') {
+        const arrived = page.waitForResponse(/\/assets\/info-[^/]+\.js$/)
+        release()
+        await (await arrived).finished()
+      }
+      await mark.click()
+      release()
+      await expect(mark).toHaveAttribute('aria-expanded', 'true')
+      await expect(mark).toBeFocused()
+      const card = page.locator(`[id="${await mark.getAttribute('aria-controls')}"]`)
+      await expect(card).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(card).toBeHidden()
+      await expect(mark).toBeFocused()
+    })
+  }
+
+  test('opens as the mouse rests on it, and closes as the mouse leaves', async ({ page, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    await enrolBrowser(page, request)
+    const arrived = page.waitForResponse(/\/assets\/info-[^/]+\.js$/)
+    await open(page)
+    await (await arrived).finished()
+    const mark = page.locator('.talk-status.is-refused').getByRole('button')
+    await mark.hover()
+    await expect(mark).toHaveAttribute('aria-expanded', 'true')
+    await page.mouse.move(5, 5)
+    await expect(mark).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('says why a message did not go once the network is gone, in a chat that had no mark before', async ({ page, context, request }) => {
+    await resetNode(request, { chart: 'sample', conversations: true })
+    await enrolBrowser(page, request)
+    // Only what arrived: nothing in the chat has a mark.
+    await page.route('**/api/orgs/acme/teams/app/conversations/lead', async (route) => {
+      const response = await route.fetch()
+      const answer = (await response.json()) as { entries: { kind: string; state?: string }[] }
+      await route.fulfill({ response, json: { ...answer, entries: answer.entries.filter((entry) => entry.kind === 'reply' || entry.state === 'delivered') } })
+    })
+    // The inbox, which is fetched ahead on every page, brings the same file: here both its requests, the preload and the import, are dropped on their way, and the chat has to ask by itself.
+    let asked = 0
+    await page.route(/\/assets\/info-[^/]+\.js$/, (route) => {
+      asked += 1
+      return asked <= 2 ? route.abort('connectionreset') : route.continue()
+    })
+    const arrived = page.waitForResponse(/\/assets\/info-[^/]+\.js$/, { timeout: 10_000 })
+    await open(page)
+    const chat = page.locator('.talk-chat')
+    await expect(chat.getByRole('listitem')).toHaveCount(2)
+    await expect(chat.locator('[data-slot="info"]')).toHaveCount(0)
+    await (await arrived).finished()
+
+    await context.setOffline(true)
+    await page.getByRole('textbox', { name: 'Message to Lead' }).fill('Is the build green?')
+    await page.getByRole('button', { name: /^Send \(/ }).click()
+    const mark = chat.locator('.talk-own-mark').getByRole('button')
+    await mark.click()
+    await expect(mark).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator(`[id="${await mark.getAttribute('aria-controls')}"]`)).toContainText('It will be sent when the connection returns.')
+  })
+})

@@ -5,6 +5,8 @@ import { useApi } from '@/api/context'
 import type { ConversationAnswer } from '@/api/conversationAnswers'
 import { conversationQuery } from '@/api/queries'
 import { participantEntry, useTalkableAgents } from '@/entities/conversation'
+import { whenIdle } from '@/shared/lib/loading'
+import { partInfo } from '@/shared/partInfo'
 import { errorOf, useReadDetail } from '@/shared/reading'
 import { isMessageIn, useOutbox, type KeptMessage, type Outbox } from '@/entities/outbox'
 import { ChatThread } from './ChatThread'
@@ -31,6 +33,8 @@ interface PageProps {
 /** One conversation with an agent, to read: the owner's messages and where each stands, and the agent's replies, oldest first. The pane that holds it has the way back and says nothing of the list. */
 export function ConversationPage({ isInWindow = false, ...props }: PageProps) {
   const api = useApi()
+  // The first mark in a chat often comes because the network is gone, when the file that says why could not come any more.
+  useEffect(() => whenIdle(() => void partInfo.load().catch(() => undefined)), [])
   const { org, team, talkWith } = props
   const queryClient = useQueryClient()
   const options = conversationQuery(api, org, team, talkWith)
