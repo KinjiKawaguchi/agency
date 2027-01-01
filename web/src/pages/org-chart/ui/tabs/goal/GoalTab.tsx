@@ -22,6 +22,9 @@ import { OrgNumbers } from './OrgNumbers'
 import { AddGoal } from './AddGoal'
 import { useIsRuleless } from './useIsRuleless'
 import { TargetsBelow } from './TargetsBelow'
+import { orgProgress } from './parts'
+import { ProgressPart, ProgressWaits } from './progress/ProgressWaits'
+import { OnDemandPart } from '@/shared/lib/loading'
 import { useUnitFigures, type UnitStanding } from './useUnitFigures'
 import { toldBy } from './figureModel'
 import { rulesToKeep } from '../../plugins/panelRules'
@@ -35,7 +38,6 @@ import '@/theme/flat.css'
 import './goal.css'
 import './kpiNumbers.css'
 
-const OrgProgress = lazy(() => import('./progress/OrgProgress').then((module) => ({ default: module.OrgProgress })))
 // The forms of a target are fetched when one is drawn.
 const TargetSheet = lazy(() => import('./GoalForms').then((module) => ({ default: module.TargetSheet })))
 const GoalStart = lazy(() => import('./GoalForms').then((module) => ({ default: module.GoalStart })))
@@ -116,7 +118,12 @@ export default function GoalTab(props: TabProps) {
     ),
     <TargetsBelow key="below" org={org} chart={chart} unit={unit} standing={standing} today={numbers.state === 'ready' ? numbers.outcomes.until : undefined} />,
     outcomes === 'available' ? <OrgNumbers key="numbers" org={org} drawnAbove={new Set(goals.map((goal) => goal.kpi.id))} /> : null,
-    isTop ? <Suspense key="progress" fallback={null}><OrgProgress org={org} chart={chart} unit={unit} /></Suspense> : null,
+    isTop ? (
+      // Nothing of it is told to a viewer the node refuses the org's numbers to.
+      <OnDemandPart key="progress" source={orgProgress} shape={<ProgressWaits />} around={(standing) => (outcomes === 'none' ? null : <ProgressPart>{standing}</ProgressPart>)}>
+        {(OrgProgress) => <OrgProgress org={org} chart={chart} unit={unit} />}
+      </OnDemandPart>
+    ) : null,
     outcomes === 'available' ? <UnitReadings key="readings" org={org} chart={chart} unit={unit} numbers={numbers} goals={goals} standing={standing} /> : null,
   ]
   return (

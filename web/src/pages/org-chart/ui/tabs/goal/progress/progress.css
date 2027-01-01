@@ -1,6 +1,10 @@
 /* The progress of the org on the goals tab of its top unit (shared/part.css). Flat: hairlines between parts, a thin left rule for a failure, bars in the flow colour. */
 .op { gap: var(--space-12); }
 
+/* As wide and as high as the buttons for the period (ui/toggle.tsx, `outline` and `sm`): a line of 1px and 12px on each side of a word. */
+.op-period-room { display: inline-flex; gap: var(--space-8); visibility: hidden; }
+.op-period-room span { padding: 0 13px; font-size: var(--text-body); font-weight: var(--weight-heading); line-height: 32px; white-space: nowrap; }
+
 .op-figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .op-figure { display: flex; flex-direction: column; min-width: 0; }
 .op-figure b { font-size: var(--text-figure); font-weight: var(--weight-heading); line-height: var(--leading-heading); font-variant-numeric: tabular-nums; }

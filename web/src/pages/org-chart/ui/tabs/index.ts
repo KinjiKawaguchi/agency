@@ -62,7 +62,7 @@ export const accessOfView = (path: string, modules: Record<string, Record<string
 }
 
 /** The tabs that say in their own place that their files are on the way, or did not come. The file of another one that is lost is the whole page's to say. */
-const TELLS_IN_PLACE: ReadonlySet<UnitTab> = new Set(['goal'])
+const TELLS_IN_PLACE: ReadonlySet<UnitTab> = new Set(['budget', 'goal'])
 
 const viewOf = (tab: UnitTab, load: TabLoader): ComponentType<TabProps> => (TELLS_IN_PLACE.has(tab) ? lazyPage(load) : lazy(() => askAgain(load)))
 
