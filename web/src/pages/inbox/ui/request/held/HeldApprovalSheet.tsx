@@ -8,7 +8,7 @@ import { pageWordsOf, useHeldNames } from '@/entities/root-change-wording'
 import type { HeldTerms, ReadChange } from '@/api/heldTerms'
 import { printable } from '@/shared/printable'
 import { DecideSheet } from '@/shared/sheet'
-import { Button } from '@/shared/ui/button'
+import { PlainButton } from '@/shared/ui/plain-button'
 
 /** The fields the sheet lists, in this order: every field of the change the approval names by its digest, but its handle and org (the heading says the org). */
 const SHOWN: readonly ShownField[] = ['kind', 'member', 'label', 'device', 'key', 'keyCustody', 'team', 'epic', 'kpi', 'replaces', 'unit', 'value', 'by', 'weeklyBudgetUsd', 'after', 'changes', 'custody']
@@ -50,12 +50,12 @@ export function HeldApprovalSheet({ terms, orgLabel, isSending, onConfirm, onCan
       </dl>
       <p className="hint">{text.life}</p>
       <div className="inbox-actions">
-        <Button data-autofocus onClick={onConfirm} disabled={isSending} aria-busy={isSending}>
+        <PlainButton look="primaryLarge" data-autofocus onClick={onConfirm} disabled={isSending} aria-busy={isSending}>
           {isSending ? text.sending : text.confirm}
-        </Button>
-        <Button variant="outline" onClick={onCancel} disabled={isSending}>
+        </PlainButton>
+        <PlainButton look="outlineLarge" onClick={onCancel} disabled={isSending}>
           {text.cancel}
-        </Button>
+        </PlainButton>
       </div>
     </DecideSheet>
   )
