@@ -42,6 +42,8 @@
 .sent-card.is-waiting { outline: none; background: none; }
 .sent-card.is-waiting > svg { color: var(--ink-3); }
 .sent-card.is-waiting b { font-weight: var(--weight-normal); }
+.sent-card.is-held-up > svg, .sent-card.is-held-up b { color: var(--hold); }
+.sent-card.is-held-up b { font-weight: var(--weight-strong); }
 
 @media (prefers-reduced-motion: no-preference) {
   .sent-card {

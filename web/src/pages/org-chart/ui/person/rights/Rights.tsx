@@ -8,7 +8,7 @@ import { Limits } from './Limits'
 import '@/i18n/areas/orgPermissions'
 
 function GroupIcon({ group }: { group: PermissionGroup['id'] }) {
-  const name = group === 'see' ? 'org-chart' : group === 'work' ? 'inbox' : group === 'change' ? 'edit' : 'key'
+  const name = group === 'see' ? 'view' : group === 'work' ? 'inbox' : group === 'change' ? 'edit' : 'key'
   return <Icon name={name} />
 }
 

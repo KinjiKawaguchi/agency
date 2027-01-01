@@ -11,6 +11,7 @@ export const ICON_NAMES = [
   'head',
   'activity', 'tasks', 'target', 'budget', 'results', 'timeline',
   'whole', 'unwhole', 'point',
+  'subscription', 'permissions', 'view',
 ] as const
 export type IconName = (typeof ICON_NAMES)[number]
 

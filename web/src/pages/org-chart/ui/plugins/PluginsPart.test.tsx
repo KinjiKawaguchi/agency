@@ -16,7 +16,7 @@ const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, 
 }
 /** The row of a plugin, folded as it is given. */
 const row = async (name: string, index = 0) => within((await screen.findAllByRole('listitem', { name }))[index] as HTMLElement)
-/** The same row, opened by a press on the plugin's name. */
+/** The same row, opened by a press on the plugin's name. What the plugin shows itself comes with files of its own, after the press: look for the first of it with `findBy`. */
 const opened = async (name: string, index = 0) => {
   const found = await row(name, index)
   await userEvent.click(found.getByRole('button', { name }))
@@ -118,7 +118,6 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    // What draws the plugin's texts is fetched when a row is opened: it is here at once only where another test brought it.
     expect(await uptime.findByText('See https://status.example.com for more')).toBeInTheDocument()
     expect(uptime.queryByRole('link')).not.toBeInTheDocument()
     expect(uptime.queryByText('A page')).not.toBeInTheDocument()
