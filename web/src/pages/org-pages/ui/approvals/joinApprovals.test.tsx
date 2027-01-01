@@ -210,7 +210,7 @@ describe('who waits for the owner, on a page of their own', () => {
     const waiting = await card()
     expect(waiting.getByText('Waiting for the root key')).toBeInTheDocument()
     expect(waiting.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: 'Members' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Members' }))
     expect(await screen.findByRole('list', { name: 'People' })).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Waiting for the root key' })).not.toBeInTheDocument()
   })
@@ -220,7 +220,7 @@ describe('who waits for the owner, on a page of their own', () => {
     const waiting = await card()
     expect(waiting.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(waiting.queryByText('Waiting for the root key')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: 'Members' }))
+    await userEvent.click(await screen.findByRole('link', { name: 'Members' }))
     expect(await screen.findByRole('list', { name: 'Waiting for the root key' })).toBeInTheDocument()
   })
 
