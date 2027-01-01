@@ -112,8 +112,22 @@ function headOf(part: Locator) {
   })
 }
 
+// At 390 px the buttons fit beside the title by a few pixels, so that the letters of the machine decide: whichever it is, the stand-in stands as the part does.
+test('the title of the progress is whole and its stand-in breaks as the part does where the buttons just fit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const release = await holdBack(page, PROGRESS.files)
+  await page.goto(`${PROGRESS.at}&lang=en`)
+  const part = page.getByRole('region', { name: 'Progress', exact: true })
+  await expect(part.locator('[aria-busy="true"]').first()).toBeVisible()
+  const standIn = await headOf(part)
+  expect(standIn).toMatchObject({ lines: 1, isInside: true })
+  release()
+  await expect(part.getByRole('group')).toBeVisible()
+  expect(await headOf(part)).toEqual(standIn)
+})
+
 for (const [width, lang, title, buttons] of [
-  [320, 'en', 'Progress', 'under'], [360, 'en', 'Progress', 'under'], [390, 'en', 'Progress', 'beside'], [720, 'en', 'Progress', 'under'], [320, 'ja', '進み', 'beside'],
+  [320, 'en', 'Progress', 'under'], [360, 'en', 'Progress', 'under'], [430, 'en', 'Progress', 'beside'], [720, 'en', 'Progress', 'under'], [320, 'ja', '進み', 'beside'],
 ] as const) {
   test(`the title of the progress is whole and its buttons are ${buttons} it at ${width} px (${lang})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
