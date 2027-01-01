@@ -54,9 +54,13 @@ describe('an import that waits for the scripts it needs', () => {
     expect(links()).toHaveLength(1)
   })
 
+  /** A part and the script it needs. */
+  const PART = ['/assets/part.js', '/assets/below.js']
+
   /** A script lost at its first request: nothing was imported. */
   const loseOnce = async (load: () => Promise<unknown>): Promise<void> => {
-    const asked = importOnceHere(['/assets/below.js'], load)
+    const asked = importOnceHere(PART, load)
+    end('/assets/part.js', 'load')
     end('/assets/below.js', 'error')
     await expect(asked).rejects.toThrow('/assets/below.js')
   }
@@ -75,9 +79,20 @@ describe('an import that waits for the scripts it needs', () => {
     const load = vi.fn(() => Promise.resolve('part'))
     await loseOnce(load)
     send.mockResolvedValueOnce(new Response('export {}', SCRIPT))
-    await expect(importOnceHere(['/assets/below.js'], load)).resolves.toBe('part')
+    await expect(importOnceHere(PART, load)).resolves.toBe('part')
     expect(send.mock.calls.map(([path]) => path)).toEqual(['/assets/below.js'])
-    expect(links()).toEqual([])
+    expect(links().map(pathOf)).toEqual(['/assets/part.js'])
+  })
+
+  it('leaves the own script, once lost, to the import, which then asks for it once', async () => {
+    const load = vi.fn(() => Promise.resolve('part'))
+    const asked = importOnceHere(PART, load)
+    end('/assets/below.js', 'load')
+    end('/assets/part.js', 'error')
+    await expect(asked).rejects.toThrow('/assets/part.js')
+    await expect(importOnceHere(PART, load)).resolves.toBe('part')
+    expect(send).not.toHaveBeenCalled()
+    expect(load).toHaveBeenCalledTimes(1)
   })
 
   const broken = () => new Response(new ReadableStream({ start: (stream) => stream.error(new TypeError('dropped')) }), SCRIPT)
@@ -91,10 +106,10 @@ describe('an import that waits for the scripts it needs', () => {
       const load = vi.fn(() => Promise.resolve('part'))
       await loseOnce(load)
       send.mockImplementationOnce(answer)
-      await expect(importOnceHere(['/assets/below.js'], load)).rejects.toThrow('/assets/below.js')
+      await expect(importOnceHere(PART, load)).rejects.toThrow('/assets/below.js')
       expect(load).not.toHaveBeenCalled()
       send.mockResolvedValueOnce(new Response('export {}', SCRIPT))
-      await expect(importOnceHere(['/assets/below.js'], load)).resolves.toBe('part')
+      await expect(importOnceHere(PART, load)).resolves.toBe('part')
     })
   }
 

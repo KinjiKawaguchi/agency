@@ -46,9 +46,15 @@ function bring(path: string): Promise<void> {
   return asked
 }
 
+/**
+ * The scripts of an import, its own first, as the build lists them. Its own, once lost, is left to the import: no browser keeps the failure of a script that was imported itself, and a plain
+ * request before it would download it twice.
+ */
 async function bringNeeded(paths: readonly string[]): Promise<void> {
   if (!canAskAhead()) return
-  await Promise.all(paths.filter((path) => path.endsWith('.js')).map((path) => coming.get(path) ?? bring(path)))
+  const [own] = paths
+  const needed = paths.filter((path) => path.endsWith('.js') && !(path === own && lost.has(path)))
+  await Promise.all(needed.map((path) => coming.get(path) ?? bring(path)))
 }
 
 /**
