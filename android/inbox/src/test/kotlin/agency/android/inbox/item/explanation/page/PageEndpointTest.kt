@@ -347,6 +347,15 @@ class PageEndpointTest {
         assertTrue(closed.isFinished)
     }
 
+    @Test fun aStopAfterThePageHasEndedByItselfChangesNothing() {
+        start()
+        hosts.single().onEnded()
+        val before = heard().map { it.what }
+        start(what = PageMessages.STOP)
+        assertEquals(before, heard().map { it.what })
+        assertTrue(endpoint.isFinished)
+    }
+
     @Test fun stopTearsDownWithoutAnEndedMessage() {
         start()
         start(what = PageMessages.STOP)

@@ -76,6 +76,6 @@
   .unit-plugin-detail .inbox-exp-table th,
   .unit-plugin-detail .inbox-exp-table td { padding: 1px 0; border-top: none; }
   .unit-plugin-detail .inbox-exp-table tbody th { color: var(--ink); font-weight: 650; white-space: normal; overflow-wrap: anywhere; }
-  .unit-plugin-detail .inbox-exp-table td { font-size: 13px; overflow-wrap: anywhere; }
+  .unit-plugin-detail .inbox-exp-table td { font-size: var(--text-support); overflow-wrap: anywhere; }
   .unit-plugin-detail .inbox-exp-table td::before { content: attr(data-label) ": "; color: var(--ink-3); }
 }

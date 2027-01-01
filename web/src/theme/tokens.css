@@ -85,12 +85,13 @@
   --space-32: 32px;
   --space-48: 48px;
 
-  /* Text: a time or a count; a quieter explanation; what is read and what is pressed; the words of a request, read at length; the title of a section; the heading of a screen; the result at the end of a run; a figure that stands alone. Four things keep a size of their own: the approval code in large, the initials in a face, code inside a sentence, and a field on a touch screen, which stays at 16px or more (base.css). */
+  /* Text: a time or a count; a quieter explanation; what is read and what is pressed; the words of a request, read at length; the title of a section; the name of the team a page is about, in the bar over it; the heading of a screen; the result at the end of a run; a figure that stands alone. Four things keep a size of their own: the approval code in large, the initials in a face, code inside a sentence, and a field on a touch screen, which stays at 16px or more (base.css). */
   --text-note: 12px;
   --text-support: 13px;
   --text-body: 14px;
   --text-read: 15px;
   --text-title: 16px;
+  --text-name: 18px;
   --text-heading: 20px;
   --text-code: 24px;
   --text-result: 24px;

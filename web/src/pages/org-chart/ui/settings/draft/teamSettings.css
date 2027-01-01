@@ -19,7 +19,7 @@
 }
 .team-settings > header { min-height: 60px; gap: var(--space-8); }
 .team-settings > header > div { flex: 1; min-width: 0; }
-.team-settings > header h2 { margin: 0; font-size: 18px; line-height: var(--leading-heading); }
+.team-settings > header h2 { margin: 0; font-size: var(--text-name); line-height: var(--leading-heading); }
 .team-settings small { display: block; color: var(--ink-2); font-size: var(--text-note); }
 .team-settings .icon-button { flex: none; }
 .team-settings .icon-button .icon { width: 16px; height: 16px; }

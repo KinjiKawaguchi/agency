@@ -4,7 +4,7 @@ import { join } from 'node:path'
 // The screens that are built of the common parts (shared/ui) alone: a text size and a colour of their own have no place in them. A folder is added when its screen has moved.
 const FOLDERS = ['pages/settings', 'pages/org-pages', 'widgets/page-rows', 'pages/org-chart/ui/tabs/budget', 'pages/org-chart/ui/tabs/goal', 'pages/org-chart/ui/tabs/tasks']
 // The folders whose text sizes are all the theme's, though a colour of their own may still stand in them.
-const SIZED = [...FOLDERS, 'pages/inbox', 'pages/latency', 'widgets', 'features/conversation', 'entities/explanation', 'entities/timeline']
+const SIZED = [...FOLDERS, 'pages/inbox', 'pages/latency', 'widgets', 'features/conversation', 'entities/explanation', 'entities/timeline', 'pages/org-chart', 'entities/person', 'entities/participant']
 // The drawn pictures show a screen made small, so some of their words are smaller than any on a page. No other size is added.
 const IN_PICTURES = [
   'pages/settings/ui/look/confirmPicture.css: 10px',
@@ -13,6 +13,12 @@ const IN_PICTURES = [
   'pages/settings/ui/signers/approvingPicture.css: 11px',
   'pages/settings/ui/signers/approvingPicture.css: 12.5px',
   'pages/settings/ui/signers/approvingPicture.css: 15px',
+]
+
+// The initials in a face go with the size of the face, and not with the words beside it. The faces of a folded team in the tree are the smallest.
+const IN_FACES = [
+  ...['person/ui/face.css', 'participant/ui/participant.css'].flatMap((file) => ['9px', '11px', '13px', '15px'].map((size) => `entities/${file}: ${size}`)),
+  'pages/org-chart/ui/units.css: 8px',
 ]
 
 const CONTROL = /<(?:button|input|select|textarea)\b/g
@@ -30,8 +36,8 @@ const files = (end: RegExp, folders = FOLDERS) =>
 const found = (end: RegExp, what: RegExp, folders = FOLDERS): string[] => files(end, folders).flatMap(({ file, text }) => [...text.matchAll(what)].map((one) => `${file}: ${one[1] ?? one[0]}`))
 
 describe('the screens built of the common parts', () => {
-  it('have no text size of their own, but in the drawn pictures', () => {
-    expect([...new Set(found(/\.css$/, TEXT_SIZE, SIZED))].sort()).toEqual(IN_PICTURES)
+  it('have no text size of their own, but in the drawn pictures and in the faces', () => {
+    expect([...new Set(found(/\.css$/, TEXT_SIZE, SIZED))].sort()).toEqual([...IN_PICTURES, ...IN_FACES].sort())
   })
 
   it('have no text size where a part is drawn', () => {
