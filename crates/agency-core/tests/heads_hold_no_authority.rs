@@ -5,7 +5,7 @@
 use std::path::Path;
 
 /// The sources that may name `head`, and why none of them decides authority.
-const MAY_NAME_A_HEAD: [(&str, &str); 41] = [
+const MAY_NAME_A_HEAD: [(&str, &str); 45] = [
     (
         "crates/agency-node/src/mcp/org_changes.rs",
         "change_org's schema names a unit's head as a field of the change, and refuses a change of the org's head before signing; who may sign comes from the root's delegation, which the root's node checks, never from who heads a unit",
@@ -129,6 +129,22 @@ const MAY_NAME_A_HEAD: [(&str, &str); 41] = [
     (
         "crates/agency-core/src/change_words.rs",
         "the history's words: a version that names another head",
+    ),
+    (
+        "crates/agency-proto/src/history.rs",
+        "the history's fields: who heads a unit or the org after a change, by id and name, for a person to read",
+    ),
+    (
+        "crates/agency-core/src/change_words/says.rs",
+        "finds the name of a new head for the history's fields; it compares two versions and decides nothing",
+    ),
+    (
+        "crates/agency-core/src/change_words/sentences_tests.rs",
+        "tests that the sentence of a new head is written from its fields",
+    ),
+    (
+        "crates/agency-core/src/change_words/values_tests.rs",
+        "tests that a new head is named by id and name in the history's fields",
     ),
     (
         "crates/agency-core/src/change_words/unnamed.rs",

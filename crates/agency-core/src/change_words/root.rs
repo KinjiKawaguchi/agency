@@ -1,6 +1,7 @@
 //! The org's root, in words: its key, the recovery key and a recovery, the account that holds it, and what only the
 //! root sets: the sequencer key and the keys units are delegated to (agency#684).
 use super::places::unit_name;
+use super::says::Says;
 use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange, RootStep};
 use agency_proto::unit_keys::Delegation;
@@ -12,13 +13,14 @@ pub(super) fn root_changes(
     changes: &mut Vec<Change>,
 ) {
     let (old, new) = (&before.root, &after.root);
-    let step =
-        |step: RootStep| changed(ChangeSubject::Root).with_outcome(ChangeOutcome::Root(step));
-    let mut say = |fields: HistoryChange, words: String| {
-        changes.push(change("root", fields, words));
+    let root = || changed(ChangeSubject::Root);
+    let step = |step: RootStep| Says::Value(ChangeOutcome::Root(step));
+    let mut say = |fields: HistoryChange, says: Says, words: String| {
+        changes.push(change("root", fields, says, words));
     };
     if old.public_key != new.public_key {
-        say(step(RootStep::NewKey), "move the root to a new key".into());
+        let words = "move the root to a new key".into();
+        say(root(), step(RootStep::NewKey), words);
     }
     if old.recovery != new.recovery {
         let (fields, words) = match (&old.recovery, &new.recovery) {
@@ -32,24 +34,31 @@ pub(super) fn root_changes(
                 "replace the recovery key",
             ),
         };
-        say(fields, words.into());
+        say(fields, Says::InFields, words.into());
     }
     if new.pending.is_some() && old.pending != new.pending {
-        say(step(RootStep::RecoveryStarted), "start a recovery".into());
+        let words = "start a recovery".into();
+        say(root(), step(RootStep::RecoveryStarted), words);
     }
     if old.pending.is_some() && new.pending.is_none() && old.public_key == new.public_key {
         say(
+            root(),
             step(RootStep::RecoveryCancelled),
             "cancel the waiting recovery".into(),
         );
     }
     if old.account != new.account {
-        let fields = of_holder(changed(ChangeSubject::Root), after, &new.account);
+        let fields = of_holder(root(), after, &new.account);
         let fields = match after.people.iter().find(|one| one.account == new.account) {
             Some(person) => fields.with_name(&person.label),
             None => fields,
         };
-        say(fields, format!("make {} the root", new.account));
+        let says = if fields.member.as_ref() == Some(&new.account) {
+            Says::InFields
+        } else {
+            Says::SentenceOnly("it names an account, which is not the id of its member")
+        };
+        say(fields, says, format!("make {} the root", new.account));
     }
     unit_key_changes(before, after, changes);
 }
@@ -70,7 +79,7 @@ fn unit_key_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut
         _ => None,
     };
     if let Some((fields, words)) = sequencer {
-        changes.push(change("root", fields, words.into()));
+        changes.push(change("root", fields, Says::InFields, words.into()));
     }
     for one in &new.delegations {
         if old.delegations.contains(one) {
@@ -83,13 +92,14 @@ fn unit_key_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut
             changed(ChangeSubject::UnitKey)
         };
         let fields = of_holder(of_unit(fields, after, &one.unit), after, &one.account);
-        changes.push(change("root", fields, key_words(one)));
+        let says = Says::SentenceOnly("it names the key and its terms");
+        changes.push(change("root", fields, says, key_words(one)));
     }
     for one in &old.delegations {
         if new.delegations.iter().all(|kept| kept.unit != one.unit) {
             let fields = of_unit(removed(ChangeSubject::UnitKey), before, &one.unit);
             let words = format!("remove the key of unit {}", one.unit);
-            changes.push(change("root", fields, words));
+            changes.push(change("root", fields, Says::InFields, words));
         }
     }
 }

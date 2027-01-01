@@ -157,9 +157,10 @@ impl PendingRootChange {
     }
 
     /// The fields of the lines of a version an agent signed, one for each and in their order, worked out again over
-    /// `current`. `None` unless `current` is the version it was signed after, since a field can say what its sentence
-    /// does not (the name of what is removed), and where that gives other sentences than the ones it is held with: the
-    /// lines stand alone then.
+    /// `current`. `None` unless `current` has the number before its own, since a field can say what its sentence does not
+    /// (the name of what is removed), and where that gives other sentences than the ones it is held with: the lines stand
+    /// alone then. The number is enough: the node took the change over its newest version, and keeps one version of each
+    /// number.
     fn details_in(&self, current: &OrgDefinition) -> Option<Vec<HistoryChange>> {
         let RootChange::Unit { held, changes } = &self.change else {
             return None;
