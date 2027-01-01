@@ -148,10 +148,12 @@ describe('a conversation with an agent', () => {
   })
 
   it('keeps what it read when a later read fails, and says so', async () => {
-    let reads = 0
-    const { node, client } = answering(() => (++reads === 1 ? json(sample) : json({ error: 'down' }, 503)))
+    // The notices read the conversation too, before the page or after it: the node goes down at a moment, not at a count of reads.
+    let isDown = false
+    const { node, client } = answering(() => (isDown ? json({ error: 'down' }, 503) : json(sample)))
     renderApp({ path: PATH, node, client, enrolled: true })
     expect(await screen.findByText('Where are we on the sign-in page?')).toBeInTheDocument()
+    isDown = true
     await refreshQueries(['conversations'])
     expect(await screen.findByText('Could not load the latest replies')).toBeInTheDocument()
     expect(within(document.querySelector('.talk-dock .talk-stale') as HTMLElement).getByRole('button', { name: 'Read again' })).toBeEnabled()
