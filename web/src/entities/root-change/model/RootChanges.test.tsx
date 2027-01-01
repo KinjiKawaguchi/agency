@@ -121,7 +121,8 @@ describe('the changes that wait for the root key’s signature, in the inbox', (
     const node = createTestNode({ rootChanges: WAITING })
     const { client, release } = heldNode(node, ['/api/me'])
     renderApp({ node, client, path: '/desk', enrolled: true })
-    expect(await screen.findByText('Reading the requests.')).toBeInTheDocument()
+    // The shape that stands while the page's file loads says it too, and gives way to the page's own.
+    await waitFor(() => expect(screen.getByText('Reading the requests.')).toBeInTheDocument())
     expect(signRows()).toHaveLength(0)
     release()
     await rowsWaiting()
