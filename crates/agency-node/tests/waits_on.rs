@@ -2,20 +2,21 @@
 //! that wait (docs/protocol.md, "Which part of the way is silent").
 mod common;
 
+use agency_core::config::{HostedTeam, RuntimeCommand};
 use agency_core::conversations::{read_runtime, read_team_node, store, ConversationRecord};
-use agency_core::outbox::{deliver_due, Parcel};
-use agency_core::views::{refresh, LastRead, Replica};
+use agency_core::node::Node;
+use agency_core::outbox::{deliver_due, Parcel, ParcelBody};
+use agency_core::views::refresh;
 use agency_proto::clock::{self, Duration};
 use agency_proto::org::TeamPlace;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, EnvelopeKind, Kind, Signed};
 use common::guests::{call, with_guest, CAROL};
-use common::talk::{delivered, ready, remote, send, written};
+use common::talk::{delivered, knows_as_of_this_release, ready, remote, send, written};
 use common::{
     answer, device, get, id, joined_bob, post, sign_answer_as, Running, ENVELOPES, TOKEN,
 };
 use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 
 const WEB: &str = "/api/orgs/acme/teams/web";
 const APP: &str = "/api/orgs/acme/teams/app";
@@ -52,6 +53,18 @@ async fn read_again(nodes: [&Running; 2]) -> String {
     nodes[0].node.now_text()
 }
 
+/// Two passes that get no answer, one after the other. Gives the time of the first.
+async fn read_twice(nodes: [&Running; 2]) -> String {
+    let first = read_again(nodes).await;
+    read_again(nodes).await;
+    first
+}
+
+fn says_nothing(message: &Value) {
+    assert_eq!(message["state"], "queued", "{message}");
+    assert!(message.get("waitsOn").is_none(), "{message}");
+}
+
 #[tokio::test]
 async fn a_message_to_a_team_elsewhere_names_the_part_that_is_silent_at_each_step() {
     let (alice, mut bob, memory, phone) = remote().await;
@@ -74,6 +87,7 @@ async fn a_message_to_a_team_elsewhere_names_the_part_that_is_silent_at_each_ste
 
     bob.stop().await;
     let silent_since = read_again([&alice, &bob]).await;
+    says_nothing(&message(&alice, WEB).await);
     read_again([&alice, &bob]).await;
     let silent = message(&alice, WEB).await;
     assert_eq!(
@@ -108,9 +122,11 @@ async fn a_message_that_never_reached_the_teams_node_waits_for_that_node() {
     let (alice, mut bob, _memory, phone) = remote().await;
     read_again([&alice, &bob]).await;
     bob.stop().await;
+    later([&alice, &bob], 5);
     sent(&alice, &phone, WEB, "web").await;
     deliver_due(&alice.node).await.unwrap();
-    let silent_since = read_again([&alice, &bob]).await;
+    let silent_since = alice.node.now_text();
+    read_twice([&alice, &bob]).await;
     assert_eq!(
         message(&alice, WEB).await["waitsOn"],
         json!({ "part": "teamNode", "since": silent_since })
@@ -182,6 +198,7 @@ async fn a_decision_for_a_team_elsewhere_names_the_teams_node_once_a_read_of_it_
     let key = device(&bob).await;
     read_again([&bob, &alice]).await;
     alice.stop().await;
+    later([&bob, &alice], 5);
     decided(&bob, &key).await;
     deliver_due(&bob.node).await.unwrap();
     let queued = decision(&bob).await;
@@ -191,11 +208,11 @@ async fn a_decision_for_a_team_elsewhere_names_the_teams_node_once_a_read_of_it_
     );
     assert!(
         queued.get("waitsOn").is_none(),
-        "its last read was answered: {queued}"
+        "one try is a pause: {queued}"
     );
 
-    let silent_since = read_again([&bob, &alice]).await;
-    read_again([&bob, &alice]).await;
+    let silent_since = bob.node.now_text();
+    read_twice([&bob, &alice]).await;
     assert_eq!(
         decision(&bob).await["waitsOn"],
         json!({ "part": "teamNode", "since": silent_since })
@@ -219,9 +236,28 @@ async fn of_a_decision_for_a_team_here_nothing_is_said() {
     assert!(tried.get("waitsOn").is_none(), "{tried}");
 }
 
-/// Carol's answer, signed as made at `at`, kept by alice's node, whose team then goes to a node that gives no answer.
-async fn guests_decision(at: impl Fn(&Running) -> String) -> Running {
+/// Where no node listens.
+const GONE: &str = "http://127.0.0.1:1";
+
+/// Carol's answer, signed as made at `at` and kept by alice's node; the team then goes to a node that gave no answer
+/// before the decision (`is_gone_before`) or gives none since. Gives when her decision was queued.
+async fn guests_decision(
+    is_gone_before: bool,
+    at: impl Fn(&Running) -> String,
+) -> (Running, String) {
     let (alice, laptop) = with_guest().await;
+    knows_as_of_this_release(&alice, GONE);
+    let passes = || async {
+        for _ in 0..2 {
+            alice.clock.advance(Duration::seconds(30));
+            refresh(&alice.node).await.unwrap();
+        }
+    };
+    if is_gone_before {
+        let ghost = TeamPlace::new(id("ghost"), "Ghost", GONE);
+        agency_core::orgs::add_team(&alice.node, &id("acme"), ghost).unwrap();
+        passes().await;
+    }
     let envelope = Envelope {
         id: EnvelopeId::from_bytes([0x82; 16]),
         org: id("acme"),
@@ -237,34 +273,23 @@ async fn guests_decision(at: impl Fn(&Running) -> String) -> Running {
     let body = Some(json!({ "envelope": signed }));
     let (status, kept) = call(&alice, Method::POST, ENVELOPES, CAROL, body).await;
     assert_eq!(status, 202, "{kept}");
+    let queued = alice.node.now_text();
+
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("app"), GONE.into()).unwrap();
     alice
         .node
         .update_config(|config| config.teams.clear())
         .unwrap();
-    alice
-}
-
-/// This node's reads of the team get no answer since `since`, the last one now.
-fn silent_since(alice: &Running, since: Duration) {
-    let (org, team) = (id("acme"), id("app"));
-    let doc = alice.node.store().load_org(&org).unwrap().unwrap();
-    let silent = Replica {
-        tried_at: alice.node.now_text(),
-        failures: 3,
-        last_read: Some(LastRead {
-            node: doc.body.team(&team).unwrap().node.clone(),
-            silent_since: Some(clock::format(alice.node.now() - since)),
-        }),
-        ..Replica::default()
-    };
-    let store = alice.node.store();
-    store.save_replica(&org, &team, &silent).unwrap();
+    passes().await;
+    (alice, queued)
 }
 
 /// The decision's parcel after a try that got no answer.
 fn tried(alice: &Running) {
     let store = alice.node.store();
-    let parcel = store.pending_parcels().unwrap().remove(0);
+    let parcels = store.pending_parcels().unwrap();
+    let is_hers = |parcel: &Parcel| matches!(parcel.body, ParcelBody::Envelope(_));
+    let parcel = parcels.into_iter().find(is_hers).unwrap();
     let attempts = parcel.attempts + 1;
     store.put_parcel(&Parcel { attempts, ..parcel }).unwrap();
 }
@@ -277,16 +302,14 @@ async fn told_to_carol(alice: &Running) -> Value {
 
 #[tokio::test]
 async fn a_guest_is_told_only_since_when_their_decision_waits() {
-    let alice = guests_decision(|alice| alice.node.now_text()).await;
-    let queued = alice.node.now_text();
-    alice.clock.advance(Duration::seconds(600));
-    for silence in [Duration::hours(2), Duration::seconds(60)] {
-        silent_since(&alice, silence);
+    for is_gone_before in [true, false] {
+        let (alice, queued) = guests_decision(is_gone_before, |alice| alice.node.now_text()).await;
+        assert_eq!(told_to_carol(&alice).await, Value::Null, "not tried yet");
         tried(&alice);
         assert_eq!(
             told_to_carol(&alice).await,
             json!({ "part": "teamNode", "since": queued }),
-            "silent for {silence}"
+            "silent before the decision: {is_gone_before}"
         );
     }
 }
@@ -294,178 +317,9 @@ async fn a_guest_is_told_only_since_when_their_decision_waits() {
 #[tokio::test]
 async fn a_guest_is_not_told_their_own_earlier_time_for_when_the_decision_waits() {
     let long_ago = |alice: &Running| clock::format(alice.node.now() - Duration::minutes(4));
-    let alice = guests_decision(long_ago).await;
-    let queued = alice.node.now_text();
-    alice.clock.advance(Duration::seconds(600));
-    silent_since(&alice, Duration::hours(2));
+    let (alice, queued) = guests_decision(true, long_ago).await;
     tried(&alice);
     assert_eq!(told_to_carol(&alice).await["since"], queued);
-}
-
-#[tokio::test]
-async fn a_guest_is_told_nothing_of_a_decision_that_was_not_tried() {
-    let alice = guests_decision(|alice| alice.node.now_text()).await;
-    alice.clock.advance(Duration::seconds(600));
-    silent_since(&alice, Duration::hours(2));
-    assert_eq!(told_to_carol(&alice).await, Value::Null);
-}
-
-#[tokio::test]
-async fn an_error_is_no_silence_and_a_silence_after_it_has_its_own_beginning() {
-    let (alice, mut bob, memory, phone) = remote().await;
-    read_again([&alice, &bob]).await;
-    sent(&alice, &phone, WEB, "web").await;
-    memory.lock().unwrap().views_fail = true;
-    read_again([&alice, &bob]).await;
-    let refused = message(&alice, WEB).await;
-    assert!(refused.get("waitsOn").is_none(), "{refused}");
-
-    bob.stop().await;
-    let silent_since = read_again([&alice, &bob]).await;
-    read_again([&alice, &bob]).await;
-    assert_eq!(
-        message(&alice, WEB).await["waitsOn"],
-        json!({ "part": "teamNode", "since": silent_since })
-    );
-}
-
-/// Bob's node, silent at alice's last read while her message waits, and back since.
-async fn back_after_a_silence() -> (Running, Running) {
-    let (alice, mut bob, _memory, phone) = remote().await;
-    let ghost = TeamPlace::new(id("ghost"), "Ghost", bob.url());
-    agency_core::orgs::add_team(&alice.node, &id("acme"), ghost).unwrap();
-    deliver_due(&alice.node).await.unwrap();
-    read_again([&alice, &bob]).await;
-    sent(&alice, &phone, WEB, "web").await;
-    bob.stop().await;
-    read_again([&alice, &bob]).await;
-    assert_eq!(message(&alice, WEB).await["waitsOn"]["part"], "teamNode");
-    bob.start().await;
-    later([&alice, &bob], 5);
-    (alice, bob)
-}
-
-async fn says_nothing(alice: &Running) {
-    let told = message(alice, WEB).await;
-    assert_eq!(told["state"], "queued");
-    assert!(told.get("waitsOn").is_none(), "{told}");
-}
-
-#[tokio::test]
-async fn a_node_that_takes_the_message_after_the_failed_read_is_not_called_silent() {
-    let (alice, _bob) = back_after_a_silence().await;
-    deliver_due(&alice.node).await.unwrap();
-    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
-    says_nothing(&alice).await;
-}
-
-/// Bob's node cannot keep the message now and says so: it is tried again, and the node is there.
-#[tokio::test]
-async fn a_node_that_answers_the_message_with_an_error_is_not_called_silent() {
-    let (alice, bob) = back_after_a_silence().await;
-    let folder = bob.data_dir().join("conversations/acme");
-    std::fs::create_dir_all(&folder).unwrap();
-    std::fs::write(folder.join("web.json"), "{").unwrap();
-    deliver_due(&alice.node).await.unwrap();
-    let parcels = alice.node.store().pending_parcels().unwrap();
-    let failure = parcels[0].last_error.as_ref().unwrap();
-    assert!(
-        failure.ends_with("(503)") || failure.ends_with("(500)"),
-        "{failure}"
-    );
-    says_nothing(&alice).await;
-}
-
-/// The team's conversations come from the same node.
-#[tokio::test]
-async fn a_node_that_answers_another_read_is_not_called_silent() {
-    let (alice, _bob) = back_after_a_silence().await;
-    read_team_node(&alice.node, &id("acme"), &id("web"))
-        .await
-        .unwrap();
-    says_nothing(&alice).await;
-}
-
-#[tokio::test]
-async fn a_node_that_answers_the_read_of_another_team_is_not_called_silent() {
-    let (alice, _bob) = back_after_a_silence().await;
-    let (org, ghost) = (id("acme"), id("ghost"));
-    let store = alice.node.store();
-    store.delete_replica(&org, &ghost).unwrap();
-    refresh(&alice.node).await.unwrap();
-    let read = store.load_replica(&org, &ghost).unwrap().unwrap();
-    assert!(read.is_not_found, "{read:?}");
-    says_nothing(&alice).await;
-}
-
-#[tokio::test]
-async fn a_node_that_says_what_it_is_is_not_called_silent() {
-    let (alice, _bob) = back_after_a_silence().await;
-    let store = alice.node.store();
-    store
-        .save_peer_abouts(&id("acme"), &BTreeMap::new())
-        .unwrap();
-    let doc = store.load_org(&id("acme")).unwrap().unwrap();
-    agency_core::peer_about::refresh(&alice.node, &doc.body)
-        .await
-        .unwrap();
-    says_nothing(&alice).await;
-}
-
-/// A message that was first taken by the node where the team was before, and is sent again.
-#[tokio::test]
-async fn a_message_that_another_node_takes_after_a_move_has_the_time_of_that_node() {
-    let (alice, bob, _memory, phone) = remote().await;
-    read_again([&alice, &bob]).await;
-    let signed = written(&alice, &phone, "web", "Where are we?");
-    let path = format!("{WEB}/messages");
-    send(&alice, &path, &signed).await;
-    deliver_due(&alice.node).await.unwrap();
-    let (org, team) = (id("acme"), id("web"));
-    let mut kept = alice.node.store().conversation(&org, &team).unwrap();
-    kept[0].handed.as_mut().unwrap().node = "https://before.example".into();
-    store(&alice.node, &org, &team, kept).unwrap();
-    says_nothing(&alice).await;
-
-    later([&alice, &bob], 60);
-    send(&alice, &path, &signed).await;
-    deliver_due(&alice.node).await.unwrap();
-    assert_eq!(
-        message(&alice, WEB).await["waitsOn"],
-        json!({ "part": "agent", "since": alice.node.now_text() })
-    );
-}
-
-/// The org places the team on another node: what the node before it took, or did not answer, says nothing of that one.
-#[tokio::test]
-async fn nothing_of_the_node_before_a_move_is_said_of_the_new_one() {
-    let (alice, mut bob, _memory, phone) = remote().await;
-    read_again([&alice, &bob]).await;
-    sent(&alice, &phone, WEB, "web").await;
-    deliver_due(&alice.node).await.unwrap();
-    let (org, team) = (id("acme"), id("web"));
-    let store = alice.node.store();
-    let record = store.conversation(&org, &team).unwrap().remove(0);
-    let handed = record.handed.unwrap();
-    assert_eq!(handed.node, bob.url());
-
-    bob.stop().await;
-    read_again([&alice, &bob]).await;
-    let replica = store.load_replica(&org, &team).unwrap().unwrap();
-    let last_read = replica.last_read.clone().unwrap();
-    assert_eq!(last_read.node, bob.url());
-    assert_eq!(message(&alice, WEB).await["waitsOn"]["part"], "teamNode");
-
-    let moved = Replica {
-        last_read: Some(LastRead {
-            node: "https://before.example".into(),
-            ..last_read
-        }),
-        ..replica
-    };
-    store.save_replica(&org, &team, &moved).unwrap();
-    let told = message(&alice, WEB).await;
-    assert!(told.get("waitsOn").is_none(), "{told}");
 }
 
 /// A client whose first request got no answer sends the same message again, and the team's node says it has it.
@@ -500,4 +354,177 @@ async fn a_hand_over_that_cannot_be_written_down_is_in_the_journal_without_the_m
     let line = "when the node of acme/web took a message could not be written down";
     assert!(journal.contains(line), "{journal}");
     assert!(!journal.contains("Where are we?"), "{journal}");
+}
+
+/// Bob's node in front of whose team reads a runtime hangs: no such read gets an answer, and everything else does. The
+/// reader's 8 seconds are not waited out: the connection is closed at once, which it takes for no answer alike.
+async fn serve_with_a_hung_runtime(bob: &mut Running) -> tokio::task::JoinHandle<()> {
+    async fn hang(
+        request: axum::extract::Request,
+        next: axum::middleware::Next,
+    ) -> axum::response::Response {
+        let is_a_team_read = request.uri().path().contains("/teams/");
+        assert!(!is_a_team_read, "the runtime hangs");
+        next.run(request).await
+    }
+    bob.stop().await;
+    let app = bob.app().layer(axum::middleware::from_fn(hang));
+    let listener = bob.stand_in();
+    let service = app.into_make_service_with_connect_info::<std::net::SocketAddr>();
+    tokio::spawn(async move { axum::serve(listener, service).await.unwrap() })
+}
+
+#[tokio::test]
+async fn a_node_whose_runtime_hangs_is_never_called_silent() {
+    let (alice, mut bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    sent(&alice, &phone, WEB, "web").await;
+    let server = serve_with_a_hung_runtime(&mut bob).await;
+    for _ in 0..4 {
+        read_again([&alice, &bob]).await;
+        let store = alice.node.store();
+        let replica = store.load_replica(&id("acme"), &id("web")).unwrap();
+        let code = replica.unwrap().error_code;
+        assert_eq!(code, Some(agency_proto::reason::ReasonCode::CouldNotReach));
+        says_nothing(&message(&alice, WEB).await);
+    }
+    server.abort();
+}
+
+#[tokio::test]
+async fn an_answer_between_two_silences_ends_the_first() {
+    let (alice, mut bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    sent(&alice, &phone, WEB, "web").await;
+    bob.stop().await;
+    read_twice([&alice, &bob]).await;
+    assert_eq!(message(&alice, WEB).await["waitsOn"]["part"], "teamNode");
+
+    // The message is taken, and no read of the team is made before the node falls silent again.
+    bob.start().await;
+    later([&alice, &bob], 5);
+    deliver_due(&alice.node).await.unwrap();
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
+    says_nothing(&message(&alice, WEB).await);
+
+    bob.stop().await;
+    let silent_since = read_twice([&alice, &bob]).await;
+    assert_eq!(
+        message(&alice, WEB).await["waitsOn"],
+        json!({ "part": "teamNode", "since": silent_since })
+    );
+}
+
+#[tokio::test]
+async fn after_a_restart_a_silence_begins_with_the_first_try() {
+    let (alice, mut bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    sent(&alice, &phone, WEB, "web").await;
+    bob.stop().await;
+    read_twice([&alice, &bob]).await;
+
+    let reopened = agency_node::open(
+        agency_adapters::files::DataDir::new(alice.data_dir()),
+        agency_node::Overrides {
+            runtime: Some(common::memory_runtime().0),
+            clock: Some(std::sync::Arc::new(alice.clock.clone())),
+            root_keys: Some(alice.root_keys.clone()),
+            ..agency_node::Overrides::default()
+        },
+    )
+    .unwrap();
+    says_nothing(&kept_by(&reopened.node).await);
+    later([&alice, &bob], 300);
+    let silent_since = alice.node.now_text();
+    for _ in 0..2 {
+        refresh(&reopened.node).await.unwrap();
+        later([&alice, &bob], 300);
+    }
+    assert_eq!(
+        kept_by(&reopened.node).await["waitsOn"],
+        json!({ "part": "teamNode", "since": silent_since })
+    );
+}
+
+async fn kept_by(node: &Node) -> Value {
+    let (org, team) = (id("acme"), id("web"));
+    let read = agency_core::conversations::conversation(node, &org, &team, "lead");
+    serde_json::to_value(read.await.unwrap()).unwrap()["entries"][0].clone()
+}
+
+/// The org places `web` on alice's own node, which runs it from now on.
+fn web_moves_to(alice: &Running) {
+    agency_core::orgs::move_team(&alice.node, &id("acme"), &id("web"), alice.url()).unwrap();
+    let command = RuntimeCommand::of(vec!["/nonexistent".into()]);
+    let web = HostedTeam::new(id("acme"), id("web"), id("alice"), command);
+    let run = |config: &mut agency_core::config::NodeConfig| config.teams.push(web);
+    alice.node.update_config(run).unwrap();
+}
+
+#[tokio::test]
+async fn a_message_that_the_node_before_a_move_took_is_not_said_to_be_here() {
+    let (alice, bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    sent(&alice, &phone, WEB, "web").await;
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(message(&alice, WEB).await["waitsOn"]["part"], "agent");
+    web_moves_to(&alice);
+    says_nothing(&message(&alice, WEB).await);
+}
+
+#[tokio::test]
+async fn a_message_on_its_way_at_a_move_waits_for_the_agent_once_the_runtime_here_took_it() {
+    let (alice, bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    sent(&alice, &phone, WEB, "web").await;
+    web_moves_to(&alice);
+    says_nothing(&message(&alice, WEB).await);
+
+    later([&alice, &bob], 5);
+    deliver_due(&alice.node).await.unwrap();
+    assert!(alice.node.store().pending_parcels().unwrap().is_empty());
+    assert_eq!(
+        message(&alice, WEB).await["waitsOn"],
+        json!({ "part": "agent", "since": alice.node.now_text() })
+    );
+}
+
+/// A pass asks only some of the org's nodes for the definition: of the others only the reads that hang are left.
+#[tokio::test]
+async fn reads_that_may_wait_for_a_runtime_are_no_proof_of_a_silence() {
+    let (alice, mut bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    sent(&alice, &phone, WEB, "web").await;
+    let server = serve_with_a_hung_runtime(&mut bob).await;
+    for _ in 0..3 {
+        later([&alice, &bob], 30);
+        let read = read_team_node(&alice.node, &id("acme"), &id("web")).await;
+        assert!(read.is_err());
+        says_nothing(&message(&alice, WEB).await);
+    }
+    server.abort();
+}
+
+/// A client sends the same message again after the org placed the team on another node.
+#[tokio::test]
+async fn a_message_that_another_node_takes_after_a_move_has_the_time_of_that_node() {
+    let (alice, bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    let signed = written(&alice, &phone, "web", "Where are we?");
+    let path = format!("{WEB}/messages");
+    send(&alice, &path, &signed).await;
+    deliver_due(&alice.node).await.unwrap();
+    let (org, team) = (id("acme"), id("web"));
+    let mut kept = alice.node.store().conversation(&org, &team).unwrap();
+    kept[0].handed.as_mut().unwrap().node = "https://before.example".into();
+    store(&alice.node, &org, &team, kept).unwrap();
+    says_nothing(&message(&alice, WEB).await);
+
+    later([&alice, &bob], 60);
+    send(&alice, &path, &signed).await;
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(
+        message(&alice, WEB).await["waitsOn"],
+        json!({ "part": "agent", "since": alice.node.now_text() })
+    );
 }

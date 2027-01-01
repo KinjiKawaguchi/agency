@@ -506,10 +506,12 @@ async fn bob_answers(alice: &mut Running, bob: &Running) -> Answers {
     agency_core::outbox::deliver_due(&bob.node).await.unwrap();
     let queued = write_answered(bob, ENVELOPES, &input, StatusCode::ACCEPTED).await;
     assert_eq!(queued["outcome"], "queued", "{queued}");
-    // A read of the team that gets no answer, later than every answer: the log then says which part of the way is silent.
-    bob.clock
-        .advance(agency_proto::clock::Duration::seconds(60));
-    refresh(&bob.node).await.unwrap();
+    // Two passes that get no answer, later than every answer: the log then says which part of the way is silent.
+    for _ in 0..2 {
+        bob.clock
+            .advance(agency_proto::clock::Duration::seconds(60));
+        refresh(&bob.node).await.unwrap();
+    }
     let phone = AccountKey::from_seed([13; 32]).public();
     let change = signed_add("bob", "iPhone", &phone, &key);
     let change_queued = write(bob, "/api/devices/changes", &change).await;

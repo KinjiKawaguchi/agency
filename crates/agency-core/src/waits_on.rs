@@ -1,36 +1,34 @@
 //! Which part of the way to an agent has not answered (docs/protocol.md, "Which part of the way is silent"), worked out
-//! from what this node saw itself: its own reads of the team's node, and when that node took the message. Where that
+//! from what this node saw itself: whether the team's node answers its calls, and which node took the message. Where that
 //! does not settle it, no part is named.
 mod heard;
+mod heard_peers;
 pub(crate) use heard::Heard;
+pub(crate) use heard_peers::HeardPeers;
 
 use crate::conversations::ConversationRecord;
 use crate::guests::Caller;
 use crate::node::Node;
 use crate::outbox::Parcel;
 use crate::team_moves::is_same_origin;
-use crate::views::Replica;
 use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::waits_on::{SilentPart, WaitsOn};
 use agency_proto::{Id, Timestamp};
 
-/// What this node knows of a team's node.
+/// What this node knows of the node where a team is now.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TeamNode {
-    /// It is this node.
-    Here,
-    /// The node at this origin, where the team is now, answered this node's last read.
+    /// The node at this origin answers: it is this node, or this node's last read of the team was answered.
     Answers(String),
-    /// It gave no answer to this node's last read, and none to anything else since. The time is that of the first of
-    /// the reads in a row that got none.
+    /// It gives no answer to anything, since this time.
     Silent(String),
-    /// Anything else: an error for an answer, no read of the node where the team is now, or nothing that can be read.
+    /// Anything else, such as an error for the last answer.
     Unknown,
 }
 
 pub(crate) fn team_node(node: &Node, org: &Id, team: &Id) -> TeamNode {
     if node.runs_here(org, team) {
-        return TeamNode::Here;
+        return TeamNode::Answers(node.url());
     }
     let Ok(Some(doc)) = node.store().load_org_shared(org) else {
         return TeamNode::Unknown;
@@ -38,34 +36,18 @@ pub(crate) fn team_node(node: &Node, org: &Id, team: &Id) -> TeamNode {
     let Some(place) = doc.body.team(team) else {
         return TeamNode::Unknown;
     };
+    if let Some(since) = node.heard().silent_since(&place.node) {
+        return TeamNode::Silent(clock::format(since));
+    }
     match node.store().load_replica(org, team) {
-        Ok(Some(replica)) => of_replica(&replica, &place.node, node.heard().last(&place.node)),
+        Ok(Some(replica)) if replica.failures == 0 => TeamNode::Answers(place.node.clone()),
         _ => TeamNode::Unknown,
     }
 }
 
-/// What `replica` says of the node at `origin`, which may have answered this node otherwise at `heard_at`.
-fn of_replica(replica: &Replica, origin: &str, heard_at: OffsetDateTime) -> TeamNode {
-    let Some(last) = replica
-        .last_read
-        .as_ref()
-        .filter(|last| is_same_origin(&last.node, origin))
-    else {
-        return TeamNode::Unknown;
-    };
-    if replica.failures == 0 {
-        return TeamNode::Answers(origin.to_owned());
-    }
-    let is_silent_since_the_read =
-        clock::parse(&replica.tried_at).is_some_and(|tried_at| heard_at < tried_at);
-    match &last.silent_since {
-        Some(since) if is_silent_since_the_read => TeamNode::Silent(since.clone()),
-        _ => TeamNode::Unknown,
-    }
-}
-
-/// What a message that is `queued` in this node's conversations waits for. For a team elsewhere the record holds which
-/// node took it, and when; one without it is still on its way, or was kept by a release that did not write it down.
+/// What a message that is `queued` in this node's conversations waits for. It waits for the agent only once the node
+/// where the team is now took it: one without that is still on its way, was taken by the node where the team was before,
+/// or was kept by a release that did not write it down.
 pub(crate) fn of_message(
     team_node: &TeamNode,
     record: &ConversationRecord,
@@ -73,7 +55,6 @@ pub(crate) fn of_message(
 ) -> Option<WaitsOn> {
     match team_node {
         TeamNode::Silent(since) => waits(SilentPart::TeamNode, since, now),
-        TeamNode::Here => waits(SilentPart::Agent, &record.taken_at, now),
         TeamNode::Answers(origin) => {
             let handed = record.handed.as_ref()?;
             is_same_origin(&handed.node, origin)

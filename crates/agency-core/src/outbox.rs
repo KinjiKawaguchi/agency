@@ -122,9 +122,7 @@ async fn send(node: &Node, parcel: &Parcel) -> Outcome {
         }
         _ => {}
     }
-    let sent = post(node, parcel).await;
-    node.heard().note(&parcel.to, &sent, node.now());
-    match (&parcel.body, outcome_of(sent)) {
+    match (&parcel.body, outcome_of(post(node, parcel).await)) {
         // The team's node is another machine: its refusal is kept and shown in this node's own words only.
         (ParcelBody::Message(_), Outcome::Refused(said)) => {
             Outcome::Refused(crate::conversations::refusal::in_own_words(&said))

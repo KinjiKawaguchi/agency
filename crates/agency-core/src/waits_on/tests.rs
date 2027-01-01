@@ -1,9 +1,9 @@
+use super::heard::Try;
 use super::*;
 use crate::conversations::{Handed, MessageState, RecordEntry};
 use crate::guests::Guest;
 use crate::outbox::ParcelBody;
 use crate::ports::{PeerError, Sign};
-use crate::views::LastRead;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 use proptest::prelude::*;
 
@@ -117,16 +117,10 @@ fn a_node_of_which_nothing_is_known_names_no_part() {
 }
 
 #[test]
-fn a_message_to_a_team_here_waits_for_the_agent_since_this_node_took_it() {
-    let found = of_message(&TeamNode::Here, &message(None), at(NOW));
-    assert_eq!(found, said(SilentPart::Agent, TAKEN));
-}
-
-#[test]
 fn a_time_that_is_still_to_come_is_not_told() {
     let now = at("2026-11-24T10:59:59Z");
     assert_eq!(of_message(&silent(), &message(None), now), None);
-    assert_eq!(of_message(&TeamNode::Here, &message(None), now), None);
+    assert_eq!(of_message(&answers(), &message(Some(HANDED)), now), None);
     assert_eq!(
         of_decision(&silent(), &decision(1), &Caller::Owner, now),
         None
@@ -137,7 +131,7 @@ fn a_time_that_is_still_to_come_is_not_told() {
 
 #[test]
 fn a_decision_waits_for_no_other_part_than_a_silent_node() {
-    for node in [TeamNode::Here, answers(), TeamNode::Unknown] {
+    for node in [answers(), TeamNode::Unknown] {
         for caller in [Caller::Owner, guest()] {
             assert_eq!(
                 of_decision(&node, &decision(3), &caller, at(NOW)),
@@ -156,99 +150,102 @@ fn the_owner_is_told_since_when_the_node_is_silent_also_before_the_first_try() {
     }
 }
 
-fn read_of(node: &str, silent_since: Option<&str>) -> Replica {
-    Replica {
-        tried_at: TAKEN.into(),
-        failures: silent_since.map_or(0, |_| 1),
-        last_read: Some(LastRead {
-            node: node.into(),
-            silent_since: silent_since.map(str::to_owned),
-        }),
-        ..Replica::default()
-    }
-}
-
-#[test]
-fn a_node_is_silent_only_while_it_is_the_teams_and_gave_no_newer_answer() {
-    let before = at(SILENT);
-    let gone = read_of(NODE, Some(SILENT));
-    assert_eq!(of_replica(&gone, NODE, before), silent());
-    for newer in [TAKEN, HANDED] {
-        assert_eq!(of_replica(&gone, NODE, at(newer)), TeamNode::Unknown);
-    }
-    for of_old_node in [gone, read_of(NODE, None)] {
-        let found = of_replica(&of_old_node, "https://new.example", before);
-        assert_eq!(found, TeamNode::Unknown);
-    }
-    assert_eq!(of_replica(&read_of(NODE, None), NODE, before), answers());
-}
-
-#[test]
-fn an_error_for_an_answer_and_a_replica_of_an_older_release_are_no_silence() {
-    let refused = Replica {
-        failures: 1,
-        ..read_of(NODE, None)
+/// A call at second `asked_at`, which ended at `ended_at`.
+fn note(heard: &Heard, sign: Sign, is_from_the_node_alone: bool, asked_at: i64, ended_at: i64) {
+    let asked_at = second(asked_at);
+    let tried = Try {
+        asked_at,
+        is_from_the_node_alone,
     };
-    let older = Replica {
-        failures: 3,
-        failing_since: Some(SILENT.into()),
-        error_code: Some(agency_proto::reason::ReasonCode::CouldNotReach),
-        last_read: None,
-        ..read_of(NODE, None)
-    };
-    for replica in [refused, older] {
-        assert_eq!(of_replica(&replica, NODE, at(SILENT)), TeamNode::Unknown);
-    }
+    heard.note(NODE, tried, sign, second(ended_at));
+}
+
+fn second(number: i64) -> OffsetDateTime {
+    at(SILENT) + clock::Duration::seconds(number)
 }
 
 #[test]
-fn any_answer_is_heard_and_before_the_start_nothing_is_known() {
-    let heard = Heard::new(at(SILENT));
-    let none: [PeerError; 2] = [
-        PeerError::Unreachable("no answer".into()),
-        PeerError::NotConnected("no address".into()),
-    ];
-    for error in none {
-        heard.note::<()>(NODE, &Err(error), at(HANDED));
-        assert_eq!(heard.last(NODE), at(SILENT));
+fn calls_that_wait_for_a_runtime_never_show_a_silence_and_still_give_its_beginning() {
+    let heard = Heard::default();
+    for number in 0..5 {
+        note(&heard, Sign::Silent, false, number * 10, number * 10 + 8);
+        assert_eq!(heard.silent_since(NODE), None);
     }
+    note(&heard, Sign::Silent, true, 60, 68);
+    assert_eq!(heard.silent_since(NODE), None, "one try is a pause");
+    note(&heard, Sign::Silent, true, 70, 78);
+    assert_eq!(heard.silent_since(NODE), Some(second(0)));
+    assert_eq!(heard.silent_since("https://new.example"), None);
+}
+
+#[test]
+fn two_tries_at_once_are_one_pause() {
+    let heard = Heard::default();
+    note(&heard, Sign::Silent, true, 0, 8);
+    note(&heard, Sign::Silent, true, 1, 9);
+    assert_eq!(heard.silent_since(NODE), None);
+}
+
+#[test]
+fn a_try_that_was_overtaken_by_an_answer_says_nothing() {
+    let heard = Heard::default();
+    note(&heard, Sign::Answered, false, 4, 5);
+    note(&heard, Sign::Silent, true, 0, 8);
+    note(&heard, Sign::Silent, true, 10, 18);
+    assert_eq!(heard.silent_since(NODE), None);
+    note(&heard, Sign::Silent, true, 20, 28);
+    assert_eq!(heard.silent_since(NODE), Some(second(10)));
+}
+
+#[test]
+fn only_the_nodes_that_are_asked_for_are_remembered() {
+    let heard = Heard::default();
+    note(&heard, Sign::Silent, true, 0, 1);
+    note(&heard, Sign::Silent, true, 2, 3);
+    heard.keep_only([NODE.to_owned()].into_iter());
+    assert_eq!(heard.silent_since(NODE), Some(second(0)));
+    heard.keep_only(["https://new.example".to_owned()].into_iter());
+    assert_eq!(heard.silent_since(NODE), None);
+}
+
+#[test]
+fn what_a_failure_says_of_the_node() {
     let message = String::new();
-    let refusal = PeerError::Status {
-        status: 500,
-        message,
-    };
-    let answers = [Ok(()), Err(refusal), Err(PeerError::Unread("torn".into()))];
-    for answer in answers {
-        let heard = Heard::new(at(SILENT));
-        heard.note(NODE, &answer, at(HANDED));
-        assert_eq!(heard.last(NODE), at(HANDED), "{answer:?}");
-        assert_eq!(heard.last("https://new.example"), at(SILENT));
+    let signs = [
+        (
+            PeerError::Status {
+                status: 500,
+                message,
+            },
+            Sign::Answered,
+        ),
+        (PeerError::Unread("torn".into()), Sign::Answered),
+        (PeerError::Unreachable("no answer".into()), Sign::Silent),
+        (PeerError::NotConnected("no address".into()), Sign::Nothing),
+    ];
+    for (failure, sign) in signs {
+        assert_eq!(failure.sign(), sign, "{failure:?}");
     }
 }
 
 const SIGNS: [Sign; 3] = [Sign::Answered, Sign::Silent, Sign::Nothing];
 
 proptest! {
-    /// The silence a replica tells of begins with the first of the reads in a row, of the one node, that got no answer.
-    /// After a read that this node could not make nothing is told until the node answers again.
+    /// Of any calls one after the other, a node is silent when at least two that it answers alone got no answer since
+    /// its last one, and then since the first call of any kind that got none since. One that was not made changes nothing.
     #[test]
-    fn a_silence_begins_with_the_first_read_in_a_row_that_got_no_answer(
-        reads in proptest::collection::vec((0usize..3, any::<bool>()), 1..12),
+    fn a_silence_is_every_try_since_the_last_answer(
+        calls in proptest::collection::vec((0usize..3, any::<bool>()), 0..12),
     ) {
-        let origin = |is_new| if is_new { "https://new.example" } else { NODE };
-        let time = |read: usize| clock::format(at(SILENT) + clock::Duration::seconds(read as i64));
-        let mut replica = Replica::default();
-        for (number, (sign, is_new)) in reads.iter().enumerate() {
-            let last_read = replica.next_last_read(origin(*is_new), SIGNS[*sign], &time(number));
-            let failures = if *sign == 0 { 0 } else { replica.failures + 1 };
-            replica = Replica { last_read, failures, ..replica };
+        let heard = Heard::default();
+        for (number, (sign, is_alone)) in (0i64..).zip(&calls) {
+            note(&heard, SIGNS[*sign], *is_alone, number * 10, number * 10 + 8);
         }
-        let node = reads.last().unwrap().1;
-        let in_a_row = reads.iter().rev().take_while(|read| **read == (1, node)).count();
-        let first = reads.len() - in_a_row;
-        let is_known = reads.iter().rev().take_while(|read| read.0 != 0).all(|read| read.0 == 1);
-        let told = replica.last_read.and_then(|last| last.silent_since);
-        prop_assert_eq!(told, (in_a_row > 0 && is_known).then(|| time(first)));
+        let since_answer = calls.iter().rposition(|call| call.0 == 0).map_or(0, |last| last + 1);
+        let silent: Vec<usize> = (since_answer..calls.len()).filter(|call| calls[*call].0 == 1).collect();
+        let is_sure = silent.iter().filter(|call| calls[**call].1).count() >= 2;
+        let expected = is_sure.then(|| second(silent[0] as i64 * 10));
+        prop_assert_eq!(heard.silent_since(NODE), expected);
     }
 
     /// Whenever the node fell silent, a guest is told only when this node queued their decision, and nothing untried.

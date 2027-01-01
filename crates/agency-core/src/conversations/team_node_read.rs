@@ -58,12 +58,11 @@ pub async fn read_team_node(node: &Node, org: &Id, team: &Id) -> Result<RuntimeR
             .and_then(|cursor| cursor.parse::<u64>().ok());
         let path = routes::conversations(org, team, after, MAX_FEED_LIMIT);
         let auth = sign_team_read(node, org, &place, &path)?;
-        let given = node
+        let feed = node
             .peers()
             .get_conversations(&place.node, &path, &auth)
-            .await;
-        node.heard().note(&place.node, &given, node.now());
-        let feed = given.map_err(unanswered)?;
+            .await
+            .map_err(unanswered)?;
         checked(&feed, org, team)?;
         let _intake = node.intake();
         let kept = crate::strict_records::conversation_to_keep(node, org, team)?;

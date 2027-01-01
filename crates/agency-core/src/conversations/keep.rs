@@ -6,6 +6,7 @@ use super::{
     accept_message, gone, refusal, store, with_state, ConversationRecord, Handed, MessageState,
     RecordEntry,
 };
+use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{Outcome, Parcel, ParcelBody};
@@ -262,7 +263,14 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     )
     .await
     {
-        Ok(_) => Outcome::Delivered,
+        Ok(accepted) => {
+            // A duplicate says only that this node had begun with it, not that the runtime took it.
+            if accepted == Accepted::Applied {
+                let _guard = node.write_lock().lock().await;
+                note_handed(node, message, &node.url());
+            }
+            Outcome::Delivered
+        }
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)
         }
@@ -280,9 +288,21 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
     }
 }
 
-/// The team's node at `origin` took the message: the member's copy says so, and since when (`waits_on`). It is no change
-/// of the entry, which keeps its place in the order. A message that is sent to the same node again keeps its first time.
-fn note_handed(node: &Node, message: &Message, origin: &str) -> Result<()> {
+/// The team's node at `origin` took the message, this node too once its runtime did. The message is where it was sent: a
+/// copy that cannot be written only leaves out since when it waits there.
+fn note_handed(node: &Node, message: &Message, origin: &str) {
+    if let Err(error) = keep_handed(node, message, origin) {
+        let line = format!(
+            "when the node of {}/{} took a message could not be written down: {error}",
+            message.org, message.team
+        );
+        node.journal().warn("conversations", &line);
+    }
+}
+
+/// The member's copy says which node took the message, and when (`waits_on`). It is no change of the entry, which keeps
+/// its place in the order. A message that is sent to the same node again keeps its first time.
+fn keep_handed(node: &Node, message: &Message, origin: &str) -> Result<()> {
     let _intake = node.intake();
     let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
     let handed = Handed {
@@ -344,14 +364,7 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
     let reason = match outcome {
         Outcome::Refused(reason) => reason,
         Outcome::Delivered => {
-            // The message is where it was sent: a copy that cannot be written only leaves out since when it waits there.
-            if let Err(error) = note_handed(node, message, &parcel.to) {
-                let line = format!(
-                    "when the node of {}/{} took a message could not be written down: {error}",
-                    message.org, message.team
-                );
-                node.journal().warn("conversations", &line);
-            }
+            note_handed(node, message, &parcel.to);
             return Ok(());
         }
         Outcome::Unreachable(_) => return Ok(()),
