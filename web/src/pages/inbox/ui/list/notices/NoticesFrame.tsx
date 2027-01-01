@@ -1,4 +1,5 @@
 import type { MouseEventHandler, ReactNode } from 'react'
+import { NodesLine, useNodesBehind, useNodesSaid, type NodeBehind } from '@/entities/node-behind'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
@@ -7,6 +8,7 @@ import { Info } from '@/shared/ui/info'
 import { NoticeList, NoticeThings } from '@/shared/ui/notice-list'
 import { PlainButton } from '@/shared/ui/plain-button'
 import '@/i18n/areas/inboxNotices'
+import '@/i18n/areas/nodesBehind'
 import '@/i18n/areas/unreadTeams'
 import './notices.css'
 
@@ -75,24 +77,41 @@ function teamsKind({ title, things, reasons, readAgain }: TeamsSaid, words: { ab
   }
 }
 
+/** In words only: no person can make a node catch up from here. */
+function NodesListed({ nodes }: { nodes: readonly NodeBehind[] }) {
+  const words = useI18n().t.nodesBehind
+  const { title, things } = useNodesSaid(nodes)
+  return (
+    <>
+      <div className="inbox-notice-kind"><span className="inbox-notice-said">{title}</span></div>
+      <ul><NoticeThings things={things} /></ul>
+      <p className="notice-why">{things.length === 1 ? words.untilOne : words.until}</p>
+    </>
+  )
+}
+
 /** Every kind of thing that went wrong in one frame, whatever their number: at most two lines, and the kinds there is no room for behind the last one. */
 export function NoticesFrame({ unsentCount, onShowUnsent, teams, isShort }: NoticesProps) {
   const { t } = useI18n()
   const words = t.inboxNotices
+  const nodes = useNodesBehind()
   const kinds = [
     ...(unsentCount === 0 ? [] : [unsentKind({ said: words.unsent(unsentCount), show: words.show }, onShowUnsent)]),
     ...(teams === undefined ? [] : [teamsKind(teams, t.unreadTeams)]),
+    ...(nodes.length === 0 ? [] : [{ key: 'nodes', line: <NodesLine nodes={nodes} />, listed: <NodesListed nodes={nodes} /> }]),
   ]
   if (kinds.length === 0) return null
-  const isFolded = isShort && kinds.length > 1
+  // What there is no room for stands behind the last line, which then says how many kinds that are.
+  const room = isShort ? 1 : 2
+  const shown = kinds.length <= room ? kinds : kinds.slice(0, room - 1)
+  const folded = kinds.slice(shown.length)
   return (
     <div className="inbox-notices" role="status">
-      {isFolded ? (
+      {shown.map(({ key, line }) => <div key={key} className="inbox-notice" data-kind={key}>{line}</div>)}
+      {folded.length === 0 ? null : (
         <div className="inbox-notice">
-          <NoticeList said={words.kinds(kinds.length)} label={words.about}>{kinds.map(({ key, listed }) => <li key={key}>{listed}</li>)}</NoticeList>
+          <NoticeList said={shown.length === 0 ? words.kinds(folded.length) : words.moreKinds(folded.length)} label={words.about}>{folded.map(({ key, listed }) => <li key={key}>{listed}</li>)}</NoticeList>
         </div>
-      ) : (
-        kinds.map(({ key, line }) => <div key={key} className="inbox-notice" data-kind={key}>{line}</div>)
       )}
     </div>
   )

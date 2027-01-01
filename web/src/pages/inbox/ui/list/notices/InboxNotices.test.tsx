@@ -1,13 +1,18 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClientProvider } from '@tanstack/react-query'
+import type { NodeConvergenceEntry } from '@/api/clientApi'
+import { createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
 import { createQueryClient } from '@/api/queryClient'
 import { TEAM_KEY } from '@/api/queries'
 import { I18nProvider } from '@/i18n'
 import type { Locale } from '@/i18n/locale'
+import { createMockNode } from '@/mock/node'
 import type { ReplicaSource } from '@/shared/replicaNotice'
 import { useSaidByPage } from '@/shared/saidByPage'
 import type { TroubledTeam } from '@/shared/useTeamsUnread'
+import { convergenceWith, late, lateNoTime, manyLate, unreadable } from '@/test/nodesBehind'
 import { InboxNotices } from './InboxNotices'
 
 const TRIED = '2026-12-06T09:00:00Z'
@@ -25,20 +30,26 @@ interface Shown {
   isShort?: boolean
   isSeen?: boolean
   locale?: Locale
+  /** The other nodes of the organization, for a viewer who may be told of them. */
+  nodes?: readonly NodeConvergenceEntry[]
 }
 
 /** What the line at the top of the pane leaves to the page. */
 const LeftToPage = () => <span data-testid="left">{useSaidByPage().teams}</span>
 
-function show(teams: readonly TroubledTeam[], { unsentCount = 0, isShort = false, isSeen = true, locale = 'en' }: Shown = {}) {
+function show(teams: readonly TroubledTeam[], { unsentCount = 0, isShort = false, isSeen = true, locale = 'en', nodes }: Shown = {}) {
+  const node = createMockNode({ convergence: true })
+  const handle = (request: Request) => (request.url.endsWith('/convergence') ? Promise.resolve(Response.json(convergenceWith(nodes ?? []))) : node.handle(request))
   const client = createQueryClient([0, 0])
   const onShowUnsent = vi.fn()
   render(
     <QueryClientProvider client={client}>
-      <I18nProvider initial={locale}>
-        <InboxNotices isSeen={isSeen} teams={teams} unsentCount={unsentCount} onShowUnsent={onShowUnsent} isShort={isShort} />
-        <LeftToPage />
-      </I18nProvider>
+      <ApiProvider client={createApiClient(handle)}>
+        <I18nProvider initial={locale}>
+          <InboxNotices isSeen={isSeen} teams={teams} unsentCount={unsentCount} onShowUnsent={onShowUnsent} isShort={isShort} hasNodes={nodes !== undefined} />
+          <LeftToPage />
+        </I18nProvider>
+      </ApiProvider>
     </QueryClientProvider>,
   )
   return { client, onShowUnsent }
@@ -172,5 +183,70 @@ describe('what went wrong, over the list of the inbox', () => {
     await waitFor(async () => expect(await lines()).toEqual(['2 件の返信を送信できませんでした', '2 チームのリクエストを読み込めませんでした']))
     expect(await behind()).toHaveTextContent('に読んだ内容を表示しています。')
     expect(screen.getAllByRole('button', { name: 'もう一度読み込む' })[0]).toBeVisible()
+  })
+
+  it('names the one node that is behind, and says behind the line what it holds and what follows', async () => {
+    show([], { nodes: [late(1)] })
+    expect(await lines()).toEqual([expect.stringMatching(/^Node 1 has been behind on the organization’s changes since Dec 6, /)])
+    expect(await behind()).toHaveTextContent('It has the changes up to #4 of the change history. The newest is #5. Until it catches up, its teams run by the older members and permissions.')
+    expect(within(await frame()).queryByRole('button', { name: 'Read again' })).toBeNull()
+  })
+
+  it.each([
+    ['gives none', lateNoTime(1)],
+    ['gives one that is no time', late(1, 'some day')],
+  ])('says no time of a node of which the home node %s', async (_what, node) => {
+    show([], { nodes: [node] })
+    expect(await lines()).toEqual(['Node 1 is behind on the organization’s changes'])
+  })
+
+  it('has no place for a time in the row of a node without one', async () => {
+    show([], { nodes: [late(1), lateNoTime(2)] })
+    await frame()
+    expect(things(await behind()).map((row) => row.querySelector('.notice-at')?.textContent)).toEqual([expect.stringContaining('since Dec 6, '), undefined])
+  })
+
+  it.each([3, 40])('says %i nodes in one line, and keeps each one behind it', async (count) => {
+    show([], { nodes: manyLate(count) })
+    expect(await lines()).toEqual([`${count} nodes are behind on the organization’s changes`])
+    const card = await behind()
+    const rows = things(card)
+    expect(rows).toHaveLength(count)
+    expect(rows[count - 1]).toHaveTextContent(new RegExp(`^Node ${count}since Dec 6, `))
+    await userEvent.setup().click(rows[count - 1]!)
+    expect(rows[count - 1]!.closest('li')).toHaveTextContent('It has the changes up to #4 of the change history. The newest is #5.')
+    expect(card).toHaveTextContent('Until they catch up, their teams run by the older members and permissions.')
+  })
+
+  it('says nothing of a node that could not be read, nor of any while all have caught up', async () => {
+    const read = vi.fn()
+    const { client } = show([], { nodes: [unreadable] })
+    client.getQueryCache().subscribe(({ query }) => void (query.queryKey[0] === 'convergence' && query.state.status === 'success' && read()))
+    await waitFor(() => expect(read).toHaveBeenCalled())
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('has two lines for three kinds: the replies, and the others behind the second, each in full', async () => {
+    const { client } = show(many(3), { unsentCount: 2, nodes: manyLate(40) })
+    await waitFor(async () => expect(await lines()).toEqual(['2 replies could not be sent', '2 more kinds of notice']))
+    const card = within(await behind())
+    expect(card.getByText('The requests of 3 teams could not be read')).toBeInTheDocument()
+    expect(card.getByText('40 nodes are behind on the organization’s changes')).toBeInTheDocument()
+    expect(card.getByText('Until they catch up, their teams run by the older members and permissions.')).toBeInTheDocument()
+    for (const name of [...many(3).map(({ label }) => label), 'Node 1', 'Node 40']) expect(card.getByText(name)).toBeInTheDocument()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    await userEvent.setup().click(card.getByRole('button', { name: 'Read again', hidden: true }))
+    expect(invalidate).toHaveBeenCalledTimes(3)
+  })
+
+  it('has all three behind the one line there is room for', async () => {
+    show(many(1), { unsentCount: 1, nodes: [late(1)], isShort: true })
+    await waitFor(async () => expect(await lines()).toEqual(['3 kinds of notice']))
+    expect(await behind()).toHaveTextContent(/Node 1 has been behind .*Until it catches up, its teams run/)
+  })
+
+  it('says the nodes in Japanese', async () => {
+    show([], { nodes: manyLate(3), locale: 'ja' })
+    await waitFor(async () => expect(await lines()).toEqual(['組織の変更の反映が、3 ノードで遅れています']))
   })
 })
