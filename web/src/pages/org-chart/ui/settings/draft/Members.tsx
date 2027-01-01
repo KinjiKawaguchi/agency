@@ -1,5 +1,4 @@
 import { useI18n } from '@/i18n'
-import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { canDeleteTeam, entriesOf } from '../../../model/draft'
 import { Part, Nothing } from '@/shared/Part'
@@ -16,8 +15,7 @@ export function Delegations({ editor, unit }: Panel) {
   const { id } = unit
   const { root, units } = base.definition
   const all = [...entriesOf(root.delegations), ...entriesOf(root.agentDelegations)].filter((one) => one.unit === id)
-  return <Part title={words.delegates} icon="permissions" about={words.delegatesAbout}
-    className="team-delegates" beside={<Icon name="check" />}>
+  return <Part title={words.delegates} icon="permissions" about={words.delegatesAbout}>
     {all.length === 0 ? <Nothing icon="permissions">{words.none}</Nothing> :
       <ul className="team-list">{all.map((one) => {
         const who = 'agent' in one ? org.agents?.find((agent) => agent.id === one.agent)
