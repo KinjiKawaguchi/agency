@@ -49,7 +49,9 @@
 .talk-no-match { margin: 0; padding: var(--space-24) var(--space-12); color: var(--ink-2); font-size: var(--text-body); }
 
 /* A search that could not be run: the mark, what happened, and the way to run it again. */
-.talk-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: var(--space-4) var(--space-12) var(--space-8); color: var(--hold); font-size: var(--text-support); }
+.talk-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) 6px; min-height: 32px; margin: var(--space-4) var(--space-4) var(--space-8) var(--space-12); color: var(--destructive-text); font-size: var(--text-support); }
+.talk-trouble > b { font-weight: var(--weight-strong); }
+.talk-trouble > button { margin-inline-start: auto; }
 .talk-trouble .icon { flex: none; width: 18px; height: 18px; }
 
 /* The rows while the list is read. */

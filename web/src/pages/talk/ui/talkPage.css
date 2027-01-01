@@ -27,7 +27,7 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
 /* On a phone the way back to the list stands at the start of the head's row, and stays in sight with it. It is there before the conversation is read, and where it cannot be: it has the row to itself then. */
 @media (max-width: 719px) {
   html:has(main.page .talk-split[data-open]) { scrollbar-gutter: auto; }
-  .talk-detail :is(.talk-back, .talk-head .icon-button) .icon { width: 16px; height: 16px; }
+  .talk-detail :is(.talk-back, .talk-head .icon-button) { color: var(--ink); }
   .talk-detail > .talk-back { position: sticky; top: 0; z-index: calc(var(--layer-header) + 1); align-self: flex-start; margin-left: calc(-1 * var(--space-12)); translate: 0 var(--space-8); }
   .talk-detail:has(.talk-head) > .talk-back { margin-bottom: calc(-1 * var(--height-large)); }
   .talk-detail .talk-head { margin-inline: calc(-1 * var(--space-16)); padding: 0 var(--space-12) 0 calc(var(--height-large) + var(--space-8)); }
@@ -44,6 +44,10 @@ html:has(.talk-detail) { scroll-padding-top: calc(var(--talk-head) + var(--space
   [data-whole] .talk-split[data-open] .talk-list-pane { display: none; }
   [data-whole] .talk-split[data-open] .talk-detail { padding-left: 0; }
 }
+/* The menu of the filter stands beside its button in the page: while it is open the button is shaded, as under a pointer. */
+.talk-list-pane .narrow-button:has(+ :popover-open) { background: var(--hover); }
+/* The icons of the heads are smaller than those of a menu: what is read there is the name. */
+.talk-detail :is(.talk-back, .talk-whole, .talk-head .icon-button) .icon, .talk-list-pane .narrow-button .icon { width: 16px; height: 16px; }
 /* The heading starts its row, where the words of the rows' groups do. */
 .talk-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--text-heading); font-weight: var(--weight-heading); line-height: var(--leading-heading); }
 .talk-title .icon { width: 24px; height: 24px; }

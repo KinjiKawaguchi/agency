@@ -330,6 +330,14 @@ describe('going through the requests one after another', () => {
     expect(node.decisions()[0]).not.toHaveProperty('choice')
   })
 
+  it('marks no draft on the button of the comments, as the words stay in sight at the foot', async () => {
+    const { user } = await start(PROPOSAL)
+    await user.click(await option(/^Add a comment$/))
+    await user.type(within(await run()).getByRole('textbox', { name: 'Comment' }), 'Keep it.')
+    expect(within(await run()).getByRole('textbox', { name: 'Comment' })).toHaveValue('Keep it.')
+    expect((await run()).querySelector('.draft-mark')).toBeNull()
+  })
+
   it('counts the accepted answers and reports the refused one in the summary', async () => {
     const node = createTestNode()
     const answering = {

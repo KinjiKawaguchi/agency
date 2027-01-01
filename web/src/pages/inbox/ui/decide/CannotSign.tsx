@@ -21,7 +21,7 @@ export function CannotSign({ signing, org, isInInfo = false }: { signing: 'not-a
   const title = signing === 'unsupported' ? titles.unsupported : isWaiting ? titles.waiting : titles.notRegistered
   const sentence = signing === 'unsupported' ? words.unsupported : hasAsked ? words.asked(labelOf(org)) : words.promptIn(labelOf(org))
   const action = signing === 'not-added' ? (
-    <Link className={plainLook('primary')} to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
+    <Link className={plainLook('outline')} to="/settings" search={{ item: 'browsers' }} hash={MISSING_ORGS_ID}>
       {isWaiting ? words.askedHow : titles.register}
     </Link>
   ) : undefined

@@ -26,8 +26,8 @@
 }
 
 .run-head > button .icon {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 /* How far one is: a piece for each request, filled from the left. */
@@ -104,7 +104,7 @@
 }
 
 .run .request-body {
-  padding-block-start: var(--space-8);
+  padding-block-start: var(--space-12);
 }
 
 .run kbd {
@@ -234,10 +234,12 @@
   text-align: center;
 }
 
-.run-end > .icon {
-  width: 72px;
-  height: 72px;
+.run-end > svg {
+  width: 80px;
+  height: 80px;
+  margin: -4px;
   color: var(--ok);
+  stroke-width: 2.25;
   animation: run-complete 700ms var(--ease-move) backwards;
 }
 
@@ -319,7 +321,7 @@
 @media (prefers-reduced-motion: reduce) {
   .run-one,
   .run-last,
-  .run-end > .icon {
+  .run-end > svg {
     animation: none;
   }
 

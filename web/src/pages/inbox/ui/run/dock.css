@@ -32,7 +32,7 @@
   align-items: flex-start;
   justify-content: flex-start;
   height: auto;
-  padding: 14px var(--space-16);
+  padding: 13px 15px;
   border: 1px solid var(--border-strong);
   border-radius: 18px;
   background: var(--panel);
@@ -129,7 +129,7 @@
   padding: 10px var(--space-16);
   border: 1px solid var(--border-strong);
   border-radius: 18px;
-  background: none;
+  background: light-dark(transparent, var(--panel));
   font-size: var(--text-read);
   line-height: calc(20 / 14);
   resize: none;
@@ -164,6 +164,10 @@
 .dock-foot > button:not(.request-icon),
 .dock-rest > button:not([data-variant='default']) {
   color: var(--ink-2);
+}
+
+.dock-foot button[aria-expanded='true'] {
+  background: var(--hover);
 }
 
 .dock-foot .icon {
@@ -208,7 +212,7 @@
   }
 
   .dock-option[data-slot='button'] {
-    padding: var(--space-12) 14px;
+    padding: 11px 13px;
   }
 
   .dock-foot button[data-slot='button'] {

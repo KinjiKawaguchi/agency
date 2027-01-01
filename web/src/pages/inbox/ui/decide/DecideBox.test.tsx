@@ -223,7 +223,7 @@ describe('a device that cannot sign', () => {
     const status = document.querySelector('.doc-cannot-sign') as HTMLElement
     expect(status).toHaveTextContent('This device is not added in')
     const link = within(status).getByRole('link', { name: 'Add this device' })
-    expect(link).toHaveClass('bg-primary')
+    expect(link).toHaveClass('border', 'bg-background')
     expect(link.getAttribute('href')).toMatch(/^\/settings\?item=browsers#/)
   })
 })

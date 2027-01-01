@@ -2,6 +2,7 @@ import '@/i18n/areas/oneByOne'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { AlertMark } from '@/shared/ui/alert-mark'
+import { DonePicture } from '../DonePicture'
 import type { RunResult } from './useRun'
 
 const TALLY = [
@@ -19,7 +20,7 @@ export function Summary({ results: all }: { results: readonly RunResult[] }) {
   const freed = all.reduce((sum, one) => sum + one.freed, 0)
   return (
     <div className="run-end" role="status">
-      <Icon name="handled" />
+      <DonePicture />
       <h2>{text.handled(all.length)}</h2>
       {freed === 0 ? null : <p>{text.goesOn(freed)}</p>}
       <ul>
