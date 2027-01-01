@@ -453,6 +453,10 @@ pub enum DecisionState {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         last_error: Option<String>,
+        /// Which part of the way has not answered, and since when. Left out while the node cannot say, and by an older node.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        waits_on: Option<crate::waits_on::WaitsOn>,
     },
     /// The team's node refused it; it will not be retried.
     Refused { message: String },

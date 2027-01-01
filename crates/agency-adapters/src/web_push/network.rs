@@ -17,13 +17,25 @@ impl PublicOnly {
     }
 }
 
+/// Why there is no address to connect to: nothing was asked of the machine behind the name.
+#[derive(Debug)]
+pub struct NoAddress(pub &'static str);
+
+impl std::fmt::Display for NoAddress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl std::error::Error for NoAddress {}
+
 impl Resolve for PublicOnly {
     fn resolve(&self, name: Name) -> Resolving {
         let lookup = self.lookup.clone();
         Box::pin(async move {
             let public = public_addresses(&lookup, name.as_str().to_owned(), 0)
                 .await
-                .map_err(|_| "the name does not resolve to public addresses only")?;
+                .map_err(|_| NoAddress("the name does not resolve to public addresses only"))?;
             let addresses: Addrs = Box::new(public.into_iter());
             Ok(addresses)
         })

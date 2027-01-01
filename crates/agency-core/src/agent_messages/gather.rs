@@ -186,7 +186,7 @@ async fn team_copies(
             PeerError::Status { status, .. } => {
                 format!("the node of team {team} answered {status}")
             }
-            PeerError::Unreachable(_) => format!("the node of team {team} could not be reached"),
+            PeerError::Unreachable(_) | PeerError::Unread(_) | PeerError::NotConnected(_) => format!("the node of team {team} could not be reached"),
         });
     (team, answer)
 }

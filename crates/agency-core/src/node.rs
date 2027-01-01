@@ -56,6 +56,7 @@ pub struct Node {
     /// team's view: a replica waiting for such a node is read at the next pass (`views`). Kept in memory only, and
     /// never written to a replica, so it cannot overwrite what a read saved.
     answers: Mutex<HashMap<String, OffsetDateTime>>,
+    heard: Arc<crate::waits_on::Heard>,
     /// When each delegation's key asked the mark path, in the last hour (agency#684): counted in memory only, since a
     /// restart losing them costs the key no more than another hour's requests.
     unit_requests: Mutex<HashMap<(Id, Id), Vec<OffsetDateTime>>>,
@@ -142,6 +143,13 @@ impl Node {
     pub fn open(ports: Ports, key: AccountKey) -> Result<Self> {
         let config = ports.store.load_config()?;
         let started_at = ports.clock.now();
+        let heard = Arc::<crate::waits_on::Heard>::default();
+        let peers =
+            crate::waits_on::HeardPeers::new(ports.peers, heard.clone(), ports.clock.clone());
+        let ports = Ports {
+            peers: Arc::new(peers),
+            ..ports
+        };
         let node = Self {
             ports,
             key,
@@ -157,6 +165,7 @@ impl Node {
             is_own_origins_unreadable_said: AtomicBool::new(false),
             moved_away_said: Mutex::default(),
             answers: Mutex::default(),
+            heard,
             unit_requests: Mutex::default(),
             approvals_asked: Mutex::default(),
             timeline_batches: Mutex::default(),
@@ -372,6 +381,10 @@ impl Node {
                 ),
             );
         }
+    }
+
+    pub(crate) fn heard(&self) -> &crate::waits_on::Heard {
+        &self.heard
     }
 
     /// Notes that the node at `origin` has just answered this node.

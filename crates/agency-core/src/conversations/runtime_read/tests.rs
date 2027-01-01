@@ -38,6 +38,7 @@ fn message(
             reason: None,
         },
         seq: u64::from(n),
+        handed: None,
     }
 }
 

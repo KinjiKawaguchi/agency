@@ -36,7 +36,10 @@ async fn failure_of(status: &str, body: &serde_json::Value) -> PeerError {
 
 fn text_of(failure: &PeerError) -> &str {
     match failure {
-        PeerError::Status { message, .. } | PeerError::Unreachable(message) => message,
+        PeerError::Status { message, .. }
+        | PeerError::Unreachable(message)
+        | PeerError::Unread(message)
+        | PeerError::NotConnected(message) => message,
     }
 }
 
@@ -94,7 +97,7 @@ async fn an_answer_that_cannot_be_read_says_where_and_nothing_the_peer_wrote() {
     let failure = failure_of("200 OK", &serde_json::json!("one\nline \u{202E}two")).await;
     assert_eq!(
         failure,
-        PeerError::Unreachable("unreadable answer (200 OK) at line 1 column 18".to_owned())
+        PeerError::Unread("unreadable answer (200 OK) at line 1 column 18".to_owned())
     );
 }
 
@@ -108,7 +111,7 @@ async fn an_unknown_value_in_a_readable_shape_does_not_carry_the_peer_s_words() 
     ] {
         let failure = failure_of("200 OK", &body).await;
         let kept = failure.to_string();
-        assert!(matches!(failure, PeerError::Unreachable(_)), "{kept:?}");
+        assert!(matches!(failure, PeerError::Unread(_)), "{kept:?}");
         assert!(
             kept.starts_with("unreadable answer (200 OK) at line "),
             "{kept:?}"
