@@ -185,14 +185,25 @@ async fn a_message_whose_node_stopped_in_the_middle_is_handed_over_again() {
     let signed = queued(&alice, &phone).await;
     stopped_in_the_middle(&bob, &memory, &signed).await;
     assert_eq!(taken(&memory), 0);
+    let later = written(&alice, &phone, "web", "And one more.");
+    assert_eq!(first_try(&bob, &later).await.unwrap(), StatusCode::OK);
+    let entries = || {
+        let store = bob.node.store();
+        store.conversation(&id("acme"), &id("web")).unwrap()
+    };
+    let before = entries();
+    assert!(before[0].is_message(&signed.body.id));
 
     deliver_due(&alice.node).await.unwrap();
-    assert_eq!((taken(&memory), waiting(&alice)), (1, 0));
-    let kept = bob.node.store().conversation(&id("acme"), &id("web"));
-    assert_eq!(kept.unwrap().len(), 1, "the message has one entry");
+    assert_eq!((taken(&memory), waiting(&alice)), (2, 0));
+    assert_eq!(
+        entries(),
+        before,
+        "the message keeps its one entry, in its place"
+    );
 
     let copy = first_try(&bob, &signed).await.unwrap();
-    assert_eq!((copy, taken(&memory)), (StatusCode::OK, 1));
+    assert_eq!((copy, taken(&memory)), (StatusCode::OK, 2));
 }
 
 #[tokio::test]
