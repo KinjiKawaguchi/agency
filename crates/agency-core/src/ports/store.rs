@@ -132,6 +132,12 @@ pub trait ConversationStore {
     /// Whether the id was taken. A record that is there and cannot be read is an error, never "not taken".
     fn is_message_taken(&self, id: &EnvelopeId) -> Result<bool>;
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Takes the id with a mark beside it, in one write: the message is being handed to the runtime.
+    fn record_message_in_hand(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Whether the id has that mark. An id without one is settled.
+    fn is_message_in_hand(&self, id: &EnvelopeId) -> Result<bool>;
+    /// Takes the mark away and keeps the id: the runtime took the message, or refused it for good.
+    fn settle_message_in_hand(&self, id: &EnvelopeId) -> Result<()>;
     /// Lets an id go again: a message reserved for the runtime that it could not take now is tried anew.
     fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()>;
     /// A team's conversations, oldest first; none when the node keeps none. A file that is there and cannot be read or

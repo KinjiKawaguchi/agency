@@ -8,6 +8,7 @@ use crate::agent_keys::mapping_here;
 use crate::config::HostedTeam;
 use crate::decisions::Accepted;
 use crate::error::{Error, ErrorKind, Result};
+use crate::in_hand::Held;
 use crate::node::Node;
 use crate::unseen;
 use crate::views;
@@ -15,7 +16,7 @@ use agency_proto::clock::Duration;
 use agency_proto::conversation::RuntimeMessage;
 use agency_proto::org::{printable, OrgDefinition, Person, SignedOrg};
 use agency_proto::view::PersonKind;
-use agency_proto::{Custody, Id, Kind, Message, Signed, Timestamp};
+use agency_proto::{Custody, EnvelopeId, Id, Kind, Message, Signed, Timestamp};
 
 /// The most messages the team's node takes from one member for one team in an hour: it bounds what a runaway or a
 /// stolen client can make an agent spend. One beyond is answered as "cannot act now", and the outbox tries it again
@@ -24,9 +25,12 @@ pub const MESSAGES_PER_HOUR: usize = 30;
 
 /// Checks a member's message for an agent of a team on this node and hands it to the team's runtime. The runtime calls
 /// (up to 20 seconds each) are made without the node's write lock, so the message's slot is reserved under the lock first:
-/// its id is taken and its entry kept as `queued`, which the rate counts, so that messages sent at once still stop at the
-/// limit and a copy is a duplicate at once. A refusal keeps the entry as `refused`; a runtime that cannot act now frees
-/// the slot, so that the outbox's next try is taken anew.
+/// its id is taken with a mark that it is in hand and its entry kept as `queued`, which the rate counts, so that messages
+/// sent at once still stop at the limit. A copy is a duplicate once the runtime took the message or refused it for good,
+/// and is told to come again while the message is in hand (`copy_of`). A refusal keeps the entry as `refused`; a runtime
+/// that cannot act now frees the slot, so that the outbox's next try is taken anew.
+///
+/// The caller runs this to its end: one that drops it leaves the mark, and the next copy is handed over again.
 pub async fn accept_message(
     node: &Node,
     org: &Id,
@@ -36,30 +40,89 @@ pub async fn accept_message(
 ) -> Result<Accepted> {
     let (hosted, doc, person) = checked(node, org, team, &signed, asker)?;
     let message = &signed.body;
-    if crate::strict_records::is_message_taken(node, &message.id)? {
-        return Ok(Accepted::Duplicate);
+    if let Some(copy) = copy_of(node, &message.id)? {
+        return Ok(copy);
     }
     check_agent(node, &hosted, &message.to).await?;
-    {
-        let _guard = node.write_lock().lock().await;
-        if crate::strict_records::is_message_taken(node, &message.id)? {
-            return Ok(Accepted::Duplicate);
-        }
-        let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
-        check_rate(node, &kept, &person.id)?;
-        node.store()
-            .record_message_taken(&message.id, &node.now_text())?;
-        keep(node, org, team, &person.id, message)?;
-    }
     let handed = handed(&hosted, &doc, &person, signed.clone())?;
+    let _held = {
+        let _guard = node.write_lock().lock().await;
+        match reserve(node, message, &person.id)? {
+            Reserved::Held(held) => held,
+            Reserved::Copy(copy) => return Ok(copy),
+        }
+    };
     let answer = node.runtime().message(&hosted, handed).await;
+    let _guard = node.write_lock().lock().await;
     let Err(refusal) = answer else {
+        note_taken(node, message);
         return Ok(Accepted::Applied);
     };
     let error = message_refusal(refusal);
-    let _guard = node.write_lock().lock().await;
     settle_refusal(node, org, team, message, &error)?;
     Err(error)
+}
+
+/// What a copy of a taken id is told: `duplicate` once the message is settled, and "send it again later" while this node
+/// has it in hand, since the runtime may yet fail and the sender lets a duplicate go. None for an id that is not taken,
+/// and for one whose hand-over was cut short: nobody can know whether the runtime took that message, and a runtime
+/// stores nothing twice for the same id, so it is handed over again.
+fn copy_of(node: &Node, id: &EnvelopeId) -> Result<Option<Accepted>> {
+    if !crate::strict_records::is_message_taken(node, id)? {
+        return Ok(None);
+    }
+    if !crate::strict_records::is_message_in_hand(node, id)? {
+        return Ok(Some(Accepted::Duplicate));
+    }
+    if node.in_hand().holds(id) {
+        return Err(in_hand());
+    }
+    Ok(None)
+}
+
+fn in_hand() -> Error {
+    Error::new(
+        ErrorKind::Unavailable,
+        "the message is being handed to the team's runtime; send it again later",
+    )
+}
+
+/// What a message finds when its slot is asked for.
+enum Reserved<'a> {
+    Held(Held<'a>),
+    Copy(Accepted),
+}
+
+/// Takes the message in hand and keeps its id and its entry, within the member's rate. The caller holds the write lock.
+fn reserve<'a>(node: &'a Node, message: &Message, member: &Id) -> Result<Reserved<'a>> {
+    if let Some(copy) = copy_of(node, &message.id)? {
+        return Ok(Reserved::Copy(copy));
+    }
+    let held = node.in_hand().take(&message.id).ok_or_else(in_hand)?;
+    let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
+    let (own, others): (Vec<_>, Vec<_>) = kept
+        .into_iter()
+        .partition(|record| record.is_message(&message.id));
+    // A message whose hand-over was cut short has its entry, and does not count against itself.
+    check_rate(node, &others, member)?;
+    node.store()
+        .record_message_in_hand(&message.id, &node.now_text())?;
+    if own.is_empty() {
+        keep(node, message, member, others)?;
+    }
+    Ok(Reserved::Held(held))
+}
+
+/// The runtime took the message. A mark that cannot be taken away leaves it as one that was cut short: a copy is handed
+/// over again, which the runtime stores nothing for.
+fn note_taken(node: &Node, message: &Message) {
+    if let Err(error) = node.store().settle_message_in_hand(&message.id) {
+        let line = format!(
+            "that the runtime of {}/{} took a message could not be written down: {error}",
+            message.org, message.team
+        );
+        node.journal().warn("conversations", &line);
+    }
 }
 
 /// What a runtime's refusal leaves: a 400 or a 404 is final, and the entry says `refused` with the node's own words; any
@@ -71,22 +134,19 @@ fn settle_refusal(
     message: &Message,
     error: &Error,
 ) -> Result<()> {
-    let is_final = matches!(error.kind, ErrorKind::BadRequest | ErrorKind::NotFound);
     let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
-    let records = if is_final {
-        with_state(
-            kept,
-            &message.id,
-            MessageState::Refused,
-            Some(error.message.clone()),
-        )
-    } else {
-        node.store().forget_message_taken(&message.id)?;
-        kept.into_iter()
-            .filter(|record| !record.is_message(&message.id))
-            .collect()
-    };
-    store(node, org, team, records)
+    if matches!(error.kind, ErrorKind::BadRequest | ErrorKind::NotFound) {
+        let reason = Some(error.message.clone());
+        let refused = with_state(kept, &message.id, MessageState::Refused, reason);
+        store(node, org, team, refused)?;
+        return node.store().settle_message_in_hand(&message.id);
+    }
+    node.store().forget_message_taken(&message.id)?;
+    let others = kept
+        .into_iter()
+        .filter(|record| !record.is_message(&message.id))
+        .collect();
+    store(node, org, team, others)
 }
 
 /// Everything that needs no runtime and no lock: shape, where it was sent, who signed it, that the team runs here, its
@@ -268,8 +328,7 @@ fn handed(
 }
 
 /// Keeps the message as `queued` in its conversation, and drops what is past the limits.
-fn keep(node: &Node, org: &Id, team: &Id, member: &Id, message: &Message) -> Result<()> {
-    let kept = crate::strict_records::conversation_to_keep(node, org, team)?;
+fn keep(node: &Node, message: &Message, member: &Id, kept: Vec<ConversationRecord>) -> Result<()> {
     let record = ConversationRecord {
         member: member.clone(),
         participant: message.to.clone(),
@@ -284,5 +343,10 @@ fn keep(node: &Node, org: &Id, team: &Id, member: &Id, message: &Message) -> Res
         seq: 0,
         handed: None,
     };
-    store(node, org, team, [kept, vec![record]].concat())
+    store(
+        node,
+        &message.org,
+        &message.team,
+        [kept, vec![record]].concat(),
+    )
 }
