@@ -84,7 +84,7 @@ fn party_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Ve
                 words_for(&knew)
             );
             let was = ChangeOutcome::TakesPart(knew);
-            changes.push(entry.from_to(was, ChangeOutcome::TakesNoPart(name.clone()), words));
+            changes.push(entry.value_changed(was, ChangeOutcome::TakesNoPart(name.clone()), words));
         }
     }
 }
@@ -149,7 +149,7 @@ fn part_line(
         Some(was) => {
             let knew = known_as(before, name, was);
             let words = format!("{words}, and no longer {}", words_for(&knew));
-            entry.from_to(ChangeOutcome::TakesPart(knew), now, words)
+            entry.value_changed(ChangeOutcome::TakesPart(knew), now, words)
         }
     }
 }

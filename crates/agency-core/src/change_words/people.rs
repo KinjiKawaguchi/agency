@@ -244,13 +244,13 @@ fn device_lines(entry: &Entry, was: &Device, now: &Device) -> Vec<Change> {
     let kept = (was.custody != now.custody).then(|| {
         let (from, to) = (custody_words(was.custody), custody_words(now.custody));
         let words = format!("change where the key of {device} is kept, from {from} to {to}");
-        entry.from_to(custody(was.custody), custody(now.custody), words)
+        entry.value_changed(custody(was.custody), custody(now.custody), words)
     });
     let added = (was.added_at != now.added_at).then(|| {
         let (from, to) = (was.added_at.as_str(), now.added_at.as_str());
         let words = format!("change when {device} was added, from {from} to {to}");
         let value = |at: &str| ChangeOutcome::AddedAt(at.to_owned());
-        entry.from_to(value(from), value(to), words)
+        entry.value_changed(value(from), value(to), words)
     });
     [
         key,

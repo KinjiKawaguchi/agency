@@ -66,14 +66,14 @@ fn budget_line(entry: &Entry, was: Option<&TeamPlan>, now: Option<&TeamPlan>) ->
             let was = plan.weekly_budget_usd;
             let words =
                 format!("take away the plan of {team}, with its weekly budget of {was} USD");
-            Some(entry.from_to(usd(was), ChangeOutcome::Step(ChangeStep::NoPlan), words))
+            Some(entry.value_changed(usd(was), ChangeOutcome::Step(ChangeStep::NoPlan), words))
         }
         (Some(was), Some(now)) => {
             let (was, now) = (was.weekly_budget_usd, now.weekly_budget_usd);
             (was != now).then(|| {
                 let words =
                     format!("change the planned weekly budget of {team} from {was} to {now} USD");
-                entry.from_to(usd(was), usd(now), words)
+                entry.value_changed(usd(was), usd(now), words)
             })
         }
     }

@@ -42,7 +42,12 @@ impl Entry {
     }
 
     /// A line whose sentence says from what it changed, too.
-    pub(super) fn from_to(&self, was: ChangeOutcome, now: ChangeOutcome, words: String) -> Change {
+    pub(super) fn value_changed(
+        &self,
+        was: ChangeOutcome,
+        now: ChangeOutcome,
+        words: String,
+    ) -> Change {
         let fields = self.fields.clone().with_was(was);
         change(self.kind, fields, Says::Value(now), words)
     }
@@ -55,7 +60,7 @@ impl Entry {
                 quoted(was),
                 quoted(now)
             );
-            self.from_to(ChangeOutcome::name(was), ChangeOutcome::name(now), words)
+            self.value_changed(ChangeOutcome::name(was), ChangeOutcome::name(now), words)
         })
     }
 
@@ -120,7 +125,7 @@ impl Entry {
             self.words,
             answerers(was)
         );
-        Some(self.from_to(answered_by(before, was), answered_by(after, now), words))
+        Some(self.value_changed(answered_by(before, was), answered_by(after, now), words))
     }
 
     /// Which agent is said to have added it, which decides what that agent's key may change and take back.

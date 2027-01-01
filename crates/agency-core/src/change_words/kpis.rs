@@ -51,7 +51,7 @@ fn kpi_lines(entry: &Entry, was: &Kpi, now: &Kpi) -> Vec<Change> {
     let kind = (was.kind != now.kind).then(|| {
         let (from, to) = (kind_words(was.kind), kind_words(now.kind));
         let words = format!("change the kind of {kpi} from {from} to {to}");
-        entry.from_to(
+        entry.value_changed(
             ChangeOutcome::KpiKind(was.kind),
             ChangeOutcome::KpiKind(now.kind),
             words,
@@ -61,13 +61,13 @@ fn kpi_lines(entry: &Entry, was: &Kpi, now: &Kpi) -> Vec<Change> {
         let (from, to) = (unit_words(&was.unit), unit_words(&now.unit));
         let words = format!("change the unit of {kpi} from {from} to {to}");
         let value = |unit: &KpiUnit| ChangeOutcome::KpiUnit(unit.clone());
-        entry.from_to(value(&was.unit), value(&now.unit), words)
+        entry.value_changed(value(&was.unit), value(&now.unit), words)
     });
     let good = (was.good_when != now.good_when).then(|| {
         let (from, to) = (good_words(was.good_when), good_words(now.good_when));
         let words = format!("change when {kpi} is good from {from} to {to}");
         let value = ChangeOutcome::GoodWhen;
-        entry.from_to(value(was.good_when), value(now.good_when), words)
+        entry.value_changed(value(was.good_when), value(now.good_when), words)
     });
     [
         shown,
@@ -161,7 +161,7 @@ fn target_line(
         Some(was) if was == now => None,
         Some(was) => {
             let words = format!("change the {of} from {} to {}", shown(was), shown(now));
-            Some(entry.from_to(value(before, was), value(after, now), words))
+            Some(entry.value_changed(value(before, was), value(after, now), words))
         }
         None => {
             let words = format!("set the {of} to {}", shown(now));
