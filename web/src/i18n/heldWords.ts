@@ -3,7 +3,10 @@
 
 /** Each sentence takes what it names already as the screen says it: a name from the org's definition, or the id when the name cannot be read; a text somebody wrote, unquoted. */
 export interface HeldChangeWords {
+  /** A seat by its id, where its name is not known. */
   claimSeat: (seat: string, label: string) => string
+  /** A seat by its name, with its id (`id`) where the name alone does not tell which seat it is. */
+  claimNamedSeat: (name: string, id: string | undefined, label: string) => string
   setAim: (team: string, epic: string, kpi: string) => string
   changeAim: (team: string, epic: string, from: string, to: string) => string
   clearAim: (team: string, epic: string, kpi: string) => string

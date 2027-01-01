@@ -2,13 +2,14 @@ import type { Kpi } from '../../../../../../../bindings/Kpi'
 import type { Target } from '../../../../../../../bindings/Target'
 import { useI18n } from '@/i18n'
 import { Button } from '@/shared/ui/button'
-import { ModalSheet } from './ModalSheet'
+import { PlainDialog } from '@/shared/ui/plain-dialog'
 import { valueUnit } from './targetForm'
 import { TargetFailure, TargetFields } from './TargetFields'
 import type { TargetChangeAnswer, TargetRequest } from './targetChanges'
 import { useTargetDraft } from './useTargetDraft'
 import { useTargetRequest } from './useTargetRequest'
 import '@/i18n/areas/unitTargetEditor'
+import './targetSheet.css'
 
 /** The unit's own target for one KPI, to change or to remove. */
 export interface SheetMode { kpi: Kpi; own: Target }
@@ -25,10 +26,9 @@ interface Props {
 export default function TargetSheet(props: Props) {
   const { t } = useI18n()
   return (
-    <ModalSheet label={t.unitTargetEditor.sheetTitle(props.unitLabel)} onCancel={props.onClose}>
-      <h2>{t.unitTargetEditor.sheetTitle(props.unitLabel)}</h2>
+    <PlainDialog title={t.unitTargetEditor.sheetTitle(props.unitLabel)} onLeave={props.onClose}>
       <TargetForm {...props} />
-    </ModalSheet>
+    </PlainDialog>
   )
 }
 
@@ -38,7 +38,7 @@ function TargetForm({ org, unit, mode, onClose, onComplete }: Props) {
   const draft = useTargetDraft(kpi, own, own.by)
   const request = useTargetRequest(org, unit, onComplete)
   return (
-    <form onSubmit={(event) => { event.preventDefault(); if (draft.input !== undefined && draft.isChanged) request.send({ kind: 'set', input: draft.input }) }}>
+    <form className="target-sheet" onSubmit={(event) => { event.preventDefault(); if (draft.input !== undefined && draft.isChanged) request.send({ kind: 'set', input: draft.input }) }}>
       <p className="target-sheet-kpi">{kpi.label}</p>
       <TargetFields draft={draft} valueLabel={t.unitTargetEditor.valueInput} after={valueUnit(kpi, t.unitTargetEditor.durationHint)} isLocked={request.isLocked} />
       <TargetFailure error={request.error} />
