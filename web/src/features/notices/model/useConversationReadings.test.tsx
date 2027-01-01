@@ -1,10 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { createApiClient } from '../api/client'
-import { ApiProvider } from '../api/context'
-import { createQueryClient } from '../api/queryClient'
-import { createMockNode } from '../mock/node'
+import { createApiClient } from '@/api/client'
+import { ApiProvider } from '@/api/context'
+import { createQueryClient } from '@/api/queryClient'
+import { createMockNode } from '@/mock/node'
 import { useConversationReadings } from './useConversationReadings'
 
 function readingsOn(node: ReturnType<typeof createMockNode>) {

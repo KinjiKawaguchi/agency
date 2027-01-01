@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import type { ComponentType } from 'react'
-import { POLL_MS } from '../api/queries'
-import { onDemand } from '../shared/lib/loading'
+import { POLL_MS } from '@/api/queries'
+import { onDemand } from '@/shared/lib/loading'
 import { LateNotices } from './LateNotices'
 
 // The files are stood in for: a real import takes its own time, which the stopped clock of these tests does not pass. That the frame brings the real ones is in Notices.test.tsx, and that

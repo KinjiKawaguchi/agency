@@ -1,7 +1,7 @@
-import type { ConversationAnswer, ConversationListAnswer } from '../api/conversationAnswers'
-import type { DecisionLog, DeviceList } from '../api/clientApi'
-import type { Team } from '../api/teams'
-import type { TeamState } from '../api/queries'
+import type { ConversationAnswer, ConversationListAnswer } from '@/api/conversationAnswers'
+import type { DecisionLog, DeviceList } from '@/api/clientApi'
+import type { Team } from '@/api/teams'
+import type { TeamState } from '@/api/queries'
 import type { ConversationReading, Reading, TeamReading } from './engine'
 
 /** What the engine reads of a team the node answered for. */

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
-import { createApiClient } from '../api/client'
-import type { OrgChart } from '../api/clientApi'
-import { orgChartQuery } from '../api/lazyQueries/chart'
-import { installFakeNotification, setPageVisibility, type FakeNotifications } from '../test/fakeNotification'
-import { isOsNoticeOn } from './osChoice'
+import { createApiClient } from '@/api/client'
+import type { OrgChart } from '@/api/clientApi'
+import { orgChartQuery } from '@/api/lazyQueries/chart'
+import { installFakeNotification, setPageVisibility, type FakeNotifications } from '@/test/fakeNotification'
+import { isOsNoticeOn } from '@/shared/osChoice'
 import { navigationOf, readChartOf, shouldTellOs, showOsNotice } from './osNotice'
 
 describe('how a notice reaches the operating system', () => {

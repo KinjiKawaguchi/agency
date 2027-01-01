@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { installFakeNotification, type FakeNotifications } from '../test/fakeNotification'
+import { installFakeNotification, type FakeNotifications } from '@/test/fakeNotification'
 import { useIsOsNoticeOn, useOsNotices } from './osChoice'
 
 describe('the choice follows what the browser allows', () => {
