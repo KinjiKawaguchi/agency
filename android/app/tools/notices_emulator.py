@@ -5,6 +5,7 @@ app under check is built to admit. The app is driven from outside; only the firs
 
     python3 notices_emulator.py <app.apk> <androidTest.apk> <output directory> <adb command...>
 """
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -191,6 +192,27 @@ def report(device: Device) -> None:
             print(f"no {name}: {failure}", flush=True)
 
 
+def connect_again_on_purpose(device: Device) -> None:
+    """Temporary, for one run: the device is taken for silent once, so that the real adb connects again."""
+    real, answers = device.call, device.answers
+    asked: list[str] = []
+
+    def first_silent(*arguments: str) -> bool:
+        asked.append(" ".join(arguments))
+        said = answers(*arguments) if len(asked) > 1 else False
+        print(f"trial: {asked[-1]}: {said} ({time.monotonic():.1f} s)", flush=True)
+        if arguments == ("reconnect",):
+            time.sleep(5)
+            print(f"trial: the ways to the node after it: {real('reverse', '--list', timeout=10)!r}", flush=True)
+        return said
+
+    print(f"trial: the ways to the node before: {real('reverse', '--list', timeout=10)!r}", flush=True)
+    device.answers = first_silent
+    print(f"trial: {device.find_what_stood_still(subprocess.TimeoutExpired('a trial', 0))}", flush=True)
+    device.answers = answers
+    print(f"trial: the ways to the node at the end: {real('reverse', '--list', timeout=10)!r}", flush=True)
+
+
 def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
     output.mkdir(parents=True, exist_ok=True)
     device = Device(adb, output)
@@ -209,6 +231,7 @@ def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
     try:
         device.reach_the_node(ca, name)
         prepare(device, app, tests)
+        connect_again_on_purpose(device)
         for title, step in [("every written pattern compiles on this device", lambda: compiles_the_written_patterns(device)),
                             ("the permission is asked once", lambda: asks_once(device)),
                             ("a closed app tells each thing once, and a tap opens it", lambda: tells_once_and_opens_each(device, state)),
