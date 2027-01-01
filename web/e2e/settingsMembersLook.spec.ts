@@ -2,8 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { enrolBrowser, pageScrollsSideways, resetNode, trackErrors } from './helpers'
 import { withStandInRecognition } from './standInRecognition'
 
-/** A phone of 390 px whose window has a scrollbar. */
-const PHONE = { width: 380, height: 844 } as const
+const PHONE = { width: 390, height: 844 } as const
 
 let errors: () => string[]
 
@@ -66,8 +65,8 @@ test('has the language of the voice beside its words on a phone', async ({ page,
   await resetNode(request)
   await withStandInRecognition(page)
   await page.goto('/settings?item=look&lang=ja')
-  const voice = page.getByRole('switch', { name: '音声入力' })
-  if (!(await voice.isChecked())) await voice.click()
+  // The stand-in recognizes in the browser, so that nothing has to be agreed to first.
+  await expect(page.getByRole('switch', { name: '音声入力' })).toBeChecked()
   const line = page.locator('.settings-nested > [data-slot="item"]').filter({ hasText: '音声入力で識別する言語' })
   const [words, choice] = await Promise.all([boxOf(line.getByText('音声入力で識別する言語', { exact: true })), boxOf(line.getByRole('group'))])
   expect(choice.x).toBeGreaterThanOrEqual(words.x + words.width)

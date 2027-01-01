@@ -6,7 +6,7 @@
 .claim p { margin: 0; }
 .claim-name { display: flex; align-items: center; gap: 14px; min-width: 0; font-size: var(--text-body); }
 .claim-who { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.claim-who > b { font-size: var(--text-read); font-weight: var(--weight-strong); }
+.claim-who > b { font-size: var(--text-read); font-weight: var(--weight-strong); line-height: var(--leading-row); }
 .claim-place { min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
 .claim-face { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1.5px dashed var(--border-strong); border-radius: 50%; color: var(--ink-3); }
 .claim-code > p { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: var(--text-support); }
