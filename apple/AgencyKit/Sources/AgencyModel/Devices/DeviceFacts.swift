@@ -1,7 +1,7 @@
 import AgencyAPI
 import Foundation
 
-/// Reading the node's list of devices, as the web client does (`device/enrollment.ts`).
+/// Reading the node's list of devices, as the web client does (`entities/device-key/model/enrollment.ts`).
 public enum DeviceFacts {
     /// The device id this key has in `org`, when it was added there: only then does the org accept its signatures.
     public static func deviceID(in list: DeviceList, key: String, org: String) -> String? {

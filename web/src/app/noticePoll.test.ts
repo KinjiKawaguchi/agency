@@ -1,6 +1,6 @@
 import type { DeviceList } from '../api/clientApi'
 import { DEVICES_LIVE_MS, POLL_MS } from '../api/queries'
-import type { DeviceKey } from '../device/deviceKey'
+import type { DeviceKey } from '@/entities/device-key'
 import { noticePollMs } from './noticePoll'
 
 const PUBLIC_KEY = 'A'.repeat(43) + '='

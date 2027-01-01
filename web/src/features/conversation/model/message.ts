@@ -1,5 +1,5 @@
-import type { Message, Signed } from '../api/clientApi'
-import type { DeviceKey } from './deviceKey'
+import type { Message, Signed } from '@/api/clientApi'
+import type { DeviceKey } from '@/entities/device-key'
 import { newDocumentId, signDocument, timestampOf } from '@/shared/signed-text'
 
 /** A message's id is made as an envelope's is: 16 random bytes as 32 lowercase hex characters. */

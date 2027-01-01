@@ -1,12 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { useApi } from '../api/context'
-import type { Message, Signed } from '../api/clientApi'
-import { devicesQuery, meQuery } from '../api/queries'
-import { deviceIdIn } from './enrollment'
+import { useApi } from '@/api/context'
+import type { Message, Signed } from '@/api/clientApi'
+import { devicesQuery, meQuery } from '@/api/queries'
+import { CannotSignError, deviceIdIn, SignatureFailedError, useSettledDeviceKey } from '@/entities/device-key'
 import { buildMessage, newMessageId, signMessage } from './message'
-import { CannotSignError, SignatureFailedError } from './signingState'
-import { useSettledDeviceKey } from './useDeviceKey'
 
 /** How long a list of devices is trusted before a message asks the node again. */
 const DEVICES_FRESH_MS = 5_000

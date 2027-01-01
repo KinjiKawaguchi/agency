@@ -3,7 +3,7 @@
 // as the real node does, so the client's signing is exercised end to end.
 import type { Device, DeviceChange, DeviceList, DeviceRequest, Envelope, Signed } from '../api/clientApi.ts'
 import { deviceIdOf, fromBase64, pairingCodeOf, publicKeyBytes } from '../shared/public-key/index.ts'
-import { claimOf, custodyOf, waitsForRoot } from '../device/custody.ts'
+import { claimOf, custodyOf, waitsForRoot } from '../entities/device-key/model/custody.ts'
 import { type Json, type SignedKind, signedText, timestampOf } from '../shared/signed-text/index.ts'
 
 const DAY = 24 * 60 * 60_000

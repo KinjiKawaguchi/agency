@@ -1,12 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { SignatureFailedError } from '@/device/signingState'
+import { SignatureFailedError } from '@/entities/device-key'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 
 // Signing a message takes a moment (the key may be asked for): what the send button says and does until it is done, with a signing that never finishes.
 const sign = vi.hoisted(() => vi.fn(() => new Promise<never>(() => undefined)))
-vi.mock('@/device/useSignMessage', () => ({ useSignMessage: () => sign }))
+vi.mock('../model/useSignMessage', () => ({ useSignMessage: () => sign }))
 
 describe('the send button while the message is signed', () => {
   it('says that it is signing, is busy and off, and sends nothing a second time', async () => {

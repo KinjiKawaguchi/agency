@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { deviceIdOf } from '@/shared/public-key'
 
 // The pairing code of a device is worked out in the browser; here the test says when it is done, to see the confirmation before it is.

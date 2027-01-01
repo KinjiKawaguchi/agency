@@ -1,7 +1,7 @@
 import { fingerprintOf, fromBase64, pairingCodeOf, publicKeyBytes, toBase64 } from '@/shared/public-key'
-import vectors from '../../../testdata/vectors.json' with { type: 'json' }
+import vectors from '../../../../../testdata/vectors.json' with { type: 'json' }
 import { canonicalJson, claimRedeemText, type Json, signDocument, signedText } from '@/shared/signed-text'
-import { deviceKeyOf, generateKeyPair, loadOrCreateDeviceKey, type KeyStore } from './deviceKey'
+import { deviceKeyOf, generateKeyPair, type KeyStore, loadOrCreateDeviceKey } from './deviceKey'
 
 // PKCS#8 for an Ed25519 key is this prefix followed by the 32-byte seed (RFC 8410).
 const PKCS8_PREFIX = Uint8Array.from([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20])
