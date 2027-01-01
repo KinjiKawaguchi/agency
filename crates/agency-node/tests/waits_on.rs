@@ -272,3 +272,22 @@ async fn a_guest_is_not_told_that_a_node_was_silent_before_they_decided() {
         "{log}"
     );
 }
+
+/// A client whose first request got no answer sends the same message again, and the team's node says it has it.
+#[tokio::test]
+async fn a_message_that_is_sent_again_keeps_the_time_it_was_first_taken() {
+    let (alice, bob, _memory, phone) = remote().await;
+    read_again([&alice, &bob]).await;
+    let signed = written(&alice, &phone, "web", "Where are we?");
+    let mut times = vec![];
+    for _ in 0..2 {
+        let (status, kept) = send(&alice, &format!("{WEB}/messages"), &signed).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{kept}");
+        deliver_due(&alice.node).await.unwrap();
+        assert!(alice.node.store().pending_parcels().unwrap().is_empty());
+        times.push(message(&alice, WEB).await["waitsOn"].clone());
+        later([&alice, &bob], 60);
+    }
+    assert_eq!(times[0]["part"], "agent");
+    assert_eq!(times[0], times[1]);
+}
