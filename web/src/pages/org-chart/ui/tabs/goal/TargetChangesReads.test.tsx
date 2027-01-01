@@ -21,6 +21,8 @@ const open = (options: TargetNodeOptions = {}, unit = 'app') => {
 }
 const card = async (name: string) => within(await screen.findByRole('article', { name }, { timeout: 5000 }))
 const waitingLines = () => screen.queryAllByRole('status').filter((one) => /waits for the root key's signature/.test(one.textContent ?? ''))
+/** The KPIs of the changes that the one line stands for. */
+const listedKpis = () => waitingLines().flatMap((line) => within(line).getAllByRole('button', { hidden: true, expanded: false })).filter((row) => row.closest('li') !== null).map((row) => row.firstElementChild?.textContent)
 const ask = async (kpi: string, value: string) => {
   const user = userEvent.setup()
   await user.click(await (await card(kpi)).findByRole('button', { name: /^Edit target for / }, { timeout: 5000 }))
@@ -192,11 +194,11 @@ describe('a change asked for while another one of the unit already waits', () =>
     open({ held, meAfterWrite }, 'product')
     await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeDisabled())
     await ask('Monthly revenue', '6000000')
-    await waitFor(() => expect(waitingLines()).toHaveLength(2))
+    await waitFor(() => expect(listedKpis()).toEqual(['Activation', 'Monthly revenue']))
     expect((await card('Monthly revenue')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
     release()
     await quiet()
-    expect(waitingLines()).toHaveLength(2)
+    expect(listedKpis()).toEqual(['Activation', 'Monthly revenue'])
   })
 
   it('keeps saying it when the identity cannot be read after the change', async () => {
@@ -204,7 +206,7 @@ describe('a change asked for while another one of the unit already waits', () =>
     await waitFor(async () => expect((await card('Activation')).getByRole('button', { name: /^Edit target for / })).toBeDisabled())
     await ask('Monthly revenue', '6000000')
     await quiet()
-    expect(waitingLines()).toHaveLength(2)
+    expect(listedKpis()).toEqual(['Activation', 'Monthly revenue'])
     expect((await card('Monthly revenue')).getByRole('button', { name: /^Edit target for / })).toBeDisabled()
   })
 })
