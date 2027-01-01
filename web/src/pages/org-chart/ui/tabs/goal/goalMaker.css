@@ -27,10 +27,5 @@
 .goal-new-buttons { display: flex; justify-content: flex-end; }
 .target-required::after { content: ' *'; color: var(--destructive-text); }
 
-/* Room for two columns of numbers; a narrower screen keeps the sheet's own width. */
-@media (min-width: 720px) { .target-sheet.goal-dialog { width: 640px; } }
-.goal-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
-.goal-dialog .goal-dialog-head h2 { margin: 0; }
-
 @media (max-width: 719px) { .goal-new-fields { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .goal-pick, .goal-new { animation: none; } }

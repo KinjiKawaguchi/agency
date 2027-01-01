@@ -7,6 +7,8 @@
 .unit-goal-held > span { display: block; }
 /* As close under its heading as the heading's own button lets it. */
 .unit-goal-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); margin-top: -4px; }
+/* The line with a button over kept numbers has a mark at its side, which needs its room. */
+.region-failed + .unit-goal-list { margin-top: var(--space-4); }
 
 /* One KPI: its name and what can be done with it, where it stands, and its course beside that where there is room. */
 .unit-goal-kpi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 28px; min-width: 0; padding: 14px 20px 18px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--panel); font-size: var(--text-support); font-variant-numeric: tabular-nums; }

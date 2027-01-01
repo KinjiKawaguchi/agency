@@ -1,10 +1,13 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useApi } from '@/api/context'
 import { outcomesQuery } from '@/api/lazyQueries/outcomes'
+import { POLL_MS } from '@/api/queries'
 import { useI18n } from '@/i18n'
 import { Nothing, Part } from '@/shared/Part'
 import { Region } from '@/shared/Region'
 import { Loading, Skeleton } from '@/shared/Skeleton'
+import { PlainButton } from '@/shared/ui/plain-button'
+import { KeptNote } from './KeptNote'
 import { KpiNow } from './KpiNow'
 import { KpiTrend } from './KpiTrend'
 import '@/i18n/areas/unitResults'
@@ -32,10 +35,17 @@ export function OrgNumbers({ org, drawnAbove }: Props) {
 function OrgNumbersRead({ org, drawnAbove }: Props) {
   const api = useApi()
   const { t } = useI18n()
-  const { data, error, isFetching } = useSuspenseQuery(outcomesQuery(api, org, 90))
-  if (error !== null && !isFetching) throw error
+  // A read that fails with nothing read throws here, and the region says it. Numbers that were read stay, and are asked for again by themselves as the region would.
+  const { data, error, dataUpdatedAt, isFetching, refetch } = useSuspenseQuery({ ...outcomesQuery(api, org, 90), refetchInterval: (query) => (query.state.status === 'error' ? POLL_MS : false) })
+  const kept = error === null ? null : (
+    <div className="region-failed">
+      <KeptNote from={dataUpdatedAt} />
+      <PlainButton look="outline" aria-busy={isFetching} onClick={() => void refetch({ cancelRefetch: false })}>{t.loading.tryAgain}</PlainButton>
+    </div>
+  )
   if (data.series.length === 0) return (
     <Part title={t.unitResults.title} icon="results">
+      {kept}
       <Nothing icon="results"><strong>{t.unitResults.empty.title}</strong><br />{t.unitResults.empty.text}</Nothing>
     </Part>
   )
@@ -43,6 +53,7 @@ function OrgNumbersRead({ org, drawnAbove }: Props) {
   if (others.length === 0) return null
   return (
     <Part title={t.unitResults.title} icon="results">
+      {kept}
       {drawnAbove.size > 0 ? null : <p className="muted unit-goal-scope">{t.unitResults.scope}</p>}
       <div className="unit-goal-list">
         {others.map((series) => (

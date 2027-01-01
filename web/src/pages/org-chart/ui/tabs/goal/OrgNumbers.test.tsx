@@ -28,6 +28,7 @@ function show(fetcher: FetchLike = () => Promise.resolve(json(answer())), locale
   const result = render(view('acme'))
   return { queryClient, ...result, changeOrg: (org: string) => result.rerender(view(org)) }
 }
+const KEPT = /^This was read .+\. It cannot be read now\.$/
 /** From the bottom up. */
 const ticks = () => [...document.querySelectorAll('.kpi-trend-ticks span')].map((tick) => tick.textContent)
 const kpi = async (name = 'Features shipped') => within(await screen.findByRole('article', { name }))
@@ -157,15 +158,43 @@ it('shows the failed read and retries without treating it as no KPIs', async () 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
-it('reports a refresh failure instead of silently presenting retained numbers as fresh', async () => {
+it('keeps its numbers when a later read fails, says when they were read, and reads again when asked', async () => {
   const fetcher = vi.fn<FetchLike>().mockImplementationOnce(() => Promise.resolve(json(answer()))).mockResolvedValueOnce(json({ error: 'The node is restarting.' }, 500)).mockImplementation(() => Promise.resolve(json(answer())))
   const { queryClient } = show(fetcher)
   await kpi()
   await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
-  expect(await screen.findByRole('alert')).toHaveTextContent('The node could not answer just now. Try again in a moment.')
+  expect(await screen.findByRole('status')).toHaveTextContent(KEPT)
+  expect((await kpi()).getByText('0', { selector: '.kpi-value' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
-  await kpi()
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByText(KEPT)).not.toBeInTheDocument())
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(fetcher).toHaveBeenCalledTimes(3)
+})
+
+it('says the same of an answer that had no KPI', async () => {
+  const fetcher = vi.fn<FetchLike>().mockImplementationOnce(() => Promise.resolve(json(answer([])))).mockResolvedValue(json({ error: 'The node is restarting.' }, 500))
+  const { queryClient } = show(fetcher)
+  expect(await screen.findByText('This unit has no results yet')).toBeInTheDocument()
+  await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
+  expect(await screen.findByText(KEPT)).toBeInTheDocument()
+  expect(screen.getByText('This unit has no results yet')).toBeInTheDocument()
+})
+
+it('asks again by itself while it shows kept numbers, and not once they are read', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const fetcher = vi.fn<FetchLike>().mockImplementationOnce(() => Promise.resolve(json(answer()))).mockResolvedValueOnce(json({ error: 'The node is restarting.' }, 500)).mockImplementation(() => Promise.resolve(json(answer())))
+    const { queryClient } = show(fetcher)
+    await kpi()
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ['outcomes'] }) })
+    await screen.findByText(KEPT)
+    await act(() => vi.advanceTimersByTimeAsync(31_000))
+    await waitFor(() => expect(screen.queryByText(KEPT)).not.toBeInTheDocument())
+    await act(() => vi.advanceTimersByTimeAsync(90_000))
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('does not retain the previous org failure after changing orgs', async () => {
