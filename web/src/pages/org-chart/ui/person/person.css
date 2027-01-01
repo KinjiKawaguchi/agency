@@ -17,13 +17,13 @@
 .person-where > .place-line { min-width: 0; }
 /* The units they head besides stand under "where they are" too. */
 @media (max-width: 719px) { .person-also { display: none; } }
-/* The path gives up width before the states. The names above are one text that ends in "…", and they go before the nearest unit's does. */
+/* The path gives up width before the states. The names above are one text that ends in "…", and they give up all their width before the nearest unit's name is cut. */
 @container (max-width: 480px) {
   .unit-head:has(.person-state + .person-state) { column-gap: var(--space-4); }
   .person-where:has(.person-state + .person-state) { column-gap: 6px; }
   .unit-title:has(.person-state) > .unit-badge { grid-area: 1 / 2; }
   .unit-title:has(.person-state) > .person-where { grid-column: 1 / -1; }
-  .person-where .place-above { display: block; flex-shrink: 1000; min-width: 2em; text-overflow: ellipsis; white-space: nowrap; }
+  .person-where .place-above { display: block; flex-shrink: 1000; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
   .person-where .place-above > .place-mark { margin-inline: var(--space-4); }
   .person-where .place-end { flex: 0 1 auto; min-width: 0; }
   .person-where:has(.person-state + .person-state) .place-end { flex-shrink: 0; }

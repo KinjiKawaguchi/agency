@@ -5,12 +5,20 @@ import { enrolBrowser, pageScrollsSideways, resetNode, screenshot, trackErrors }
 const executablePath = process.env.AGENCY_CHROMIUM_PATH
 test.use({ launchOptions: { ...(executablePath === undefined ? {} : { executablePath }), ignoreDefaultArgs: ['--hide-scrollbars'] } })
 
-const DIRECTORY = 'e2e-screenshots'
+// The times below are read in this zone, whatever the machine's own is.
+test.use({ timezoneId: 'UTC' })
 
-/** The team's view says its agent at work, `lead`, is this agent of the org, and the node lists a conversation with it: the bar then holds all it can. */
-async function atWorkWithAChat(page: Page, id: string, label: string, waitsForViewer = false): Promise<void> {
+const DIRECTORY = 'e2e-screenshots'
+/** The state says since when it holds, and in English the hours from 10 to 12 make it a digit longer than the others. */
+const LONG_TIME = '2027-01-01T12:58:00.000Z'
+const SHORT_TIME = '2027-01-01T21:50:00.000Z'
+
+/** The team's view says its agent at work, `lead`, is this agent of the org, and the node lists a conversation with it: the bar then holds all it can. It is at work since a time the test gives, so the bar is as wide at every hour. */
+async function atWorkWithAChat(page: Page, id: string, label: string, { waitsForViewer = false, since = LONG_TIME } = {}): Promise<void> {
   await page.route('**/api/orgs/acme/teams/*/view', async (route) => {
-    const view = await (await route.fetch()).json()
+    const answer = await (await route.fetch()).json()
+    const people = answer.view.people.map((person: { id: string }) => (person.id === 'lead' ? { ...person, since } : person))
+    const view = { ...answer, view: { ...answer.view, people } }
     await route.fulfill({ json: { ...view, agentParties: [{ name: 'lead', id }], ...(waitsForViewer ? { waitingOnViewer: ['lead'] } : {}) } })
   })
   const agent = { org: 'acme', team: 'app', teamLabel: 'App', talkWith: 'lead', label, isAwaitingReply: false, orgAgent: id }
@@ -35,6 +43,17 @@ function isStateWhole(page: Page): Promise<boolean> {
   return page.locator('.person-where').evaluate((line) => {
     const states = [...line.querySelectorAll('.person-state')]
     return states.length > 0 && states.every((state) => state.getBoundingClientRect().right <= line.getBoundingClientRect().right + 0.5)
+  })
+}
+
+/** How much of the nearest unit's name is not drawn, and the width the names above it still have. Measured and not rounded: a part of a pixel is no cut. */
+function placeWidths(page: Page): Promise<{ lost: number; above: number }> {
+  return page.locator('.place-line').evaluate((line) => {
+    const [above, end] = ['.place-above', '.place-end'].map((part) => line.querySelector(part)!)
+    const words = document.createRange()
+    words.selectNodeContents(end!)
+    const { left, right } = end!.getBoundingClientRect()
+    return { lost: left + words.getBoundingClientRect().width - Math.min(right, line.getBoundingClientRect().right), above: above!.getBoundingClientRect().width }
   })
 }
 
@@ -115,7 +134,7 @@ test('the agent settings button wraps a name with no spaces on a narrow phone', 
 
 test('keeps the nearest team and both states at 390px', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true, activity: true })
-  await atWorkWithAChat(page, 'app-lead', 'App lead', true)
+  await atWorkWithAChat(page, 'app-lead', 'App lead', { waitsForViewer: true })
   await page.route('**/api/orgs/acme/chart', async (route) => {
     const chart = await (await route.fetch()).json()
     const units = chart.units.map((unit: { id: string }) => unit.id === 'product' ? { ...unit, label: 'プロダクト' } : unit)
@@ -142,22 +161,25 @@ test('keeps the nearest team and both states at 390px', async ({ page, request }
   expect(await pageScrollsSideways(page)).toBe(false)
 })
 
-for (const locale of ['en', 'ja'] as const)
-  test(`names the nearest unit whole beside one state on a phone, and cuts the names above it, in ${locale}`, async ({ page, request }) => {
+const TIMES = [
+  { locale: 'en', since: SHORT_TIME, said: 'Agent · Working since 9:50 PM' },
+  { locale: 'en', since: LONG_TIME, said: 'Agent · Working since 12:58 PM' },
+  { locale: 'ja', since: LONG_TIME, said: 'エージェント · 作業中 12:58 から' },
+] as const
+
+for (const { locale, since, said } of TIMES)
+  test(`names the nearest unit whole beside one state on a phone, and cuts the names above it: ${said}`, async ({ page, request }) => {
     await resetNode(request, { chart: 'sample', conversations: true, activity: true })
-    await atWorkWithAChat(page, 'app-lead', 'App lead')
+    await atWorkWithAChat(page, 'app-lead', 'App lead', { since })
     await page.goto(`/org/acme/app?person=app-lead&lang=${locale}`)
-    await expect(page.locator('.person-state')).toHaveCount(1)
+    await expect(page.locator('.person-state')).toHaveText([said])
     await page.evaluate(() => document.fonts.ready)
-    const line = page.locator('.place-line')
-    await expect(line.locator('.place-end')).toHaveText('App')
-    for (const width of [390, 430]) {
+    await expect(page.locator('.place-end')).toHaveText('App')
+    for (const width of [360, 390, 430]) {
       await page.setViewportSize({ width, height: 844 })
-      // The end of the line is drawn whole: neither cut in itself nor past the edge of the line.
-      expect(await line.evaluate((button) => {
-        const end = button.querySelector('.place-end')!
-        return end.scrollWidth <= end.clientWidth && end.getBoundingClientRect().right <= button.getBoundingClientRect().right + 0.5
-      })).toBe(true)
+      const { lost, above } = await placeWidths(page)
+      // In the widest fonts there is no room at 360 px even for this one name, and nothing is left of those above it then.
+      if (width > 360 || above > 0.5) expect(lost).toBeLessThanOrEqual(0.5)
       expect(await isStateWhole(page)).toBe(true)
       expect(await pageScrollsSideways(page)).toBe(false)
     }
@@ -182,7 +204,7 @@ test('the end of an agent’s page can scroll above the floating chat button', a
 
 test('the path gives way to both states in the English agent bar at 320px', async ({ page, request }) => {
   await resetNode(request, { chart: 'sample', conversations: true, activity: true })
-  await atWorkWithAChat(page, 'app-lead', 'App lead', true)
+  await atWorkWithAChat(page, 'app-lead', 'App lead', { waitsForViewer: true })
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/org/acme/app?person=app-lead&lang=en')
   const bar = page.locator('.unit-head')
@@ -217,7 +239,7 @@ test('the place gives way to one state too in the English agent bar at 320px, an
   await expect(line.locator('.person-state')).toHaveText(/^Agent · Working since /)
   await expect(page.locator('.person-talk')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  // The words are as wide as the hour and the font make them: 10:06 is wider than 9:06. Larger letters are too wide at every hour and in every font.
+  // The words are as wide as the font makes them. Larger letters are too wide in every font.
   for (const size of ['12px', '16px']) {
     await line.evaluate((node: HTMLElement, value) => node.style.setProperty('--text-note', value), size)
     expect(await isStateWhole(page)).toBe(true)
@@ -243,11 +265,8 @@ for (const one of CASES) {
       expect(await overlaps(page)).toEqual([])
       expect(await isStateWhole(page)).toBe(true)
       // The nearest unit is cut only once the names above it have given up all they can.
-      const way = await page.locator('.place-line').evaluate((line) => {
-        const [above, end] = ['.place-above', '.place-end'].map((part) => line.querySelector(part)!)
-        return { isEndWhole: end!.scrollWidth <= end!.clientWidth, above: above!.clientWidth, least: parseFloat(getComputedStyle(above!).minWidth) }
-      })
-      expect(way.isEndWhole || way.above <= way.least + 1).toBe(true)
+      const { lost, above } = await placeWidths(page)
+      expect(lost <= 0.5 || above <= 0.5).toBe(true)
       expect(await pageScrollsSideways(page)).toBe(false)
       await screenshot(page, { path: `${DIRECTORY}/person-bar-${one.id}-${locale}.png`, animations: 'disabled' })
       await page.setViewportSize({ width: 320, height: 740 })
