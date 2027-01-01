@@ -70,8 +70,8 @@ describe('what one pull request adds', () => {
 })
 
 describe('the allowance of the budget', () => {
-  it('is what the files of web/budget/ say: 2 kB of the first script and 5 kB of every chunk, and more for the chunks that the common parts come to next', () => {
+  it('is what the files of web/budget/ say: 2 kB of the first script and 5 kB of every chunk, with no chunk that has more', () => {
     const files = readBudgetFiles(join(process.cwd(), 'budget'))
-    expect(budgetFromFiles(files).growth).toEqual({ initialJsGzip: 2_000, loadGzip: 5_000, loadGzipOf: { DeskPage: 30_500 } })
+    expect(budgetFromFiles(files).growth).toEqual({ initialJsGzip: 2_000, loadGzip: 5_000, loadGzipOf: {} })
   })
 })
