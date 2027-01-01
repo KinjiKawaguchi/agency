@@ -4,7 +4,6 @@ export const openRequest = {
   request: 'Request',
   openInInbox: 'Open in inbox',
   closeRequest: 'Close the request',
-  waiting: 'Waiting for a reply',
   decided: (choice: string) => `Decided on “${choice}”`,
   replied: 'Replied',
   choose: 'Choose and decide',
@@ -24,7 +23,6 @@ export const openRequest = {
   aboutInsteadOf: 'About answering for someone',
   whyInsteadOf: (label: string) => `${label} does not answer in Agency, so this came to you, who answers for them.`,
   waitsFor: (who: string) => `Waiting for ${who}’s reply`,
-  waitsForOther: 'Waiting for another member’s reply',
   /** The words a post is about, above its own. */
   quoted: (words: string) => `“${words}”`,
   showWords: 'Show these words in the request',

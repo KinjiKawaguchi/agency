@@ -1,4 +1,4 @@
-import '@/i18n/areas/openRequest'
+import '@/i18n/areas/waitingRequest'
 import { Link } from '@tanstack/react-router'
 import { canDecide, openItems, type DeskItem } from '@/entities/request/@x/request-link'
 import { useI18n } from '@/i18n'
@@ -20,14 +20,14 @@ export function useOpenRequests() {
 export function RequestLine({ item }: { item: DeskItem }) {
   const { t } = useI18n()
   const link = useRequestLink(item.key)
-  const words = t.openRequest
+  const words = t.waitingRequest
   return (
     <span data-hover-card-name="" className="request-line-anchor">
       <HoverCard card={preview} failed={null} content={(Preview, stand) => <Preview item={item} stand={stand} />}>
         <Link className="request-line-link" {...link}>
           <Icon name="inbox" />
           <b>{item.request.title}</b>
-          <small>{canDecide(item) ? words.waiting : words.waitsForOther}</small>
+          <small>{canDecide(item) ? words.mine : words.another}</small>
         </Link>
       </HoverCard>
     </span>
