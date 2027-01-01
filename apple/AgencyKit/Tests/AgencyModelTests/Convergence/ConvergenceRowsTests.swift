@@ -25,8 +25,8 @@ struct ConvergenceRowsTests {
 
     @Test("the newest version is said with since when it was held when the node said, and without it when not")
     func newest() throws {
-        #expect(ConvergenceRows.lines(of: try answer([]), now: now).newest == "最新は版 7 です（10 分前から）。")
-        #expect(ConvergenceRows.lines(of: try answer([], since: nil), now: now).newest == "最新は版 7 です。")
+        #expect(ConvergenceRows.lines(of: try answer([]), now: now).newest == "最新の変更は#7です（10 分前から）。")
+        #expect(ConvergenceRows.lines(of: try answer([], since: nil), now: now).newest == "最新の変更は#7です。")
     }
 
     @Test("a node is at the newest or behind it, and says when it took the version only when it said so")
@@ -35,8 +35,8 @@ struct ConvergenceRowsTests {
             node("Home", home: true, .read(version: 7, tookAt: try instant("2026-12-13T09:00:00Z"), isLate: false, teams: [])),
             node("Lab", .read(version: 6, tookAt: nil, isLate: false, teams: [])),
         ]), now: now)
-        #expect(lines.nodes[0].version == "版 7（最新）" && lines.nodes[0].tookAt == "10 分前に受け取りました")
-        #expect(lines.nodes[1].version == "版 6（最新は版 7）" && lines.nodes[1].tookAt == nil)
+        #expect(lines.nodes[0].version == "#7まで反映（最新）" && lines.nodes[0].tookAt == "10 分前に受け取りました")
+        #expect(lines.nodes[1].version == "#6まで反映（最新は#7）" && lines.nodes[1].tookAt == nil)
         #expect(lines.nodes.map(\.label) == ["Home", "Lab"] && lines.nodes.map(\.isHome) == [true, false])
     }
 
@@ -59,13 +59,13 @@ struct ConvergenceRowsTests {
         ]))]), now: now)
         #expect(lines.nodes[0].teams.map(\.team) == ["a", "b", "c", "d"])
         #expect(lines.nodes[0].teams.map(\.state) == [
-            "動いています（版 7 を反映済み）", "動いています（どの版を反映したかは、まだ返していません）", "動いていません: 起動しないか、応答しません", "このノードに置かれていますが、動かす設定がありません",
+            "動いています（#7まで反映済み）", "動いています（どの変更まで反映したかは、まだ返していません）", "動いていません: 起動しないか、応答しません", "このノードに置かれていますが、動かす設定がありません",
         ])
     }
 
     @Test("a node that could not be read says why in the web's words by code, and in the node's own for a code this app does not know", arguments: [
         (ReasonCode.couldNotReach, "このノードは、そのノードから答えを得られませんでした。"), (.refused, "そのノードがエラーを返しました。"),
-        (.notServed, "そのノードは、どの版を持っているかを返しません。"), (.badAnswer, "そのノードが返した答えは、使えませんでした。"),
+        (.notServed, "そのノードは、どの変更まで反映したかを返しません。"), (.badAnswer, "そのノードが返した答えは、使えませんでした。"),
         (.notAsked, "このノードは、まだそのノードに問い合わせていません。"),
     ])
     func why(code: ReasonCode, words: String) throws {
@@ -78,7 +78,7 @@ struct ConvergenceRowsTests {
     @Test("a node of an older release says the release and how to see its version")
     func notOffered() throws {
         let lines = ConvergenceRows.lines(of: try answer([node("Old", .notOffered(release: "0.4.1"))]), now: now)
-        #expect(lines.nodes[0].body == "そのノードのリリース 0.4.1 は、どの版を持っているかを返しません。そのノードを更新すると表示されます。")
+        #expect(lines.nodes[0].body == "そのノードのリリース 0.4.1 は、どの変更まで反映したかを返しません。そのノードを更新すると表示されます。")
         #expect(lines.nodes[0].version == nil && !lines.nodes[0].isLate)
     }
 }

@@ -49,7 +49,7 @@ class HistorySettingsRowTest {
         val whole = row(Reading.Complete(listOf(page("acme"))))!!
         compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(whole))), words, true) } }
         compose.onNodeWithText("History").performClick()
-        compose.onNodeWithText("Version 1").assertExists()
+        compose.onNodeWithText("#1").assertExists()
     }
 
     @Test fun anOpenRowOfAFailedReadOffersToReadAgain() {
@@ -65,7 +65,7 @@ class HistorySettingsRowTest {
         val part = row(Reading.Partial(listOf(page("acme")), listOf(Missing("globex", MissingState.Unreadable, "TRANSPORT"))))!!
         compose.setContent { InboxTheme { SettingsScreen(listOf(SettingsSection(SettingsGroup.ORG, listOf(part))), words, true) } }
         compose.onNodeWithText("History").performClick()
-        compose.onNodeWithText("Version 1").assertExists()
+        compose.onNodeWithText("#1").assertExists()
         compose.onNodeWithText("Could not be read.").assertExists()
     }
 }
