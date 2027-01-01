@@ -20,12 +20,11 @@ function useSend(account: string | undefined, onMade: (item: DeskItem, draft: Dr
   const sendAnswer = useSendAnswer()
   const outbox = useOutbox()
   const toast = useToast()
-  const [drafts, setDrafts, draftStorage] = useStoredDrafts()
+  const [drafts, setDrafts, draftStorage] = useStoredDrafts(account)
   // The requests being signed at this moment: a second press on one of them does nothing. It is not drawn: signing takes a moment and holds nothing up.
   const signingNow = useRef(new Set<string>())
   // A decision the owner gives up before the node took it comes back on the pile with what was typed.
-  // Stryker disable next-line ArrayDeclaration: the outbox's `onDiscard` keeps its listeners in a ref, so the one registered first still hears every discard
-  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, givenBack(draftOf(now, entry.itemKey), draftFromKept(entry.draft)))) : undefined)), [outbox])
+  useEffect(() => outbox.onDiscard((entry) => (behaviorOf(entry).draftReturnsTo === 'desk' ? setDrafts((now) => withDraft(now, entry.itemKey, givenBack(draftOf(now, entry.itemKey), draftFromKept(entry.draft)))) : undefined)), [outbox, setDrafts])
 
   const send = useCallback(
     async (item: DeskItem, asComment: boolean, shownText?: string) => {
@@ -49,7 +48,7 @@ function useSend(account: string | undefined, onMade: (item: DeskItem, draft: Dr
         signingNow.current.delete(item.key)
       }
     },
-    [account, drafts, onMade, sendAnswer, t, toast],
+    [account, drafts, onMade, sendAnswer, setDrafts, t, toast],
   )
 
   return { drafts, setDrafts, draftStorage, send }
