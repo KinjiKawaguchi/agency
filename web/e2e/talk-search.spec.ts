@@ -62,6 +62,9 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('alert')).toContainText('The search could not be run')
       await expect(page.getByRole('alert')).not.toContainText('review')
       await expect(page.getByRole('alert').getByRole('button', { name: 'Search again' })).toBeVisible()
+      // The way to search again stands at the end of the line.
+      const [line, again] = await Promise.all([page.getByRole('alert').boundingBox(), page.getByRole('alert').getByRole('button').boundingBox()])
+      expect(again!.x + again!.width).toBeCloseTo(line!.x + line!.width, 0)
       await screenshot(page, { path: `${DIRECTORY}/talk-search-failed-${theme}-${viewport.name}.png`, animations: 'disabled' })
     })
   }

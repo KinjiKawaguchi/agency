@@ -216,3 +216,13 @@ test('keeps the way back to the list in the row of the head on a phone, before t
   const stood = await headOf(page)
   expect((stood.top + stood.bottom) / 2).toBeCloseTo(before.y + before.height / 2, 0)
 })
+
+test('a chat that could not be read keeps its box with both buttons, and none of it can be pressed', async ({ page, request }) => {
+  await resetNode(request, { conversations: true })
+  await page.route('**/api/orgs/acme/teams/app/conversations/lead**', (route) => route.fulfill({ status: 422, json: { error: 'The read was refused.' } }))
+  await page.goto('/talk/acme/app/lead')
+  await expect(page.getByRole('alert')).toBeVisible()
+  const buttons = page.locator('.talk-dock[inert] button')
+  await expect(buttons).toHaveCount(2)
+  for (const button of await buttons.all()) await expect(button).toBeDisabled()
+})

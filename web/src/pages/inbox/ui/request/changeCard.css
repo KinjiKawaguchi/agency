@@ -29,14 +29,15 @@
 
 .change-card dl {
   display: grid;
-  gap: var(--space-16);
+  grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+  gap: var(--space-16) var(--space-8);
   margin: 0;
 }
 
 .change-card dl > div {
   display: grid;
-  grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
-  gap: var(--space-8);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
 }
 

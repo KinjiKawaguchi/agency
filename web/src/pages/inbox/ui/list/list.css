@@ -26,11 +26,13 @@
   font-size: var(--text-support);
 }
 
+/* The count goes to a line of its own where the chips leave it no room. */
 .inbox-applied {
   display: flex;
+  flex-wrap: wrap;
   white-space: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-4) 6px;
   padding-inline: var(--space-12);
 }
 
@@ -39,6 +41,7 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -49,7 +52,7 @@
   flex: none;
 }
 
-.inbox-applied-chips > [data-query] { flex-shrink: 1; min-width: 48px; }
+.inbox-applied-chips > [data-query] { flex-shrink: 1; min-width: 96px; }
 
 .inbox-achip {
   display: inline-flex;
@@ -80,8 +83,8 @@
 
 .inbox-achip .icon {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .inbox-achip-name {

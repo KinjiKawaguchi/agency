@@ -88,11 +88,11 @@ interface TalkProps extends Pick<InboxItemProps, 'item' | 'draft'> {
 }
 
 /** The ways to comment: on a part of the page, and beside the request. */
-function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = false }: TalkProps & { /** In the dock, where the button beside it adds a comment to the answer. */ isBesideNote?: boolean }) {
+function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = false }: TalkProps & { /** In the dock, where the button beside it adds a comment to the answer, and the words of a draft are always in sight. */ isBesideNote?: boolean }) {
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   return (
     <>
-      <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
+      <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={!isBesideNote && draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
       {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
     </>
   )

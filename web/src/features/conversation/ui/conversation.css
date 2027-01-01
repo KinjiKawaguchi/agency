@@ -9,15 +9,15 @@ body:has(main.page .talk-chat) .shell-body > main.page { flex: 1; width: 100%; d
 :root { --talk-head: 60px; }
 /* It stays in sight as the entries scroll under it: whose conversation it is, and the way to their place in the org. */
 .talk-head { position: sticky; top: 0; z-index: var(--layer-header); display: flex; align-items: center; gap: var(--space-12); min-height: var(--talk-head); border-bottom: 1px solid var(--border); background: var(--bg); }
-.talk-head-who { position: relative; display: flex; align-items: center; gap: var(--space-12); min-width: 0; margin-right: auto; border-radius: var(--radius-control); transition: background-color var(--time-touch), box-shadow var(--time-touch); }
+.talk-head-who { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; margin-right: auto; border-radius: var(--radius-control); transition: background-color var(--time-touch), box-shadow var(--time-touch); }
 .talk-head-who:has(h1 button:is(:hover, [aria-expanded='true'])) { background: var(--hover); box-shadow: 0 0 0 6px var(--hover); }
 .talk-head-who h1 button { display: block; overflow: hidden; background: none; box-shadow: none; text-overflow: ellipsis; }
 .talk-head-who h1 button::after { content: ''; position: absolute; inset: -6px; border-radius: var(--radius-control); }
 .talk-head-who h1 button:focus-visible { outline: none; }
 .talk-head-who h1 button:focus-visible::after { outline: 2px solid var(--ink); outline-offset: 2px; }
-.talk-head-text { min-width: 0; }
-.talk-head h1 { overflow: hidden; font-size: 15px; font-weight: var(--weight-strong); line-height: var(--leading-row); text-overflow: ellipsis; white-space: nowrap; }
-.talk-facts { display: flex; gap: 0 var(--space-8); min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
+.talk-head-text { min-width: 0; line-height: var(--leading-heading); }
+.talk-head h1 { overflow: hidden; font-size: 15px; font-weight: var(--weight-strong); line-height: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.talk-facts { display: flex; gap: 0 10px; min-width: 0; color: var(--ink-2); font-size: var(--text-note); }
 .talk-state { flex: none; }
 .talk-state[data-state='working'] { color: var(--flow); }
 /* One line, as the way that takes its place when the org's chart comes. */

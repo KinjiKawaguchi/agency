@@ -7,6 +7,13 @@
   text-overflow: ellipsis;
 }
 
+/* The team beside a name that two rows share, quieter than the name. */
+.nav-row-name .participant-name small {
+  margin-left: 2px;
+  font-size: 11px;
+  font-weight: var(--weight-normal);
+}
+
 /* The new replies of a conversation, in the red of the count that the entry carries. */
 .nav-row-count {
   display: inline-grid;

@@ -28,7 +28,7 @@ export function Unread({ label, isInWindow, error, onAgain }: Props) {
       {label === undefined ? null : (
         // Out of the accessibility tree too, as an inert box is in a browser: the box to write in is the one that comes with the chat.
         <div className="talk-dock" inert aria-hidden="true">
-          <WriteBox voice={error === undefined ? <IconButton icon="mic" disabled /> : null} send={error === undefined ? <WriteSend label={t.icons.words.send} disabled /> : null}>
+          <WriteBox voice={<IconButton icon="mic" disabled />} send={<WriteSend label={t.icons.words.send} disabled />}>
             <span className="muted write-field">{t.talk.composer.field(label)}</span>
           </WriteBox>
         </div>
