@@ -46,3 +46,15 @@ describe('the screens built of the common parts', () => {
     expect(found(/\.css$/, COLOUR)).toEqual([])
   })
 })
+
+describe('the whole client', () => {
+  const sources = readdirSync(join(process.cwd(), 'src'), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(tsx|css)$/.test(file) && !file.includes('.test.'))
+  // The class of the buttons there were before the common one (shared/ui/button.tsx, and plain-button.tsx for the first script).
+  const OLD_BUTTON = /(?<![\w-])btn(?![\w-])/
+
+  it('has no button of the old style', () => {
+    expect(sources.length).toBeGreaterThan(300)
+    expect(sources.filter((file) => OLD_BUTTON.test(readFileSync(join(process.cwd(), 'src', file), 'utf8')))).toEqual([])
+    expect(['<button className="btn primary">', '.sheet .btn { }', 'className="my-btn"'].map((text) => OLD_BUTTON.test(text))).toEqual([true, true, false])
+  })
+})

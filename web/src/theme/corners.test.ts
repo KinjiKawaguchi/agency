@@ -33,7 +33,6 @@ describe('corners', () => {
   })
 
   it.each([
-    ['theme/base.css', '.btn', 'control'],
     ['pages/inbox/ui/list/list.css', '.inbox-achip', 'control'],
     ['pages/inbox/ui/frame.css', '.inbox-search-shape', 'control'],
     ['shared/ui/write-box.css', "[data-slot='write-box']", 'panel'],

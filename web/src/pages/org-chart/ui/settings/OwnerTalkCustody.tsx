@@ -11,6 +11,7 @@ import { meQuery } from '@/api/queries'
 import { writeFailureText } from '@/api/writeFailure'
 import { useI18n } from '@/i18n'
 import { completeOf, useRead } from '@/shared/reading'
+import { Button } from '@/shared/ui/button'
 import { BROWSERS_TOO, HARDWARE_ONLY, letsBrowsers, talkCustodyCalls } from './talkCustodyChanges'
 
 /**
@@ -46,9 +47,9 @@ export default function OwnerTalkCustody({ org, chart, unit }: TabProps) {
     {waiting ? <HeldChange letsBrowsers={letsBrowsers(held.custody)} /> : <>
       <TalkFailure error={mutation.error} />
       {browsers ? null : <p>{t.teamTalk.browserCaution}</p>}
-      <button className="btn" disabled={mutation.isPending || refused} onClick={() => mutation.mutate(!browsers)}>
+      <Button variant="outline" disabled={mutation.isPending || refused} onClick={() => mutation.mutate(!browsers)}>
         {browsers ? t.teamTalk.onlyHardware : t.teamTalk.letBrowsers}
-      </button>
+      </Button>
     </>}
   </Part>
 }
@@ -65,7 +66,7 @@ function HeldChange({ letsBrowsers }: { letsBrowsers: boolean }) {
     <p>{t.teamTalk.signOn}</p>
     <div className="unit-custody-cmd">
       <code>agency root-sign</code>
-      <button type="button" className="btn quiet" onClick={copy}>{t.teamTalk.copy}</button>
+      <Button variant="outline" onClick={copy}>{t.teamTalk.copy}</Button>
     </div>
     {isCopied ? <p className="hint">{t.teamTalk.copied}</p> : null}
   </div>

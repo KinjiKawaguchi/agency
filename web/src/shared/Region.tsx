@@ -5,6 +5,7 @@ import { POLL_MS } from '../api/queries'
 import { SignInExpiredError } from '../api/session'
 import { useI18n } from '../i18n'
 import { LoadNotice } from './lib/loading/LoadFailed'
+import { PlainButton } from './ui/plain-button'
 import { useSecondsUntil } from './useCountdown'
 
 /**
@@ -35,7 +36,7 @@ function RegionFailed({ what, error, retry, isPictured }: { what: string; error:
   }, [seconds, isTrying, queryClient, retry, error])
   const line = error instanceof SignInExpiredError ? failureText(t, error) : t.loading.failed(what, failureText(t, error))
   const again = <span className="muted">{isTrying ? t.loading.retrying : t.loading.retryIn(seconds)}</span>
-  const button = <button type="button" className="btn small" onClick={retry}>{t.loading.tryAgain}</button>
+  const button = <PlainButton look="outline" onClick={retry}>{t.loading.tryAgain}</PlainButton>
   if (isPictured) {
     return (
       <LoadNotice line={line}>

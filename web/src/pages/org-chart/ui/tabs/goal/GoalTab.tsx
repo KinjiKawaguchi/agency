@@ -34,7 +34,6 @@ import { usePluginSpecs, useUnitPlugins } from '../../plugins/useUnitPlugins'
 import '@/i18n/areas/unitGoal'
 import '@/i18n/areas/unitResults'
 import '@/i18n/areas/unitTargetEditor'
-import '@/theme/flat.css'
 import './goal.css'
 import './kpiNumbers.css'
 
