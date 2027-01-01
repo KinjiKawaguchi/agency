@@ -129,6 +129,34 @@ test.describe('the places of a request’s page', () => {
     await expect(nested(page).locator('#clicks')).toHaveText('2')
   })
 
+  test('can be commented on one after another in the comment mode, and Escape ends it', async ({ page }) => {
+    await openInApp(page, POSITIONS)
+    const mode = tools(page).getByRole('button', { name: 'Comment mode' })
+    const how = page.getByText('Press the part of the page your comment is about. Escape stops.')
+    const boxAbout = (heading: string) => page.getByRole('region', { name: `About “${heading}”` })
+    const field = (heading: string) => boxAbout(heading).getByRole('textbox', { name: 'Comment' })
+    await mode.click()
+    await expect(how).toBeVisible()
+    await nested(page).getByText('A choice between two costs.').click()
+    await expect(field('Cost per month')).toBeFocused()
+    // While its box is open, a press in the page moves nothing.
+    await nested(page).getByText('A choice between two dates.').click({ position: { x: 4, y: 8 } })
+    await page.waitForTimeout(300)
+    await expect(boxAbout('Cost per month')).toBeVisible()
+    await field('Cost per month').press('Escape')
+    await expect(boxAbout('Cost per month')).toBeHidden()
+    await expect(mode).toHaveAttribute('aria-pressed', 'true')
+    await expect(how).toBeVisible()
+    await nested(page).getByText('A choice between two dates.').click({ position: { x: 4, y: 8 } })
+    await expect(field('Timing')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(boxAbout('Timing')).toBeHidden()
+    await expect(how).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(mode).toHaveAttribute('aria-pressed', 'false')
+    await expect(how).toBeHidden()
+  })
+
   test('shows the place of a comment in the page when the owner asks, and draws its pin on the place as the page scrolls', async ({ page }) => {
     await page.route('**/api/orgs/*/teams/*/view', async (route) => {
       const response = await route.fetch()
