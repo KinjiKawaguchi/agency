@@ -1,5 +1,5 @@
 //! The web addresses in an author's text that may be opened, by the rule every client keeps (agency#2307; the web's
-//! `web/src/links/linkPieces.ts` and `linkTarget.ts`, the Apple app's `LinkTarget`).
+//! `web/src/shared/ui/links/linkPieces.ts` and `linkTarget.ts`, the Apple app's `LinkTarget`).
 //!
 //! A link is an `http` or `https` address as it was written, and its words are its address, so it cannot read as
 //! another. Its authority, as written, is a host of letters, digits, dots and hyphens and an optional port, and nothing

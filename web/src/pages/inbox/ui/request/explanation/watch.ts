@@ -4,7 +4,7 @@
 // of the confirmation says. The iPhone keeps the same (`ExplanationWatch`), and the same words.
 
 export interface ExplanationWatch {
-  /** The key (`explanationKey`) of the explanation the owner was shown. */
+  /** What the owner was shown, as one text (`requestWords`). */
   readonly seen: string
   /** The owner has read a changed explanation: the next send is confirmed, even when the confirmation is turned off. */
   readonly isConfirmationForced: boolean

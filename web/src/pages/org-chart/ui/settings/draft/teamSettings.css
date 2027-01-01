@@ -49,18 +49,11 @@
 }
 .team-content .part { gap: var(--space-4); }
 .team-content .part + .part, .org-teams { margin-top: var(--space-32); }
+/* The line over the parts, about the nodes that are behind. */
+.org-behind { display: flex; align-items: center; margin-bottom: var(--space-24); font-size: var(--text-support); line-height: var(--leading-body); }
 .team-content .part-head { gap: 10px; }
-.team-delegates .part-head { position: relative; }
-.team-delegates .part-head > .icon:last-child {
-  position: absolute;
-  left: 5px;
-  width: 10px;
-  height: 10px;
-  background: var(--bg);
-  border-radius: 50%;
-}
 .team-add .icon { width: 16px; height: 16px; }
-.team-fields, .team-fields dd, .team-list, .team-picker ul, .team-edits ol { margin: 0; padding: 0; list-style: none; }
+.team-fields, .team-fields dd, .team-list, .team-picker > ul, .team-edits ol { margin: 0; padding: 0; list-style: none; }
 .team-fields > div { display: grid; grid-template-columns: 152px minmax(0, 1fr); min-height: 44px; }
 .team-fields > div + div { border-top: 1px solid var(--border); }
 .team-fields dt, .team-fields dd, .team-select, .team-value, .team-remove, .team-holder, .team-list li, .team-edits li {

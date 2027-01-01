@@ -22,9 +22,13 @@ import { OrgNumbers } from './OrgNumbers'
 import { AddGoal } from './AddGoal'
 import { useIsRuleless } from './useIsRuleless'
 import { TargetsBelow } from './TargetsBelow'
+import { orgProgress } from './parts'
+import { ProgressPart, ProgressWaits } from './progress/ProgressWaits'
+import { OnDemandPart } from '@/shared/lib/loading'
 import { useUnitFigures, type UnitStanding } from './useUnitFigures'
 import { toldBy } from './figureModel'
 import { rulesToKeep } from '../../plugins/panelRules'
+import { PluginsPart } from '../../plugins/PluginsPart'
 import { attachableSpecs, isAttachedTo } from '../../plugins/attachable'
 import { usePluginSpecs, useUnitPlugins } from '../../plugins/useUnitPlugins'
 import '@/i18n/areas/unitGoal'
@@ -34,12 +38,9 @@ import '@/theme/flat.css'
 import './goal.css'
 import './kpiNumbers.css'
 
-const OrgProgress = lazy(() => import('./progress/OrgProgress').then((module) => ({ default: module.OrgProgress })))
 // The forms of a target are fetched when one is drawn.
 const TargetSheet = lazy(() => import('./GoalForms').then((module) => ({ default: module.TargetSheet })))
 const GoalStart = lazy(() => import('./GoalForms').then((module) => ({ default: module.GoalStart })))
-// The plugins' panels are the owner's and draw what a plugin answers, which most viewers of the tab have no use for.
-const PluginsPart = lazy(() => import('../../plugins/PluginsPart').then((module) => ({ default: module.PluginsPart })))
 
 /** How many days of a KPI's numbers the course draws: the org's other KPIs' too, so one read serves both. */
 const DAYS = 90
@@ -95,7 +96,8 @@ export default function GoalTab(props: TabProps) {
   const catalog = goals.length === 0 && plugins.status === 'available' && plugins.value.panels.length === 0
     ? attachable.filter((plugin) => !isAttachedTo(plugin, org, unit)) : []
   // It has a key, as each of the targets' parts has, so that the plugins keep what is open in them when a rule is broken and they come first.
-  const plugged = <Suspense key="plugins" fallback={null}><PluginsPart org={org} unit={unit} chart={chart} read={plugins} specs={specs} canAdd={attachable.length > 0} catalog={catalog} hasTargets={goals.length > 0} /></Suspense>
+  // It comes with the tab and not after it: a unit without a target can have nothing else here, and what stands under it would move.
+  const plugged = <PluginsPart key="plugins" org={org} unit={unit} chart={chart} read={plugins} specs={specs} specsFailure={specsRead.status === 'unknown' ? specsRead.error : undefined} canAdd={attachable.length > 0} catalog={catalog} hasTargets={goals.length > 0} />
   // The unit whose dialog of a new target is open. While it is, the tab does not turn into the start below, which would take the dialog and what is typed in it away.
   const [addingTo, setAddingTo] = useState<string>()
   // A dialog that has left the screen (another unit is shown, or no number is left to choose) is closed, so that it does not open by itself later.
@@ -116,7 +118,12 @@ export default function GoalTab(props: TabProps) {
     ),
     <TargetsBelow key="below" org={org} chart={chart} unit={unit} standing={standing} today={numbers.state === 'ready' ? numbers.outcomes.until : undefined} />,
     outcomes === 'available' ? <OrgNumbers key="numbers" org={org} drawnAbove={new Set(goals.map((goal) => goal.kpi.id))} /> : null,
-    isTop ? <Suspense key="progress" fallback={null}><OrgProgress org={org} chart={chart} unit={unit} /></Suspense> : null,
+    isTop ? (
+      // Nothing of it is told to a viewer the node refuses the org's numbers to.
+      <OnDemandPart key="progress" source={orgProgress} shape={<ProgressWaits />} around={(standing) => (outcomes === 'none' ? null : <ProgressPart>{standing}</ProgressPart>)}>
+        {(OrgProgress) => <OrgProgress org={org} chart={chart} unit={unit} />}
+      </OnDemandPart>
+    ) : null,
     outcomes === 'available' ? <UnitReadings key="readings" org={org} chart={chart} unit={unit} numbers={numbers} goals={goals} standing={standing} /> : null,
   ]
   return (

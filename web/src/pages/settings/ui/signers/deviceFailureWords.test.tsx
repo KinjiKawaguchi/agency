@@ -5,7 +5,7 @@ import { createApiClient } from '@/api/client'
 import { createMockNode } from '@/mock/node'
 import { memoryKeyStore, refreshQueries, renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { deviceIdOf } from '@/shared/public-key'
 
 // What the devices screen says when the node did not take a change of devices: the screen's sentence, then what happened in the app's words by the status, and the

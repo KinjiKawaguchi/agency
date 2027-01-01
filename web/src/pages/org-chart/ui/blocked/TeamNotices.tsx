@@ -1,5 +1,6 @@
 import { hasReplicaNotice } from '@/shared/replicaNotice'
-import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
+import type { TroubledTeam } from '@/shared/useTeamsUnread'
+import { WorkUnread } from '@/shared/WorkUnread'
 import type { TeamLine } from './blockedOf'
 
 /** A line's team, when it could not be read or is shown as a copy that could not be refreshed. */
@@ -14,5 +15,5 @@ function troubledOf(line: TeamLine): readonly TroubledTeam[] {
  * own node has nothing to say.
  */
 export function TeamNotices({ lines }: { lines: readonly TeamLine[] }) {
-  return <TeamsUnread about="work" teams={lines.flatMap(troubledOf)} />
+  return <WorkUnread teams={lines.flatMap(troubledOf)} />
 }

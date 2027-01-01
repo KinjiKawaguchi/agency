@@ -1,11 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { sampleTeamView, type TeamView } from '@/api/teamview'
-import * as envelope from '@/device/envelope'
 import { openComments, openDecide } from '@/test/inboxMenus'
 import { playPopovers } from '@/test/popovers'
 import { refreshQueries, renderApp } from '@/test/render'
-import { createTestNode, testKeyStore } from '@/test/testDevice'
+import { createTestNode, envelope, testKeyStore } from '@/test/testDevice'
 import { warmInbox } from '@/test/warmPages'
 import { HELD_MS } from './useHeldBack'
 import * as move from './move'
@@ -76,10 +75,27 @@ describe('going through the requests one after another', () => {
     await screen.findByText('Decided on “Approve”')
     await user.keyboard('z')
     await isOpen(PROPOSAL)
-    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('From next week.')
+    const note = screen.getByRole('textbox', { name: 'Comment' })
+    expect(note).toHaveValue('From next week.')
+    expect(note).toHaveFocus()
     await pass(HELD_MS * 2)
     expect(node.decisions()).toHaveLength(0)
     expect(within(await run()).getByText('3 left')).toBeInTheDocument()
+  })
+
+  it('leaves the numbers to the options where there is no note, or where the request comes back by itself', async () => {
+    const { user } = await start()
+    await user.click(await option(/Approve/))
+    await pass(PRESSED)
+    await user.keyboard('z')
+    await isOpen(PROPOSAL)
+    expect(document.querySelector('.run-one')).toHaveFocus()
+    await user.click(await option(/^Add a comment$/))
+    await user.type(await screen.findByRole('textbox', { name: 'Comment' }), 'From next week.')
+    for (let turn = 0; turn < 3; turn += 1) await user.click(await option(/^Skip/))
+    await isOpen(PROPOSAL)
+    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveValue('From next week.')
+    expect(document.querySelector('.run-one')).toHaveFocus()
   })
 
   it('sends nothing where the screen is left within the five seconds, says so, and leaves the request in the inbox', async () => {
@@ -103,7 +119,7 @@ describe('going through the requests one after another', () => {
     try {
       await user.keyboard('{Escape}')
       expect(animation).toHaveBeenCalledOnce()
-      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull()
+      expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBeNull()
       expect(await screen.findByText(/was not sent/)).toBeInTheDocument()
       await pass(HELD_MS)
       expect(node.decisions()).toHaveLength(0)
@@ -147,7 +163,7 @@ describe('going through the requests one after another', () => {
   })
 
   it('says after a reload that an answer that was held back was not sent, once', async () => {
-    window.sessionStorage.setItem('agency.heldAnswers', JSON.stringify([PROPOSAL]))
+    window.sessionStorage.setItem('agency.heldAnswers.alice', JSON.stringify([PROPOSAL]))
     const { unmount } = renderApp({ path: '/desk' })
     expect(await screen.findByText(`Your choice on “${PROPOSAL}” was not sent. The request is still in the inbox.`)).toBeInTheDocument()
     unmount()
@@ -160,9 +176,9 @@ describe('going through the requests one after another', () => {
     const { user } = await start()
     await user.click(await option(/Approve/))
     await pass(PRESSED)
-    expect(window.sessionStorage.getItem('agency.heldAnswers')).toBe(JSON.stringify([PROPOSAL]))
+    expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBe(JSON.stringify([PROPOSAL]))
     await pass(HELD_MS)
-    await waitFor(() => expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull())
+    await waitFor(() => expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBeNull())
   })
 
   it('keeps the unsent note while signing and removes it once the answer reaches the outbox', async () => {
@@ -178,11 +194,11 @@ describe('going through the requests one after another', () => {
       await user.click(await option(/Approve/))
       await pass(PRESSED + HELD_MS)
       expect(sign).toHaveBeenCalledOnce()
-      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBe(JSON.stringify([PROPOSAL]))
+      expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBe(JSON.stringify([PROPOSAL]))
       expect(node.decisions()).toEqual([])
       await act(async () => release())
       await waitFor(() => expect(node.decisions()).toHaveLength(1))
-      expect(window.sessionStorage.getItem('agency.heldAnswers')).toBeNull()
+      expect(window.sessionStorage.getItem('agency.heldAnswers.alice')).toBeNull()
     } finally {
       release()
       sign.mockRestore()
@@ -328,6 +344,14 @@ describe('going through the requests one after another', () => {
     await waitFor(() => expect(node.decisions()).toHaveLength(1))
     expect(node.decisions()[0]).toMatchObject({ text: 'The one we run now.' })
     expect(node.decisions()[0]).not.toHaveProperty('choice')
+  })
+
+  it('marks no draft on the button of the comments, as the words stay in sight at the foot', async () => {
+    const { user } = await start(PROPOSAL)
+    await user.click(await option(/^Add a comment$/))
+    await user.type(within(await run()).getByRole('textbox', { name: 'Comment' }), 'Keep it.')
+    expect(within(await run()).getByRole('textbox', { name: 'Comment' })).toHaveValue('Keep it.')
+    expect((await run()).querySelector('.draft-mark')).toBeNull()
   })
 
   it('counts the accepted answers and reports the refused one in the summary', async () => {

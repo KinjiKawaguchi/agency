@@ -6,9 +6,9 @@ import { Icon } from '@/icons/Icon'
 import type { StateKind } from '@/icons/registry'
 import { LoadNotice } from '@/shared/lib/loading'
 import { AlertMark } from '@/shared/ui/alert-mark'
-import { Info } from '@/shared/ui/info'
+import { LaterInfo } from '@/shared/LaterInfo'
 import { NotThere } from '@/shared/ui/not-there'
-import { PlainButton } from '@/shared/ui/plain-button'
+import { PlainButton, plainLook } from '@/shared/ui/plain-button'
 import './states.css'
 import '@/i18n/areas/chatState'
 import '@/i18n/areas/talkRefusal'
@@ -34,7 +34,7 @@ export function HeldLine() {
   const { t } = useI18n()
   return (
     <p className="talk-held">
-      <Info said={t.chatState.notShown} label={t.talk.more(t.chatState.notShown)}>{t.chatState.notShownWhy}</Info>
+      <LaterInfo said={t.chatState.notShown} label={t.talk.more(t.chatState.notShown)}>{t.chatState.notShownWhy}</LaterInfo>
     </p>
   )
 }
@@ -55,8 +55,8 @@ export function ChatNotThere({ isInWindow, code }: { isInWindow: boolean; code?:
   const { t } = useI18n()
   const why = code === 'agentGone' ? t.talkRefusal.agentGone : code === 'teamGone' ? t.talkRefusal.teamGone : t.chatState.notFoundWhy
   return (
-    <NotThere line={t.chatState.notFound} about={<Info label={t.talk.more(t.chatState.notFound)}>{why}</Info>}>
-      {isInWindow ? null : <Link to="/talk">{t.chatState.toList}</Link>}
+    <NotThere line={<LaterInfo said={t.chatState.notFound} label={t.talk.more(t.chatState.notFound)} isTrouble>{why}</LaterInfo>}>
+      {isInWindow ? null : <Link to="/talk" data-slot="button" className={plainLook('outline')}>{t.chatState.toList}</Link>}
     </NotThere>
   )
 }

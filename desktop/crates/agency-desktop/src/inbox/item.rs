@@ -1,4 +1,4 @@
-//! The open item, as the web's open request (`web/src/desk/inbox/InboxItem.tsx`, `Feed.tsx`, `SignDetail.tsx`).
+//! The open item, as the web's open request (`web/src/pages/inbox/ui/request/InboxItem.tsx`, `Feed.tsx`, `SignDetail.tsx`).
 //! Read-only: the box that decides, and the note that an explanation changed, come with deciding.
 use super::{InboxView, body::group_label};
 use desktop_components::Prose;

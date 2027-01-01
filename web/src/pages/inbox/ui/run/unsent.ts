@@ -1,39 +1,29 @@
 import { onDemand } from '@/shared/lib/loading'
+import { signingNow } from './signing'
 
 /** That answers were held back as the page went away, and were not sent. */
 export const unsentNotice = onDemand(async () => (await import('./UnsentNotice')).UnsentNotice)
 
-/** Where this tab keeps the titles of the requests whose answers are held back, so that a page that was reloaded can say that they were not sent. Nothing of the answers themselves is in it. */
-const KEY = 'agency.heldAnswers'
+/** Where titles were kept with no word of whose they are: they are told to nobody. */
+const OF_NOBODY = 'agency.heldAnswers'
+
+/** Where this tab keeps the titles of the requests to which an account's answers are held back, so that a page that was reloaded can say that they were not sent. Nothing of the answers themselves is in it. */
+export const heldKeyOf = (account: string): string => `agency.heldAnswers.${account}`
 
 const isTitles = (value: unknown): value is readonly string[] => Array.isArray(value) && value.every((one) => typeof one === 'string')
 
-/** Keeps the titles of what is held back now; none take the note away. A store that is full or blocked keeps nothing, and then nothing is said after a reload. */
-export function keepHeld(titles: readonly string[]): void {
-  try {
-    if (titles.length === 0) window.sessionStorage.removeItem(KEY)
-    else window.sessionStorage.setItem(KEY, JSON.stringify(titles))
-  } catch {
-    // Nothing is lost by it: an answer that was not sent leaves its request open.
-  }
-}
-
-export function forgetHeld(title: string): void {
-  const titles = readHeld()
-  const index = titles.indexOf(title)
-  if (index !== -1) keepHeld(titles.filter((_, position) => position !== index))
-}
-
-/** The titles that an earlier page of this tab held back when it went away, once: they are not kept after this. */
-export function takeUnsent(): readonly string[] {
-  const titles = readHeld()
-  keepHeld([])
+/** The titles of what this account gave and was not sent as an earlier page of this tab, or its own stay on this one, ended; once: they are not kept after this. While the page signs an answer of the account, the note is for a reload. */
+export function takeUnsent(account: string): readonly string[] {
+  if (signingNow().some((one) => one.account === account)) return []
+  const titles = readHeld(account)
+  if (titles.length > 0) window.sessionStorage.removeItem(heldKeyOf(account))
   return titles
 }
 
-function readHeld(): readonly string[] {
+export function readHeld(account: string): readonly string[] {
   try {
-    const kept: unknown = JSON.parse(window.sessionStorage.getItem(KEY) ?? '[]')
+    window.sessionStorage.removeItem(OF_NOBODY)
+    const kept: unknown = JSON.parse(window.sessionStorage.getItem(heldKeyOf(account)) ?? '[]')
     return isTitles(kept) ? kept : []
   } catch {
     return []

@@ -121,6 +121,9 @@ function WindowFacts({ reading, now, threshold, isOtherNode, hasVerdict }: Windo
   )
 }
 
+/** Whether the node sees the window used up before it resets. */
+const isRunningOut = ({ reading, now }: WindowProps): boolean => reading.forecast?.fullAt !== undefined && Date.parse(reading.resetsAt) > now
+
 /** One window: its name and use, the bar with the threshold, and the facts under it. The pace and the status are the node's: a window it gave no forecast for has none drawn. */
 function WindowBlock(props: WindowProps) {
   const { t, fmt } = useI18n()
@@ -128,7 +131,7 @@ function WindowBlock(props: WindowProps) {
   const used = fmt.percent(reading.utilization)
   const forecast = reading.forecast
   return (
-    <div className="sub-window">
+    <div className="sub-window" data-stand={isRunningOut(props) ? 'warning' : undefined}>
       <div className="sub-top">
         <b>{t.costs.windows[reading.name]}</b>
         <span className="sub-pct">{used}</span>

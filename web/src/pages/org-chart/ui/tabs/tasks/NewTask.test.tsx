@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { createApiClient } from '@/api/client'
 import type { OrgChart } from '@/api/clientApi'
-import { buildEnvelope, newEnvelopeId, signEnvelope } from '@/device/envelope'
+import { buildEnvelope, newEnvelopeId, signEnvelope } from '@/test/testDevice'
 import { loadOutbox, saveOutbox } from '@/entities/outbox'
 import { createTestNode, TEST_DEVICE, TEST_DEVICE_ID } from '@/test/testDevice'
 import { createTicketAnswer } from './createTicket'

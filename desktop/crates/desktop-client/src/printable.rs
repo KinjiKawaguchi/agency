@@ -108,7 +108,7 @@ const IDENTIFIERS: [&str; 9] = [
 ];
 
 /// What an agent or a person wrote with lines: the web's `TEXT_KEYS`, and the texts of a request's explanation that
-/// the web's explanation model keeps with their lines (`textOf` in `web/src/desk/inbox/explanation/model.ts`). An
+/// the web's explanation model keeps with their lines (`textOf` in `web/src/entities/explanation/model/model.ts`). An
 /// option's `text` is one line all the same.
 const TEXT_KEYS: [&str; 9] = [
     "context",

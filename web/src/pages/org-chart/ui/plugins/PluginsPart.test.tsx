@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import sample from '../../../../../../testdata/plugins.sample.json' with { type: 'json' }
 import { createApiClient } from '@/api/client'
+import { FilesLostError } from '@/api/errors'
 import { renderApp } from '@/test/render'
 import { createTestNode } from '@/test/testDevice'
 import { warmUnitPages } from '@/test/warmPages'
@@ -15,7 +16,7 @@ const open = (unit: string, options: Parameters<typeof createTestNode>[0] = {}, 
 }
 /** The row of a plugin, folded as it is given. */
 const row = async (name: string, index = 0) => within((await screen.findAllByRole('listitem', { name }))[index] as HTMLElement)
-/** The same row, opened by a press on the plugin's name. */
+/** The same row, opened by a press on the plugin's name. What the plugin shows itself comes with files of its own, after the press: look for the first of it with `findBy`. */
 const opened = async (name: string, index = 0) => {
   const found = await row(name, index)
   await userEvent.click(found.getByRole('button', { name }))
@@ -41,10 +42,17 @@ describe('a unit’s plugins on its page', () => {
     const [broken] = uptime.getAllByText('Answers within')
     expect(uptime.getAllByText('Answers within')).toHaveLength(1)
     expect(broken?.closest('.unit-plugin-broken')).toHaveTextContent('Now 2.4 s · Limit 2 s')
-    expect(uptime.getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+    expect(await uptime.findByText('Answered 200 in 2.4 s')).toBeInTheDocument()
     await userEvent.click(uptime.getByRole('button', { name: 'Uptime' }))
     expect(uptime.getByRole('button', { name: 'Uptime' })).toHaveAttribute('aria-expanded', 'false')
     expect(uptime.queryByRole('list', { name: 'Rules to keep' })).not.toBeInTheDocument()
+  })
+
+  it('do not open on nothing: a plugin whose table has no row, and which keeps every rule, has a name and no button', async () => {
+    open('app', { unitPanels: withState({ rules: [], parts: [{ type: 'table', columns: ['Address'], rows: [] }] }) })
+    const uptime = await row('Uptime')
+    await waitFor(() => expect(uptime.queryByRole('button', { name: 'Uptime' })).not.toBeInTheDocument())
+    expect(uptime.getByText('Uptime')).toBeInTheDocument()
   })
 
   it('say where a plugin of an upper unit is attached, and why its answer cannot be read when the node has none', async () => {
@@ -66,7 +74,7 @@ describe('a unit’s plugins on its page', () => {
     open('app', { unitPanels: withState({ state: 'stale', readAt: '2026-11-24T09:30:00Z' }) })
     const uptime = await row('Uptime')
     expect(uptime.getByText(/^This was read .*Nov 24.*\. It cannot be read now\.$/)).toBeInTheDocument()
-    expect((await opened('Uptime')).getByText('Answered 200 in 2.4 s')).toBeInTheDocument()
+    expect(await (await opened('Uptime')).findByText('Answered 200 in 2.4 s')).toBeInTheDocument()
   })
 
   it('say a stale answer is not current when the node gave no time for it, and make none up', async () => {
@@ -110,7 +118,7 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('See https://status.example.com for more')).toBeInTheDocument()
+    expect(await uptime.findByText('See https://status.example.com for more')).toBeInTheDocument()
     expect(uptime.queryByRole('link')).not.toBeInTheDocument()
     expect(uptime.queryByText('A page')).not.toBeInTheDocument()
   })
@@ -119,7 +127,7 @@ describe('a unit’s plugins on its page', () => {
     const parts = [{ type: 'table', columns: ['Repository', 'Alerts', 'Updates'], rows: [['acme-py', 'off', '5 open']] }]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('off')).toHaveAttribute('data-label', 'Alerts')
+    expect(await uptime.findByText('off')).toHaveAttribute('data-label', 'Alerts')
     expect(uptime.getByText('5 open')).toHaveAttribute('data-label', 'Updates')
   })
 
@@ -131,7 +139,7 @@ describe('a unit’s plugins on its page', () => {
     ]
     open('app', { unitPanels: withState({ parts }) })
     const uptime = await opened('Uptime')
-    expect(uptime.getByText('3 break a rule.')).toHaveClass('is-warn')
+    expect(await uptime.findByText('3 break a rule.')).toHaveClass('is-warn')
     expect(uptime.getByText('All is read.')).not.toHaveClass('is-warn', 'is-good')
     expect(uptime.getByText('off')).toHaveClass('is-warn')
     expect(uptime.getByText('none')).toHaveClass('is-good')
@@ -196,6 +204,23 @@ describe('a unit’s plugins on its page', () => {
     await row('Uptime')
     expect(screen.queryByRole('button', { name: 'Add a plugin' })).not.toBeInTheDocument()
   })
+
+  for (const panels of [[own], []]) {
+    it(`say that the plugins that can be added could not be read because a file was lost, and read them again at a press (${panels.length} attached)`, async () => {
+      const node = createTestNode({ chart: 'sample', now: new Date('2026-11-24T12:00:00Z'), plugins: 'sample', unitPanels: panels })
+      let isLost = true
+      const client = createApiClient((request) => (isLost && new URL(request.url).pathname === '/api/plugins' ? Promise.reject(new FilesLostError()) : node.handle(request)))
+      renderApp({ path: '/org/acme/app?tab=goal', node, client, enrolled: true })
+      const plugins = within(await screen.findByRole('region', { name: 'Plugins' }))
+      const notice = within(await plugins.findByRole('alert', undefined, { timeout: 5000 }))
+      expect(notice.getByText('This part could not be loaded.')).toBeInTheDocument()
+      expect(plugins.queryAllByRole('listitem', { name: 'Uptime' })).toHaveLength(panels.length)
+      isLost = false
+      await userEvent.click(notice.getByRole('button', { name: 'Load again' }))
+      await waitFor(() => expect(screen.queryByText('This part could not be loaded.')).not.toBeInTheDocument())
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  }
 
   it('say it in Japanese', async () => {
     open('app', { unitPanels: [own] }, 'ja')

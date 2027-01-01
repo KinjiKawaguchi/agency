@@ -54,6 +54,7 @@
 }
 
 .inbox-group-head .count {
+  margin-left: 0;
   color: var(--ink-3);
   font-size: var(--text-note);
   font-weight: var(--weight-medium);
@@ -130,7 +131,7 @@ button.inbox-card.is-selected {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-right: var(--space-8);
+  margin-right: 6px;
   border-radius: 50%;
   background: var(--seal);
   vertical-align: 0.1em;

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { currentQueryClient, renderApp } from '@/test/render'
 import { deviceChangeCalls } from '@/api/calls/deviceChanges'
 import { createApiClient } from '@/api/client'
-import { deviceKeyOf, generateKeyPair } from '@/device/deviceKey'
+import { deviceKeyOf, generateKeyPair } from '@/entities/device-key'
 import { createMockNode } from '@/mock/node'
 import { heldNode } from '@/test/heldNode'
 import { createTestNode } from '@/test/testDevice'
@@ -44,7 +44,8 @@ describe('the pages of the settings in the main menu', () => {
   it('name the open page once: the entry above says only that it is in the settings', async () => {
     renderApp({ path: '/settings?item=node', enrolled: true })
     expect(await screen.findByRole('link', { name: 'Home node' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'true')
+    // The entry gives the mark of the open page to its row once the rows are there.
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'true'))
   })
 
   it('keep the open page in the address, so that a link opens the same page', async () => {

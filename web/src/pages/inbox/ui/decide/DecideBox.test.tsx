@@ -7,9 +7,7 @@ import { createApiClient } from '@/api/client'
 import { ApiProvider } from '@/api/context'
 import { sampleTeamView, type TeamRequest } from '@/api/teamview'
 import { createQueryClient } from '@/api/queryClient'
-import { KeyStoreProvider } from '@/device/context'
-import type { SigningState } from '@/device/useDecide'
-import { DeviceKeyProvider } from '@/device/useDeviceKey'
+import { DeviceKeyProvider, KeyStoreProvider, type SigningState } from '@/entities/device-key'
 import { I18nProvider } from '@/i18n'
 import { ToastProvider } from '@/shared/Toasts'
 import { memoryKeyStore } from '@/test/render'
@@ -223,7 +221,7 @@ describe('a device that cannot sign', () => {
     const status = document.querySelector('.doc-cannot-sign') as HTMLElement
     expect(status).toHaveTextContent('This device is not added in')
     const link = within(status).getByRole('link', { name: 'Add this device' })
-    expect(link).toHaveClass('bg-primary')
+    expect(link).toHaveClass('border', 'bg-background')
     expect(link.getAttribute('href')).toMatch(/^\/settings\?item=browsers#/)
   })
 })

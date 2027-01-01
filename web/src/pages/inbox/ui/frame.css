@@ -220,6 +220,8 @@
   min-height: var(--height-normal);
 }
 
+/* The menu of the button stands beside it in the page: while it is open the button is shaded, as under a pointer. */
+.inbox-tools .narrow-button:has(+ :popover-open) { background: var(--hover); }
 .inbox-tools .narrow-button.is-on { color: var(--ink); }
 .inbox-tools .narrow-button.is-on::after {
   width: 7px;

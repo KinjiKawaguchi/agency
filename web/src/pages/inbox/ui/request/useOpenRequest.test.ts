@@ -20,7 +20,7 @@ it('clears the quoted composer state when keeping the comment clears its draft p
   expect(change).not.toHaveBeenCalled()
 })
 
-it('keeps the selected section open until the viewer starts another pick in the app', () => {
+it('keeps the selected section open, whatever the page says, until the viewer closes its box', () => {
   const cost = { id: 'cost', heading: 'Cost' }
   const allocation = { id: 'allocation', heading: 'Allocation' }
   const change = vi.fn()
@@ -35,6 +35,10 @@ it('keeps the selected section open until the viewer starts another pick in the 
   expect(result.current.commentPlace).toBe(cost.id)
   expect(result.current.pageLinks.isPicking).toBe(false)
   expect(control).toHaveBeenCalledExactlyOnceWith({ kind: 'pick' })
-  act(() => result.current.toggleCommentMode())
+  act(() => result.current.pageLinks.binding.onNews({ kind: 'picked', id: allocation.id }))
+  expect(change).toHaveBeenCalledExactlyOnceWith({ place: cost })
+  expect(result.current.commentPlace).toBe(cost.id)
+  act(() => result.current.closeCommentAt())
+  expect(result.current.isCommentMode).toBe(true)
   expect(result.current.pageLinks.isPicking).toBe(true)
 })

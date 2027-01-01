@@ -1,11 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { OrgChart } from '@/api/clientApi'
 import type { Panel } from '@/api/calls/unitPlugins'
-import type { Explanation } from '@/api/teamview'
-import { modelOf, ExplanationView } from '@/entities/explanation'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
-import { WithoutLinks } from '@/shared/ui/links'
+import { onDemand, OnDemandPart, whenIdle } from '@/shared/lib/loading'
 import { Loading, Skeleton } from '@/shared/Skeleton'
 import { Fold } from '@/shared/ui/fold'
 import { Info } from '@/shared/ui/info'
@@ -16,6 +14,18 @@ import { BrokenRule, RuleList } from './RuleLines'
 import './plugins.css'
 import '@/i18n/areas/part'
 import '@/i18n/areas/unitPlugins'
+
+// What draws tables and figures is fetched after the row, which needs none of it until it is opened.
+const pluginParts = onDemand(() => import('./PluginParts'))
+
+/** Whether the plugin shows something itself: by what it gave, until the files that draw it are here and say what of it can be drawn. They are asked for ahead of the press that opens the row. */
+function useHasParts(panel: Panel): boolean {
+  const [drawing, setDrawing] = useState(pluginParts.now)
+  const isGiven = partsOf(panel).length > 0
+  const isWanted = isGiven && drawing === undefined
+  useEffect(() => (isWanted ? whenIdle(() => void pluginParts.load().then(() => setDrawing(pluginParts.now()), () => undefined)) : undefined), [isWanted])
+  return drawing === undefined ? isGiven : drawing.isDrawn(panel)
+}
 
 interface Props {
   org: string
@@ -46,9 +56,9 @@ export function PluginRow({ org, panel, unit, chart }: Props) {
   const rules = rulesToKeep([panel])
   const foldedRules = rules.filter((one) => one.standing !== 'broken')
   const isWaiting = standingOf(panel).kind === 'waiting'
-  const model = modelOf({ parts: partsOf(panel) } as unknown as Explanation)
+  const hasParts = useHasParts(panel)
   const state = useStateLine(panel)
-  const hasMore = foldedRules.length > 0 || isWaiting || model !== undefined
+  const hasMore = foldedRules.length > 0 || isWaiting || hasParts
   const toggle = (): void => {
     setWasOpened(true)
     setOpen(!isOpen)
@@ -73,11 +83,11 @@ export function PluginRow({ org, panel, unit, chart }: Props) {
                   <Skeleton kind="box" />
                 </Loading>
               ) : null}
-              {model === undefined ? null : (
-                <WithoutLinks>
-                  <ExplanationView model={model} author={panel.label} />
-                </WithoutLinks>
-              )}
+              {hasParts ? (
+                <OnDemandPart source={pluginParts} shape={<Loading quiet><Skeleton kind="box" /></Loading>}>
+                  {({ PluginParts }) => <PluginParts panel={panel} />}
+                </OnDemandPart>
+              ) : null}
             </div>
           ) : null}
         </Fold>

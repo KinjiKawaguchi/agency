@@ -4,7 +4,7 @@ import AgencyModel
 import SwiftUI
 
 /// A priority as an icon: "!" for the highest, three bars with 3, 2 or 1 of them dark for high, medium and low, and three light bars for deferred and none. Drawn from the priority the
-/// node gave, and named for VoiceOver by the same words (`web/src/pages/org-chart/ui/tabs/tasks/icons.tsx`).
+/// node gave, and named for VoiceOver by the same words (`web/src/entities/task/ui/icons.tsx`).
 struct PriorityIcon: View {
     let priority: TicketPriority?
     @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 16

@@ -47,8 +47,8 @@ interface RowsProps {
 /**
  * What waits for the viewer under the inbox and under talk: the replies and signatures in the inbox's order, and the conversations with replies they
  * have not read. A conversation that is open keeps its row, though opening it reads its replies: a row that is pressed does not go from under the pointer.
- * They are read from the same answers as the entries' counts, so nothing more is asked. While those are read the rows are not known (undefined), and the entry's badge says that it is being read; when a
- * part of them cannot be read, the rest is shown and the badge carries the warning.
+ * They are read from the same answers as the entries' counts, so nothing more is asked. Until one of them has a row the rows are not known (undefined). While a part of them is still being read, or
+ * cannot be read, the rest is shown, and the entry's badge says which of the two it is.
  */
 export default function DesktopRows(props: RowsProps): ReactNode {
   const location = useRouterState({ select: (state) => state.location })
@@ -68,8 +68,8 @@ const lastingRows = (entry: string, rows: readonly EntryRow[]): readonly EntryRo
   entry === 'talk' ? rows.filter((row) => row.unread !== undefined || (row.agent !== undefined && hasUndelivered(row.agent))) : rows
 
 /**
- * What waits under an entry. While it is read, the room it took the last time is held, so that the entries below stay where they are when it comes. Where a part of it cannot be read, that room
- * stays for this visit under the rows that are there. The next visit holds what the rows took, so that no room is left for good for a team that never answers.
+ * What waits under an entry. While it is read, the room it took the last time is held, so that the entries below stay where they are when it comes. Where a part of it is still being read or cannot
+ * be read, that room stays under the rows that are there, for this visit at the longest. The next visit holds what the rows took, so that no room is left for good for a team that never answers.
  */
 function Waiting({ entry, label, rows, status, initialLines, onNamed }: RowsProps & { rows: readonly EntryRow[] | undefined }) {
   const [held, setHeld] = useState(initialLines)
@@ -79,9 +79,10 @@ function Waiting({ entry, label, rows, status, initialLines, onNamed }: RowsProp
     return () => onNamed(false)
   }, [isNamed, onNamed])
   const lines = rows === undefined ? held : linesOf(rows)
+  const isPartMissing = status === 'loading' || status === 'unreadable'
   const kept = rows === undefined || (status !== 'known' && status !== 'unreadable') ? undefined : linesOf(lastingRows(entry, rows))
   // Once every part was read, no more room is held than the rows take: what comes later grows into its place, and a later read that fails opens no gap.
-  if (rows !== undefined && status !== 'unreadable' && held > lines) setHeld(lines)
+  if (rows !== undefined && !isPartMissing && held > lines) setHeld(lines)
   useEffect(() => {
     if (kept !== undefined) keepLines(entry, kept)
   }, [entry, kept])
@@ -94,7 +95,7 @@ function Waiting({ entry, label, rows, status, initialLines, onNamed }: RowsProp
           <EntryRows label={label} rows={rows} isRoomHeld={held > 0} />
         </Suspense>
       )}
-      {status === 'unreadable' && held > lines ? <SidebarMenuSubRoom lines={held - lines} /> : null}
+      {isPartMissing && held > lines ? <SidebarMenuSubRoom lines={held - lines} isUnderRows={rows.length > 0} /> : null}
     </>
   )
 }
@@ -109,10 +110,11 @@ function useInboxRows({ pathname, search }: Place): readonly EntryRow[] | undefi
   const { me, teams, isLoading } = read
   const { entries } = useOutbox()
   const { t } = useI18n()
-  if (isLoading) return undefined
-  if (me === undefined) return []
+  if (me === undefined) return isLoading ? undefined : []
   const at = (row: DeskItem | HeldChange | FailedAnswer): string => ('phase' in row ? row.createdAt : 'request' in row ? lastAtOf(row.request) : row.receivedAt)
   const stopped = stoppedRequestsOf(read, openItems(teams), entries)
+  // A team that does not answer is asked for half a minute: what the others have is shown meanwhile, as in the inbox.
+  if (isLoading && stopped.rows.length === 0) return undefined
   return waitingForViewer(stopped.rows, rootChangesOf(me), stopped.disclosures, (item) => item, stopped.backed)
     .toSorted((a, b) => Number('phase' in a) - Number('phase' in b) || compareNewestFirst(at(a), at(b)))
     .map((row) => {

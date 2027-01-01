@@ -10,7 +10,7 @@ export function Places({ org, chart, member }: { org: string; chart: OrgChart; m
   const isPlaced = chart.units.some((one) => one.id === member.unit || member.heads.includes(one.id))
   if (!isPlaced) return null
   return (
-    <Part title={t.unitPerson.where.title} icon="org">
+    <Part title={t.unitPerson.where.title} icon="org-chart">
       <Place chart={chart} member={member} linkOrg={org} />
     </Part>
   )

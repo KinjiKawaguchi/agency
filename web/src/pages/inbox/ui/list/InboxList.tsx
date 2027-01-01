@@ -1,9 +1,10 @@
 import '@/i18n/areas/inboxPage'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import type { Me } from '@/api/clientApi'
 import type { UnreadTeam } from '@/entities/team'
+import { guestOf } from '@/entities/viewer'
 import { SignInExpiredError } from '@/api/session'
 import { failureText } from '@/api/failure'
 import { useI18n } from '@/i18n'
@@ -19,12 +20,14 @@ import { requestEntryOf, signEntryOf, type RequestEntry, type SignEntry } from '
 import { GroupBody, GroupHead } from './GroupHead'
 import { RequestCard, SignCard } from './InboxCard'
 import { InboxTop } from './InboxTop'
+import { InboxNotices } from './notices/InboxNotices'
 import { InboxSkeleton } from '../InboxSkeleton'
+import { DonePicture } from '../DonePicture'
 import { raisersOf } from './narrow/people'
 import type { RunPlace } from '../run/RunPlace'
 import { isToAnswer } from '../../model/toAnswer'
 import { unreadOf, useSeen } from './seen'
-import { TeamsUnread, type TroubledTeam } from '@/shared/TeamsUnread'
+import type { TroubledTeam } from '@/shared/useTeamsUnread'
 import { useSaysHere } from '@/shared/saidByPage'
 import { ReadFailed } from '@/shared/ui/read-failed'
 import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
@@ -87,10 +90,7 @@ function NothingWaits() {
   const { t } = useI18n()
   return (
     <div className="inbox-nothing is-done">
-      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <circle cx="24" cy="24" r="18" />
-        <path d="m16 24.5 5.5 5.5 11-11.5" />
-      </svg>
+      <DonePicture />
       <p>{t.inboxPage.empty.line}</p>
     </div>
   )
@@ -192,6 +192,13 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
       {list.map(card)}
     </div>
   )
+  const waitingRows = useRef<HTMLElement>(null)
+  const showUnsent = () => {
+    const mark = waitingRows.current?.querySelector('.failed-answer-label')
+    const row = mark?.closest<HTMLElement>('button, summary')
+    row?.focus({ preventScroll: true })
+    ;(row ?? waitingRows.current)?.scrollIntoView?.({ block: 'center' })
+  }
   const orderKeys = waiting.map((entry) => entry.key)
   // Requests with the most people waiting come first, followed by changes to sign.
   const runKeys = [...visibleMine.filter((entry) => !failed.has(entry.key) && isToAnswer(entry.item)).sort((one, other) => other.waiting - one.waiting), ...visibleSigns].map((entry) => entry.key)
@@ -210,13 +217,13 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
       {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
-        <TeamsUnread about="requests" isSeen={isSeen} teams={troubled} />
+        <InboxNotices isSeen={isSeen} teams={troubled} unsentCount={failed.size + disclosures.length} onShowUnsent={showUnsent} isShort={me.orgs.some((org) => org.recovery !== undefined)} hasNodes={guestOf(me) === undefined} />
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} isListLost={isListLost} />
       )}
       {needsWords && (wordFailures ? <LoadFailed isPart failures={wordFailures} onTryAgain={askWords} waiting={<Skeleton kind="line" />} /> : <Loading quiet><Skeleton kind="line" /></Loading>)}
       {waiting.length === 0 && disclosures.length === 0 ? null : (
-        <section>
+        <section ref={waitingRows}>
           {waiting.length === 0 ? null : rows(waiting, text.title)}
           {disclosures.length === 0 ? null : <OnDemandPart source={failedAnswers} shape={<Skeleton kind="line" />}>{(Rows) => <Rows me={me} entries={disclosures} />}</OnDemandPart>}
         </section>

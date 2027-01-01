@@ -45,6 +45,15 @@
   flex: none;
 }
 
+/* A face stands nearer to its name than the parts of the line to each other. */
+.request-meta > :first-child:not(:last-child, .request-team) {
+  margin-inline-end: -2px;
+}
+
+.request-meta > .request-when {
+  margin-inline-start: 2px;
+}
+
 .request-from,
 .request-team {
   flex: 0 1 auto;
@@ -55,7 +64,6 @@
 }
 
 .request-from {
-  color: var(--ink);
   font-weight: var(--weight-strong);
 }
 
@@ -126,7 +134,7 @@
   color: var(--ink);
 }
 
-.icon-button.request-icon:hover {
+.icon-button.request-icon:is(:hover, [aria-expanded='true']) {
   background: var(--hover);
 }
 
@@ -171,6 +179,7 @@
 
 .request-comments {
   position: relative;
+  display: inline-flex;
 }
 
 /* What the comment mode waits for. */
@@ -207,6 +216,10 @@
 
   .request-head-act {
     gap: var(--space-4);
+  }
+
+  .icon-button.request-icon.is-quiet {
+    color: var(--ink);
   }
 
   .request-meta [data-slot='hover-card-trigger'] > .request-from {

@@ -7,6 +7,8 @@ import { requestWords } from '../../model/requestWords'
 export interface Choice {
   key: string
   item: DeskItem
+  /** Who gave it: it is signed for that account or not at all. */
+  account: string
   /** What is sent: the option, or none for a reply in words, and the words. */
   draft: Draft
   /** The option's words as they were read; none for a reply in words. */
@@ -15,9 +17,9 @@ export interface Choice {
   madeAt: number
 }
 
-export function choiceOf(item: DeskItem, draft: Draft): Choice {
+export function choiceOf(item: DeskItem, draft: Draft, account: string): Choice {
   const option = item.request.options.find((one) => one.key === draft.choice)
-  return { key: item.key, item, draft, said: option?.text, madeAt: Date.now() }
+  return { key: item.key, item, account, draft, said: option?.text, madeAt: Date.now() }
 }
 
 /**

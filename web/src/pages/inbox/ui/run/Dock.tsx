@@ -25,6 +25,8 @@ import './dock.css'
 const SEEN_MS = 240
 
 interface DockProps extends DockActs {
+  /** The viewer: an option is the answer of the account that pressed it. */
+  account: string
   item: DeskItem
   draft: Draft
   /** Nothing is sent now: this device cannot sign, or what was read has been replaced. */
@@ -35,22 +37,22 @@ interface DockProps extends DockActs {
 }
 
 /** An option pressed is drawn as pressed for a moment, and then it is the answer. */
-function usePressed(item: DeskItem, draft: Draft, isOff: boolean, onAnswer: DockProps['onAnswer']): [string | undefined, (choice: string) => void] {
+function usePressed(account: string, item: DeskItem, draft: Draft, isOff: boolean, onAnswer: DockProps['onAnswer']): [string | undefined, (choice: string) => void] {
   const [pressed, setPressed] = useState<Choice>()
-  const latest = useRef({ item, isOff, onAnswer })
+  const latest = useRef({ account, item, isOff, onAnswer })
   useLayoutEffect(() => {
-    latest.current = { item, isOff, onAnswer }
+    latest.current = { account, item, isOff, onAnswer }
   })
   useEffect(() => {
     if (pressed === undefined) return undefined
     const timer = setTimeout(() => {
       setPressed(undefined)
       const current = latest.current
-      if (!current.isOff && standingOf(pressed, [current.item]) === 'same') current.onAnswer(pressed.draft)
+      if (!current.isOff && pressed.account === current.account && standingOf(pressed, [current.item]) === 'same') current.onAnswer(pressed.draft)
     }, SEEN_MS)
     return () => clearTimeout(timer)
   }, [pressed])
-  const press = (choice: string): void => setPressed((now) => now ?? choiceOf(item, { ...draft, choice }))
+  const press = (choice: string): void => setPressed((now) => now ?? choiceOf(item, { ...draft, choice }, account))
   return [pressed?.draft.choice ?? undefined, press]
 }
 
@@ -115,7 +117,7 @@ function useNote(hasOptions: boolean, draft: Draft, onChange: DockProps['onChang
 }
 
 /** All that can be done with the open request, always in sight under what is read: a press on an option decides; a request without options is replied to in words. */
-export function Dock({ item, draft, isOff, onChange, onAnswer, onSkip, talk, later, recommendedByPage }: DockProps) {
+export function Dock({ account, item, draft, isOff, onChange, onAnswer, onSkip, talk, later, recommendedByPage }: DockProps) {
   const { t } = useI18n()
   const text = t.oneByOne
   const { options } = item.request
@@ -123,7 +125,7 @@ export function Dock({ item, draft, isOff, onChange, onAnswer, onSkip, talk, lat
   const over = charactersOver(sentTextOf(draft))
   const cannotSend = isOff || over > 0
   const { isNoteAsked, isNoted, toggleNote } = useNote(hasOptions, draft, onChange)
-  const [pressed, press] = usePressed(item, draft, cannotSend, onAnswer)
+  const [pressed, press] = usePressed(account, item, draft, cannotSend, onAnswer)
   useNumbers((place) => {
     const option = options[place]
     if (option !== undefined && !cannotSend) press(option.key)

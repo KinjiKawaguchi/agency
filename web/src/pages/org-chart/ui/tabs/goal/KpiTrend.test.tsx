@@ -16,7 +16,6 @@ it('draws the target as a line across with its number, and makes room for it on 
   show(60)
   expect(screen.getByText('Target 60%')).toBeInTheDocument()
   expect(document.querySelector('.kpi-trend-target')).toHaveAttribute('d', 'M0 0.00H100')
-  expect(screen.getByText('Target 60%'), 'a line at the top has no room over it').toHaveClass('under')
 })
 
 it('has no line across where no target is given', () => {

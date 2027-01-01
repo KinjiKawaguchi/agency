@@ -187,25 +187,12 @@ fn taken_by(nodes: &[NodeConvergenceEntry], now: Option<OffsetDateTime>) -> Vec<
         .collect()
 }
 
-/// Whether a node that holds `version` is late at `now`: some node said it took a newer version more than
-/// `LATE_AFTER_SECONDS` before `now`, at a time not ahead of it. Another node's word can make a node late, never
-/// make it not late.
-fn is_behind(version: u64, taken: &[Taken<'_>], now: OffsetDateTime) -> bool {
-    taken.iter().any(|(newer, _, at)| {
-        let newest = NewestVersion {
-            version: *newer,
-            since: Some((*at).clone()),
-        };
-        is_late(version, &newest, now)
-    })
-}
-
 /// `convergence` settled at `now`: its `newest` worked out again, and each node that answered marked late or not, with
 /// since when it is behind.
 fn with_lateness(convergence: OrgConvergence, now: OffsetDateTime) -> OrgConvergence {
     let newest = newest_settled(&convergence.nodes, Some(now));
     let taken = taken_by(&convergence.nodes, Some(now));
-    let settled: Vec<(bool, Option<Timestamp>)> = convergence
+    let since: Vec<Option<Timestamp>> = convergence
         .nodes
         .iter()
         .map(|entry| match &entry.state {
@@ -213,18 +200,15 @@ fn with_lateness(convergence: OrgConvergence, now: OffsetDateTime) -> OrgConverg
                 version,
                 behind_since: noted,
                 ..
-            } => (
-                is_behind(*version, &taken, now),
-                behind_since(*version, noted.as_ref(), &taken, now),
-            ),
-            _ => (false, None),
+            } => behind_since(*version, noted.as_ref(), &taken, now),
+            _ => None,
         })
         .collect();
     let nodes = convergence
         .nodes
         .into_iter()
-        .zip(settled)
-        .map(|(entry, (is_late, behind_since))| {
+        .zip(since)
+        .map(|(entry, behind_since)| {
             let state = match entry.state {
                 NodeConvergenceState::Read {
                     version,
@@ -234,7 +218,7 @@ fn with_lateness(convergence: OrgConvergence, now: OffsetDateTime) -> OrgConverg
                 } => NodeConvergenceState::Read {
                     version,
                     took_at,
-                    is_late,
+                    is_late: is_late(behind_since.as_ref(), now),
                     behind_since,
                     teams,
                 },
@@ -545,9 +529,9 @@ mod tests {
     }
 
     proptest::proptest! {
-        /// For every set of nodes and every node added to it: a late node says since when it is behind, more than the
-        /// wait ago; no time is ahead of the clock; and what another node says makes no time a later one, nor takes it
-        /// away.
+        /// For every set of nodes and every node added to it: a node is late exactly when it says since when it is
+        /// behind and that is more than the wait ago; no time is ahead of the clock; and what another node says makes no
+        /// time a later one, nor takes it away, nor makes a late node not late.
         #[test]
         fn a_late_node_says_since_when_and_no_other_node_makes_it_later(
             nodes in proptest::collection::vec(any_noted_read(), 1..6),
@@ -560,9 +544,10 @@ mod tests {
             let wait = Duration::seconds(agency_proto::convergence::LATE_AFTER_SECONDS);
             for (since, is_late) in &before {
                 proptest::prop_assert!(since.is_none_or(|since| since <= now));
-                proptest::prop_assert!(!is_late || since.is_some_and(|since| now - since > wait));
+                proptest::prop_assert_eq!(*is_late, since.is_some_and(|since| now - since > wait));
             }
-            for ((was, _), (is, _)) in before.iter().zip(&after) {
+            for ((was, was_late), (is, is_late)) in before.iter().zip(&after) {
+                proptest::prop_assert!(!was_late || *is_late);
                 proptest::prop_assert!(was.is_none_or(|was| is.is_some_and(|is| is <= was)));
             }
         }

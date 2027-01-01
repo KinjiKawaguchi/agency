@@ -41,7 +41,7 @@ export default function Details({ chart, member }: { chart: OrgChart; member: Ch
     </>
   )
   return (
-    <Part title={t.unitPerson.permissions.title} icon="shield" about={about}>
+    <Part title={t.unitPerson.permissions.title} icon="permissions" about={about}>
       {reading.status === 'loading' ? <Skeleton kind="line" /> : answer === undefined ? (
         <div className="may-failed">
           <p role="status">{text.failed}</p>

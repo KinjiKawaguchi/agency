@@ -1,6 +1,6 @@
 /// What a screen has of a read of the node: nothing yet, part of it, a failure, or all of it. A count and an empty line ("no requests", "no tasks") are true
 /// only of the whole, so only `complete` has a value; what a `partial` holds is called `readSoFar`, a name that says it is not the whole. `ReadingGuardTests`
-/// keeps the stores from describing a read in any other way. The web has the same type with the same four cases (`web/src/reading/reading.ts`).
+/// keeps the stores from describing a read in any other way. The web has the same type with the same four cases (`web/src/shared/reading/reading.ts`).
 
 /// A part of a read that is not yet whole, and why.
 public struct Missing<Part: Sendable & Hashable>: Equatable, Sendable {

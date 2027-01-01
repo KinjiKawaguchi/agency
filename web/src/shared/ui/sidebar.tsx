@@ -286,13 +286,13 @@ function SidebarMenuBadge({
   )
 }
 
-/** The room of the rows under an entry (sidebar-sub.tsx) while they are read, so that they move nothing when they come. The folded sidebar shows no rows and holds none. */
-function SidebarMenuSubRoom({ lines }: { lines: number }) {
+/** The room of the rows under an entry (sidebar-sub.tsx) while they are read, so that they move nothing when they come. The folded sidebar shows no rows and holds none. `isUnderRows`: it goes on under rows that are there, which have the little room at the end already. */
+function SidebarMenuSubRoom({ lines, isUnderRows = false }: { lines: number; isUnderRows?: boolean }) {
   return (
     <div
       aria-hidden="true"
       data-slot="sidebar-menu-sub-room"
-      className="group-data-[collapsible=icon]:hidden"
+      className={cn("group-data-[collapsible=icon]:hidden", isUnderRows ? undefined : "pb-1.5")}
     >
       {Array.from({ length: lines }, (_, at) => (
         <div key={at} className="h-7 pointer-coarse:h-11" />

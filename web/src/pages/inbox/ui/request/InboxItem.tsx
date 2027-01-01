@@ -1,8 +1,8 @@
 import '@/i18n/areas/requestText'
 import '@/i18n/areas/openRequest'
-import { useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useState, type ReactNode, type Ref } from 'react'
 import type { Me } from '@/api/clientApi'
-import type { SigningState } from '@/device/useDecide'
+import type { SigningState } from '@/entities/device-key'
 import { charactersOver } from '@/shared/messageText'
 import { useI18n } from '@/i18n'
 import { printable } from '@/shared/printable'
@@ -88,11 +88,11 @@ interface TalkProps extends Pick<InboxItemProps, 'item' | 'draft'> {
 }
 
 /** The ways to comment: on a part of the page, and beside the request. */
-function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = false }: TalkProps & { /** In the dock, where the button beside it adds a comment to the answer. */ isBesideNote?: boolean }) {
+function Talk({ item, draft, open, links, drawerId, canComment, isBesideNote = false }: TalkProps & { /** In the dock, where the button beside it adds a comment to the answer, and the words of a draft are always in sight. */ isBesideNote?: boolean }) {
   const count = item.request.thread?.length ?? 0 /* stand-in-ok(optional): the node leaves the thread out when a request has none */
   return (
     <>
-      <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
+      <CommentsButton count={count} canComment={canComment && !isBesideNote} isDrawn={open.isDrawn} hasDraft={!isBesideNote && draftPlaceOf(item, draft) === 'comments'} drawerId={drawerId} onPress={() => open.setDrawn(!open.isDrawn)} />
       {canComment && links?.canPickInPage === true ? <CommentModeButton isOn={open.isCommentMode} onPress={open.toggleCommentMode} /> : null}
     </>
   )
@@ -152,6 +152,12 @@ function useDocument({ me, item, draft, onChange, sendPlaces, onNext, isCovered 
   const links = hasPage ? pageLinks : undefined
   const author = item.drafter?.label ?? printable(request.from)
   const canComment = canDecide(item) && actionsOf(item, draft).hasComment
+  // It is the team's turn once it has a comment: the button that ends the mode goes then, and the mode with it.
+  const isStranded = open.isCommentMode && !canComment
+  const { leaveCommentMode } = open
+  useEffect(() => {
+    if (isStranded) leaveCommentMode()
+  }, [isStranded, leaveCommentMode])
   const commentOn = (words: string): void => {
     onChange({ text: withQuote(t.openRequest.quoted(words), draft.text) })
     open.startComment()
@@ -207,7 +213,7 @@ function InboxDocument(props: InboxItemProps) {
           {dock === undefined ? <Tools {...talk} signing={signing} isHeld={isHeld} onChange={onChange} onSend={onSend} whole={whole} menuId={menuId} later={later} /> : null}
         </RequestHead>
         <CannotSignLine item={item} draft={draft} signing={signing} isDeciding={open.isDeciding} isDrawn={open.isDrawn} />
-        {open.isCommentMode ? <p className="request-pointing" role="status">{t.openRequest.commentModeIsOn}</p> : null}
+        {open.isCommentMode && pageLinks.isPicking ? <p className="request-pointing" role="status">{t.openRequest.commentModeIsOn}</p> : null}
         {hasPage ? (
           <div className="page-pane">
             {over}

@@ -5,13 +5,9 @@ import type { DeviceList } from '@/api/clientApi'
 import { useApi } from '@/api/context'
 import { DEVICES_KEY } from '@/api/queries'
 import { writeFailureText } from '@/api/writeFailure'
-import { THIS_BROWSER_CUSTODY } from '@/device/custody'
-import type { DeviceKey } from '@/device/deviceKey'
-import { enrollmentOf } from '@/device/enrollment'
-import { useKeyKeeping, type Keeping } from '@/device/keyKeeping'
+import { type DeviceKey, enrollmentOf, type Keeping, THIS_BROWSER_CUSTODY, useKeyKeeping, useReplaceDeviceKey } from '@/entities/device-key'
 import { MISSING_ORGS_ID } from '@/shared/missingOrgs'
 import { isKeyRevoked } from '../../model/signers/revokedKey'
-import { useReplaceDeviceKey } from '@/device/useDeviceKey'
 import { useI18n } from '@/i18n'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldError, FieldLabel } from '@/shared/ui/field'
@@ -38,10 +34,12 @@ function RevokedKey({ onNewKey }: { onNewKey: () => void }) {
   const words = t.devicesPage.revokedKey
   return (
     <div className="signers-part" role="alert">
-      <p className="signers-head">
-        <Trouble what={t.settingsSigners.removed}>{words.lead}</Trouble>
-      </p>
-      <p className="signers-why">{words.everyOrg}</p>
+      <div>
+        <p className="signers-head">
+          <Trouble what={t.settingsSigners.removed}>{words.lead}</Trouble>
+        </p>
+        <p className="signers-why">{words.everyOrg}</p>
+      </div>
       <Button type="button" disabled={renew.isPending} onClick={() => renew.mutate()}>
         {renew.isPending ? words.making : words.make}
       </Button>

@@ -11,7 +11,7 @@ interface SharedPart {
  */
 export const sharedParts: readonly SharedPart[] = [
   // The inbox, the opened request, a new task and the chat: how an answer is made and signed.
-  { name: 'signing', files: ['shared/signed-text/index.ts', 'shared/signed-text/time.ts', 'shared/signed-text/canonical.ts', 'shared/signed-text/signing.ts', 'device/signingState.ts', 'device/envelope.ts', 'device/useDecide.ts'] },
+  { name: 'signing', files: ['shared/signed-text/index.ts', 'shared/signed-text/time.ts', 'shared/signed-text/canonical.ts', 'shared/signed-text/signing.ts', 'entities/device-key/model/signingState.ts', 'features/sign-decision/index.ts', 'features/sign-decision/model/envelope.ts', 'features/sign-decision/model/useDecide.ts'] },
   // The inbox and the opened request. The opened request reads these without the whole inbox.
   {
     name: 'requestReading',
@@ -20,6 +20,7 @@ export const sharedParts: readonly SharedPart[] = [
       'pages/inbox/model/placedComment.ts',
       'pages/inbox/ui/decide/actions.ts',
       'pages/inbox/ui/request/explanation/useRichRequests.ts',
+      'features/confirm-before/index.ts',
       'features/confirm-before/model/confirmBefore.ts',
     ],
   },
@@ -40,9 +41,9 @@ export const sharedParts: readonly SharedPart[] = [
   },
   // Every page that writes: what is refused, and what a text and an id may be.
   { name: 'writeFailure', files: ['api/writeFailure.ts', 'shared/refusalCode.ts', 'shared/messageLimit.ts', 'shared/idForm.ts', 'shared/lib/placeId.ts'] },
-  // The pages with a list for each organization, and a part that opens to the whole page. Its stylesheet takes the few rules of the notice of a recovery along.
+  // The pages with a list for each organization, a list of many things that stand in one line, and a part that opens to the whole page. Its stylesheet takes the few rules of the notice of a recovery along.
   {
     name: 'whole',
-    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'features/recovery/ui/recovery.css'],
+    files: ['shared/orgChoice.ts', 'shared/whole/useEscape.ts', 'shared/whole/useWhole.ts', 'shared/whole/WholeButton.tsx', 'shared/whole/whole.css', 'features/recovery/ui/recovery.css', 'shared/ui/notice-things.tsx', 'shared/ui/notice-list.css'],
   },
 ]

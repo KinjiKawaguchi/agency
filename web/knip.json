@@ -1,6 +1,7 @@
 {
   // The files of the client that nothing reaches from its first script. Tests, stories, the mock, the test tools and the budgets do not count as readers: a file that only its own test imports is unused.
-  "entry": ["src/main.tsx!"],
+  // The second is put into the build's own loader of files on demand by vite/neededFirst.ts.
+  "entry": ["src/main.tsx!", "src/shared/lib/loading/neededFiles.ts!"],
   "project": ["src/**/*.{ts,tsx}!", "!src/**/*.{test,stories}.{ts,tsx}!", "!src/{mock,test,perf}/**!"],
   // Files that stay although the client does not reach them. Knip does not say when a name here is no longer needed: take it out with the file.
   "ignoreFiles": [

@@ -20,7 +20,7 @@
 .cp-dialog > span { white-space: nowrap; }
 .cp-dialog b { margin-top: 10px; animation: cp-press-late 6s infinite; }
 .cp-sent { position: absolute; inset: 30px 0 0; display: grid; place-content: center; justify-items: center; gap: 8px; font-size: var(--text-support); font-weight: 600; opacity: 0; animation: cp-sent-late 6s infinite; }
-.cp-sent i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ok); color: var(--bg); }
+.cp-sent i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--bg); }
 .cp-sent .icon { width: 20px; height: 20px; }
 .cp-side:not([data-on]) .cp-ask { opacity: 0; }
 .cp-side:not([data-on]) .cp-sent { opacity: 1; animation-name: cp-sent; }
