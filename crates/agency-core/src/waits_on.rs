@@ -1,6 +1,7 @@
 //! Which part of the way to an agent has not answered (docs/protocol.md, "Which part of the way is silent"), worked out
 //! from what this node saw itself: its own reads of the team's node, and when that node took the message.
 use crate::conversations::ConversationRecord;
+use crate::guests::Caller;
 use crate::node::Node;
 use crate::outbox::Parcel;
 use crate::views::Replica;
@@ -56,12 +57,13 @@ pub(crate) fn of_message(team_node: &TeamNode, record: &ConversationRecord) -> O
     Some(waits(SilentPart::Agent, since))
 }
 
-/// What a decision whose parcel is in the outbox waits for. `not_before` is the decision's own time for a guest, who is
-/// told nothing of the time before it, and none for the owner.
+/// What a decision whose parcel is in the outbox waits for. A guest is told nothing of the time before their own
+/// decision, `decided_at`; the owner is told since when it truly is.
 pub(crate) fn of_decision(
     team_node: &TeamNode,
     parcel: &Parcel,
-    not_before: Option<&Timestamp>,
+    caller: &Caller,
+    decided_at: &Timestamp,
 ) -> Option<WaitsOn> {
     let (part, since) = match team_node {
         TeamNode::Silent(since) => (SilentPart::TeamNode, since.clone()),
@@ -70,9 +72,9 @@ pub(crate) fn of_decision(
         }
         TeamNode::Here | TeamNode::Answers | TeamNode::Unknown => return None,
     };
-    let since = match not_before {
-        Some(made) if is_before(&since, made) => made.clone(),
-        _ => since,
+    let since = match caller {
+        Caller::Guest(_) if is_before(&since, decided_at) => decided_at.clone(),
+        Caller::Guest(_) | Caller::Owner => since,
     };
     Some(waits(part, since))
 }

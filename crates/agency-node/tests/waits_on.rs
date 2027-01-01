@@ -4,14 +4,16 @@ mod common;
 
 use agency_core::conversations::{read_runtime, read_team_node, store, ConversationRecord};
 use agency_core::outbox::deliver_due;
-use agency_core::views::refresh;
-use agency_proto::clock::Duration;
-use agency_proto::{AccountKey, EnvelopeId};
+use agency_core::views::{refresh, Replica};
+use agency_proto::clock::{self, Duration};
+use agency_proto::reason::ReasonCode;
+use agency_proto::{AccountKey, Envelope, EnvelopeId, EnvelopeKind, Kind, Signed};
+use common::guests::{call, with_guest, CAROL};
 use common::talk::{delivered, ready, remote, send, written};
 use common::{
     answer, device, get, id, joined_bob, post, sign_answer_as, Running, ENVELOPES, TOKEN,
 };
-use reqwest::StatusCode;
+use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 
 const WEB: &str = "/api/orgs/acme/teams/web";
@@ -222,5 +224,51 @@ async fn a_decision_for_a_team_here_waits_for_the_agent_once_the_runtime_did_not
         tried["waitsOn"],
         json!({ "part": "agent", "since": kept }),
         "{tried}"
+    );
+}
+
+/// A guest's decision waits while its team goes to another node, which has been silent since before the decision.
+#[tokio::test]
+async fn a_guest_is_not_told_that_a_node_was_silent_before_they_decided() {
+    let (alice, laptop) = with_guest().await;
+    let envelope = Envelope {
+        id: EnvelopeId::from_bytes([0x82; 16]),
+        org: id("acme"),
+        team: id("app"),
+        kind: EnvelopeKind::Answer,
+        target: "r-2".into(),
+        payload: answer("ok"),
+        account: id("carol"),
+        at: alice.node.now_text(),
+    };
+    let signer = laptop.public().device_id();
+    let signed = Signed::sign(Kind::Envelope, envelope, signer, &laptop).unwrap();
+    let body = Some(json!({ "envelope": signed }));
+    let (status, kept) = call(&alice, Method::POST, ENVELOPES, CAROL, body).await;
+    assert_eq!(status, 202, "{kept}");
+
+    let silent_since = clock::format(alice.node.now() - Duration::hours(2));
+    let silent = Replica {
+        tried_at: alice.node.now_text(),
+        error_code: Some(ReasonCode::CouldNotReach),
+        failures: 3,
+        failing_since: Some(silent_since),
+        ..Replica::default()
+    };
+    alice
+        .node
+        .update_config(|config| config.teams.clear())
+        .unwrap();
+    let store = alice.node.store();
+    store
+        .save_replica(&id("acme"), &id("app"), &silent)
+        .unwrap();
+
+    let (_, log) = call(&alice, Method::GET, "/api/decisions", CAROL, None).await;
+    let entry = &log["entries"][0];
+    assert_eq!(
+        entry["state"]["waitsOn"],
+        json!({ "part": "teamNode", "since": entry["decidedAt"] }),
+        "{log}"
     );
 }

@@ -518,9 +518,8 @@ fn entry_of(
 ) -> Option<DecisionEntry> {
     let decided_at = timestamp(Some(&record.at))?;
     let state = state_of(&record, &decided_at, pending, refused, |parcel| {
-        let not_before = matches!(caller, Caller::Guest(_)).then_some(&decided_at);
         let team_node = waits_on::team_node(node, &record.org, &record.team);
-        waits_on::of_decision(&team_node, parcel, not_before)
+        waits_on::of_decision(&team_node, parcel, caller, &decided_at)
     });
     Some(DecisionEntry {
         id: record.id.as_str().to_owned(),

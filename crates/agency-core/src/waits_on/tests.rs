@@ -1,5 +1,6 @@
 use super::*;
 use crate::conversations::{MessageState, RecordEntry};
+use crate::guests::Guest;
 use crate::outbox::ParcelBody;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
 use proptest::prelude::*;
@@ -89,7 +90,15 @@ fn a_silent_node_comes_before_the_agent_also_for_a_message_it_had_taken() {
 #[test]
 fn a_node_that_answers_with_an_error_or_was_not_read_names_no_part() {
     assert_eq!(of_message(&TeamNode::Unknown, &message(Some(HANDED))), None);
-    assert_eq!(of_decision(&TeamNode::Unknown, &decision(3), None), None);
+    assert_eq!(
+        of_decision(
+            &TeamNode::Unknown,
+            &decision(3),
+            &Caller::Owner,
+            &time(TAKEN)
+        ),
+        None
+    );
 }
 
 #[test]
@@ -100,14 +109,25 @@ fn a_message_to_a_team_here_waits_for_the_agent_since_this_node_took_it() {
 
 #[test]
 fn a_decision_for_a_team_here_says_nothing_before_its_first_try_has_ended() {
-    assert_eq!(of_decision(&TeamNode::Here, &decision(0), None), None);
-    let tried = of_decision(&TeamNode::Here, &decision(1), None);
+    assert_eq!(
+        of_decision(&TeamNode::Here, &decision(0), &Caller::Owner, &time(TAKEN)),
+        None
+    );
+    let tried = of_decision(&TeamNode::Here, &decision(1), &Caller::Owner, &time(TAKEN));
     assert_eq!(tried, said(SilentPart::Agent, TAKEN));
 }
 
 #[test]
 fn a_decision_on_its_way_to_a_node_that_answers_says_nothing() {
-    assert_eq!(of_decision(&TeamNode::Answers, &decision(1), None), None);
+    assert_eq!(
+        of_decision(
+            &TeamNode::Answers,
+            &decision(1),
+            &Caller::Owner,
+            &time(TAKEN)
+        ),
+        None
+    );
 }
 
 #[test]
@@ -144,9 +164,10 @@ proptest! {
         let made = time(TAKEN);
         let begun = format(parse(TAKEN).unwrap() - Duration::seconds(silent_for));
         let silent = TeamNode::Silent(time(&begun));
-        let owners = of_decision(&silent, &decision(1), None).unwrap();
+        let owners = of_decision(&silent, &decision(1), &Caller::Owner, &made).unwrap();
         prop_assert_eq!(owners.since.as_str(), begun.as_str());
-        let guests = of_decision(&silent, &decision(1), Some(&made)).unwrap();
+        let guest = Caller::Guest(Guest::new("carol@example.com", id("acme"), id("carol")));
+        let guests = of_decision(&silent, &decision(1), &guest, &made).unwrap();
         let later = if silent_for > 0 { TAKEN } else { begun.as_str() };
         prop_assert_eq!(guests.since.as_str(), later);
     }
