@@ -10,8 +10,8 @@ interface SharedPart {
  * part holds only what nearly the same pages use: what a page may weigh is in `web/budget/`.
  */
 export const sharedParts: readonly SharedPart[] = [
-  // The inbox, the opened request, a new task and the chat: how an answer is made and signed, and where the settings say what is missing for it.
-  { name: 'signing', files: ['shared/signed-text/index.ts', 'shared/signed-text/time.ts', 'shared/signed-text/canonical.ts', 'shared/signed-text/signing.ts', 'device/signingState.ts', 'device/envelope.ts', 'device/useDecide.ts', 'shared/missingOrgs.ts'] },
+  // The inbox, the opened request, a new task and the chat: how an answer is made and signed.
+  { name: 'signing', files: ['shared/signed-text/index.ts', 'shared/signed-text/time.ts', 'shared/signed-text/canonical.ts', 'shared/signed-text/signing.ts', 'device/signingState.ts', 'device/envelope.ts', 'device/useDecide.ts'] },
   // The inbox and the opened request. The opened request reads these without the whole inbox.
   {
     name: 'requestReading',
