@@ -133,6 +133,8 @@ describe('a later read that fails for another reason', () => {
     const first = notes(TARGETS)[0]?.textContent
     await act(() => vi.advanceTimersByTimeAsync(600_000))
     await failNext(['the org’s numbers', 'the units’ own numbers'], 500)
+    // Until the second failure is drawn the line is the first one's in any case.
+    await act(() => vi.advanceTimersByTimeAsync(1000))
     expect(notes(TARGETS).map((note) => note.textContent)).toEqual([first])
   })
 
