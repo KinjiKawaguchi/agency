@@ -122,9 +122,12 @@ export function DeskPage({ selected: requested, onSelect }: DeskPageProps) {
   // Going through the requests one after another, over the whole window: which ones, as the list showed them, and the one that is open there.
   const [running, setRunning] = useState<{ Place: typeof RunPlace; keys: readonly string[] }>()
   const [openInRun, setOpenInRun] = useState<string>()
-  // A page that was reloaded or left while answers were held back did not send them.
+  // A page that was reloaded, left or given to another account while answers were held back did not send them.
   const [unsent, setUnsent] = useState<readonly string[]>()
-  useEffect(() => setUnsent(takeUnsent()), [])
+  const account = me?.account.id
+  useEffect(() => {
+    if (account !== undefined) setUnsent(takeUnsent(account))
+  }, [account])
   const endRun = (settled: readonly string[]): void => {
     setRunning(undefined)
     setOpenInRun(undefined)
