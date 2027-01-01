@@ -84,22 +84,6 @@
   height: 32px;
 }
 
-.claim-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 24px;
-  border: none;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font: inherit;
-  font-weight: 650;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
 @media (max-width: 480px) {
   .claim {
     padding: 20px 18px;

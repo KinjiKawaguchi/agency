@@ -111,9 +111,9 @@ export function AccountFace() {
   const { label, mark } = viewer
   return (
     <>
-      <button ref={face} type="button" className="account-face" aria-label={label} title={label} aria-haspopup="dialog" popoverTarget={MENU} onClick={press}>
+      <PlainButton look="bare" ref={face} className="account-face" aria-label={label} title={label} aria-haspopup="dialog" popoverTarget={MENU} onClick={press}>
         {mark}
-      </button>
+      </PlainButton>
       {menu}
     </>
   )

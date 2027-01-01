@@ -10,6 +10,7 @@ import { ProgressRing } from '@/shared/ui/progress-ring'
 import type { Fold, Row, ShownKind, ShownRun, ShownStep } from '../model/shownPlan'
 import { progressOf } from '../model/shownPlan'
 import { Chevron, StepMark } from './TimelineIcons'
+import { PlainButton } from '@/shared/ui/plain-button'
 
 export interface PlanTeam {
   org: string
@@ -49,10 +50,10 @@ interface HeadProps {
 export function RowHead({ isOpen, onToggle, children }: HeadProps) {
   if (onToggle === undefined) return <div className="tl-head">{children}</div>
   return (
-    <button type="button" className="tl-head" aria-expanded={isOpen} onClick={onToggle}>
+    <PlainButton look="bare" className="tl-head" aria-expanded={isOpen} onClick={onToggle}>
       {children}
       <Chevron />
-    </button>
+    </PlainButton>
   )
 }
 

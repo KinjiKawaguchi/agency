@@ -3,6 +3,7 @@ import { Fragment } from 'react'
 import { Icon } from '@/icons/Icon'
 import { useI18n } from '@/i18n'
 import type { ClaimState } from '@/api/claimShapes'
+import { plainLook } from '@/shared/ui/plain-button'
 import { Sentence } from './Sentence'
 import '@/i18n/areas/claim'
 
@@ -40,7 +41,7 @@ export function ClaimDone({ claim }: { claim: ClaimState }) {
       <span className="claim-mark"><Icon name="check" /></span>
       <h1 className="claim-title">{text.inTitle}</h1>
       <p className="claim-sentence" role="status"><Sentence parts={text.inLead(claim.seat, claim.org)} /></p>
-      <Link className="claim-button" to="/desk"><Icon name="inbox" />{text.toDesk}</Link>
+      <Link className={plainLook('primaryLarge')} to="/desk"><Icon name="inbox" />{text.toDesk}</Link>
     </>
   )
 }
