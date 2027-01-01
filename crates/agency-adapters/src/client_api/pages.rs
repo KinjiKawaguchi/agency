@@ -100,7 +100,8 @@ fn has_twin(path: &str) -> bool {
     path.starts_with("assets/") && (path.ends_with(".js") || path.ends_with(".css"))
 }
 
-/// Whether the client says that it reads gzip: it names it, and not with a weight of 0 (RFC 9110, 12.5.3).
+/// Whether the client says that it reads gzip: it names it, in any case of letters, and not with a weight of 0 (RFC
+/// 9110, 12.5.3). A client that names only `*`, or sends no such header, gets the plain file, which each can read.
 fn reads_gzip(headers: &HeaderMap) -> bool {
     headers
         .get_all(header::ACCEPT_ENCODING)

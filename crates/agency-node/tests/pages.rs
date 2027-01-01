@@ -3,7 +3,9 @@
 mod common;
 
 use common::{alice, get, APP_COMPRESSED, TOKEN};
-use reqwest::header::{HeaderMap, ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, DATE, VARY};
+use reqwest::header::{
+    HeaderMap, ACCEPT_ENCODING, ACCEPT_RANGES, CONTENT_ENCODING, CONTENT_LENGTH, DATE, ETAG, VARY,
+};
 
 #[tokio::test]
 async fn a_missing_file_is_not_found_and_only_a_route_gets_the_page() {
@@ -107,7 +109,7 @@ async fn a_script_is_sent_compressed_to_a_client_that_reads_it_and_plain_to_anot
     assert_eq!(compressed[CONTENT_ENCODING], "gzip");
     assert_eq!(bytes, APP_COMPRESSED);
 
-    for reads in [None, Some("br"), Some("gzip;q=0")] {
+    for reads in [None, Some("br"), Some("*"), Some("gzip;q=0")] {
         let (plain, bytes) = fetch(reads).await;
         assert!(!plain.contains_key(CONTENT_ENCODING), "{reads:?}");
         assert_eq!(bytes, "console.log(1)", "{reads:?}");
@@ -119,6 +121,10 @@ async fn a_script_is_sent_compressed_to_a_client_that_reads_it_and_plain_to_anot
     assert_eq!(compressed["cache-control"], "no-store");
     assert_eq!(compressed["x-content-type-options"], "nosniff");
     assert!(compressed.contains_key("content-security-policy"));
+    // Either would have to differ between the two forms, so the node gives neither.
+    for name in [ETAG, ACCEPT_RANGES] {
+        assert!(!compressed.contains_key(&name), "{name}");
+    }
 }
 
 #[tokio::test]
