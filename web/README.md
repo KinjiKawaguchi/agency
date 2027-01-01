@@ -118,6 +118,8 @@ What each limit is for:
 - A chunk's own limit: how long a person waits for one page, tab or sheet after they ask for it.
 - The growth: that one pull request does not use up the room of the others.
 
+The sizes are those of gzip, which is what goes over the line: the build writes each script and style sheet under `assets/` a second time, compressed (`vite/compressed.ts`), and the node sends that one to a browser that reads it. What carries a token or anything of an account is never compressed, so the page's HTML and every answer of the API go out as they are (`docs/protocol.md`, "Who is let in").
+
 All the script together (`totalJsGzip.json`) is a record and no limit. Nobody loads all of it, so nobody waits for it, and a feature that adds a screen moves it. The build prints it beside the number on record and never fails for it; the number is written anew when a release is made.
 
 The build prints a note for each ceiling with less than 1 kB of room left. A note is looked at when a release is made (`docs/releasing.md`, step 7), and the ceiling is raised in a pull request of its own that says what grew.

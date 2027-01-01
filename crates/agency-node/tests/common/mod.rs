@@ -52,6 +52,9 @@ pub const TOKEN: &str = "test-token-0123456789abcdef";
 /// the web client's own landing page of a claim link with its style and script.
 pub struct TestWeb;
 
+/// What stands for the compressed bytes of `assets/app.js`: the node sends them as they are and never reads them.
+pub const APP_COMPRESSED: &[u8] = b"\x1f\x8b the compressed script";
+
 impl Assets for TestWeb {
     fn get(&self, path: &str) -> Option<Cow<'static, [u8]>> {
         let files: HashMap<&str, &[u8]> = HashMap::from([
@@ -60,6 +63,11 @@ impl Assets for TestWeb {
                 b"<html><head><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\" /><title>Agency</title></head><body></body></html>" as &[u8],
             ),
             ("assets/app.js", b"console.log(1)"),
+            ("assets/app.js.gz", APP_COMPRESSED),
+            // A build without the twin of this one.
+            ("assets/app.css", b"a { color: red }"),
+            // No build writes this. It shows that the page would be sent as it is even then.
+            ("index.html.gz", b"never sent"),
             (
                 "frame/mock.html",
                 b"<!doctype html><meta name=\"agency-token\" content=\"__AGENCY_TOKEN__\"><script src=\"mock.js\"></script>" as &[u8],
