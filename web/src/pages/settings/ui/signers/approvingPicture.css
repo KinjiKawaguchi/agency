@@ -53,7 +53,7 @@
   .ap-card.ap-turns > [data-turn='after'] .icon { width: 14px; height: 14px; }
   .ap-between i { width: 20px; height: 20px; font-size: var(--text-support); }
 }
-@container (max-width: 310px) {
+@container (max-width: 300px) {
   /* Too narrow for the word between the screens: it stands over them, and they are as much lower. */
   .ap { grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr); padding: 30px 0 12px; background: none; font-size: 10px; }
   .ap-frame { height: 194px; }

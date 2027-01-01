@@ -4,4 +4,5 @@
 .settings-node-add, .settings-node-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .settings-node-add { padding: 8px 0; }
 .settings-node-form { display: flex; flex-direction: column; gap: 12px; max-width: 400px; padding: 16px 0; }
+.settings-node-form label { font-weight: var(--weight-normal); }
 .settings-node-field { display: grid; gap: 8px; }
