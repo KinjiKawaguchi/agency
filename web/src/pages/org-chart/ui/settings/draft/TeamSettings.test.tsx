@@ -7,6 +7,10 @@ import { ToastProvider } from '@/shared/Toasts'
 import { playPopovers } from '@/test/popovers'
 import { at, example } from './TeamSettings.stories'
 import TeamSettings from './TeamSettings'
+import { partInfo } from '@/shared/partInfo'
+
+// What is behind the ⓘ is read here, and its file comes later than the page.
+beforeAll(() => partInfo.load())
 
 beforeEach(playPopovers)
 

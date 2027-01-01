@@ -1,6 +1,7 @@
 import '@/i18n/areas/putOff'
 import '@/i18n/areas/inboxPage'
 import '@/i18n/areas/openRequest'
+import '@/i18n/areas/waitingRequest'
 import type { ReactNode } from 'react'
 import type { Me } from '@/api/clientApi'
 import { useI18n } from '@/i18n'
@@ -67,7 +68,7 @@ export function WhoAnswers({ item }: Pick<RequestHeadProps, 'item'>) {
       {canDecide(item) ? null : (
         <p className="request-line is-others">
           <Icon name="clock" />
-          {item.inTalk ? t.putOff.waiting : decider === undefined ? text.waitsForOther : text.waitsFor(decider)}
+          {item.inTalk ? t.putOff.waiting : decider === undefined ? t.waitingRequest.another : text.waitsFor(decider)}
         </p>
       )}
     </>

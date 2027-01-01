@@ -1,0 +1,10 @@
+/* The ⓘ until it is pressed: as large as the one that opens, also to a finger, and in its colours (ui/info.tsx). */
+.later-info-place { display: contents; }
+.icon-button.later-info { position: relative; min-width: 24px; min-height: 24px; margin: -2px -4px; border-radius: 50%; color: var(--ink-3); }
+.later-info::after { content: ''; position: absolute; inset: -10px; }
+.later-info .icon { flex: none; width: 17px; height: 17px; }
+.later-info.is-said { position: relative; display: inline-flex; align-items: center; min-width: 0; gap: 6px; margin: 0 -8px; padding: 4px 8px; border-radius: 999px; color: var(--ink-3); text-align: left; transition: background-color var(--time-touch); }
+.later-info.is-said::after { inset: -6px 0; }
+.later-info.is-said.is-trouble { color: var(--destructive-text); font-weight: 600; }
+.later-info.is-said:hover { background: var(--hover); }
+.later-info.is-said:not(.is-trouble):hover { color: var(--ink); }
