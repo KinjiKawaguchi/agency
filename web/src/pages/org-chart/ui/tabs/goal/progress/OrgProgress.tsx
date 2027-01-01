@@ -9,15 +9,14 @@ import { Icon } from '@/icons/Icon'
 import { IconButton } from '@/icons/IconButton'
 import { useRead } from '@/shared/reading'
 import { knownReasonCode } from '@/shared/reasonCode'
-import { Part } from '@/shared/Part'
-import { Skeleton } from '@/shared/Skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import '@/shared/ui/theme.css'
 import { teamsUnder } from '../../../../model/subtree'
 import { daysOf, teamRowsOf } from './progressModel'
 import type { OrgProgressRead } from './progressAnswers'
-import { PROGRESS_DAYS, progressQuery, type ProgressDays } from './progressQuery'
-import './progress.css'
+import { PROGRESS_DAYS, type ProgressDays } from './progressDays'
+import { progressQuery } from './progressQuery'
+import { Figure, ProgressPart, ProgressWaits } from './ProgressWaits'
 import '@/i18n/areas/durationUnits'
 import '@/i18n/areas/unitState'
 
@@ -47,13 +46,13 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
     return code === undefined ? t.unitState.progress.teamFailed(labelOf(team)) : t.unitState.progress.teamFailedFor(labelOf(team), t.app.reasonCodes[code])
   }
   return (
-    <Part title={t.unitState.progress.title} icon="activity" className="op" end={<Period days={days} onDays={setDays} />}>
+    <ProgressPart end={<Period days={days} onDays={setDays} />}>
       {reading.status === 'unreadable' ? (
         <div className="op-fail" role="status">
           <span>{t.unitState.progress.failed}</span>
           <IconButton icon="refresh" onClick={readAgain} />
         </div>
-      ) : (
+      ) : progress === undefined ? <ProgressWaits /> : (
         <>
           <Figures progress={progress} />
           <Days progress={progress} />
@@ -66,7 +65,7 @@ export function OrgProgress({ org, chart, unit }: { org: string; chart: OrgChart
           ))}
         </>
       )}
-    </Part>
+    </ProgressPart>
   )
 }
 
@@ -86,38 +85,29 @@ function Period({ days, onDays }: { days: ProgressDays; onDays: (days: ProgressD
 }
 
 /** What the cost figure leaves out: with no cost, that no team reports usage; with the cost of some teams only, how many are not in it (the figure would read as the whole). */
-function costNote(progress: OrgProgressRead | undefined, labels: { costNotKnown: string; costLeftOut: (unknown: number, total: number) => string }): string | undefined {
-  if (progress === undefined) return undefined
+function costNote(progress: OrgProgressRead, labels: { costNotKnown: string; costLeftOut: (unknown: number, total: number) => string }): string | undefined {
   if (progress.costUsd === undefined) return labels.costNotKnown
   const unknown = progress.byTeam.filter((team) => team.costUsd === undefined).length
   return unknown === 0 ? undefined : labels.costLeftOut(unknown, progress.byTeam.length)
 }
 
-function Figures({ progress }: { progress: OrgProgressRead | undefined }) {
+function Figures({ progress }: { progress: OrgProgressRead }) {
   const { t, fmt } = useI18n()
   const labels = t.unitState.progress.figures
   const money = (amount: number) => `$${fmt.integer(Math.round(amount))}`
-  const figure = (key: string, label: string, value: React.ReactNode, note?: string) => (
-    <div key={key} className="op-figure">
-      <b>{progress === undefined ? <Skeleton kind="short" /> : value}</b>
-      <span>{label}</span>
-      {progress === undefined || note === undefined ? null : <span>{note}</span>}
-    </div>
-  )
   return (
     <div className="op-figures">
-      {figure('merged', labels.merged, progress?.merged)}
-      {figure('reverts', labels.reverts, progress?.reverts)}
-      {figure('members', labels.members, <>{progress?.membersBusy}<small> / {progress?.members.length}</small></>)}
-      {progress !== undefined && progress.utilization === undefined ? null : figure('busy', labels.busy, <>{progress?.utilization === undefined ? null : Math.round(progress.utilization * 100)}<small>%</small></>)}
-      {figure('cost', labels.cost, progress?.costUsd === undefined ? '—' : money(progress.costUsd), costNote(progress, labels))}
+      <Figure label={labels.merged}>{progress.merged}</Figure>
+      <Figure label={labels.reverts}>{progress.reverts}</Figure>
+      <Figure label={labels.members}>{progress.membersBusy}<small> / {progress.members.length}</small></Figure>
+      {progress.utilization === undefined ? null : <Figure label={labels.busy}>{Math.round(progress.utilization * 100)}<small>%</small></Figure>}
+      <Figure label={labels.cost} note={costNote(progress, labels)}>{progress.costUsd === undefined ? '—' : money(progress.costUsd)}</Figure>
     </div>
   )
 }
 
-function Days({ progress }: { progress: OrgProgressRead | undefined }) {
+function Days({ progress }: { progress: OrgProgressRead }) {
   const { t, fmt } = useI18n()
-  if (progress === undefined) return <div className="op-days"><Skeleton kind="box" /></div>
   const days = daysOf(progress)
   const shows = (index: number) => (days.length <= 14 ? true : (days.length - 1 - index) % 5 === 0)
   return (
@@ -133,10 +123,9 @@ function Days({ progress }: { progress: OrgProgressRead | undefined }) {
   )
 }
 
-function Teams({ progress, labelOf }: { progress: OrgProgressRead | undefined; labelOf: (team: string) => string }) {
+function Teams({ progress, labelOf }: { progress: OrgProgressRead; labelOf: (team: string) => string }) {
   const { t, fmt } = useI18n()
   const text = t.unitState.progress
-  if (progress === undefined) return <div className="op-teams"><h4>{text.teams}</h4><Skeleton kind="line" /><Skeleton kind="line" /></div>
   const rows = teamRowsOf(progress)
   if (rows.length === 0) return null
   return (
