@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
-import type { OrgChart } from '../api/clientApi'
+import type { OrgChart } from '@/api/clientApi'
 import type { Notice, NoticeTarget } from './present'
-import { isOsNoticeOn } from './osChoice'
+import { isOsNoticeOn } from '@/shared/osChoice'
 
 const ICON = '/icons/icon-192.png'
 

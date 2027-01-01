@@ -1,8 +1,8 @@
-import type { DecisionLog, DeviceList } from '../api/clientApi'
-import { sampleTeamView } from '../api/teamview'
-import { teamOf } from '../test/views'
+import type { DecisionLog, DeviceList } from '@/api/clientApi'
+import { sampleTeamView } from '@/api/teamview'
+import { teamOf } from '@/test/views'
 import { advance, START, type Own } from './engine'
-import type { ConversationAnswer, ConversationListAnswer } from '../api/conversationAnswers'
+import type { ConversationAnswer, ConversationListAnswer } from '@/api/conversationAnswers'
 import { conversationOnScreen, conversationReadingOf, conversationsEnded, conversationsToRead, decisionStatesOf, deviceKeysOf, teamReadingOf, teamReadings, unreadTeam } from './readings'
 
 const own: Own = { deviceKey: 'own', canApprove: true, sentDecisionIds: [] }
