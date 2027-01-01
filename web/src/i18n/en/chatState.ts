@@ -26,6 +26,7 @@ export const chatState = {
   homeRefused: (reason: string) => `The home node did not accept it: “${reason}”`,
   checking: 'Checking delivery',
   checkingWhy: 'Delivery has not been confirmed yet.',
+  teamNodeSilent: 'The team’s node has not answered yet.',
   unknownWhy: 'This browser does not recognize the delivery state reported by the node.',
   noReplyWhy: 'It was delivered. Sending again sends the same text as a new message.',
   register: 'Register this browser',

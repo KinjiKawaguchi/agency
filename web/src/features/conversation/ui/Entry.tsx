@@ -102,6 +102,8 @@ function AgentEntry({ entry, conversation, isAfterPause, isComing, unread }: Ent
 function waitingOf(t: Messages, message: OwnItem, conversation: ConversationAnswer): { state: 'queued' | 'unknown'; what: string; why: string } | undefined {
   if (message.state === 'unknown') return { state: 'unknown', what: t.talk.message.unknown, why: t.chatState.unknownWhy }
   if (message.state !== 'queued') return undefined
+  // The team's node comes before the agent: while it is silent, the agent's state is only the last one the home node read.
+  if (message.waitsOn?.part === 'teamNode') return { state: 'queued', what: t.chatState.checking, why: t.chatState.teamNodeSilent }
   // Queued covers both hops. Only the agent’s own state tells us it is away.
   if (conversation.state === 'away') return { state: 'queued', what: t.chatState.queued(conversation.label), why: t.chatState.queuedAway }
   return { state: 'queued', what: t.chatState.checking, why: t.chatState.checkingWhy }
