@@ -142,6 +142,7 @@ EXAMPLES = {
     'the tests, the release scripts and the notes of the Apple apps: nothing the apps are built from': ('apple/scripts/test/run.sh', {'apple'}),
     'the Apple apps and their scripts; the apps are built from it': ('apple/App/Main.swift', {'apple', 'apple-build'}),
     'the release scripts, tested with the scripts': ('android/release/test/run.sh', {'android', 'repo'}),
+    'the check of the notices on an emulator, whose tools are tested with the scripts': ('android/app/tools/notices_adb.py', {'android', 'repo'}),
     'the authenticated signing lifecycle': ('android/app/src/main/kotlin/agency/android/app/signing/SigningOperation.kt', {'android', 'proofs'}),
     'the draft lifecycle model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/drafts/FileMessageDraftStore.kt', {'android', 'proofs'}),
     'the signed message retention model maps to this store': ('android/app/src/main/kotlin/agency/android/app/talk/outbox/FileMessageStore.kt', {'android', 'proofs'}),

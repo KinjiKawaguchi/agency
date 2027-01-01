@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Callable
 
 import notices_node
+from notices_adb import Adb, Failed, StoodStill, expect
 
 PACKAGE = "io.github.kinjikawaguchi.agency"
 ACTIVITY = f"{PACKAGE}/agency.android.app.MainActivity"
@@ -20,26 +21,12 @@ JOB_WORKER = "agency.android.app.notices.NoticeWorker"
 JOB_TRIES = 3
 SCREEN_TREE = "/data/local/tmp/ui.xml"
 DUMP_TIMED_OUT = "Screen dump reached its device timeout"
+# The device ends a dump after 17 s by itself.
+DUMP_SECONDS = 40
 # Past the 15 minutes of the periodic job: WorkManager does not run one before its time, whoever asks it to.
 PERIOD_SECONDS = 16 * 60
 
 Node = dict[str, str]
-
-
-class Failed(Exception):
-    pass
-
-
-def expect(condition: bool, what: str) -> None:
-    if not condition:
-        raise Failed(what)
-
-
-def wait(what: str, read: Callable[[], object], seconds: int = 60) -> None:
-    end = time.monotonic() + seconds
-    while not read():
-        expect(time.monotonic() < end, f"{what}: not within {seconds} s")
-        time.sleep(1)
 
 
 def text(value: str) -> Callable[[Node], bool]:
@@ -69,22 +56,14 @@ def is_lock_clock(node: Node) -> bool:
     return node.get("package") == "com.android.systemui" and node.get("resource-id") == "com.android.systemui:id/lockscreen_clock_view_large"
 
 
-class Device:
+class Device(Adb):
     def __init__(self, adb: list[str], output: Path) -> None:
-        self.adb = adb
+        super().__init__(adb)
         self.output = output
         self.last_tree = ""
         self.dump_failures = 0
         self.dump_timeouts = 0
         self.last_dump_error = ""
-
-    def run(self, *arguments: str, timeout: int = 90) -> str:
-        done = subprocess.run([*self.adb, *arguments], capture_output=True, text=True, timeout=timeout)
-        expect(done.returncode == 0, f"adb {' '.join(arguments)} failed: {done.stdout}{done.stderr}")
-        return done.stdout
-
-    def shell(self, command: str, timeout: int = 90) -> str:
-        return self.run("shell", command, timeout=timeout)
 
     def screen(self) -> list[Node]:
         """The nodes on the screen; none while the screen changes too fast to be dumped."""
@@ -92,25 +71,26 @@ class Device:
             # Not on the shared storage, which is closed until the first unlock after a restart, when the lock screen has to be read.
             # Some uiautomator failures only write to stderr and still exit successfully.
             # The dump may finish writing before the timeout sends TERM or KILL.
-            result = self.shell(
+            result = self.ask(
                 f"rm -f {SCREEN_TREE} && "
                 f"{{ timeout -k 2s 15s uiautomator dump {SCREEN_TREE} 2>&1; dump_status=$?; "
                 f"case $dump_status in 124|137) printf '\\n%s\\n' '{DUMP_TIMED_OUT}' ;; "
-                '*) exit "$dump_status" ;; esac; }'
+                '*) exit "$dump_status" ;; esac; }',
+                timeout=DUMP_SECONDS,
             )
             if DUMP_TIMED_OUT in result.splitlines():
                 self.dump_timeouts += 1
                 print(f"{DUMP_TIMED_OUT} ({self.dump_timeouts} so far)", flush=True)
             else:
                 expect("error:" not in result.lower(), result.strip())
-            tree = self.run("exec-out", "cat", SCREEN_TREE)
+            tree = self.read("exec-out", "cat", SCREEN_TREE, timeout=DUMP_SECONDS)
             root = ElementTree.fromstring(tree)
             self.last_tree = tree
             return [node.attrib for node in root.iter("node")]
-        except (Failed, ElementTree.ParseError, subprocess.TimeoutExpired) as failure:
+        except (Failed, ElementTree.ParseError, StoodStill) as failure:
             self.dump_failures += 1
             self.last_dump_error = str(failure)
-            if isinstance(failure, subprocess.TimeoutExpired):
+            if isinstance(failure, StoodStill):
                 raise
             return []
 
@@ -125,7 +105,7 @@ class Device:
             found[:] = [] if node is None else [node]
             return node is not None
 
-        wait(what, look, seconds)
+        self.wait(what, look, seconds)
         return found[0]
 
     def tap(self, node: Node) -> None:
@@ -145,8 +125,11 @@ class Device:
         return self.wait_for(what, wanted, 10)
 
     def capture(self, name: str) -> None:
-        with (self.output / f"{name}.png").open("wb") as file:
-            subprocess.run([*self.adb, "exec-out", "screencap", "-p"], stdout=file, timeout=60, check=False)
+        def take() -> None:
+            with (self.output / f"{name}.png").open("wb") as file:
+                subprocess.run([*self.adb, "exec-out", "screencap", "-p"], stdout=file, timeout=60, check=False)
+
+        self.twice(take)
 
     # The app and its job.
 
@@ -166,7 +149,7 @@ class Device:
         def ready() -> bool:
             nonlocal tapped
             nodes = [node for node in self.screen() if node.get("package") == PACKAGE and node.get("enabled") == "true"]
-            windows = self.shell("dumpsys window")
+            windows = self.ask("dumpsys window")
             if not unlocked(windows) or f" {PACKAGE}/" not in focused_window(windows):
                 return False
             # The setup screen has one editor. Its label may be a separate node.
@@ -178,7 +161,7 @@ class Device:
                 tapped = True
             return False
 
-        wait("the address field to take input in the app", ready)
+        self.wait("the address field to take input in the app", ready)
 
     def start_afresh(self) -> None:
         self.shell(f"am force-stop {PACKAGE}")
@@ -200,12 +183,12 @@ class Device:
         def gone() -> bool:
             return self.shell(f"am kill {PACKAGE}; pidof {PACKAGE} || true").strip() == ""
 
-        wait("the app's process to end", gone)
+        self.wait("the app's process to end", gone)
 
     def jobs(self) -> list[tuple[str, str]]:
         """The (namespace, id) of each job of the app that is scheduled."""
         pattern = rf"JOB (?:@?(?P<space>[A-Za-z][\w.]*)[:@])?#?u\d+a\d+/(?P<id>\d+): .*{re.escape(PACKAGE)}/{re.escape(JOB_SERVICE)}"
-        found = re.finditer(pattern, self.shell("dumpsys jobscheduler"))
+        found = re.finditer(pattern, self.ask("dumpsys jobscheduler"))
         return sorted({(job["space"] or "", job["id"]) for job in found})
 
     def pass_the_period(self) -> None:
@@ -213,7 +196,7 @@ class Device:
 
     def job_ran_since(self, time_of_device: str) -> bool:
         """Whether a run of the notices' job has ended since, as WorkManager logs it."""
-        log = self.shell(f"logcat -d -T '{time_of_device}' -s WM-WorkerWrapper:I")
+        log = self.ask(f"logcat -d -T '{time_of_device}' -s WM-WorkerWrapper:I")
         return any("Worker result" in line and JOB_WORKER in line for line in log.splitlines())
 
     def run_job(self) -> None:
@@ -223,8 +206,8 @@ class Device:
         """
         for _ in range(JOB_TRIES):
             self.pass_the_period()
-            since = self.shell("date '+%m-%d %H:%M:%S.000'").strip()
-            wait("the scheduled job", lambda: self.jobs())
+            since = self.ask("date '+%m-%d %H:%M:%S.000'").strip()
+            self.wait("the scheduled job", lambda: self.jobs())
             for space, identifier in self.jobs():
                 named = f"-n {space} " if space else ""
                 self.shell(f"cmd jobscheduler run -f {named}{PACKAGE} {identifier}")
@@ -239,7 +222,7 @@ class Device:
 
     def notices(self) -> list[tuple[str, str]]:
         """The (title, text) of each notification of the app that is in the bar now."""
-        dump = self.shell("dumpsys notification --noredact")
+        dump = self.ask("dumpsys notification --noredact")
         expect(notices_node.REPLY_WORDS not in dump, "a notification holds the words of a reply")
         posted = dump.split("Notification List:", 1)
         if len(posted) == 1:
@@ -310,7 +293,7 @@ class Device:
             if not entered:
                 entered = self.tap_the_pin()
                 return False
-            windows = self.shell("dumpsys window")
+            windows = self.ask("dumpsys window")
             if unlocked(windows):
                 return True
             # Even a verified PIN can leave the lock clock above the app. Give this
@@ -322,42 +305,42 @@ class Device:
                     entered = False
             return False
 
-        wait("the lock screen to release input after the PIN", ready)
+        self.wait("the lock screen to release input after the PIN", ready)
 
     def unlock_after_a_restart(self) -> None:
         """The PIN is entered until the user's storage is open, since the lock screen may not be up at first: the app starts only once it is."""
         def is_open() -> bool:
-            state = self.shell("am get-started-user-state 0").strip()
+            state = self.ask("am get-started-user-state 0").strip()
             if state == "RUNNING_LOCKED":
                 self.tap_the_pin()
             return state == "RUNNING_UNLOCKED"
 
-        wait("the unlock after the restart", is_open, 120)
+        self.wait("the unlock after the restart", is_open, 120)
 
     def booted(self) -> None:
         self.run("wait-for-device", timeout=300)
 
         def done() -> bool:
             try:
-                return self.shell("getprop sys.boot_completed").strip() == "1"
+                return self.ask("getprop sys.boot_completed").strip() == "1"
             except Failed:
                 return False
 
-        wait("the boot to complete", done, 300)
+        self.wait("the boot to complete", done, 300)
 
     def become_root(self) -> None:
         """Restarts adbd as root. `adb root` fails when the connection closes before adbd is back, so what counts is who the shell is afterwards."""
         def is_root() -> bool:
             try:
                 self.run("wait-for-device")
-                if self.shell("id -u").strip() == "0":
+                if self.ask("id -u").strip() == "0":
                     return True
                 self.run("root")
             except Failed:
                 pass
             return False
 
-        wait("adb as root", is_root, 120)
+        self.wait("adb as root", is_root, 120)
 
     def reach_the_node(self, authority: Path, name: str) -> None:
         """Until the emulator stops or restarts: the run's authority is trusted, the node's name is this device, and its port 443 is the node's."""
@@ -374,4 +357,4 @@ class Device:
         self.shell(f"cp /system/etc/hosts /data/local/tmp/hosts && echo '127.0.0.1 {notices_node.HOST}' >> /data/local/tmp/hosts "
                    f"&& chmod 644 /data/local/tmp/hosts && chcon u:object_r:system_file:s0 /data/local/tmp/hosts "
                    f"&& mount -o bind /data/local/tmp/hosts /system/etc/hosts")
-        self.run("reverse", "tcp:443", f"tcp:{NODE_PORT}")
+        self.reverse("tcp:443", f"tcp:{NODE_PORT}")
