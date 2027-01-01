@@ -1,12 +1,17 @@
 import { lazy, Suspense, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { OrgChart } from '@/api/clientApi'
 import type { PluginSpec, UnitPlugins } from '@/api/calls/unitPlugins'
+import { useApi } from '@/api/context'
+import { pluginSpecsQuery } from '@/api/lazyQueries/unitPlugins'
 import { useI18n } from '@/i18n'
 import { Icon } from '@/icons/Icon'
 import { Part } from '@/shared/Part'
 import { askAgain } from '@/shared/lib/loading'
+import { readAgain } from '@/shared/reading'
 import { Info } from '@/shared/ui/info'
 import { PlainButton } from '@/shared/ui/plain-button'
+import { ReadFailed } from '@/shared/ui/read-failed'
 import { PluginRow } from './PluginRow'
 import type { PluginRead } from './usePluginRead'
 import './plugins.css'
@@ -21,6 +26,8 @@ interface Props {
   read: PluginRead<UnitPlugins>
   specs: readonly PluginSpec[]
   canAdd: boolean
+  /** Why the plugins that can be added could not be read, where they could not. */
+  specsFailure: Error | undefined
   catalog: readonly PluginSpec[]
   /** Whether the unit has targets of its own: one with none, whose plugins have rules, aims at keeping those, and the ⓘ says so. */
   hasTargets: boolean
@@ -30,14 +37,16 @@ interface Props {
  * The plugins of a unit in a part of their own: a row for each, the unit's own and those of the units above it, nearest first, and the way to add one where the node lists a plugin that can be attached. Nothing for a
  * viewer who has none (not the owner, or a node without the capability), and nothing while they are asked.
  */
-export function PluginsPart({ org, unit, chart, read, specs, canAdd, catalog, hasTargets }: Props) {
+export function PluginsPart({ org, unit, chart, read, specs, canAdd, specsFailure, catalog, hasTargets }: Props) {
   const { t } = useI18n()
+  const api = useApi()
+  const queries = useQueryClient()
   const [adding, setAdding] = useState<{ initial?: string }>()
   if (read.status === 'unknown') return <Part title={t.unitPlugins.title} icon="plug"><p className="muted unit-plugin-unread" role="status">{t.unitPlugins.panel.unread}</p></Part>
   if (read.status !== 'available') return null
   const unitLabel = chart.units.find((one) => one.id === unit)?.label ?? unit
   const { panels } = read.value
-  if (panels.length === 0 && !canAdd) return null
+  if (panels.length === 0 && !canAdd && specsFailure === undefined) return null
   const isKeptByRules = !hasTargets && panels.some((panel) => panel.rules.length > 0)
   return (
     <>
@@ -50,6 +59,7 @@ export function PluginsPart({ org, unit, chart, read, specs, canAdd, catalog, ha
               ))}
             </ul>
           )}
+          {specsFailure === undefined ? null : <ReadFailed error={specsFailure} onRetry={() => void readAgain(queries, pluginSpecsQuery(api).queryKey)} />}
         </Part>
       )}
       {adding !== undefined && specs.length > 0 ? (
