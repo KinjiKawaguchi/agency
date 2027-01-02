@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n'
 import { isFailedAnswer } from '@/entities/request'
 import { Icon } from '@/icons/Icon'
 import { errorOf, useRead } from '@/shared/reading'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { useOutbox, type KeptDecision } from '@/entities/outbox'
 import { pauseSaid } from '../../model/signInPause'
 import { isCovered, needleOf, type Conditions } from '../../model/conditions'
@@ -78,16 +79,18 @@ export function RecentDecisions({ me, conditions, isFolded, onFold, selected, on
   const holdsOpen = entries.some((entry) => decidedKeyOf(entry.id) === selected)
   // While words are searched the group is open, as the groups of requests are.
   const isShut = (isFolded ?? !(isStuck || holdsOpen)) && needleOf(conditions.query) === ''
-  const hasFailed = kept.some((entry) => entry.phase === 'failed') || entries.some((entry) => entry.state.kind === 'refused')
+  const failures = [...kept.flatMap((entry) => (entry.phase === 'failed' ? [entry.code] : [])), ...entries.flatMap(({ state }) => (state.kind === 'refused' ? [state.code] : []))]
+  const hasFailed = failures.length > 0
+  const failedTag = hasFailed ? <span className="decided-tag tag-failed">{failures.every(isOutcomeUnknown) ? t.inboxPage.decided.unknown : t.inboxPage.decided.failed}</span> : null
   return (
     <section className="recent" aria-label={t.inboxPage.decided.title}>
       <GroupHead mark={<Icon name="handled" />} label={t.inboxPage.decided.title} count={count} isFolded={isShut} onToggle={() => onFold(!isShut)}>
-        {isShut && hasFailed ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
+        {isShut ? failedTag : null}
       </GroupHead>
       <GroupBody folded={isShut}>
         <OnDemandPart source={decisionRows} shape={<Loading quiet><Skeleton kind="box" /></Loading>} around={(standing) => (
           <>
-            {hasFailed ? <span className="decided-tag tag-failed">{t.inboxPage.decided.failed}</span> : null}
+            {failedTag}
             {pause.where === 'none' ? null : <p className="decided-detail decided-pause" role="status">{t.inboxPage.decided.signInEnded}</p>}
             {standing}
           </>

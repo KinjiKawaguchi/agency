@@ -144,6 +144,25 @@ describe('deciding without waiting for the node', () => {
     expect(node.decisions()).toHaveLength(0)
   })
 
+  it('says on the row and on the card that it is not known if an answer took effect, when the team’s node stopped in the middle', async () => {
+    const user = userEvent.setup()
+    const node = createTestNode()
+    const { client } = clientWith(node, () => json(409, { error: 'The node stopped.', code: 'envelopeCutShort' }))
+    renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+    await approve(user)
+    const row = await screen.findByRole('option', { name: /Add a second frontend agent.*Not known if it took effect/ })
+    expect(row).not.toHaveTextContent('Could not be sent')
+    const receipt = within(screen.getByRole('article', { name: PROPOSAL }))
+    expect(receipt.getByText('Not known if it took effect')).toBeVisible()
+    expect(receipt.getByText(/^It is not known whether this took effect\./)).toBeVisible()
+    expect(receipt.queryByText('The decision could not be sent')).not.toBeInTheDocument()
+    const notice = (await screen.findByText('Not known if 1 reply took effect')).closest<HTMLElement>('.inbox-notice') as HTMLElement
+    expect(screen.queryByText('1 reply could not be sent')).not.toBeInTheDocument()
+    await user.click(within(notice).getByRole('button', { name: 'Show' }))
+    expect(row).toHaveFocus()
+    expect(receipt.getByRole('button', { name: 'Decide again' })).toBeVisible()
+  })
+
   it('says that the node did not accept it, and how to give the request back, when the node gave no reason: no line of an empty reason', async () => {
     const user = userEvent.setup()
     const node = createTestNode()

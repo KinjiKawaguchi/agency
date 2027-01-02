@@ -39,7 +39,8 @@ fn text_of(failure: &PeerError) -> &str {
         PeerError::Status { message, .. }
         | PeerError::Unreachable(message)
         | PeerError::Unread(message)
-        | PeerError::NotConnected(message) => message,
+        | PeerError::NotConnected(message)
+        | PeerError::Unopened(message) => message,
     }
 }
 

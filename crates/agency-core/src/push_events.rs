@@ -10,6 +10,7 @@ use crate::orgs::recovery_takes_effect;
 use crate::push::Candidate;
 use crate::push_versions::UnreadVersion;
 use agency_proto::client::DecisionState;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{clock, Id};
 use std::collections::BTreeSet;
 
@@ -34,6 +35,11 @@ pub(crate) fn device_candidates(node: &Node, is_hidden: bool) -> Vec<Candidate> 
         .collect()
 }
 
+/// Whether the refusal says that nobody can know if the decision took effect.
+fn is_outcome_unknown(state: &DecisionState) -> bool {
+    matches!(state, DecisionState::Refused { code: Some(code), .. } if code == RefusalCode::EnvelopeCutShort.as_str())
+}
+
 /// The decisions in the log whose state is now `refused`, by decision id. One that was queued and is
 /// refused later is new when it is first seen refused.
 pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
@@ -49,6 +55,7 @@ pub(crate) fn decision_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Ca
                     team: entry.team,
                     id: entry.id,
                     title: entry.title.filter(|_| !is_hidden),
+                    is_outcome_unknown: is_outcome_unknown(&entry.state),
                 },
                 badge: 0,
             },
@@ -198,4 +205,25 @@ pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Result<Vec
         });
     }
     Ok(candidates)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another code says that the decision was refused, whichever codes a log holds.
+    #[test]
+    fn only_a_decision_cut_short_is_one_of_unknown_outcome() {
+        let refused = |code: Option<RefusalCode>| DecisionState::Refused {
+            message: "no".into(),
+            code: code.map(|code| code.as_str().to_owned()),
+        };
+        let cut_short = Some(RefusalCode::EnvelopeCutShort);
+        assert!(is_outcome_unknown(&refused(cut_short)));
+        assert!(!is_outcome_unknown(&refused(Some(
+            RefusalCode::EnvelopeExpired
+        ))));
+        assert!(!is_outcome_unknown(&refused(None)));
+        assert!(!is_outcome_unknown(&DecisionState::Delivered));
+    }
 }

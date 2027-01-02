@@ -15,6 +15,7 @@ use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
 use agency_core::web_push::{check_endpoint, WebSubscription};
 use agency_proto::client::{PushToken, VapidKey};
+use agency_proto::refusal::RefusalCode;
 use async_trait::async_trait;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;
@@ -182,9 +183,14 @@ pub fn payload(notice: &Notice) -> Value {
             team,
             id,
             title,
+            is_outcome_unknown,
         } => (
             identified(
-                json!({ "type": "decision", "org": org, "team": team }),
+                if *is_outcome_unknown {
+                    json!({ "type": "decision", "org": org, "team": team, "code": RefusalCode::EnvelopeCutShort.as_str() })
+                } else {
+                    json!({ "type": "decision", "org": org, "team": team })
+                },
                 "id",
                 id,
             ),

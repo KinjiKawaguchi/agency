@@ -5,6 +5,8 @@
 //! The property, for any order of copies of one decision, each meeting any outcome of the runtime, a record that cannot be
 //! written, or a stop of the node in the middle of the effect:
 //! - the runtime takes the decision at most once, and a copy that comes after it did is a duplicate the runtime is not asked;
+//! - after a stop in the middle nobody can know whether the runtime took it: each copy is refused with the code that says
+//!   so, and the runtime is not asked;
 //! - a copy that finds the id let go reaches the runtime again, so that a decision the runtime did not take is never lost;
 //! - a record that cannot be written refuses the copy before the runtime is handed anything;
 //! - the file of applied ids holds the id exactly while the model says it is recorded;
@@ -20,6 +22,7 @@ use agency_core::config::HostedTeam;
 use agency_core::decisions::Accepted;
 use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_core::ErrorKind;
+use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::RuntimeDecision;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
@@ -181,11 +184,12 @@ fn is_recorded(alice: &Running, signed: &Signed<Envelope>) -> bool {
     )
 }
 
-/// The model of the id: recorded or not, how many times the runtime took the decision, and whether it did (so that no
+/// The model of the id: recorded or not, whether the node stopped while it applied the decision, how many times the runtime took the decision, and whether it did (so that no
 /// request waits for it any more).
 #[derive(Default)]
 struct Model {
     is_recorded: bool,
+    is_cut_short: bool,
     has_taken: bool,
     taken: usize,
     asked: usize,
@@ -200,7 +204,7 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
         has_taken: AtomicBool::new(false),
         next: Mutex::new(Outcome::Takes),
     });
-    let (alice, key) = node_with(&memory, runtime.clone()).await;
+    let (mut alice, key) = node_with(&memory, runtime.clone()).await;
     let signed = signed_answer(&alice, &key);
     let blocked = agency_adapters::files::temp_path(&alice.data_dir().join("applied.json"));
     let mut model = Model::default();
@@ -215,6 +219,9 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
         let answer = tokio::time::timeout(std::time::Duration::from_millis(150), taking).await;
         if step.is_record_blocked {
             std::fs::remove_dir(&blocked).unwrap();
+        }
+        if answer.is_err() {
+            alice.restart().await;
         }
         let at = format!("step {index} {step:?}");
         check_step(&mut model, step, &answer, &at)?;
@@ -253,6 +260,12 @@ fn check_step(
     answer: &Answer,
     at: &str,
 ) -> Result<(), TestCaseError> {
+    if model.is_cut_short {
+        let is_told =
+            matches!(answer, Ok(Err(error)) if error.code == Some(RefusalCode::EnvelopeCutShort));
+        prop_assert!(is_told, "{}: nobody can know: {:?}", at, answer);
+        return Ok(());
+    }
     if model.is_recorded {
         prop_assert!(
             matches!(answer, Ok(Ok(Accepted::Duplicate))),
@@ -323,6 +336,7 @@ fn check_step(
                 answer
             );
             model.is_recorded = true;
+            model.is_cut_short = true;
         }
     }
     Ok(())

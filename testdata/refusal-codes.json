@@ -125,6 +125,10 @@
       "status": 409
     },
     {
+      "code": "envelopeCutShort",
+      "status": 409
+    },
+    {
       "code": "claimEmailIsOwner",
       "status": 409
     },

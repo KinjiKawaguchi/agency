@@ -18,6 +18,7 @@ export const notices: Messages['notices'] = {
   decision: (state, count, title, reason) => {
     if (count > 1) return `${count} 件の決定に変化がありました`
     const named = title === '' ? '決定' : `「${title}」の決定`
+    if (state === 'unknown') return title === '' ? '反映されたか分からない決定があります' : `${named}は、反映されたか分かりません`
     if (state === 'refused') return `${named}は断られました${reason === undefined ? '' : `: ${reason}`}`
     if (state === 'queued') return `${named}は、ノードが預かっていて、まだチームに渡っていません`
     return `${named}が${state === 'applied' ? '反映されました' : '届きました'}`
@@ -32,6 +33,7 @@ export const notices: Messages['notices'] = {
     blocked: '止まった仕事があります',
     device: 'ブラウザやアプリが登録を待っています',
     decisionRefused: '決定が断られました',
+    decisionUnknown: '反映されたか分からない決定があります',
     reply: 'エージェントが返信しました',
   },
 }

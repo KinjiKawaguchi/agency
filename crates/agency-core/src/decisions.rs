@@ -4,6 +4,7 @@ use crate::config::HostedTeam;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::outbox::{deliver, enqueue, is_behind_an_answer, numbered, Outcome, Parcel, ParcelBody};
+use crate::ports::TakenEnvelope;
 use crate::unseen;
 use crate::views::{self, is_addressed_to, Reader};
 use agency_proto::client::RelayedFor;
@@ -149,19 +150,64 @@ pub enum Accepted {
     Duplicate,
 }
 
-/// Runs `effect` once the envelope's id is recorded as applied, so that a stop, or a write that fails, after the runtime
-/// took the decision cannot let a copy be applied again: the sender's outbox sends copies, and an answer or a judgement
-/// carries no id the runtime could catch a copy by. An effect that fails lets the id go, so that a copy is taken as a
-/// first one: it applied nothing here, and the refusal it gets is the runtime's again. A record that cannot be written
-/// is a failure before the effect, and nothing is handed over. After a stop between the record and the end of the
-/// effect the id stays, and the decision is made again by its person.
+/// What a copy of an envelope is told, before anything of it is applied: that it is a duplicate once its effect ended;
+/// to come again while this node, or a command beside it, applies it; and, when the node stopped in the middle, that
+/// nobody can know whether it took effect. That refusal is final: a decision is never applied again by itself, since an
+/// answer or a judgement carries no id the runtime could catch a copy by, and its person looks and decides. A new ticket
+/// is the exception: it is handed over again, since the runtime makes at most one for an envelope's id.
+fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
+    match crate::strict_records::envelope_taken(node, &envelope.id)? {
+        None => Ok(None),
+        Some(TakenEnvelope::Applied) => Ok(Some(Accepted::Duplicate)),
+        Some(TakenEnvelope::InHand) => Err(in_hand()),
+        Some(TakenEnvelope::CutShort) if envelope.kind == EnvelopeKind::CreateTicket => Ok(None),
+        Some(TakenEnvelope::CutShort) => Err(cut_short()),
+    }
+}
+
+/// What is said of a decision of which nobody can know whether it took effect.
+const CUT_SHORT: &str =
+    "It is not known whether this took effect. Check how it stands now before you decide again.";
+
+/// The refusal of a decision of which nobody can know whether it took effect.
+pub(crate) fn cut_short() -> Error {
+    Error::new(ErrorKind::Conflict, CUT_SHORT).with_code(RefusalCode::EnvelopeCutShort)
+}
+
+fn in_hand() -> Error {
+    Error::new(
+        ErrorKind::Unavailable,
+        "the decision is being applied; send it again later",
+    )
+}
+
+/// As a node starts to answer requests: what was being applied when it stopped is cut short, and nobody can know how it
+/// ended. A record that cannot be read or written keeps its marks, and a copy is told to come again.
+pub(crate) fn find_cut_short(node: &Node) {
+    let is_in_hand =
+        |id: &str| EnvelopeId::try_from(id.to_owned()).is_ok_and(|id| node.in_hand().holds(&id));
+    if let Err(error) = node.store().cut_short_applying(&is_in_hand) {
+        let line = format!("which decisions were cut short could not be found: {error}");
+        node.journal().warn("decisions", &line);
+    }
+}
+
+/// Runs `effect` once the envelope's id is recorded with a mark that it is being applied, so that a stop, or a write that
+/// fails, after the runtime took the decision cannot let a copy be applied again (`refuse_a_copy`). An effect that fails
+/// lets the id go, so that a copy is taken as a first one: it applied nothing here, and the refusal it gets is the
+/// runtime's again. One that was cut short before stays so when it fails again: a refusal now does not say that the first
+/// hand-over applied nothing. A record that cannot be written is a failure before the effect, and nothing is handed
+/// over. The caller holds the write lock, and runs this to its end.
 async fn recorded_first<T>(
     node: &Node,
     id: &EnvelopeId,
     effect: impl std::future::Future<Output = Result<T>>,
 ) -> Result<T> {
+    let _held = node.in_hand().take(id).ok_or_else(in_hand)?;
+    let is_repeat =
+        crate::strict_records::envelope_taken(node, id)? == Some(TakenEnvelope::CutShort);
     node.store()
-        .record_applied(id, &node.now_text())
+        .record_applying(id, &node.now_text())
         .map_err(|_| {
             Error::new(
                 ErrorKind::Unavailable,
@@ -169,11 +215,23 @@ async fn recorded_first<T>(
             )
         })?;
     let result = effect.await;
-    if result.is_err() {
-        // An id that cannot be let go stays, and a copy is told it was received: it fails closed.
-        let _ = node.store().forget_applied(id);
+    // A mark that cannot be taken away, and an id that cannot be let go, stay: no copy is applied.
+    let settled = match result {
+        Ok(_) => node.store().settle_applying(id),
+        Err(_) if is_repeat => node
+            .store()
+            .cut_short_applying(&|other| other != id.as_str()),
+        Err(_) => node.store().forget_applied(id),
+    };
+    if let Err(error) = settled {
+        let line = format!("how a decision ended could not be written down: {error}");
+        node.journal().warn("decisions", &line);
     }
-    result
+    result.map_err(|error| match error.kind {
+        ErrorKind::Unavailable | ErrorKind::Internal => error,
+        _ if is_repeat => cut_short(),
+        _ => error,
+    })
 }
 
 /// A runtime's 400 and 404 are refusals; everything else means the runtime cannot act now.
@@ -213,7 +271,7 @@ pub(crate) async fn send_envelope(
         Outcome::Unreachable(message) => {
             Decided::Queued(format!("the team's node is unreachable: {message}"))
         }
-        Outcome::Refused(message) => Decided::Refused(message),
+        Outcome::Refused(refused) => Decided::Refused(refused.message),
     })
 }
 
@@ -373,9 +431,13 @@ pub(crate) async fn accept_envelope_for(
                 .with_code(RefusalCode::EnvelopeBeforeTeamHere),
         );
     }
+    // A copy of what is in hand is told so at once: the lock is held until the runtime has answered.
+    if node.in_hand().holds(&envelope.id) {
+        return Err(in_hand());
+    }
     let _guard = node.write_lock().lock().await;
-    if crate::strict_records::is_applied(node, &envelope.id)? {
-        return Ok((Accepted::Duplicate, Answered::default()));
+    if let Some(copy) = refuse_a_copy(node, envelope)? {
+        return Ok((copy, Answered::default()));
     }
     if !envelope.kind.answers_a_request() {
         recorded_first(node, &envelope.id, async {

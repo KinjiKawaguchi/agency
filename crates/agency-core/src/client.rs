@@ -412,10 +412,13 @@ fn result_of(kept: Kept) -> Result<DecisionResult> {
         Kept::Delivered => (DecisionOutcome::Delivered, None),
         Kept::Queued(why) => (DecisionOutcome::Queued, why),
         Kept::Refused(why) => {
-            return Err(Error::new(
-                ErrorKind::Conflict,
-                format!("the team's node refused: {why}"),
-            ))
+            return Err(Error {
+                code: why.code,
+                ..Error::new(
+                    ErrorKind::Conflict,
+                    format!("the team's node refused: {}", why.message),
+                )
+            })
         }
     };
     Ok(DecisionResult { outcome, message })
@@ -443,6 +446,7 @@ fn state_of(
     match refused.iter().find(|parcel| parcel.id == id) {
         Some(parcel) => DecisionState::Refused {
             message: parcel.last_error.clone().unwrap_or_default(),
+            code: parcel.last_code.clone(),
         },
         None if record.is_local => DecisionState::Applied,
         None => DecisionState::Delivered,

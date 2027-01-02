@@ -73,6 +73,7 @@ const inboxDetails: Omit<Messages['inboxPage'], keyof typeof desk.inbox> = {
     title: '対応済み',
     commentOnly: 'コメントだけ',
     failed: '送信できませんでした',
+    unknown: '反映されたか分かりません',
     resend: '再送信',
     resendFor: (title) => `再送信: ${title}`,
     discard: '破棄',
