@@ -196,6 +196,67 @@ LaunchAgent はログイン時に `agency serve` を起動し、止まったら�
 
 ハーネスの置き場所を変えたときなど、`PATH` が変わったら、スクリプトを実行し直してから `bootout` と `bootstrap` をやり直します。
 
+### デーモンとして動かす（macOS）
+
+上の LaunchAgent が動くのは、自分がサインインしているあいだだけです。だれもサインインしていなくても Mac の起動とともにノードを動かし、自分のアカウントとも分けるには、ノード専用のアカウントで、launchd のデーモンとして動かします。
+FileVault が有効な Mac では、再起動のあと、だれかが画面でディスクのロックを解除するまで、macOS はデーモンを起動しません。
+
+パスワードもログインシェルもないアカウントを作ります。macOS では、名前を `_` で始め、id を 200 から 400 のあいだにします。`dscl . -list /Users UniqueID` と `dscl . -list /Groups PrimaryGroupID` のどちらにも出ない番号を選んでください（ここでは 391）。
+
+```sh
+sudo dseditgroup -o create -i 391 -r "Agency" _agency
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 391 -GID 391 -shell /usr/bin/false -home /var/agency -roleAccount
+sudo mkdir -p /var/agency
+sudo chown _agency:_agency /var/agency
+sudo chmod 700 /var/agency
+```
+
+バイナリは、そのアカウントが実行できて書き込めない場所に置きます。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の前に `sudo -u _agency -H` を付け、`--dir /var/agency/node` を指定して実行してください。
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/bin/agency
+cd /
+sudo -u _agency -H /usr/local/bin/agency --dir /var/agency/node init --account <あなたの id> --label "<あなたの名前>" --url http://127.0.0.1:4400
+```
+
+次に、デーモンのログを作り、自分のシェルの `PATH` を渡して（`sudo` はスクリプトに `sudo` 自身の `PATH` を渡すため）定義ファイルを書き、読み込みます。
+
+```sh
+sudo install -o _agency -g _agency -m 600 /dev/null /var/log/local.agency.node.log
+sudo env "PATH=$PATH" scripts/launchd-plist.sh --system _agency --agency /usr/local/bin/agency --dir /var/agency/node \
+  --out /Library/LaunchDaemons/local.agency.node.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
+```
+
+定義ファイルは root のもので、ほかのだれも書き込めません。そうでないファイルを launchd は読み込みません。`/var/log/<ラベル>.log` には、起動時の行とクラッシュが残ります。データディレクトリに置かないのは、ノードが動く前に launchd がこのファイルを開くからです。launchd が root として開くと、アカウントがそこに置いたリンクから、アカウントでは書き込めないファイルに書いてしまいます。ノードのログは `/var/agency/node/logs/node.jsonl` です。
+
+| したいこと | コマンド |
+|---|---|
+| 動いているか確かめる | `sudo launchctl print system/local.agency.node \| grep state` |
+| 再起動する | `sudo launchctl kickstart -k system/local.agency.node` |
+| 次に読み込むか Mac を再起動するまで止める | `sudo launchctl bootout system/local.agency.node` |
+| 更新する | 新しいバイナリを上と同じ `sudo install` で置き、再起動する（`scripts/deploy-macos.sh` が再起動できるのは LaunchAgent だけです） |
+
+- **鍵。** このアカウントには、だれかがロックを解除するログインキーチェーンがありません。そのためノードは組織の鍵をファイルで `/var/agency/.config/agency` の下に置きます。`config.json` に `"rootKeys": "keychain"` があると、スクリプトは断ります。パスフレーズを付ければ、組織の鍵のファイルに封ができます（[ノード、組織、チームを作る](#ノード組織チームを作る)）。このノードがルートで、組織が unit の形のときは、シーケンサ鍵も要ります。macOS はこれをログインキーチェーンに置きますが、`AGENCY_SEQUENCER_KEYS_IN_FILES=1` を設定するとファイルに置きます。その代わり、このアカウントで動くどのプログラムも、その鍵を読んで署名できるようになります。それでよければ、この設定を `sequencer-key-set` に渡し（`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 agency ...`）、デーモンにも次のように渡して、読み込み直します。
+
+  ```sh
+  sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
+  ```
+
+- **ツールとログイン。** チームランタイムが実行するツールは、このアカウントが実行できる場所に置きます。macOS は自分のホームフォルダをほかのアカウントに閉じているので、その中のツールは、ディレクトリが `PATH` にあっても見つかりません。ツールには、このアカウントでログインします。ログインのコマンドを `sudo -u _agency -H` を付けて実行し（たとえば `sudo -u _agency -H gh auth login`）、Mac を再起動したあともログインしたままか確かめてください。自分のアカウントのログインは、デーモンには渡りません。
+- **プラグイン。** Linux のシステムのユニットと違い、デーモンはプラグインのプロセスを抑えません。プラグインがノードのプロセスグループの外に出したプロセスは、ノードが終わっても残ります。
+- **すでにあるノード。** この手順は新しいノードを作るものです。キーチェーンの鍵は取り出してコピーできないので、自分のアカウントのノードを移すには、フォルダを動かすだけでは足りません。その手順はここにはありません。
+
+デーモンをやめるには、読み込みを解き、定義ファイルとログを消します。`/var/agency` の下のデータディレクトリと鍵は、自分で消すまで残ります。鍵を消すと、その鍵をルートとする組織のために署名できる人がいなくなります。
+
+```sh
+sudo launchctl bootout system/local.agency.node
+sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
+```
+
+`/var/agency` も消したあとは、`sudo sysadminctl -deleteUser _agency -keepHome` と `sudo dseditgroup -o delete _agency` でアカウントを消せます。
+
 ### systemd で動かす（Linux）
 
 ユニットの定義ファイルは `scripts/systemd-unit.sh` で作ります（Debian パッケージでは `/usr/share/doc/agency/systemd-unit.sh`、リリースの tarball では `systemd-unit.sh` という名前で入っています）。

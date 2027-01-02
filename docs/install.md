@@ -190,6 +190,67 @@ The node's log is `~/.agency/logs/node.jsonl` (see [The log](#the-log)); `~/.age
 
 If your `PATH` changes (for example, the harness moves), run the script again, then `bootout` and `bootstrap`.
 
+### Run it as a daemon (macOS)
+
+The agent above runs while you are signed in. To have the node start with the Mac, with nobody signed in, and run apart from your own account, run it as a launchd daemon under an account of its own.
+On a Mac with FileVault, macOS starts no daemon after a restart until somebody unlocks the disk at the screen.
+
+Make the account, with no password and no login shell. macOS wants a name that begins with `_` and an id between 200 and 400: choose one that neither `dscl . -list /Users UniqueID` nor `dscl . -list /Groups PrimaryGroupID` lists (391 here).
+
+```sh
+sudo dseditgroup -o create -i 391 -r "Agency" _agency
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 391 -GID 391 -shell /usr/bin/false -home /var/agency -roleAccount
+sudo mkdir -p /var/agency
+sudo chown _agency:_agency /var/agency
+sudo chmod 700 /var/agency
+```
+
+Put the binary where the account can run it and not write it, and create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H` in front of `agency` and with `--dir /var/agency/node`.
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/bin/agency
+cd /
+sudo -u _agency -H /usr/local/bin/agency --dir /var/agency/node init --account <your id> --label "<your name>" --url http://127.0.0.1:4400
+```
+
+Then make the daemon's log, write its file with the `PATH` of your shell (`sudo` would give the script its own), and load it:
+
+```sh
+sudo install -o _agency -g _agency -m 600 /dev/null /var/log/local.agency.node.log
+sudo env "PATH=$PATH" scripts/launchd-plist.sh --system _agency --agency /usr/local/bin/agency --dir /var/agency/node \
+  --out /Library/LaunchDaemons/local.agency.node.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
+```
+
+The daemon's file belongs to root and nobody else may write it: launchd refuses another. `/var/log/<label>.log` keeps the start lines and a crash. It is not in the data directory: launchd opens it before the node runs, and if it does so as root, a link that the account puts there would lead it to a file the account may not write. The node's log is `/var/agency/node/logs/node.jsonl`.
+
+| To | Run |
+|---|---|
+| See whether it runs | `sudo launchctl print system/local.agency.node \| grep state` |
+| Restart it | `sudo launchctl kickstart -k system/local.agency.node` |
+| Stop it until you load it again, or the Mac restarts | `sudo launchctl bootout system/local.agency.node` |
+| Update it | `sudo install` the new binary as above, then restart it (`scripts/deploy-macos.sh` restarts an agent only) |
+
+- **Keys.** The account has no login keychain that anybody unlocks, so its node keeps root keys in files, under `/var/agency/.config/agency`: the script refuses a `config.json` with `"rootKeys": "keychain"`. A passphrase keeps a root key's file sealed ([Create the node, the org, and the team](#create-the-node-the-org-and-the-team)). An org in units whose root is this node also needs a sequencer key, which macOS keeps in a login keychain unless `AGENCY_SEQUENCER_KEYS_IN_FILES=1` is set. Its cost: every program that runs as the account can then read that key and sign with it. To accept that, give the setting to `sequencer-key-set` (`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 agency ...`) and to the daemon, and load it again:
+
+  ```sh
+  sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
+  ```
+
+- **Tools and logins.** The account must be able to run the tools the team runtime runs: a tool inside your home folder, which macOS closes to other accounts, is not found even when its directory is on the `PATH`. The tools log in as the account: run their login with `sudo -u _agency -H` (for example `sudo -u _agency -H gh auth login`), and check that they still are after the Mac restarted. Your own account's logins are not the daemon's.
+- **Plugins.** The daemon does not hold a plugin's processes as the system unit on Linux does: a process that a plugin moves out of the node's process group outlives the node.
+- **A node you have.** This makes a new node. Keys in a keychain cannot be copied out of it, so moving the node of your own account takes more than moving its folder, and is not described here.
+
+To remove the daemon, unload it, and remove its file and its log. The data directory and the keys under `/var/agency` stay until you remove them: without them nobody can sign for an org whose root key was there.
+
+```sh
+sudo launchctl bootout system/local.agency.node
+sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
+```
+
+With `/var/agency` removed too, `sudo sysadminctl -deleteUser _agency -keepHome` and `sudo dseditgroup -o delete _agency` remove the account.
+
 ### Run it with systemd (Linux)
 
 `scripts/systemd-unit.sh` writes the unit's file (the Debian package installs it at `/usr/share/doc/agency/systemd-unit.sh`, and the release tarball holds it as `systemd-unit.sh`).
