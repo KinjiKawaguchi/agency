@@ -4,8 +4,8 @@
     "break": "the id is not recorded before the runtime is given the decision, so a stop leaves no trace of it",
     "edits": [
       [
-        "/\\ mark' = \"inHand\"",
-        "/\\ mark' = mark"
+        "\"unanswered\"})\n    /\\ mark' = \"inHand\"",
+        "\"unanswered\"})\n    /\\ mark' = mark"
       ]
     ]
   },
@@ -24,8 +24,8 @@
     "break": "after a call without an answer the id is let go, and the next try is a first one",
     "edits": [
       [
-        "SettledAs(\"unanswered\", \"silent\")",
-        "SettledAs(\"none\", \"silent\")"
+        "hand = \"silent\" /\\ SettledAs(\"unanswered\", \"silent\")",
+        "hand = \"silent\" /\\ SettledAs(\"none\", \"silent\")"
       ]
     ]
   },
@@ -54,8 +54,8 @@
     "break": "an answer is handed over again although the view did not come",
     "edits": [
       [
-        "    \\/ ComeAgain\n",
-        "    \\/ ComeAgain\n    \\/ mark = \"unanswered\" /\\ Begin\n"
+        "LookedFor ==\n    \\/ ComeAgain\n",
+        "LookedFor ==\n    \\/ ComeAgain\n    \\/ mark = \"unanswered\" /\\ Begin\n"
       ]
     ]
   },
@@ -164,8 +164,8 @@
     "break": "what the runtime declines after a call that may have acted is told as refused",
     "edits": [
       [
-        "SettledAs(\"cutShort\", \"notKnown\")",
-        "SettledAs(\"cutShort\", \"refused\")"
+        "kind # \"byId\" /\\ SettledAs(\"cutShort\", \"notKnown\")",
+        "kind # \"byId\" /\\ SettledAs(\"cutShort\", \"refused\")"
       ]
     ]
   },
@@ -196,6 +196,80 @@
       [
         "/\\ isNoted' = wasNoted",
         "/\\ isNoted' = isNoted"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "what a decision writes does not carry its id, and a call that finds a record begun writes again",
+    "edits": [
+      [
+        "record = \"begun\" /\\ effects = 0 /\\ effects' = 1",
+        "record = \"begun\" /\\ effects' = effects + 1"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "the record is dropped while a copy can still come, and what was written carries no id",
+    "edits": [
+      [
+        "record = \"begun\" /\\ effects > 0 /\\ record' = \"did\"",
+        "record = \"begun\" /\\ effects > 0 /\\ record' = \"none\""
+      ],
+      [
+        "record = \"begun\" /\\ effects = 0 /\\ effects' = 1",
+        "record = \"begun\" /\\ effects' = effects + 1"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "the runtime records a refusal although it wrote a part",
+    "edits": [
+      [
+        "record = \"begun\" /\\ effects = 0 /\\ record' = \"declined\"",
+        "record = \"begun\" /\\ record' = \"declined\""
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a 503 to a call with an id lets the id go, as if nothing had been begun",
+    "edits": [
+      [
+        "kind = \"byId\" /\\ SettledAs(\"unanswered\", \"silent\")",
+        "kind = \"byId\" /\\ SettledAs(\"none\", \"silent\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a 503 to a call with an id is told to the sender as a try that cannot have acted",
+    "edits": [
+      [
+        "kind = \"byId\" /\\ SettledAs(\"unanswered\", \"silent\")",
+        "kind = \"byId\" /\\ SettledAs(\"unanswered\", \"again\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a repeat that fails the check while the runtime has no record is told as refused",
+    "edits": [
+      [
+        "record = \"none\" /\\ SettledAs(\"cutShort\", \"notKnown\")",
+        "record = \"none\" /\\ SettledAs(\"cutShort\", \"refused\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "DeliveredIsTrue",
+    "break": "a record that is begun is told as delivered",
+    "edits": [
+      [
+        "    \\/ record = \"did\" /\\ ToldAnd(\"delivered\", \"applied\")",
+        "    \\/ record \\in {\"begun\", \"did\"} /\\ ToldAnd(\"delivered\", \"applied\")"
       ]
     ]
   },
