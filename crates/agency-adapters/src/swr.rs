@@ -116,6 +116,18 @@ impl<T: Clone + Send + 'static> Slot<T> {
     }
 }
 
+/// The answer of a run that is a task of its own.
+async fn joined<T>(
+    run: tokio::task::JoinHandle<Result<T, RuntimeError>>,
+) -> Result<T, RuntimeError> {
+    run.await.unwrap_or_else(|_| {
+        Err(RuntimeError {
+            status: 500,
+            message: "the read of the team's runtime stopped".into(),
+        })
+    })
+}
+
 pub(crate) struct Swr<T> {
     slots: Mutex<HashMap<Team, Arc<Slot<T>>>>,
     /// An answer younger than this is served as it is.
@@ -186,19 +198,25 @@ impl<T: Clone + Send + 'static> Swr<T> {
             Look::Nothing => self.count(|counts| counts.cold += 1),
         }
         let (fresh, max_stale) = (self.fresh, self.max_stale);
-        let joined = tokio::spawn(async move {
+        joined(tokio::spawn(async move {
             let _flight = slot.flight.clone().lock_owned().await;
             if let Look::Fresh(answer) = slot.look(fresh, max_stale) {
                 return answer;
             }
             slot.run_and_keep(&run, max_stale).await
-        });
-        joined.await.unwrap_or_else(|_| {
-            Err(RuntimeError {
-                status: 500,
-                message: "the read of the team's runtime stopped".into(),
-            })
-        })
+        }))
+        .await
+    }
+
+    /// The answer of a run that begins after this call, kept for the reads that follow. What is kept stays served
+    /// meanwhile. The run is a task of its own, as `get`'s is.
+    pub async fn get_anew(&self, team: &HostedTeam, run: Run<T>) -> Result<T, RuntimeError> {
+        let (slot, max_stale) = (self.slot(team), self.max_stale);
+        joined(tokio::spawn(async move {
+            let _flight = slot.flight.clone().lock_owned().await;
+            slot.run_and_keep(&run, max_stale).await
+        }))
+        .await
     }
 
     /// Drops what is kept for `team` after a decision, and starts a run at once, so the read that follows

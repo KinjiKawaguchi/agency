@@ -13,10 +13,11 @@ use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::view::Request;
 use agency_proto::Kind;
-use agency_proto::{
-    Envelope, EnvelopeId, EnvelopeKind, Id, OrgDefinition, Payload, RuntimeDecision, Signed,
-};
+use agency_proto::{Envelope, EnvelopeId, EnvelopeKind, Id, OrgDefinition, Payload, Signed};
+use answering::Answer;
 use serde::{Deserialize, Serialize};
+
+mod answering;
 
 /// A decision this node's account made, as kept in the decision log.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,18 +151,14 @@ pub enum Accepted {
     Duplicate,
 }
 
-/// What a copy of an envelope is told, before anything of it is applied: that it is a duplicate once its effect ended;
-/// to come again while this node, or a command beside it, applies it; and, when the node stopped in the middle, that
-/// nobody can know whether it took effect. That refusal is final: a decision is never applied again by itself, since an
-/// answer or a judgement carries no id the runtime could catch a copy by, and its person looks and decides. A new ticket
-/// is the exception: it is handed over again, since the runtime makes at most one for an envelope's id.
-fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
-    match crate::strict_records::envelope_taken(node, &envelope.id)? {
-        None => Ok(None),
+/// What a copy of an envelope is told, before anything of it is applied: that it is a duplicate once its effect ended,
+/// and to come again while this node, or a command beside it, applies it. One whose end is not known is no copy to
+/// refuse: it is handed over again when the runtime does it once all the same, and looked for otherwise (`answering`).
+fn refuse_a_copy(taken: Option<&TakenEnvelope>) -> Result<Option<Accepted>> {
+    match taken {
+        None | Some(TakenEnvelope::CutShort { .. } | TakenEnvelope::Unanswered { .. }) => Ok(None),
         Some(TakenEnvelope::Applied) => Ok(Some(Accepted::Duplicate)),
         Some(TakenEnvelope::InHand) => Err(in_hand()),
-        Some(TakenEnvelope::CutShort) if envelope.kind == EnvelopeKind::CreateTicket => Ok(None),
-        Some(TakenEnvelope::CutShort) => Err(cut_short()),
     }
 }
 
@@ -193,19 +190,21 @@ pub(crate) fn find_cut_short(node: &Node) {
 }
 
 /// Runs `effect` once the envelope's id is recorded with a mark that it is being applied, so that a stop, or a write that
-/// fails, after the runtime took the decision cannot let a copy be applied again (`refuse_a_copy`). An effect that fails
-/// lets the id go, so that a copy is taken as a first one: it applied nothing here, and the refusal it gets is the
-/// runtime's again. One that was cut short before stays so when it fails again: a refusal now does not say that the first
-/// hand-over applied nothing. A record that cannot be written is a failure before the effect, and nothing is handed
-/// over. The caller holds the write lock, and runs this to its end.
+/// fails, after the runtime took the decision cannot let a copy be applied as a first one. An effect that fails lets the id
+/// go, so that a copy is taken as a first one: it applied nothing here, and the refusal it gets is the runtime's again. One
+/// that may have acted all the same (`may_have_acted`) leaves the mark that it is unanswered, and from then on no later
+/// refusal says that it applied nothing: it is cut short. A record that cannot be written is a failure before the effect,
+/// and nothing is handed over. The caller holds the write lock, and runs this to its end.
 async fn recorded_first<T>(
     node: &Node,
     id: &EnvelopeId,
     effect: impl std::future::Future<Output = Result<T>>,
 ) -> Result<T> {
     let _held = node.in_hand().take(id).ok_or_else(in_hand)?;
-    let is_repeat =
-        crate::strict_records::envelope_taken(node, id)? == Some(TakenEnvelope::CutShort);
+    let is_repeat = matches!(
+        crate::strict_records::envelope_taken(node, id)?,
+        Some(TakenEnvelope::CutShort { .. } | TakenEnvelope::Unanswered { .. })
+    );
     node.store()
         .record_applying(id, &node.now_text())
         .map_err(|_| {
@@ -216,22 +215,40 @@ async fn recorded_first<T>(
         })?;
     let result = effect.await;
     // A mark that cannot be taken away, and an id that cannot be let go, stay: no copy is applied.
-    let settled = match result {
-        Ok(_) => node.store().settle_applying(id),
-        Err(_) if is_repeat => node
-            .store()
-            .cut_short_applying(&|other| other != id.as_str()),
-        Err(_) => node.store().forget_applied(id),
+    let store = node.store();
+    let settled = match &result {
+        Ok(_) => store.settle_applying(id),
+        Err(error) if is_refusal(error) && is_repeat => store.cut_short(id),
+        Err(error) if is_repeat || may_have_acted(error) => store.leave_unanswered(id),
+        Err(_) => store.forget_applied(id),
     };
+    note_unsettled(node, settled);
+    result.map_err(|error| match is_repeat && is_refusal(&error) {
+        true => cut_short(),
+        false => error,
+    })
+}
+
+/// Says in the journal that how a decision ended could not be written down.
+fn note_unsettled(node: &Node, settled: Result<()>) {
     if let Err(error) = settled {
         let line = format!("how a decision ended could not be written down: {error}");
         node.journal().warn("decisions", &line);
     }
-    result.map_err(|error| match error.kind {
-        ErrorKind::Unavailable | ErrorKind::Internal => error,
-        _ if is_repeat => cut_short(),
-        _ => error,
-    })
+}
+
+/// Whether an effect that failed is not to be tried again.
+fn is_refusal(error: &Error) -> bool {
+    !matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal)
+}
+
+/// Whether the runtime was given the decision and may have done it, though no answer says so.
+fn may_have_acted(error: &Error) -> bool {
+    let said = RuntimeError {
+        status: 503,
+        message: error.message.clone(),
+    };
+    error.kind == ErrorKind::Unavailable && said.may_have_acted()
 }
 
 /// A runtime's 400 and 404 are refusals; everything else means the runtime cannot act now.
@@ -305,13 +322,8 @@ async fn check_addressee(
     match found {
         Some(request) => {
             check_choice_is_offered(request, envelope)?;
-            let relayed_for = views::addressed_party(definition, hosted, request.to.as_deref())
-                .map(|(id, label)| RelayedFor {
-                    id: id.clone(),
-                    label: label.to_owned(),
-                });
             Ok(Answered {
-                relayed_for,
+                relayed_for: relayed_for(definition, hosted, request.to.as_deref()),
                 request: Some(request.clone()),
             })
         }
@@ -323,6 +335,18 @@ async fn check_addressee(
             ),
         )),
     }
+}
+
+/// The seat or external party a request `to` is addressed to, with its label as `definition` has it.
+fn relayed_for(
+    definition: &OrgDefinition,
+    hosted: &HostedTeam,
+    to: Option<&str>,
+) -> Option<RelayedFor> {
+    views::addressed_party(definition, hosted, to).map(|(id, label)| RelayedFor {
+        id: id.clone(),
+        label: label.to_owned(),
+    })
 }
 
 /// A choice in the answer is one of the request's options, from the view just read: the runtime is never handed a
@@ -436,7 +460,8 @@ pub(crate) async fn accept_envelope_for(
         return Err(in_hand());
     }
     let _guard = node.write_lock().lock().await;
-    if let Some(copy) = refuse_a_copy(node, envelope)? {
+    let taken = crate::strict_records::envelope_taken(node, &envelope.id)?;
+    if let Some(copy) = refuse_a_copy(taken.as_ref())? {
         return Ok((copy, Answered::default()));
     }
     if !envelope.kind.answers_a_request() {
@@ -456,29 +481,14 @@ pub(crate) async fn accept_envelope_for(
         return Ok((Accepted::Applied, Answered::default()));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
-    crate::answer_custody::check(&hosted, definition, envelope, custody)?;
-    let answered = check_addressee(node, &hosted, definition, envelope, &person.id).await?;
-    let on_behalf_of = &answered.relayed_for;
-    let decision = RuntimeDecision {
-        kind: envelope.kind,
-        target: envelope.target.clone(),
-        by: person.id.clone(),
-        by_participant: views::viewer_name(&hosted, &person.id),
-        on_behalf_of: on_behalf_of.as_ref().map(|party| party.id.to_string()),
-        payload: envelope.payload.clone(),
+    let answer = Answer {
+        hosted: &hosted,
+        definition,
+        signed: &signed,
+        person: &person.id,
+        custody,
     };
-    recorded_first(node, &envelope.id, async {
-        node.runtime()
-            .decide(&hosted, decision)
-            .await
-            .map_err(runtime_refusal)
-    })
-    .await?;
-    let party = on_behalf_of.as_ref().map(|party| &party.id);
-    let asked = answered.request.as_ref().and_then(|request| {
-        crate::applied_decisions::asked_at(request, envelope.payload.choice.as_deref())
-    });
-    crate::applied_decisions::note_applied(node, &signed, &person.id, party, asked);
+    let answered = answering::apply(node, &answer, taken).await?;
     Ok((Accepted::Applied, answered))
 }
 

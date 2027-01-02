@@ -1,0 +1,193 @@
+//! An answer or a judgement on its way to the team's runtime. `decide` carries no id the runtime could catch a second call
+//! by, so after a call that may have acted this node looks in the team's view for what the call would have left there:
+//! right after it, before each later try, and when a later try is refused. One that is there took effect. One that is not
+//! is handed over again at the outbox's pace, and is never told as refused, since the first call may have been carried out
+//! and its request be gone. After a stop of the node in the middle it is looked for and not handed over again.
+use super::{check_addressee, cut_short, is_refusal, note_unsettled, recorded_first, Answered};
+use crate::config::HostedTeam;
+use crate::decisions::runtime_refusal;
+use crate::error::{Error, ErrorKind, Result};
+use crate::node::Node;
+use crate::ports::TakenEnvelope;
+use crate::views;
+use agency_proto::clock::{self, Duration, OffsetDateTime};
+use agency_proto::view::{Request, ThreadMessage};
+use agency_proto::{Custody, Envelope, Id, OrgDefinition, RuntimeDecision, Signed, TeamView};
+
+/// The longest a look waits for the view: the decisions behind this one wait for it too.
+const LOOK: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// The runtime may stamp a reply a moment before this node's clock said that it was handed over.
+const SKEW: Duration = Duration::seconds(2);
+
+/// An answer or a judgement this node has verified, and who gave it.
+pub(super) struct Answer<'a> {
+    pub(super) hosted: &'a HostedTeam,
+    pub(super) definition: &'a OrgDefinition,
+    pub(super) signed: &'a Signed<Envelope>,
+    pub(super) person: &'a Id,
+    pub(super) custody: Custody,
+}
+
+/// What a look in the team's view found.
+enum Look {
+    /// The decision took effect: what it answered.
+    There(Box<Answered>),
+    NotThere,
+    /// The runtime did not show its view in time.
+    NotShown,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    /// From a read that begins now.
+    Anew,
+    /// From the view as the last call of the runtime left it.
+    AsKept,
+}
+
+/// Applies the answer, of which `taken` says how far an earlier try came. The caller holds the write lock.
+pub(super) async fn apply(
+    node: &Node,
+    answer: &Answer<'_>,
+    taken: Option<TakenEnvelope>,
+) -> Result<Answered> {
+    match taken {
+        Some(TakenEnvelope::CutShort { since }) => {
+            return match look(node, answer, &since, Reading::Anew).await {
+                Look::There(answered) => Ok(took_effect(node, answer, *answered)),
+                Look::NotThere => Err(cut_short()),
+                Look::NotShown => Err(not_shown()),
+            }
+        }
+        Some(TakenEnvelope::Unanswered { since }) => {
+            if let Look::There(answered) = look(node, answer, &since, Reading::Anew).await {
+                return Ok(took_effect(node, answer, *answered));
+            }
+        }
+        _ => {}
+    }
+    match hand_over(node, answer).await {
+        Ok(answered) => Ok(noted(node, answer, answered)),
+        Err(error) => after_a_failure(node, answer, error).await,
+    }
+}
+
+/// How a try ends that failed: as it says, unless this call or an earlier one may have acted.
+async fn after_a_failure(node: &Node, answer: &Answer<'_>, error: Error) -> Result<Answered> {
+    let id = &answer.signed.body.id;
+    let since = match crate::strict_records::envelope_taken(node, id) {
+        Ok(Some(TakenEnvelope::Unanswered { since } | TakenEnvelope::CutShort { since })) => since,
+        _ => return Err(error),
+    };
+    if let Look::There(answered) = look(node, answer, &since, Reading::AsKept).await {
+        return Ok(took_effect(node, answer, *answered));
+    }
+    if !is_refusal(&error) {
+        return Err(error);
+    }
+    note_unsettled(node, node.store().cut_short(id));
+    Err(cut_short())
+}
+
+/// Checks who decides, and hands the decision to the runtime.
+async fn hand_over(node: &Node, answer: &Answer<'_>) -> Result<Answered> {
+    let (hosted, envelope, person) = (answer.hosted, &answer.signed.body, answer.person);
+    crate::answer_custody::check(hosted, answer.definition, envelope, answer.custody)?;
+    let answered = check_addressee(node, hosted, answer.definition, envelope, person).await?;
+    let party = answered.relayed_for.as_ref();
+    let decision = RuntimeDecision {
+        kind: envelope.kind,
+        target: envelope.target.clone(),
+        by: person.clone(),
+        by_participant: views::viewer_name(hosted, person),
+        on_behalf_of: party.map(|party| party.id.to_string()),
+        payload: envelope.payload.clone(),
+    };
+    recorded_first(node, &envelope.id, async {
+        let decided = node.runtime().decide(hosted, decision).await;
+        decided.map_err(runtime_refusal)
+    })
+    .await?;
+    Ok(answered)
+}
+
+/// The decision was found in the team's view: it is recorded as applied.
+fn took_effect(node: &Node, answer: &Answer<'_>, answered: Answered) -> Answered {
+    note_unsettled(node, node.store().settle_applying(&answer.signed.body.id));
+    noted(node, answer, answered)
+}
+
+/// Adds the line of the decision record.
+fn noted(node: &Node, answer: &Answer<'_>, answered: Answered) -> Answered {
+    let party = answered.relayed_for.as_ref().map(|party| &party.id);
+    let choice = answer.signed.body.payload.choice.as_deref();
+    let asked = answered.request.as_ref();
+    let asked_at = asked.and_then(|one| crate::applied_decisions::asked_at(one, choice));
+    crate::applied_decisions::note_applied(node, answer.signed, answer.person, party, asked_at);
+    answered
+}
+
+fn not_shown() -> Error {
+    Error::new(
+        ErrorKind::Unavailable,
+        "the team's runtime did not show in time whether it has this decision; send it again",
+    )
+}
+
+/// Whether the team's view shows the decision, first handed over at `since`.
+async fn look(node: &Node, answer: &Answer<'_>, since: &str, reading: Reading) -> Look {
+    use futures_util::future::{select, Either};
+    let Some(since) = clock::parse(since) else {
+        return Look::NotThere;
+    };
+    let read = async {
+        match reading {
+            Reading::Anew => node.runtime().view_anew(answer.hosted).await,
+            Reading::AsKept => node.runtime().view_with_team_turn(answer.hosted).await,
+        }
+    };
+    let view = match select(Box::pin(read), node.sleep(LOOK)).await {
+        Either::Left((Ok(view), _)) => view,
+        Either::Left((Err(_), _)) | Either::Right(_) => return Look::NotShown,
+    };
+    let Some(request) = request_before(&view, &answer.signed.body, answer.person, since) else {
+        return Look::NotThere;
+    };
+    let to = request.to.as_deref();
+    Look::There(Box::new(Answered {
+        relayed_for: super::relayed_for(answer.definition, answer.hosted, to),
+        request: Some(request),
+    }))
+}
+
+/// The request that `envelope` answered, as it was before the answer, when its thread holds the same words and the same
+/// choice from the same member, written since the runtime was first handed them.
+fn request_before(
+    view: &TeamView,
+    envelope: &Envelope,
+    person: &Id,
+    since: OffsetDateTime,
+) -> Option<Request> {
+    let is_it = |message: &ThreadMessage| {
+        message.by.as_ref() == Some(person)
+            && message.text == envelope.payload.text
+            && message.choice == envelope.payload.choice
+            && clock::parse(message.at.as_str()).is_some_and(|at| at >= since - SKEW)
+    };
+    view.requests
+        .iter()
+        .filter(|request| {
+            request.answer_with.kind == envelope.kind
+                && request.answer_with.target == envelope.target
+        })
+        .find_map(|request| {
+            let thread = request.thread.as_ref()?;
+            let before = &thread[..thread.iter().position(is_it)?];
+            Some(Request {
+                thread: (!before.is_empty()).then(|| before.to_vec()),
+                waiting: None,
+                ..request.clone()
+            })
+        })
+}

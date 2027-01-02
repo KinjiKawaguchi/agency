@@ -58,6 +58,9 @@ pub trait TeamRuntime: Send + Sync {
     /// The team's view with the open requests in both turns (`Request::waiting`), for an agent's own tools only. A
     /// runtime that lists one turn answers what `view` answers.
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
+    /// `view_with_team_turn` from a read of the runtime that begins after this call, never from one kept or under way: for
+    /// whether the runtime has something already.
+    async fn view_anew(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError>;
     async fn decide(
         &self,
         team: &HostedTeam,

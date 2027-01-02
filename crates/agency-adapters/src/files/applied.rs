@@ -11,6 +11,27 @@ use std::path::PathBuf;
 /// that the id and its mark are written at once, and ones that a release which knows no marks reads over.
 const IN_HAND: &str = "in-hand:";
 const CUT_SHORT: &str = "cut-short:";
+/// The entry of an id whose envelope the runtime was handed and gave no answer to. The id itself is not in the file then, so
+/// that a release which does not know this mark takes the next copy as a first one.
+const UNANSWERED: &str = "unanswered:";
+
+fn marked(mark: &str, id: &EnvelopeId) -> String {
+    format!("{mark}{}", id.as_str())
+}
+
+/// `applied` without any mark of `id`, and the time the last of them held: when the runtime was first handed it.
+fn without_marks(
+    applied: BTreeMap<String, String>,
+    id: &EnvelopeId,
+) -> (BTreeMap<String, String>, Option<String>) {
+    let marks = [IN_HAND, CUT_SHORT, UNANSWERED].map(|mark| marked(mark, id));
+    let since = marks.iter().find_map(|mark| applied.get(mark).cloned());
+    let rest = applied
+        .into_iter()
+        .filter(|(key, _)| !marks.contains(key))
+        .collect();
+    (rest, since)
+}
 
 impl DataDir {
     fn applied_path(&self) -> PathBuf {
@@ -50,7 +71,7 @@ impl AppliedLog for DataDir {
     }
 
     fn record_applying(&self, id: &EnvelopeId, at: &str) -> Result<()> {
-        let mut applied = self.applied()?;
+        let (mut applied, since) = without_marks(self.applied()?, id);
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
         if let Some(now) = agency_proto::clock::parse(at) {
@@ -58,28 +79,31 @@ impl AppliedLog for DataDir {
                 .retain(|_, recorded| agency_proto::envelope::is_still_replayable(recorded, now));
         }
         applied.insert(id.as_str().to_owned(), at.to_owned());
-        // One that was cut short is in hand again.
-        applied.remove(&format!("{CUT_SHORT}{}", id.as_str()));
-        applied.insert(format!("{IN_HAND}{}", id.as_str()), at.to_owned());
+        applied.insert(marked(IN_HAND, id), since.unwrap_or_else(|| at.to_owned()));
         write_json(&self.applied_path(), &applied)
     }
 
     fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>> {
         let applied = self.applied()?;
-        let has = |mark: &str| applied.contains_key(&format!("{mark}{}", id.as_str()));
-        let state = if has(CUT_SHORT) {
-            TakenEnvelope::CutShort
-        } else if has(IN_HAND) {
+        let marked_at = |mark: &str| applied.get(&marked(mark, id)).cloned();
+        if let Some(since) = marked_at(UNANSWERED) {
+            return Ok(Some(TakenEnvelope::Unanswered { since }));
+        }
+        let state = if let Some(since) = marked_at(CUT_SHORT) {
+            TakenEnvelope::CutShort { since }
+        } else if marked_at(IN_HAND).is_some() {
             TakenEnvelope::InHand
         } else {
             TakenEnvelope::Applied
         };
-        Ok(has("").then_some(state))
+        Ok(applied.contains_key(id.as_str()).then_some(state))
     }
 
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()> {
-        let mut applied = self.applied()?;
-        applied.remove(&format!("{IN_HAND}{}", id.as_str()));
+        let (mut applied, since) = without_marks(self.applied()?, id);
+        if let Some(since) = since {
+            applied.entry(id.as_str().to_owned()).or_insert(since);
+        }
         write_json(&self.applied_path(), &applied)
     }
 
@@ -99,10 +123,29 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &told)
     }
 
-    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
-        let mut applied = self.applied()?;
+    fn cut_short(&self, id: &EnvelopeId) -> Result<()> {
+        let (mut applied, since) = without_marks(self.applied()?, id);
+        if let Some(since) = since {
+            applied
+                .entry(id.as_str().to_owned())
+                .or_insert_with(|| since.clone());
+            applied.insert(marked(CUT_SHORT, id), since);
+        }
+        write_json(&self.applied_path(), &applied)
+    }
+
+    fn leave_unanswered(&self, id: &EnvelopeId) -> Result<()> {
+        let (mut applied, since) = without_marks(self.applied()?, id);
         applied.remove(id.as_str());
-        applied.remove(&format!("{IN_HAND}{}", id.as_str()));
+        if let Some(since) = since {
+            applied.insert(marked(UNANSWERED, id), since);
+        }
+        write_json(&self.applied_path(), &applied)
+    }
+
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
+        let (mut applied, _) = without_marks(self.applied()?, id);
+        applied.remove(id.as_str());
         write_json(&self.applied_path(), &applied)
     }
 
