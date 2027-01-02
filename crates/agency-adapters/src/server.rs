@@ -89,11 +89,7 @@ fn respond<T: Serialize>(
         Err(error) => {
             let is_busy = error.kind == ErrorKind::Unavailable;
             let retry_after = error.retry_after;
-            let mut response = (
-                status_of(error.kind),
-                Json(json!({ "error": error.message })),
-            )
-                .into_response();
+            let mut response = (status_of(error.kind), Json(body_of(&error))).into_response();
             // A node that cannot take it now (a command holds the org's versions): the asker tries again soon.
             if is_busy {
                 response.headers_mut().insert(
@@ -526,7 +522,8 @@ async fn post_envelope(
     let result = async {
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
         let signed: Signed<Envelope> = parse_body(&bytes)?;
-        accept_envelope(&fed.node, &org, &team, signed).await
+        let node = fed.node.clone();
+        to_its_end(async move { accept_envelope(&node, &org, &team, signed).await }).await
     };
     let result = result.await.map(|accepted| match accepted {
         Accepted::Applied => json!({ "applied": true }),
@@ -559,6 +556,14 @@ async fn post_message(
         Accepted::Duplicate => json!({ "duplicate": true }),
     });
     respond(&fed, &method, &uri, result)
+}
+
+/// The node's sentence, and its code beside it when the refusal has one of its own.
+fn body_of(error: &Error) -> serde_json::Value {
+    match error.code {
+        Some(code) => json!({ "error": error.message, "code": code.as_str() }),
+        None => json!({ "error": error.message }),
+    }
 }
 
 /// Runs `work` in a task of its own and waits for it. A sender that gives up and closes the connection drops the handler

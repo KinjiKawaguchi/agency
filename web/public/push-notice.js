@@ -2,7 +2,7 @@
 // worker (sw.js) loads this file and only calls it, so that what decides is tested (src/app/pwa/pushWorker.test.ts).
 // The payload is the node's notice, as the iPhone's is: `{ agency: { type?, org?, team?, request?, id? }, badge?, title?,
 // label?, detail? }`. A request has `label` (the team's) and `detail` (its title), which go in the body after a title of
-// its own, so that no text a team's node wrote is ever the title; a device or a refused decision has a
+// its own, so that no text a team's node wrote is ever the title; a device or a refused decision (`code` beside its `id` when it may have taken effect) has a
 // `detail` (the device's label, the decision's title). Text is there only when the node allows it (`hideTitles` leaves it
 // out); without it the notification says only what kind it is, and nothing is added to it. A recovery of an org that was
 // started (`type: "recovery"`, `org`, and `startedAt`, `finishesAt` when the node gives them) and a held root change (`type:
@@ -28,6 +28,7 @@
       requestBody: (label, title) => quoted(label, title, '\u201c', '\u201d'),
       device: (label) => (label === undefined ? 'A device is waiting to be added' : 'Device \u201c' + label + '\u201d is waiting to be added'),
       decision: (title) => (title === undefined ? 'A decision was refused' : 'The decision on \u201c' + title + '\u201d was refused'),
+      decisionUnknown: (title) => (title === undefined ? 'Not known if a decision took effect' : 'Not known if the decision \u201c' + title + '\u201d took effect'),
       reply: (label) => (label === undefined ? 'An AI agent replied' : 'AI agent \u201c' + label + '\u201d replied'),
       recovery: (org, at) =>
         (org === undefined ? 'A recovery of an org was started' : 'A recovery of ' + org + ' was started') + (at.started ? ' at ' + at.started : '') + '. ' + (at.finishes ? 'It takes effect at ' + at.finishes + '. ' : '') + 'Open the desk to see it.',
@@ -42,6 +43,7 @@
       requestBody: (label, title) => quoted(label, title, '\u300c', '\u300d'),
       device: (label) => (label === undefined ? 'ブラウザやアプリが登録を待っています' : 'ブラウザやアプリ\u300c' + label + '\u300d\u304c登録を待っています'),
       decision: (title) => (title === undefined ? '決定が断られました' : '\u300c' + title + '\u300d\u306e決定は断られました'),
+      decisionUnknown: (title) => (title === undefined ? '反映されたか分からない決定があります' : '\u300c' + title + '\u300d\u306e決定は、反映されたか分かりません'),
       reply: (label) => (label === undefined ? 'エージェントが返信しました' : 'エージェント\u300c' + label + '\u300dが返信しました'),
       recovery: (org, at) =>
         (org === undefined ? '組織の鍵の復旧が始まりました' : org + ' の組織の鍵の復旧が始まりました') + (at.started ? '（' + at.started + '）' : '') + '。' + (at.finishes ? at.finishes + ' に有効になります。' : '') + 'インボックスで確認してください。',
@@ -103,6 +105,9 @@
     return known.includes(agency.type) ? agency.type : undefined
   }
 
+  /** Whether it is about a decision of which nobody can know if it took effect: it is then not told as refused. */
+  const mayHaveTakenEffect = (kind, agency) => kind === 'decision' && agency.code === 'envelopeCutShort'
+
   /**
    * Names what the notice is about, so that a browser replaces one notification with another about the same thing
    * (the page's own and this one, for one event): `request/<org>/<team>/<id>`, `decision/<id>`, `device`. The same
@@ -147,6 +152,8 @@
     if (kind === 'reply') return isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.talkWith) ? '/talk/' + encodeURIComponent(agency.org) + '/' + encodeURIComponent(agency.team) + '/' + encodeURIComponent(agency.talkWith) : '/talk'
     // A broken rule opens its unit's page, whose plugin panels say which rule broke.
     if (kind === 'rule') return isPlain(agency.org) && isPlain(agency.unit) ? '/org/' + encodeURIComponent(agency.org) + '/' + encodeURIComponent(agency.unit) : '/desk'
+    // A decision that may have taken effect opens its own card, which has the reason and the way to decide again.
+    if (mayHaveTakenEffect(kind, agency) && isPlain(agency.id)) return '/desk?item=' + encodeURIComponent('decided:' + agency.id)
     if (kind === 'request' && isPlain(agency.org) && isPlain(agency.team) && isPlain(agency.request)) {
       return '/desk?item=' + encodeURIComponent(agency.org + ':' + agency.team + ':' + agency.request)
     }
@@ -195,7 +202,8 @@
       return title === undefined || body === undefined ? { title: words.app, body: '', tag, url } : { title, body, tag, url }
     }
     // The agent's label arrives as `detail` and is left out when the node hides titles. A reply's text is never in a payload, and is never read here.
-    return { title: words.app, body: words[kind](cut(payload.detail, BODY_CHARS)), tag, url }
+    const said = mayHaveTakenEffect(kind, payload.agency) ? words.decisionUnknown : words[kind]
+    return { title: words.app, body: said(cut(payload.detail, BODY_CHARS)), tag, url }
   }
 
   /** Whether to show it: not while a window of the app is in front, where the page itself tells what is new. */

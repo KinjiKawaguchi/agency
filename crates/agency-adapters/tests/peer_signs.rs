@@ -52,9 +52,11 @@ async fn no_answer_and_a_proxys_answer_for_a_node_that_is_down_are_silence() {
     for answer in [String::new(), http("502 Bad Gateway", 0, "")] {
         let failure = after(answer.clone()).await;
         assert_eq!(failure.sign(), Sign::Silent, "{answer:?}: {failure:?}");
+        assert!(failure.may_have_acted(), "{answer:?}: {failure:?}");
     }
     let refused = read(&HttpPeers::new(true).unwrap(), "http://127.0.0.1:1").await;
     assert_eq!(refused.sign(), Sign::Silent, "{refused:?}");
+    assert!(!refused.may_have_acted(), "{refused:?}");
 }
 
 /// A name that is not known, or only to this node's own network: no one was asked.

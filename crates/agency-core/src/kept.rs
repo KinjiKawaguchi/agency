@@ -6,8 +6,9 @@
 use crate::decisions::{accept_envelope_for, Answered, DecisionNote, DecisionRecord};
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::outbox::{numbered, Outcome, Parcel, ParcelBody};
+use crate::outbox::{numbered, Outcome, Parcel, ParcelBody, Refused};
 use crate::signed_decisions::{check_signed, remote_answered};
+use agency_proto::refusal::RefusalCode;
 use agency_proto::{Envelope, EnvelopeId, Id, Signed};
 
 /// Where a decision is when the node answers the client.
@@ -20,7 +21,7 @@ pub enum Kept {
     /// Delivered to the team's node.
     Delivered,
     /// The team's runtime or node refused it; it is not retried.
-    Refused(String),
+    Refused(Refused),
 }
 
 fn could_not_keep() -> Error {
@@ -123,7 +124,9 @@ fn already_kept(node: &Node, record: &DecisionRecord, envelope: &Envelope) -> Re
         if is_other(&parcel) {
             return Err(conflict());
         }
-        return Ok(Some(Kept::Refused(parcel.last_error.unwrap_or_default())));
+        let code = parcel.last_code.as_deref().and_then(RefusalCode::parse);
+        let message = parcel.last_error.unwrap_or_default();
+        return Ok(Some(Kept::Refused(Refused::new(message, code))));
     }
     Ok(logged.map(|one| {
         if one.is_local {
@@ -155,7 +158,10 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Envelope>) -> Outcom
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)
         }
-        Err(error) => Outcome::Refused(error.reason.map_or(error.message, |reason| reason.text)),
+        Err(error) => {
+            let message = error.reason.map_or(error.message, |reason| reason.text);
+            Outcome::Refused(Refused::new(message, error.code))
+        }
     }
 }
 

@@ -10,6 +10,7 @@ import { blockedPeople, type DeskItem } from '@/entities/request'
 import { useI18n } from '@/i18n'
 import { useOutbox, type Outbox } from '@/entities/outbox'
 import { printable } from '@/shared/printable'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { useToast } from '@/shared/Toasts'
 import type { SignEntry } from '../../model/entries'
 import { isToAnswer } from '../../model/toAnswer'
@@ -34,19 +35,23 @@ export interface Settled {
 }
 
 export interface RunResult {
-  is: Settled['is'] | 'waiting' | 'failed'
+  is: Settled['is'] | 'waiting' | 'failed' | 'unknown'
   freed: number
 }
 
-type Outcomes = ReadonlyMap<string, DecisionEntry['state']['kind']>
+type Outcome = DecisionEntry['state']['kind'] | 'unknown'
+type Outcomes = ReadonlyMap<string, Outcome>
+
+/** Where the log says a decision ended: a refused one of which nobody can know if it took effect is apart. */
+const outcomeOf = ({ state }: DecisionEntry): Outcome => (state.kind === 'refused' && isOutcomeUnknown(state.code) ? 'unknown' : state.kind)
 
 function useAnswerOutcomes(settled: ReadonlyMap<string, Settled>, outbox: Outbox): Outcomes {
   const [remembered, setRemembered] = useState<Outcomes>(() => new Map())
   const running = new Set([...settled.values()].map((entry) => entry.answerId))
-  const observed = outbox.decisions.filter(({ id, state }) => running.has(id) && state.kind !== 'queued' && remembered.get(id) !== state.kind)
+  const observed = outbox.decisions.filter((entry) => running.has(entry.id) && entry.state.kind !== 'queued' && remembered.get(entry.id) !== outcomeOf(entry))
   if (observed.length === 0) return remembered
   // The log shows its newest decisions. Keep a resolved outcome for the rest of this run.
-  const next = new Map([...remembered, ...observed.map(({ id, state }) => [id, state.kind] as const)])
+  const next = new Map([...remembered, ...observed.map((entry) => [entry.id, outcomeOf(entry)] as const)])
   setRemembered(next)
   return next
 }
@@ -57,8 +62,12 @@ function resultOf(settled: Settled, outbox: Outbox, outcomes: Outcomes): RunResu
   const logged = answerId === null ? undefined : outcomes.get(answerId)
   const kept = outbox.entries.find((one) => one.id === answerId)
   if (logged === 'applied' || logged === 'delivered') return settled
-  return { is: logged === 'refused' || kept?.phase === 'failed' ? 'failed' : 'waiting', freed: 0 }
+  const hasFailed = logged === 'refused' || kept?.phase === 'failed'
+  return { is: logged === 'unknown' || (hasFailed && isOutcomeUnknown(kept?.code)) ? 'unknown' : hasFailed ? 'failed' : 'waiting', freed: 0 }
 }
+
+/** What the last page stays open for: the viewer has to read it. */
+const STAYS: ReadonlyArray<RunResult['is']> = ['waiting', 'failed', 'unknown']
 
 /** What was just done, said for a while; `undo` is there where it can be taken back. */
 export interface Said {
@@ -300,7 +309,7 @@ export function useRun(input: RunInput, account: string): Run {
     held: held.at(-1),
     said,
     failed: back.failed,
-    isOver: open === undefined && said === undefined && !isOnWay && held.length === 0 && back.sending.length === 0 && back.failed === undefined && results.every(({ is }) => is !== 'waiting' && is !== 'failed'),
+    isOver: open === undefined && said === undefined && !isOnWay && held.length === 0 && back.sending.length === 0 && back.failed === undefined && results.every(({ is }) => !STAYS.includes(is)),
     answer: (item, draft) => {
       sayNothing()
       input.onDraft(item.key, { choice: draft.choice })

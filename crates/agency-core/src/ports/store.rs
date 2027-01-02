@@ -225,12 +225,32 @@ pub trait ConversationStore {
     ) -> Result<()>;
 }
 
+/// How far an envelope is whose id is recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TakenEnvelope {
+    /// It was applied to its end, or by a release that wrote no marks.
+    Applied,
+    /// It is being applied.
+    InHand,
+    /// The node stopped while it applied it: nobody can know whether it took effect.
+    CutShort,
+}
+
 /// The envelopes already applied, for replay protection.
 pub trait AppliedLog {
     /// Whether the envelope was applied. A record that is there and cannot be read is an error, never "not applied", and
     /// is not written over by the records that follow.
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
-    fn record_applied(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Records the id with a mark beside it, in one write: the envelope is being applied.
+    fn record_applying(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// How far the envelope with this id is, none when the id is not recorded: one answer from one read, since another
+    /// process may write between two.
+    fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>>;
+    /// Takes the mark away and keeps the id: the envelope was applied.
+    fn settle_applying(&self, id: &EnvelopeId) -> Result<()>;
+    /// Turns each mark of an envelope that is being applied, but those `is_in_hand` names, into `TakenEnvelope::CutShort`:
+    /// whoever was applying it is gone.
+    fn cut_short_applying(&self, is_in_hand: &dyn Fn(&str) -> bool) -> Result<()>;
     /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way
     /// its sender should retry.
     fn forget_applied(&self, id: &EnvelopeId) -> Result<()>;

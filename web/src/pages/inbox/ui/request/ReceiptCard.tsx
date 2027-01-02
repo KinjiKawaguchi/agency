@@ -9,6 +9,7 @@ import type { Draft } from '@/entities/draft'
 import { useI18n } from '@/i18n'
 import { loggedAnswerRecovery, useOutbox } from '@/entities/outbox'
 import { printable } from '@/shared/printable'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { teamLabelOf } from '../../model/decided'
 import { placedOf } from '../../model/placedComment'
 import { RefusedAnswer } from './RefusedAnswer'
@@ -42,9 +43,10 @@ function loggedCard(t: ReturnType<typeof useI18n>['t'], { me, entry, itemKey, on
   const option = entry.choice === undefined ? undefined : (entry.choiceLabel ?? entry.request?.options.find((one) => one.key === entry.choice)?.text ?? entry.choice)
   const { state } = entry
   const forWhom = answeredFor(t, entry)
+  const unknown = state.kind === 'refused' && isOutcomeUnknown(state.code) ? t.inboxPage.decided.unknown : undefined
   const recovery = loggedAnswerRecovery(entry, me.account.id)
   if (recovery !== undefined && state.kind === 'refused') return (
-    <RefusedAnswer org={entry.org} team={entry.team} teamLabel={teamLabelOf(me, entry)} recovery={recovery} reason={writeTail(t, 409, state.message)} next={action} onRecover={onDiscard ?? ((choiceOnly) => {
+    <RefusedAnswer org={entry.org} team={entry.team} teamLabel={teamLabelOf(me, entry)} recovery={recovery} title={unknown} reason={writeTail(t, 409, state.message, state.code)} next={action} onRecover={onDiscard ?? ((choiceOnly) => {
       const { body, place } = placedOf(entry.text)
       const key = itemKey ?? loggedRequestKey(entry)
       onRecover(key, { choice: entry.choice ?? null, text: choiceOnly ? '' : body, ...(!choiceOnly && place !== undefined ? { place } : {}) }, entry.id)
@@ -56,10 +58,10 @@ function loggedCard(t: ReturnType<typeof useI18n>['t'], { me, entry, itemKey, on
   )
   if (state.kind === 'queued') return waitingCard(t, { title: text.receipt.queued, reason: waitOf(state.waitsOn)?.part === 'teamNode' ? text.receipt.teamNodeSilent : text.receipt.queuedWhy, choice: option, note: entry.text, action, forWhom })
   const sent = option !== undefined ? text.decidedOn(option) : entry.kind === 'answer' ? text.replied : text.commented
-  const refused = option !== undefined ? text.notDecidedOn(option) : text.notSent
+  const refused = unknown ?? (option !== undefined ? text.notDecidedOn(option) : text.notSent)
   return (
     <SentCard title={state.kind === 'refused' ? refused : sent} isFailed={state.kind === 'refused'} action={state.kind === 'refused' ? undefined : action}>
-      {state.kind === 'refused' ? <small>{writeTail(t, 409, state.message)}</small> : null}
+      {state.kind === 'refused' ? <small>{writeTail(t, 409, state.message, state.code)}</small> : null}
       {entry.text === '' ? null : <small>{entry.text}</small>}
       {forWhom === undefined ? null : <small>{forWhom}</small>}
     </SentCard>
@@ -125,5 +127,5 @@ export function ReceiptCard({ me, id, itemKey, choice, note, isSigning = false, 
     const isHeldUp = outbox.isPaused
     return waitingCard(t, { title: words.sending, reason: isHeldUp ? t.inboxPage.decided.signInEnded : words.unconfirmedWhy, choice, note, action, isHeldUp })
   }
-  return <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={teamLabel} isPaused={outbox.isPaused} recordedRefusal={entry?.state.kind === 'refused' ? entry.state.message : undefined} answeredFor={answeredFor(t, entry)} nextRequest={recovery === undefined ? undefined : action} onRetry={() => outbox.sendAgain(id)} onDiscard={discard} />
+  return <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={teamLabel} isPaused={outbox.isPaused} recordedRefusal={entry?.state.kind === 'refused' ? entry.state : undefined} answeredFor={answeredFor(t, entry)} nextRequest={recovery === undefined ? undefined : action} onRetry={() => outbox.sendAgain(id)} onDiscard={discard} />
 }

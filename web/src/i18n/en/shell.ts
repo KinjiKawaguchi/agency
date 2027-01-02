@@ -55,6 +55,7 @@ export const app = {
     targetMissing: 'The unit has no such target.',
     deviceKeyRevoked: 'This browser’s key was removed from an org of your account, so it cannot be added again. Make a new key for this browser and ask with that.',
     teamMovedAway: 'The team now runs on another node, so this node no longer takes decisions for it.',
+    envelopeCutShort: 'It is not known whether this took effect. Check how it stands now before you decide again.',
     claimEmailIsOwner: 'That address is the node owner’s.',
     claimEmailIsGuest: 'That address already belongs to a guest.',
     signInAgain: 'Your sign-in expired. Reload to sign in again.',

@@ -271,7 +271,7 @@ pub(crate) async fn apply_here(node: &Node, signed: &Signed<Message>) -> Outcome
         Err(error) if matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal) => {
             Outcome::Unreachable(error.message)
         }
-        Err(error) => Outcome::Refused(error.message),
+        Err(error) => Outcome::Refused(error.message.into()),
     }
 }
 
@@ -355,7 +355,7 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
         return Ok(());
     }
     let reason = match outcome {
-        Outcome::Refused(reason) => reason,
+        Outcome::Refused(refused) => &refused.message,
         Outcome::Delivered => {
             note_handed(node, message, &parcel.to);
             return Ok(());

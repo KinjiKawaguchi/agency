@@ -2,6 +2,7 @@ import { useI18n } from '@/i18n'
 import { since } from '@/i18n/since'
 import { Icon } from '@/icons/Icon'
 import { personOf } from '@/entities/person'
+import type { FailedAnswer } from '@/entities/request'
 import { printable } from '@/shared/printable'
 import { PlainButton } from '@/shared/ui/plain-button'
 import { WhoFace, WhoName } from '@/entities/participant'
@@ -11,6 +12,7 @@ import type { RequestEntry, SignEntry } from '../../model/entries'
 import { deciderOf, namedIn, placeOf } from '../../model/entries'
 import { PutOff } from '../put-off/Offer'
 import type { ReactNode } from 'react'
+import { FailedAnswerLabel } from './FailedAnswerLabel'
 import { Marked } from './Marked'
 import { ViaMark } from '../ViaMark'
 import '@/i18n/areas/inboxPage'
@@ -24,7 +26,8 @@ interface RequestCardProps {
   /** How many replies of the team the viewer has not read. */
   unread: number
   isNew?: boolean
-  isStopped?: boolean
+  /** The viewer's answer that cannot go, when there is one. */
+  stopped?: FailedAnswer | undefined
   onSelect: () => void
 }
 
@@ -57,7 +60,7 @@ function Waits({ entry }: { entry: RequestEntry }) {
 }
 
 /** A request of the list: the face of who raised it, its title, their name and team, and what has to be known before it is opened. */
-export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, isNew, isStopped, onSelect }: RequestCardProps) {
+export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unread, isNew, stopped, onSelect }: RequestCardProps) {
   const { t, fmt, locale } = useI18n()
   const text = t.desk.inbox.card
   const { request, relayedFor, drafter, held, inTalk } = entry.item
@@ -87,14 +90,14 @@ export function RequestCard({ entry, status, isSelected, isManyOrgs, query, unre
             )}
             <Waits entry={entry} />
             {status}
-            {isStopped ? <span className="failed-answer-label"><Icon name="info" />{t.inboxPage.failedReply}</span> : null}
+            {stopped === undefined ? null : <FailedAnswerLabel code={stopped.code} />}
             {hasReply ? <span className="inbox-replied">{t.inboxPage.newReply}</span> : null}
             <ViaMark request={request} />
           </span>
           <span className="sr-only">{when}</span>
         </span>
       </PlainButton>
-      {isStopped ? null : <PutOff item={entry.item} look="row" />}
+      {stopped !== undefined ? null : <PutOff item={entry.item} look="row" />}
     </div>
   )
 }

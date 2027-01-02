@@ -12,10 +12,15 @@ import '@/i18n/areas/nodesBehind'
 import '@/i18n/areas/unreadTeams'
 import './notices.css'
 
+export interface Unsent {
+  unsent: number
+  unknown: number
+}
+
 export interface NoticesProps {
-  /** How many of the viewer's replies could not be sent. */
-  unsentCount: number
-  onShowUnsent: () => void
+  /** How many of the viewer's replies could not be sent, and of how many nobody can know if they took effect. */
+  unsent: Unsent
+  onShowUnsent: (kind: keyof Unsent) => void
   /** What is said of the teams that could not be read; nothing while every team is read. */
   teams: TeamsSaid | undefined
   /** Something graver stands over the page: there is room for one line. */
@@ -30,14 +35,14 @@ interface Kind {
   listed: ReactNode
 }
 
-function unsentKind(words: { said: string; show: string }, onShow: () => void): Kind {
+function unsentKind(key: keyof Unsent, words: { said: string; show: string }, onShow: () => void): Kind {
   const act = (press: MouseEventHandler) => (
     <PlainButton look="outline" onClick={press}>
       {words.show}
     </PlainButton>
   )
   return {
-    key: 'unsent',
+    key,
     line: (
       <>
         <span className="inbox-notice-said"><Icon name="info" />{words.said}</span>
@@ -91,12 +96,12 @@ function NodesListed({ nodes }: { nodes: readonly NodeBehind[] }) {
 }
 
 /** Every kind of thing that went wrong in one frame, whatever their number: at most two lines, and the kinds there is no room for behind the last one. */
-export function NoticesFrame({ unsentCount, onShowUnsent, teams, isShort }: NoticesProps) {
+export function NoticesFrame({ unsent, onShowUnsent, teams, isShort }: NoticesProps) {
   const { t } = useI18n()
   const words = t.inboxNotices
   const nodes = useNodesBehind()
   const kinds = [
-    ...(unsentCount === 0 ? [] : [unsentKind({ said: words.unsent(unsentCount), show: words.show }, onShowUnsent)]),
+    ...(['unsent', 'unknown'] as const).flatMap((kind) => (unsent[kind] === 0 ? [] : [unsentKind(kind, { said: words[kind](unsent[kind]), show: words.show }, () => onShowUnsent(kind))])),
     ...(teams === undefined ? [] : [teamsKind(teams, t.unreadTeams)]),
     ...(nodes.length === 0 ? [] : [{ key: 'nodes', line: <NodesLine nodes={nodes} />, listed: <NodesListed nodes={nodes} /> }]),
   ]

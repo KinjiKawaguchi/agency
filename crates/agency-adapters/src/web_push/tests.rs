@@ -356,6 +356,7 @@ fn what_the_worker_is_told_leaves_out_the_text_the_node_does_not_have() {
             team: Id::parse("app").unwrap(),
             id: "dec-1".into(),
             title: Some("x".repeat(500)),
+            is_outcome_unknown: false,
         },
         badge: 0,
     };
@@ -363,6 +364,17 @@ fn what_the_worker_is_told_leaves_out_the_text_the_node_does_not_have() {
     assert_eq!(
         message["agency"],
         json!({ "type": "decision", "org": "acme", "team": "app", "id": "dec-1" })
+    );
+    let mut unknown = decision.clone();
+    if let NoticeKind::Decision {
+        is_outcome_unknown, ..
+    } = &mut unknown.kind
+    {
+        *is_outcome_unknown = true;
+    }
+    assert_eq!(
+        payload(&unknown)["agency"],
+        json!({ "type": "decision", "org": "acme", "team": "app", "id": "dec-1", "code": "envelopeCutShort" })
     );
     assert_eq!(
         message["detail"].as_str().unwrap().chars().count(),
@@ -493,6 +505,7 @@ fn a_reference_a_runtime_chose_travels_only_when_it_is_a_plain_identifier() {
             team: Id::parse("app").unwrap(),
             id: reference.into(),
             title: None,
+            is_outcome_unknown: false,
         },
         badge: 0,
     };

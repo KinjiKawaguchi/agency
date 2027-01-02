@@ -3,6 +3,7 @@
 export const inboxNotices = {
   unsent: (count: number) => (count === 1 ? '1 reply could not be sent' : `${count} replies could not be sent`),
   /** Leads to the first of the replies that could not be sent. */
+  unknown: (count: number) => (count === 1 ? 'Not known if 1 reply took effect' : `Not known if ${count} replies took effect`),
   show: 'Show',
   /** In place of the lines, when there is room for one only. */
   kinds: (count: number) => `${count} kinds of notice`,

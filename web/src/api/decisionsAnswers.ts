@@ -20,7 +20,7 @@ const fields: Fields<Pick<DecisionEntry, Logged>> = {
   relayedFor: maybe(obj({ id: text, label: text })),
   signer: maybe(text),
   decidedAt: text,
-  state: tagged('kind', { queued: obj({ attempts: count, nextAt: text, lastError: maybe(text) }), refused: obj({ message: text }) }),
+  state: tagged('kind', { queued: obj({ attempts: count, nextAt: text, lastError: maybe(text) }), refused: obj({ message: text, code: maybe(text) }) }),
 }
 
 const entry = partOf<DecisionEntry, Logged>(fields)
