@@ -474,6 +474,11 @@ pub struct HistoryEntry {
     pub is_kept: bool,
 }
 
+/// The most changes that an answer of the history lists of one version, the line that counts the rest included. An
+/// installed app refuses a page with a version that lists more (the Android app's `MOST_CHANGES`), so the number never
+/// grows.
+pub const MOST_CHANGES: usize = 200;
+
 /// The entries a read of the history returns when it names no `limit`.
 pub const DEFAULT_LIMIT: usize = 200;
 /// The most entries a read of the history may ask for.

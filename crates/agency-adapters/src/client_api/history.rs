@@ -1,9 +1,10 @@
 //! The route of an org's change history (docs/protocol.md, "Org definition"). The owner's alone, like the node's
 //! other records about its machine and its org's numbers: the history names each key that signed and every
 //! change to the people of the org, which a member Access lets in has no need to read. It answers what
-//! `agency audit --json` prints, from the same function (`agency_core::audit::org_history`).
+//! `agency audit --json` prints, from the same function (`agency_core::audit::org_history`), with at most as many changes
+//! of one version as an installed app reads (`within_the_most`).
 use super::{refuse, respond, ClientApi, Route, Shared};
-use agency_core::audit::{org_history_page, HistoryQuery};
+use agency_core::audit::{org_history_page, within_the_most, HistoryQuery};
 use agency_core::Error;
 use agency_proto::clock;
 use agency_proto::history::{OrgHistory, DEFAULT_LIMIT, MOST_LIMIT};
@@ -29,7 +30,8 @@ pub(super) fn routes() -> Router<Arc<ClientApi>> {
 
 /// The versions of the org this node keeps, oldest first: those signed at or after `since` (RFC 3339), above
 /// `after` (a version number), at most `limit` (1 to 1,000, default 200), and with `by=agent` only those an agent's unit
-/// key signed; `more` says the answer was cut.
+/// key signed; `more` says the answer was cut. Of a version with very many changes the answer lists those that weigh most
+/// and counts the rest, unless the read is of one version with `changes=all`.
 async fn get_history(
     api: Shared,
     Path(org): Path<String>,
@@ -39,14 +41,40 @@ async fn get_history(
         Ok(asked) => asked,
         Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
     };
-    let result = Id::parse(&org)
-        .map_err(|_| Error::not_found("not found"))
-        .and_then(|org| org_history_page(&api.node, &org, &asked))
-        .map(|page| OrgHistory {
-            entries: page.entries,
+    let is_whole = match asks_for_every_change(&query, asked.limit) {
+        Ok(is_whole) => is_whole,
+        Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
+    };
+    let history = |org: Id| {
+        let page = org_history_page(&api.node, &org, &asked)?;
+        let entries = page.entries.into_iter();
+        Ok(OrgHistory {
+            entries: if is_whole {
+                entries.collect()
+            } else {
+                entries.map(|one| within_the_most(&org, one)).collect()
+            },
             more: page.is_cut,
-        });
-    respond(result)
+        })
+    };
+    respond(
+        Id::parse(&org)
+            .map_err(|_| Error::not_found("not found"))
+            .and_then(history),
+    )
+}
+
+/// Whether the read asks for every change of a version. Only a read of one version may, so that no page grows with it.
+fn asks_for_every_change(
+    query: &HashMap<String, String>,
+    limit: usize,
+) -> Result<bool, &'static str> {
+    match query.get("changes").map(String::as_str) {
+        None => Ok(false),
+        Some("all") if limit == 1 => Ok(true),
+        Some("all") => Err("changes=all is for a read of one version, with limit=1"),
+        Some(_) => Err("changes must be all, or left out"),
+    }
 }
 
 /// What the query string asks for, or why it is refused.
