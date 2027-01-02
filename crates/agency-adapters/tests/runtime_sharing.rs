@@ -49,6 +49,17 @@ async fn readers_share_one_run_of_the_command_and_a_decision_reruns_it() {
     );
 }
 
+/// What the node looks for may have come since the last read.
+#[tokio::test]
+async fn a_view_read_anew_runs_the_command_and_is_kept_for_the_next_reader() {
+    let fake = Fake::new();
+    let (runtime, team) = (CommandRuntime::default(), fake.team("app"));
+    runtime.view(&team).await.unwrap();
+    runtime.view_anew(&team).await.unwrap();
+    runtime.view(&team).await.unwrap();
+    assert_eq!(fake.read("calls").matches("view").count(), 2);
+}
+
 /// A runtime that fails because a command is missing says so once, with what to do, and a failure of
 /// another kind does not.
 

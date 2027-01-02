@@ -10,11 +10,11 @@
 //! - a copy that finds the id let go reaches the runtime again, so that a decision the runtime did not take is never lost;
 //! - a record that cannot be written refuses the copy before the runtime is handed anything;
 //! - the file of applied ids holds the id exactly while the model says it is recorded;
-//! - a runtime that takes the decision and answers an error (a stall that lands late: the node cannot tell, and lets the
-//!   id go) is not handed a copy again: the node's check that the request still waits refuses it, and the runtime has
-//!   taken the decision once.
+//! - after a call that got no answer in time nobody can know whether the runtime took it, and the node remembers that: a
+//!   decision the team's view shows is applied, and one that it does not show is handed over again; from then on it is never
+//!   told as refused, but with the code that says that nobody can know.
 //!
-//! Assumed: a runtime's view no longer lists a request it took (it moves the turn), by the time a copy arrives.
+//! Assumed: a request the runtime took no longer waits for its addressee by the time a copy arrives.
 mod common;
 
 use agency_adapters::memory::MemoryRuntimeState;
@@ -24,8 +24,9 @@ use agency_core::ports::{PartialRuntime, TeamRuntime};
 use agency_core::ErrorKind;
 use agency_proto::refusal::RefusalCode;
 use agency_proto::runtime::RuntimeError;
-use agency_proto::RuntimeDecision;
+use agency_proto::view::ThreadMessage;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, Kind, Payload, Signed};
+use agency_proto::{RuntimeDecision, Timestamp};
 use async_trait::async_trait;
 use common::{alice_on, id, memory_runtime, node, Running};
 use proptest::prelude::*;
@@ -36,12 +37,23 @@ use std::sync::{Arc, Mutex};
 #[derive(Clone, Copy, Debug)]
 enum Outcome {
     Takes,
-    /// Takes the decision and then answers that it did not answer in time: a stall that lands late.
+    /// Takes the decision and gives no answer in time; its view shows what it took.
     LandsLate,
+    /// The same, and its view no longer has the request.
+    LandsUnseen,
+    /// Gives no answer in time, and took nothing.
+    Stalls,
     Refuses(u16),
     IsDown,
     /// Never answers: the node is stopped before it does.
     Hangs,
+}
+
+fn stalled() -> RuntimeError {
+    RuntimeError {
+        status: 503,
+        message: "the team runtime did not answer within 20 seconds".into(),
+    }
 }
 
 struct Scripted {
@@ -49,8 +61,10 @@ struct Scripted {
     decides: AtomicUsize,
     /// How many times the runtime took the decision.
     takes: AtomicUsize,
-    /// Whether it took it: its view no longer lists the request.
+    /// Whether it took it: the request no longer waits for its addressee.
     has_taken: AtomicBool,
+    /// The decision as its view shows it in the request's thread, unless it took it unseen.
+    shown: Mutex<Option<RuntimeDecision>>,
     next: Mutex<Outcome>,
 }
 
@@ -60,6 +74,30 @@ impl PartialRuntime for Scripted {
         let mut view = self.inner.view(team).await?;
         if self.has_taken.load(Ordering::SeqCst) {
             view.requests.retain(|request| request.id != "r-1");
+        }
+        Ok(view)
+    }
+
+    async fn view_with_team_turn(
+        &self,
+        team: &HostedTeam,
+    ) -> Result<agency_proto::TeamView, RuntimeError> {
+        let mut view = self.inner.view(team).await?;
+        let shown = self.shown.lock().unwrap().clone();
+        if self.has_taken.load(Ordering::SeqCst) {
+            view.requests
+                .retain(|request| request.id != "r-1" || shown.is_some());
+        }
+        for request in view.requests.iter_mut().filter(|one| one.id == "r-1") {
+            request.thread = shown.as_ref().map(|decision| {
+                vec![ThreadMessage {
+                    from: "owner".into(),
+                    text: decision.payload.text.clone(),
+                    choice: decision.payload.choice.clone(),
+                    by: Some(decision.by.clone()),
+                    at: Timestamp::parse("2099-01-01T00:00:00Z").unwrap(),
+                }]
+            });
         }
         Ok(view)
     }
@@ -79,17 +117,18 @@ impl PartialRuntime for Scripted {
         self.decides.fetch_add(1, Ordering::SeqCst);
         let outcome = *self.next.lock().unwrap();
         match outcome {
-            Outcome::Takes | Outcome::LandsLate => {
+            Outcome::Takes | Outcome::LandsLate | Outcome::LandsUnseen => {
                 self.takes.fetch_add(1, Ordering::SeqCst);
                 self.has_taken.store(true, Ordering::SeqCst);
                 if matches!(outcome, Outcome::LandsLate) {
-                    return Err(RuntimeError {
-                        status: 503,
-                        message: "the team runtime did not answer within 20 seconds".into(),
-                    });
+                    *self.shown.lock().unwrap() = Some(decision.clone());
+                }
+                if !matches!(outcome, Outcome::Takes) {
+                    return Err(stalled());
                 }
                 self.inner.decide(team, decision).await
             }
+            Outcome::Stalls => Err(stalled()),
             Outcome::Refuses(status) => Err(RuntimeError {
                 status,
                 message: "no".into(),
@@ -132,6 +171,8 @@ fn copies() -> impl Strategy<Value = Vec<Copy>> {
     let outcome = prop_oneof![
         Just(Outcome::Takes),
         Just(Outcome::LandsLate),
+        Just(Outcome::LandsUnseen),
+        Just(Outcome::Stalls),
         Just(Outcome::Refuses(400)),
         Just(Outcome::Refuses(404)),
         Just(Outcome::IsDown),
@@ -184,15 +225,22 @@ fn is_recorded(alice: &Running, signed: &Signed<Envelope>) -> bool {
     )
 }
 
-/// The model of the id: recorded or not, whether the node stopped while it applied the decision, how many times the runtime took the decision, and whether it did (so that no
-/// request waits for it any more).
+/// The model of the id: how far the node knows the decision came, how many times the runtime took it, and how often it was
+/// asked.
 #[derive(Default)]
 struct Model {
-    is_recorded: bool,
-    is_cut_short: bool,
-    has_taken: bool,
+    known: Known,
     taken: usize,
     asked: usize,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Known {
+    #[default]
+    Nothing,
+    Unanswered,
+    CutShort,
+    Applied,
 }
 
 async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
@@ -202,6 +250,7 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
         decides: AtomicUsize::new(0),
         takes: AtomicUsize::new(0),
         has_taken: AtomicBool::new(false),
+        shown: Mutex::new(None),
         next: Mutex::new(Outcome::Takes),
     });
     let (mut alice, key) = node_with(&memory, runtime.clone()).await;
@@ -244,7 +293,7 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
         );
         prop_assert_eq!(
             is_recorded(&alice, &signed),
-            model.is_recorded,
+            model.known != Known::Nothing,
             "{}: recorded",
             at
         );
@@ -254,91 +303,48 @@ async fn run(steps: Vec<Copy>) -> Result<(), TestCaseError> {
 
 type Answer = Result<agency_core::Result<Accepted>, tokio::time::error::Elapsed>;
 
+/// What a step is told, and what the model holds after it.
 fn check_step(
     model: &mut Model,
     step: &Copy,
     answer: &Answer,
     at: &str,
 ) -> Result<(), TestCaseError> {
-    if model.is_cut_short {
-        let is_told =
-            matches!(answer, Ok(Err(error)) if error.code == Some(RefusalCode::EnvelopeCutShort));
-        prop_assert!(is_told, "{}: nobody can know: {:?}", at, answer);
-        return Ok(());
-    }
-    if model.is_recorded {
-        prop_assert!(
+    let refused = |kind: ErrorKind, code: Option<RefusalCode>| matches!(answer, Ok(Err(error)) if error.kind == kind && error.code == code);
+    let is_unavailable = refused(ErrorKind::Unavailable, None);
+    let is_not_known = refused(ErrorKind::Conflict, Some(RefusalCode::EnvelopeCutShort));
+    let is_applied = matches!(answer, Ok(Ok(Accepted::Applied)));
+    let (is_told, known) = match (model.known, step.outcome) {
+        (Known::CutShort, _) => (is_not_known, Known::CutShort),
+        (Known::Applied, _) => (
             matches!(answer, Ok(Ok(Accepted::Duplicate))),
-            "{}: a duplicate: {:?}",
-            at,
-            answer
-        );
-        return Ok(());
-    }
-    if model.has_taken {
-        // The runtime took it, and the id was let go when it answered an error: no request waits for it any more.
-        let refused = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Forbidden);
-        prop_assert!(
-            refused,
-            "{}: refused by the waiting check: {:?}",
-            at,
-            answer
-        );
-        return Ok(());
-    }
-    if step.is_record_blocked {
-        let refused = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
-        prop_assert!(refused, "{}: refused before the runtime: {:?}", at, answer);
-        return Ok(());
-    }
-    model.asked += 1;
-    match step.outcome {
-        Outcome::Takes => {
-            prop_assert!(
-                matches!(answer, Ok(Ok(Accepted::Applied))),
-                "{}: {:?}",
-                at,
-                answer
+            Known::Applied,
+        ),
+        // The request waits no more and the view does not say why: nobody can know.
+        (Known::Unanswered, _) if model.taken > 0 => (is_not_known, Known::CutShort),
+        (known, _) if step.is_record_blocked => (is_unavailable, known),
+        (known, outcome) => {
+            model.asked += 1;
+            let has_taken = matches!(
+                outcome,
+                Outcome::Takes | Outcome::LandsLate | Outcome::LandsUnseen
             );
-            model.is_recorded = true;
-            model.has_taken = true;
-            model.taken += 1;
+            model.taken += usize::from(has_taken);
+            match outcome {
+                Outcome::Takes | Outcome::LandsLate => (is_applied, Known::Applied),
+                Outcome::LandsUnseen | Outcome::Stalls => (is_unavailable, Known::Unanswered),
+                Outcome::Refuses(_) if known == Known::Unanswered => {
+                    (is_not_known, Known::CutShort)
+                }
+                Outcome::Refuses(400) => (refused(ErrorKind::BadRequest, None), known),
+                Outcome::Refuses(_) => (refused(ErrorKind::NotFound, None), known),
+                Outcome::IsDown => (is_unavailable, known),
+                Outcome::Hangs => (answer.is_err(), Known::CutShort),
+            }
         }
-        Outcome::LandsLate => {
-            let is_unavailable =
-                matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
-            prop_assert!(is_unavailable, "{}: {:?}", at, answer);
-            model.has_taken = true;
-            model.taken += 1;
-        }
-        Outcome::Refuses(status) => {
-            let kind = if status == 400 {
-                ErrorKind::BadRequest
-            } else {
-                ErrorKind::NotFound
-            };
-            prop_assert!(
-                matches!(answer, Ok(Err(error)) if error.kind == kind),
-                "{}: {:?}",
-                at,
-                answer
-            );
-        }
-        Outcome::IsDown => {
-            let is_down = matches!(answer, Ok(Err(error)) if error.kind == ErrorKind::Unavailable);
-            prop_assert!(is_down, "{}: {:?}", at, answer);
-        }
-        Outcome::Hangs => {
-            prop_assert!(
-                answer.is_err(),
-                "{}: the node was stopped: {:?}",
-                at,
-                answer
-            );
-            model.is_recorded = true;
-            model.is_cut_short = true;
-        }
-    }
+    };
+    prop_assert!(is_told, "{}: {:?}", at, answer);
+    model.known = known;
     Ok(())
 }
 
