@@ -22,15 +22,18 @@ plist=/Library/LaunchDaemons/local.agency.node.plist
 has_account() { dscl . -read /Users/_agency UniqueID >/dev/null 2>&1; }
 has_group() { dscl . -read /Groups/_agency PrimaryGroupID >/dev/null 2>&1; }
 is_loaded() { sudo launchctl print "$job" >/dev/null 2>&1; }
+# The guide's two lookups of the number: they print nothing while it is free.
+users_with_number() { dscl . -search /Users UniqueID 475; }
+groups_with_number() { dscl . -search /Groups PrimaryGroupID 475; }
 
 # Nothing of these names may be there: the removal below would take it.
 if has_account || has_group || is_loaded || [ -e /var/agency ] || [ -e /usr/local/agency ] || [ -e "$plist" ] || [ -e "$log" ]; then
   echo "launchd-daemon: something with a name of the guide is on this Mac already" >&2
   exit 1
 fi
-taken="$(dscl . -list /Users UniqueID; dscl . -list /Groups PrimaryGroupID)"
-if grep -qE ' 391$' <<< "$taken"; then
-  echo "launchd-daemon: the number 391 is taken on this image: choose another in the guide" >&2
+taken="$(users_with_number || true; groups_with_number || true)"
+if [ -n "$taken" ]; then
+  echo "launchd-daemon: the number 475 is taken on this image: choose another in the guide: $taken" >&2
   exit 1
 fi
 
@@ -65,16 +68,45 @@ answers() { [ "$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' http://127.
 node_pid() { sudo launchctl print "$job" 2>/dev/null | awk '$1 == "pid" && !seen++ { print $3 }'; }
 has_new_pid() { local pid; pid="$(node_pid)"; [ -n "$pid" ] && [ "$pid" != "$1" ]; }
 starts_in_log() { sudo grep -c 'Node running:' "$log" || true; }
-is_gone() { ! is_loaded && ! pgrep -u _agency >/dev/null; }
+is_gone() { ! is_loaded && ! ps -p "$1" >/dev/null; } # is_gone <pid>: the daemon is unloaded, and its node has ended
+runs_nothing() { ! pgrep -u _agency >/dev/null; }
+leftover_runs() { pgrep -u _agency -x sleep >/dev/null; }
+# What macOS keeps of the account under a name; nothing where it keeps nothing.
+attribute() {
+  local value
+  value="$(sudo dscl . -read /Users/_agency "$1" 2>/dev/null || true)"
+  if [[ "$value" == *"$1:"* ]]; then printf '%s' "${value#*"$1":}"; fi
+}
 
 echo "== the account"
-sudo dseditgroup -o create -i 391 -r "Agency" _agency
-sudo sysadminctl -addUser _agency -fullName "Agency" -UID 391 -GID 391 -shell /usr/bin/false -home /var/agency -roleAccount
+range="$(sysadminctl -help 2>&1 | tail -n 1 || true)"
+[[ "$range" == *450-499* ]] || fail "the last line of \`sysadminctl -help\` does not name the range of the guide: $range"
+sudo dseditgroup -o create -i 475 -r "Agency" _agency
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -shell /usr/bin/false -roleAccount
+sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
-[ "$(id -u _agency):$(id -g _agency)" = 391:391 ] || fail "the account has other numbers: $(id _agency)"
-[[ "$(dscl . -read /Users/_agency AuthenticationAuthority 2>/dev/null)" != *ShadowHash* ]] || fail "the account has a password"
+[ "$(id -u _agency):$(id -g _agency)" = 475:475 ] || fail "the account has other numbers: $(id _agency)"
+[[ "$(users_with_number)" == *_agency* ]] || fail "the guide's lookup of the number does not find the account that has it"
+[[ "$(groups_with_number)" == *_agency* ]] || fail "the guide's lookup of the number does not find the group that has it"
+home="$(cd / && sudo -u _agency -H /usr/bin/printenv HOME)"
+[ "$home" = /var/agency ] || fail "the home of the account is $home"
+shell="$(attribute UserShell)"
+[ "${shell# }" = /usr/bin/false ] || fail "the login shell of the account is$shell"
+
+echo "== what the account has for a password"
+# Only which kinds of entry there are, never what is in them.
+authorities="$(attribute AuthenticationAuthority | grep -oE ';[A-Za-z0-9]+;' | tr -d '\n' || true)"
+case "$(attribute Password)" in
+  "") marker="no entry" ;;
+  " *") marker="\`*\`" ;;
+  " ********") marker="\`********\`" ;;
+  *) marker="another value" ;;
+esac
+if [ -n "$(attribute dsAttrTypeNative:ShadowHashData)" ]; then hash="there"; else hash="not there"; fi
+reading "The account's \`Password\`: $marker; \`AuthenticationAuthority\`: ${authorities:-no entry}; \`ShadowHashData\`: $hash."
+! dscl . -authonly _agency "" </dev/null >/dev/null 2>&1 || fail "the account takes an empty password"
 
 echo "== the binary and the node"
 sudo mkdir -p /usr/local/agency/bin
@@ -139,21 +171,30 @@ sudo launchctl kickstart -k "$job" || true
 within 60 answers || fail "the node does not answer once the log is the account's again"
 
 echo "== the setting for the sequencer key"
+fourth="$(node_pid)"
 sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
 sudo launchctl bootout system/local.agency.node
-within 30 is_gone || fail "a process of the account runs 30 seconds after the daemon was unloaded"
+within 30 is_gone "$fourth" || fail "the node runs 30 seconds after the daemon was unloaded"
+left="$(pgrep -l -u _agency | tr '\n' ' ' || true)"
+reading "Once the daemon is unloaded, what still runs as the account: ${left:-nothing}."
 sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
 within 60 answers || fail "the node does not answer with the setting in the daemon's file"
 
 echo "== the removal"
+# It stands for a process that a plugin moved out of the node's group: the daemon does not end it, the removal does.
+(cd / && sudo -u _agency -H /bin/sleep 600) &
+within 10 leftover_runs || fail "no process of the account was started beside the node"
+last="$(node_pid)"
 sudo launchctl bootout system/local.agency.node
-within 30 is_gone || fail "a process of the account runs 30 seconds after the daemon was unloaded"
+within 30 is_gone "$last" || fail "the node runs 30 seconds after the daemon was unloaded"
 sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
 sudo test -d /var/agency/node || fail "the removal of the daemon took the data directory"
-sudo rm -r /var/agency
+leftover_runs || fail "the process beside the node ended before the removal reached it"
+sudo pkill -KILL -u _agency
+within 10 runs_nothing || fail "a process of the account outlives the removal: $(pgrep -l -u _agency)"
+sudo rm -r /var/agency /usr/local/agency
 sudo sysadminctl -deleteUser _agency -keepHome
-if has_group; then sudo dseditgroup -o delete _agency; fi
-sudo rm -r /usr/local/agency
+sudo dseditgroup -o delete _agency
 ! has_account || fail "the account is still there"
 ! has_group || fail "the group is still there"
 echo "launchd-daemon: ok"

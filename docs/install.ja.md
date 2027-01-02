@@ -201,17 +201,21 @@ LaunchAgent はログイン時に `agency serve` を起動し、止まったら�
 上の LaunchAgent が動くのは、自分がサインインしているあいだだけです。だれもサインインしていなくても Mac の起動とともにノードを動かし、自分のアカウントとも分けるには、ノード専用のアカウントで、launchd のデーモンとして動かします。
 FileVault が有効な Mac では、再起動のあと、だれかが画面でディスクのロックを解除するまで、macOS はデーモンを起動しません。
 
-パスワードもログインシェルもないアカウントを作ります。macOS では、名前を `_` で始め、id を 200 から 400 のあいだにします。`dscl . -list /Users UniqueID` と `dscl . -list /Groups PrimaryGroupID` のどちらにも出ない番号を選んでください（ここでは 391）。
+ログインシェルのないアカウントを作ります。macOS では、名前を `_` で始め、id を、このようなアカウントのために決められた範囲から選びます。macOS 26 では 450 から 499 です。自分の Mac での範囲は、`sysadminctl -help` の最後の行に出ます。
+ここでは id を 475 にします。`dscl . -search /Users UniqueID 475` と `dscl . -search /Groups PrimaryGroupID 475` がどちらも何も表示しなければ、空いています。どちらかが名前を表示したら、範囲の中の別の id を同じように調べ、初めの 2 つのコマンドで使ってください。
 
 ```sh
-sudo dseditgroup -o create -i 391 -r "Agency" _agency
-sudo sysadminctl -addUser _agency -fullName "Agency" -UID 391 -GID 391 -shell /usr/bin/false -home /var/agency -roleAccount
+sudo dseditgroup -o create -i 475 -r "Agency" _agency
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -shell /usr/bin/false -roleAccount
+sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-バイナリは、root が所有するフォルダに置きます。アカウントは実行でき、変えられるのは root だけになります。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の前に `sudo -u _agency -H` を付け、`--dir /var/agency/node` を指定して実行してください。
+3 つ目のコマンドは、アカウントのホームを決めます。`sysadminctl` は、何を指定しても、このようなアカウントのホームを `/var/empty` にするからです。
+
+バイナリは、root が所有するフォルダに置きます。アカウントは実行でき、変えられるのは root だけになります。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の代わりに `sudo -u _agency -H /usr/local/agency/bin/agency` とし、`--dir /var/agency/node` を指定して実行してください。
 
 ```sh
 sudo mkdir -p /usr/local/agency/bin
@@ -241,7 +245,7 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
 | 次に読み込むか Mac を再起動するまで止める | `sudo launchctl bootout system/local.agency.node` |
 | 更新する | 新しいバイナリを上と同じ `sudo install` で置き、再起動する（`scripts/deploy-macos.sh` が再起動できるのは LaunchAgent だけです） |
 
-- **鍵。** このアカウントには、だれかがロックを解除するログインキーチェーンがありません。そのためノードは組織の鍵をファイルで `/var/agency/.config/agency` の下に置きます。`config.json` に `"rootKeys": "keychain"` があると、スクリプトは断ります。パスフレーズを付ければ、組織の鍵のファイルに封ができます（[ノード、組織、チームを作る](#ノード組織チームを作る)）。このノードがルートで、組織が unit の形のときは、シーケンサ鍵も要ります。macOS はこれをログインキーチェーンに置きますが、`AGENCY_SEQUENCER_KEYS_IN_FILES=1` を設定するとファイルに置きます。その代わり、このアカウントで動くどのプログラムも、その鍵を読んで署名できるようになります。それでよければ、この設定を `sequencer-key-set` に渡し（`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 agency ...`）、デーモンにも次のように渡して、読み込み直します。
+- **鍵。** このアカウントには、だれかがロックを解除するログインキーチェーンがありません。そのためノードは組織の鍵をファイルで `/var/agency/.config/agency` の下に置きます。`config.json` に `"rootKeys": "keychain"` があると、スクリプトは断ります。パスフレーズを付ければ、組織の鍵のファイルに封ができます（[ノード、組織、チームを作る](#ノード組織チームを作る)）。このノードがルートで、組織が unit の形のときは、シーケンサ鍵も要ります。macOS はこれをログインキーチェーンに置きますが、`AGENCY_SEQUENCER_KEYS_IN_FILES=1` を設定するとファイルに置きます。その代わり、このアカウントで動くどのプログラムも、その鍵を読んで署名できるようになります。それでよければ、この設定を `sequencer-key-set` に渡し（`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 /usr/local/agency/bin/agency ...`）、デーモンにも次のように渡して、読み込み直します。
 
   ```sh
   sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
@@ -259,7 +263,14 @@ sudo launchctl bootout system/local.agency.node
 sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
 ```
 
-`/var/agency` も消したあとは、`sudo sysadminctl -deleteUser _agency -keepHome` と `sudo dseditgroup -o delete _agency` でアカウントを消せます。
+残りのもの（データディレクトリ、鍵、バイナリ、アカウント）もすべて消すには、上の 2 つのコマンドのあとで次を実行します。最初のコマンドは、プラグインが残したプロセスなど、このアカウントでまだ動いているものを終わらせます。
+
+```sh
+sudo pkill -KILL -u _agency
+sudo rm -r /var/agency /usr/local/agency
+sudo sysadminctl -deleteUser _agency -keepHome
+sudo dseditgroup -o delete _agency
+```
 
 ### systemd で動かす（Linux）
 

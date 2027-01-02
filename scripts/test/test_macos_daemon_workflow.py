@@ -31,9 +31,13 @@ def one_line_each(text: str) -> list[str]:
     return [' '.join(line.split()) for line in text.replace('\\\n', ' ').splitlines() if line.strip()]
 
 
+def daemon_section(guide: str) -> str:
+    return (ROOT / guide).read_text().split(GUIDES[guide] + '\n', 1)[1].split('\n### ', 1)[0]
+
+
 def guide_commands(guide: str) -> list[str]:
     """The commands of the daemon's section: those of its `sh` blocks, and those of its table."""
-    section = (ROOT / guide).read_text().split(GUIDES[guide] + '\n', 1)[1].split('\n### ', 1)[0]
+    section = daemon_section(guide)
     blocks = re.findall(r'^ *```sh\n(.*?)^ *```$', section, re.M | re.S)
     table = [cell.replace('\\|', '|') for row in section.splitlines() if row.startswith('| ') for cell in re.findall(r'`(sudo launchctl [^`]+)`', row)]
     commands = [line for block in blocks for line in one_line_each(block)] + table
@@ -53,6 +57,27 @@ class TheStepsOfTheGuide(unittest.TestCase):
 
     def test_both_guides_give_the_same_commands(self) -> None:
         self.assertEqual(guide_commands('docs/install.md'), guide_commands('docs/install.ja.md'))
+
+    def test_the_script_looks_the_number_up_as_the_guide_says_and_the_account_gets_that_number(self) -> None:
+        for guide in GUIDES:
+            with self.subTest(guide):
+                lookups = re.findall(r'`(dscl \. -search [^`]+ (\d+))`', daemon_section(guide))
+                self.assertEqual(len(lookups), 2)
+                (number,) = {number for _, number in lookups}
+                self.assertTrue(450 <= int(number) <= 499, number)
+                for lookup, _ in lookups:
+                    self.assertIn(f'{{ {lookup}; }}', SCRIPT.read_text())
+                commands = '\n'.join(guide_commands(guide))
+                self.assertIn(f'dseditgroup -o create -i {number} ', commands)
+                self.assertIn(f' -UID {number} -GID {number} ', commands)
+
+    def test_the_guide_names_the_binary_by_its_whole_path_wherever_the_account_runs_it(self) -> None:
+        # `sudo` looks for a bare name on the reader's PATH, and finds the binary in a home that the account may not look into.
+        for guide in GUIDES:
+            with self.subTest(guide):
+                ran = re.findall(r'sudo -u _agency -H (?:env \S+ )?(\S*agency)\b', daemon_section(guide))
+                self.assertGreaterEqual(len(ran), 3)
+                self.assertEqual(set(ran), {'/usr/local/agency/bin/agency'})
 
     def test_the_script_changes_nothing_on_a_machine_that_is_not_githubs(self) -> None:
         for environment in ({}, {'RUNNER_ENVIRONMENT': 'self-hosted'}):

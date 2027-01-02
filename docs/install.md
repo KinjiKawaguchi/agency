@@ -195,17 +195,21 @@ If your `PATH` changes (for example, the harness moves), run the script again, t
 The agent above runs while you are signed in. To have the node start with the Mac, with nobody signed in, and run apart from your own account, run it as a launchd daemon under an account of its own.
 On a Mac with FileVault, macOS starts no daemon after a restart until somebody unlocks the disk at the screen.
 
-Make the account, with no password and no login shell. macOS wants a name that begins with `_` and an id between 200 and 400: choose one that neither `dscl . -list /Users UniqueID` nor `dscl . -list /Groups PrimaryGroupID` lists (391 here).
+Make the account, with no login shell. macOS wants a name that begins with `_` and an id in a range it keeps for such accounts: 450 to 499 on macOS 26. The last line of `sysadminctl -help` names the range on your Mac.
+The id here is 475. It is free if `dscl . -search /Users UniqueID 475` and `dscl . -search /Groups PrimaryGroupID 475` both print nothing. If one of them prints a name, look for another id of the range in the same way, and use it in the first two commands.
 
 ```sh
-sudo dseditgroup -o create -i 391 -r "Agency" _agency
-sudo sysadminctl -addUser _agency -fullName "Agency" -UID 391 -GID 391 -shell /usr/bin/false -home /var/agency -roleAccount
+sudo dseditgroup -o create -i 475 -r "Agency" _agency
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -shell /usr/bin/false -roleAccount
+sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-Put the binary in a folder that root owns, so that the account can run it and nobody but root can change it. Then create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H` in front of `agency` and with `--dir /var/agency/node`.
+The third command gives the account its home: `sysadminctl` sets the home of such an account to `/var/empty`, whatever it is told.
+
+Put the binary in a folder that root owns, so that the account can run it and nobody but root can change it. Then create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H /usr/local/agency/bin/agency` in place of `agency` and with `--dir /var/agency/node`.
 
 ```sh
 sudo mkdir -p /usr/local/agency/bin
@@ -235,7 +239,7 @@ The daemon's file belongs to root and nobody else may write it: launchd refuses 
 | Stop it until you load it again, or the Mac restarts | `sudo launchctl bootout system/local.agency.node` |
 | Update it | `sudo install` the new binary as above, then restart it (`scripts/deploy-macos.sh` restarts an agent only) |
 
-- **Keys.** The account has no login keychain that anybody unlocks, so its node keeps root keys in files, under `/var/agency/.config/agency`: the script refuses a `config.json` with `"rootKeys": "keychain"`. A passphrase keeps a root key's file sealed ([Create the node, the org, and the team](#create-the-node-the-org-and-the-team)). An org in units whose root is this node also needs a sequencer key, which macOS keeps in a login keychain unless `AGENCY_SEQUENCER_KEYS_IN_FILES=1` is set. Its cost: every program that runs as the account can then read that key and sign with it. To accept that, give the setting to `sequencer-key-set` (`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 agency ...`) and to the daemon, and load it again:
+- **Keys.** The account has no login keychain that anybody unlocks, so its node keeps root keys in files, under `/var/agency/.config/agency`: the script refuses a `config.json` with `"rootKeys": "keychain"`. A passphrase keeps a root key's file sealed ([Create the node, the org, and the team](#create-the-node-the-org-and-the-team)). An org in units whose root is this node also needs a sequencer key, which macOS keeps in a login keychain unless `AGENCY_SEQUENCER_KEYS_IN_FILES=1` is set. Its cost: every program that runs as the account can then read that key and sign with it. To accept that, give the setting to `sequencer-key-set` (`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 /usr/local/agency/bin/agency ...`) and to the daemon, and load it again:
 
   ```sh
   sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
@@ -253,7 +257,14 @@ sudo launchctl bootout system/local.agency.node
 sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
 ```
 
-With `/var/agency` removed too, `sudo sysadminctl -deleteUser _agency -keepHome` and `sudo dseditgroup -o delete _agency` remove the account.
+To remove everything else too, the data directory, its keys, the binary and the account, run these after the two commands above. The first ends what still runs as the account, such as a process that a plugin left behind:
+
+```sh
+sudo pkill -KILL -u _agency
+sudo rm -r /var/agency /usr/local/agency
+sudo sysadminctl -deleteUser _agency -keepHome
+sudo dseditgroup -o delete _agency
+```
 
 ### Run it with systemd (Linux)
 
