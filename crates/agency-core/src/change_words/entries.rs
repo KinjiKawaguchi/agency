@@ -1,10 +1,9 @@
 //! The entries of one list in the definition, and the lines each of them has: one for what is added or removed, and one for
 //! each thing that changed.
 use super::places::unit_name;
-use super::says::{agent_of, person_of, Says};
+use super::says::{agent_of, person_of, unit_of, Says};
 use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, NamedId};
-use agency_proto::org::printable;
 use agency_proto::{Id, OrgDefinition};
 use serde::Serialize;
 
@@ -64,7 +63,7 @@ impl Entry {
         })
     }
 
-    /// The unit it is in now, or the one it was taken out of.
+    /// The unit it is in now and the one it was in, or the one it was taken out of.
     pub(super) fn moved(
         &self,
         [before, after]: [&OrgDefinition; 2],
@@ -74,35 +73,46 @@ impl Entry {
         let named = |definition: &OrgDefinition, id: &Id| {
             ChangeOutcome::unit(unit_name(definition, id).as_deref().unwrap_or(id.as_str()))
         };
-        let (unit, fields, says, words) = match (was, now) {
-            (was, now) if was == now => return None,
-            (_, Some(unit)) => (
-                unit,
-                self.fields.clone(),
+        let of = &self.words;
+        let was_in = |unit: &Id| ChangeOutcome::InUnit(unit_of(before, unit));
+        let is_in = |unit: &Id| {
+            (
                 Says::Value(named(after, unit)),
-                format!("move {} to unit {unit}", self.words),
-            ),
-            (Some(unit), None) => (
-                unit,
-                self.fields.clone().with_was(named(before, unit)),
-                Says::step(ChangeStep::NoUnit),
-                format!("take {} out of unit {unit}", self.words),
-            ),
-            (None, None) => return None,
+                self.fields.clone().with_unit(unit.clone()),
+            )
         };
-        Some(change(
-            self.kind,
-            fields.with_unit(unit.clone()),
-            says,
-            words,
-        ))
+        match (was, now) {
+            (was, now) if was == now => None,
+            (Some(old), Some(new)) => {
+                let (says, fields) = is_in(new);
+                let words = format!("move {of} from unit {old} to unit {new}");
+                Some(change(self.kind, fields.with_was(was_in(old)), says, words))
+            }
+            (None, Some(new)) => {
+                let (says, fields) = is_in(new);
+                Some(change(
+                    self.kind,
+                    fields,
+                    says,
+                    format!("move {of} to unit {new}"),
+                ))
+            }
+            (Some(old), None) => {
+                let fields = self.fields.clone().with_was(was_in(old));
+                let says = Says::step(ChangeStep::NoUnit);
+                let words = format!("take {of} out of unit {old}");
+                Some(change(self.kind, fields, says, words))
+            }
+            (None, None) => None,
+        }
     }
 
     /// What to ask it about. The text is somebody's own and can be long, so the line says that it is another one.
     pub(super) fn asked(&self, was: &[String], now: &[String]) -> Option<Change> {
-        let (verb, step) = match now {
-            now if was == now => return None,
-            [] => ("clear", ChangeStep::AskAboutCleared),
+        let (verb, step) = match (was, now) {
+            (was, now) if was == now => return None,
+            (_, []) => ("clear", ChangeStep::AskAboutCleared),
+            ([], _) => ("say", ChangeStep::AskAboutGiven),
             _ => ("change", ChangeStep::AskAboutChanged),
         };
         let words = format!("{verb} what to ask {} about", self.words);
@@ -126,6 +136,15 @@ impl Entry {
             answerers(was)
         );
         Some(self.value_changed(answered_by(before, was), answered_by(after, now), words))
+    }
+
+    /// Who may answer for it, of something that is added. Where it names no one, the owner of the team that asks does, and
+    /// there is no line.
+    pub(super) fn first_answered(&self, after: &OrgDefinition, now: &[Id]) -> Option<Change> {
+        (!now.is_empty()).then(|| {
+            let words = format!("let {} answer for {}", answerers(now), self.words);
+            self.line(Says::Value(answered_by(after, now)), words)
+        })
     }
 
     /// Which agent is said to have added it, which decides what that agent's key may change and take back.
@@ -197,6 +216,13 @@ fn answerers(ids: &[Id]) -> String {
     ids.iter().map(Id::as_str).collect::<Vec<_>>().join(", ")
 }
 
+/// The name of something that is added, and the unit it is put in, as `put_in` wrote it in `fields`.
+pub(super) fn named_in(label: &str, fields: &HistoryChange) -> String {
+    let unit = fields.unit.as_ref();
+    let unit = unit.map_or_else(String::new, |unit| format!(" to unit {unit}"));
+    format!("({}){unit}", quoted(label))
+}
+
 /// How a list of the definition is read: the kind and the subject of its entries, their id and their name.
 pub(super) struct List<T> {
     pub kind: &'static str,
@@ -215,13 +241,14 @@ impl<T> List<T> {
         )
     }
 
-    /// The lines of the list: `place` gives one that is added the unit it is in, and `lines_of` the lines of one that
-    /// both versions have.
+    /// The lines of the list: `place` gives one that is added the unit it is in, `brings` the lines of what comes with it,
+    /// and `lines_of` the lines of one that both versions have.
     pub(super) fn compare(
         &self,
         before: &[T],
         after: &[T],
         place: impl Fn(HistoryChange, &T) -> HistoryChange,
+        brings: impl Fn(&Entry, &T) -> Vec<Change>,
         lines_of: impl Fn(&Entry, &T, &T) -> Vec<Change>,
         changes: &mut Vec<Change>,
     ) {
@@ -232,8 +259,10 @@ impl<T> List<T> {
             match before.iter().find(|one| id_of(one) == id) {
                 None => {
                     let fields = added(about).with_id(id).with_name(label_of(entry));
-                    let words = format!("add {kind} {id} ({})", printable(label_of(entry)));
-                    changes.push(change(kind, place(fields, entry), Says::InFields, words));
+                    let fields = place(fields, entry);
+                    let words = format!("add {kind} {id} {}", named_in(label_of(entry), &fields));
+                    changes.push(change(kind, fields, Says::InFields, words));
+                    changes.extend(brings(&self.entry(entry), entry));
                 }
                 Some(old) => changes.extend(lines_of(&self.entry(entry), old, entry)),
             }

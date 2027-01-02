@@ -4,10 +4,10 @@ use super::{PendingRootChange, RootChange};
 use crate::change_notice::noticed;
 use crate::change_words::every_change_with_fields;
 use crate::node::Node;
-use crate::push_versions::{readable, UnreadVersion};
+use crate::push_versions::{read, UnreadVersion};
 use agency_proto::org::SignedOrg;
 use agency_proto::OrgDefinition;
-use std::collections::BTreeSet;
+use std::result::Result;
 
 /// What the words of a version an agent signed begin with: whose it is, before what it changes.
 pub(super) fn opening_of(held: &SignedOrg) -> String {
@@ -20,18 +20,15 @@ pub(super) fn opening_of(held: &SignedOrg) -> String {
 
 impl PendingRootChange {
     /// `what`, and for a version an agent signed what its notice says, over the version it was signed after. `None` where
-    /// this node keeps no such version or cannot read it: nothing tells then what to withhold, and the notice says only that
-    /// a change waits. Another change that waits is told all the same.
-    pub(crate) fn what_in_a_push(
-        &self,
-        node: &Node,
-        unread: &mut BTreeSet<UnreadVersion>,
-    ) -> Option<String> {
+    /// this node keeps no such version, and an error where it cannot read it: nothing tells then what to withhold, and the
+    /// notice says only that a change waits.
+    pub(crate) fn what_in_a_push(&self, node: &Node) -> Result<Option<String>, UnreadVersion> {
         let RootChange::Unit { held, .. } = &self.change else {
-            return Some(self.what());
+            return Ok(Some(self.what()));
         };
         let signed_after = held.body.version.saturating_sub(1);
-        readable(node, &self.org, signed_after, unread).map(|before| told_over(&before.body, held))
+        let before = read(node, &self.org, signed_after)?;
+        Ok(before.map(|before| told_over(&before.body, held)))
     }
 }
 

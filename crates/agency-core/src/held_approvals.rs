@@ -18,7 +18,9 @@
 //! journal with its reason and the device's id, never with its bytes.
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::pending_root::{self, waiting, ApprovalSpent, PendingRootChange};
+use crate::pending_root::{
+    self, fails, waiting, ApprovalSpent, OnUnread, PendingRootChange, Standing,
+};
 use agency_proto::held_approval::{
     check_held_approval, rank_needed, HeldApproval, HeldApprovalTerms, HeldApprovalUsed,
     HeldApproved,
@@ -253,11 +255,16 @@ fn note_refused(node: &Node, org: &Id, device: &Id, error: &Error) {
 /// The held changes this node signed on an approval and still keeps (`PENDING_ROOT_DAYS` after they came), oldest first:
 /// what the owner's other devices are shown and told.
 pub fn used(node: &Node) -> Result<Vec<HeldApprovalUsed>> {
+    used_or(node, &mut fails)
+}
+
+/// `used`, with `on_unread` for a version that cannot be read.
+pub(crate) fn used_or(node: &Node, on_unread: OnUnread<'_>) -> Result<Vec<HeldApprovalUsed>> {
     let mut all = node.store().pending_roots()?;
     all.sort_by_key(|one| one.order);
     let mut used = vec![];
     for one in all {
-        let Some(version) = one.signed_in(node)? else {
+        let Standing::Signed(version) = one.standing(node, on_unread)? else {
             continue;
         };
         let desk = one.as_ref_for_desk();

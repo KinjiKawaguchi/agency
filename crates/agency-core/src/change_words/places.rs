@@ -11,20 +11,20 @@ pub(super) fn unit_name(definition: &OrgDefinition, id: &Id) -> Option<String> {
         .map(|one| one.label)
 }
 
-/// `fields` of something `definition` adds, with the unit it is in.
+/// `fields` of something `definition` adds, with the unit it is in: its id, and its name where the definition has it.
 pub(super) fn put_in(
     fields: HistoryChange,
     definition: &OrgDefinition,
     unit: Option<&Id>,
 ) -> HistoryChange {
-    match named(definition, unit) {
-        Some((id, name)) => fields.with_place(&name).with_unit(id.clone()),
+    let Some(id) = unit else {
+        return fields;
+    };
+    let fields = fields.with_unit(id.clone());
+    match unit_name(definition, id) {
+        Some(name) => fields.with_place(&name),
         None => fields,
     }
-}
-
-fn named<'a>(definition: &OrgDefinition, unit: Option<&'a Id>) -> Option<(&'a Id, String)> {
-    unit.and_then(|id| Some((id, unit_name(definition, id)?)))
 }
 
 /// The node at `origin` as `after` names it, where that name can mean no other node; its origin otherwise. Nothing keeps

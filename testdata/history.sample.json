@@ -21,7 +21,7 @@
       "at": "2026-11-26T09:30:00Z",
       "signature": "notChecked",
       "comparedWith": 1,
-      "changes": ["add member bob (Bob)", "add device Laptop for bob", "set a weekly budget of 50 USD for unit app"],
+      "changes": ["add member bob (\"Bob\")", "add device \"Laptop\" for bob", "set a weekly budget of 50 USD for unit app"],
       "changeDetails": [
         { "kind": "added", "about": "member", "id": "bob", "name": "Bob", "saysAll": true },
         { "kind": "added", "about": "device", "id": "laptop", "name": "Laptop", "member": "bob", "place": "Bob", "saysAll": true },

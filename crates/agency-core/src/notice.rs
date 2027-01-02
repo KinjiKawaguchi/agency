@@ -1,6 +1,7 @@
 //! What a push notification is about, and what it may say (docs/protocol.md, "Push notifications").
 //! A title or label is `None` when the node leaves it out (`push.hideTitles`) or when there is none;
 //! the adapter then sends the wording that names no title.
+use crate::change_notice::counted_rest;
 use agency_proto::client::PushEvent;
 use agency_proto::org::printable;
 use agency_proto::Id;
@@ -283,6 +284,17 @@ impl Notice {
             NoticeKind::TeamNode { org, .. } => format!("team-node/{org}"),
             NoticeKind::Unit { org, unit, .. } => format!("unit/{org}/{unit}"),
             NoticeKind::Rule { org, unit, .. } => format!("rule/{org}/{unit}"),
+        }
+    }
+
+    /// What its words say of the changes they do not name ("; and 3 more"), where they say so: a sender that has to
+    /// shorten them keeps it.
+    pub fn counted_rest(&self) -> Option<&str> {
+        match &self.kind {
+            NoticeKind::RootChange { what, .. } | NoticeKind::Unit { what, .. } => {
+                what.as_deref().and_then(counted_rest)
+            }
+            _ => None,
         }
     }
 

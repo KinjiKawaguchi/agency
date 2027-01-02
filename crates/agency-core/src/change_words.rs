@@ -1,4 +1,4 @@
-//! What a version changes, in words, for the owner's presence prompt: "acme: add member carol (Carol)",
+//! What a version changes, in words, for the owner's presence prompt: "acme: add member carol ("Carol")",
 //! "acme: replace the key of member bob", "acme: move the root to a new key". Every kind of change the
 //! version makes is named, or at least counted by kind: a prompt that leaves a change out teaches the owner
 //! that it signs only what it says. A member taking a seat (or anything else into its `formerly`, which
@@ -7,6 +7,8 @@ use agency_proto::history::{ChangeKind, ChangeStep, ChangeSubject, HistoryChange
 use agency_proto::org::printable;
 use agency_proto::OrgDefinition;
 
+#[cfg(test)]
+mod added_tests;
 mod agent_keys;
 #[cfg(test)]
 mod complete_tests;

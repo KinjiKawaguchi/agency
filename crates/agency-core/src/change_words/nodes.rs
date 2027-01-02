@@ -2,11 +2,10 @@
 //! who may read its funding, and the proof its teams ask it for. A reader reads the node's funding, a threshold decides
 //! which login new sessions run on and a proof key decides whose calls a team takes as the node's, so the prompt names
 //! each change of a node, whatever else the version does, and each key in full, as `agency runtime-proof-key` prints it.
-use super::entries::Entry;
+use super::entries::{quoted, Entry};
 use super::says::{person_of, person_of_either, Says};
 use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject};
-use agency_proto::org::printable;
 use agency_proto::org_nodes::{NodeFundingReader, NodeProof, OrgNode};
 use agency_proto::OrgDefinition;
 
@@ -21,7 +20,7 @@ pub(super) fn node_changes(
     for node in after.nodes() {
         match before.node(&node.origin) {
             None => {
-                let words = format!("add node {} ({})", node.origin, printable(&node.label));
+                let words = format!("add node {} ({})", node.origin, quoted(&node.label));
                 let fields = added(ChangeSubject::Node)
                     .with_id(&node.origin)
                     .with_name(&node.label);

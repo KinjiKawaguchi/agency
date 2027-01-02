@@ -7,6 +7,7 @@ use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::orgs::recovery_takes_effect;
+use crate::pending_root::notes;
 use crate::push::Candidate;
 use crate::push_versions::UnreadVersion;
 use agency_proto::client::DecisionState;
@@ -90,13 +91,29 @@ pub(crate) fn recovery_candidates(node: &Node) -> Result<Vec<Candidate>> {
     Ok(candidates)
 }
 
+/// What the key of a held change's notice starts with while the version that it was signed after cannot be read. That
+/// notice says only that a change waits, and leaves the key of the whole one free: once the version can be read, the
+/// whole one is news and takes its place (they have one `collapse_id`).
+const UNREAD_ROOT: &str = "root-unread/";
+
+/// The key of the whole notice, for the `key` of one that says only that a change waits.
+pub(crate) fn whole_key(key: &str) -> Option<String> {
+    key.strip_prefix(UNREAD_ROOT).map(|id| format!("root/{id}"))
+}
+
+/// Whether the notice of `key` is no news: it was told, or the whole one was, which it must not take the place of.
+pub(crate) fn is_told(key: &str, notified: &[String]) -> bool {
+    let has = |key: &str| notified.iter().any(|one| one == key);
+    has(key) || whole_key(key).is_some_and(|whole| has(&whole))
+}
+
 /// The changes held for the owner's `agency root-sign`, by handle. Each is told once, like a device request.
 pub(crate) fn root_change_candidates(
     node: &Node,
     is_hidden: bool,
     unread: &mut BTreeSet<UnreadVersion>,
 ) -> Result<Vec<Candidate>> {
-    let held = crate::pending_root::waiting(node)?;
+    let held = crate::pending_root::waiting_or(node, &mut notes(unread))?;
     let count = |org: &agency_proto::Id| {
         let in_org = held.iter().filter(|one| &one.org == org).count();
         u32::try_from(in_org).unwrap_or(u32::MAX)
@@ -108,17 +125,25 @@ pub(crate) fn root_change_candidates(
     let candidates = counted
         .into_iter()
         .map(|(waiting, one)| {
+            let id = one.notice_id();
             let what = if is_hidden {
-                None
+                Ok(None)
             } else {
-                one.what_in_a_push(node, unread)
+                one.what_in_a_push(node)
+            };
+            let (key, what) = match what {
+                Ok(what) => (format!("root/{id}"), what),
+                Err(version) => {
+                    unread.insert(version);
+                    (format!("{UNREAD_ROOT}{id}"), None)
+                }
             };
             Candidate {
-                key: format!("root/{}", one.notice_id()),
+                key,
                 notice: Notice {
                     kind: NoticeKind::RootChange {
                         what,
-                        id: one.notice_id(),
+                        id,
                         org: one.org,
                         waiting,
                     },
@@ -132,8 +157,12 @@ pub(crate) fn root_change_candidates(
 
 /// The held changes the root's node signed on a device's approval, by handle and version: each is told once, to every
 /// device of the owner (`NoticeKind::RootApproved`).
-pub(crate) fn approval_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
-    Ok(crate::held_approvals::used(node)?
+pub(crate) fn approval_candidates(
+    node: &Node,
+    is_hidden: bool,
+    unread: &mut BTreeSet<UnreadVersion>,
+) -> Result<Vec<Candidate>> {
+    Ok(crate::held_approvals::used_or(node, &mut notes(unread))?
         .into_iter()
         .map(|used| {
             let id = crate::pending_root::notice_id_of(&used.id);

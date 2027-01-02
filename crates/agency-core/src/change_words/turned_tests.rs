@@ -1,7 +1,7 @@
 //! A unit that becomes a team, or stops being one, in the version that also moves it, gives it another head, name or plan:
 //! each of these is said, from what it was.
 use super::complete_tests::{definition, read, set};
-use super::every_change;
+use super::{describe, every_change};
 use serde_json::{json, Value};
 
 /// The sentences of the version that makes `after` of `before`.
@@ -38,9 +38,9 @@ fn a_department_that_becomes_a_team_says_what_changes_of_it() {
     assert_eq!(
         said(&department, &team),
         [
-            "remove department app",
-            "add team app (Mobile)",
-            "move team app to unit ops",
+            "remove department app, which is a team now",
+            "add team app (\"Mobile\") to unit ops, which was a department",
+            "move team app from unit dev to unit ops",
             "plan a weekly budget of 50 USD for team app",
             "plan the work of team app as 100% new features, 0% improvement, 0% maintenance, 0% debt, 0% incidents",
             "aim project \"app#1\" of team app at KPI speed",
@@ -57,10 +57,10 @@ fn a_team_that_becomes_a_department_says_what_changes_of_it() {
     assert_eq!(
         said(&team, &department),
         [
-            "add department app (App)",
-            "remove team app",
+            "add department app (\"App\") to unit dev, which was a team",
+            "remove team app, which is a department now",
             "make alice the head of department app",
-            "move department app to unit dev",
+            "move department app from unit ops to unit dev",
             "take away the plan of team app, with its weekly budget of 50 USD",
             "take the aim at KPI speed off project \"app#1\" of team app",
             "rename department app from \"Mobile\" to \"App\"",
@@ -79,11 +79,15 @@ fn a_unit_that_only_turns_says_no_more_than_that() {
         &json!({ "node": "https://host.example" }),
     );
     let placed = "place team app on the node https://host.example";
-    let turned = ["remove department app", "add team app (App)", placed];
+    let added = "add team app (\"App\") to unit dev, which was a department";
+    let turned = ["remove department app, which is a team now", added, placed];
     assert_eq!(said(&department, &team), turned);
     assert_eq!(
         said(&team, &department),
-        ["add department app (App)", "remove team app"]
+        [
+            "add department app (\"App\") to unit dev, which was a team",
+            "remove team app, which is a department now"
+        ]
     );
 }
 
@@ -108,4 +112,39 @@ fn of_a_department_and_a_team_with_one_id_neither_becomes_the_other() {
     let two = org(department.clone(), team.clone());
     assert_eq!(said(&two, &org(json!([]), team)), ["remove department app"]);
     assert_eq!(said(&two, &org(department, json!([]))), ["remove team app"]);
+}
+
+/// Beside many other changes the one that comes is named as the one that goes is, so that it does not read as a removal.
+#[test]
+fn a_unit_that_turns_is_named_on_both_sides_among_many_other_changes() {
+    let [department, team] = both();
+    for (from, to, sides) in [
+        (
+            &team,
+            &department,
+            [
+                "remove team app, which is a department now",
+                "add department app (\"App\") to unit dev, which was a team",
+            ],
+        ),
+        (
+            &department,
+            &team,
+            [
+                "remove department app, which is a team now",
+                "add team app (\"Mobile\") to unit ops, which was a department",
+            ],
+        ),
+    ] {
+        let mut many = to.clone();
+        for n in 0..9 {
+            let unit = json!({ "id": format!("u-{n}"), "label": "U" });
+            many["units"].as_array_mut().unwrap().insert(0, unit);
+        }
+        let prompt = describe(Some(&read(from)), &read(&many));
+        assert!(prompt.contains("other changes: department"), "{prompt}");
+        for side in sides {
+            assert!(prompt.contains(side), "{side} is not named: {prompt}");
+        }
+    }
 }
