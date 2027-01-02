@@ -176,7 +176,8 @@ describe('decision desk', () => {
     const list = await inbox()
     const headings = () => list.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     const waiting = () => within(list.getByRole('listbox', { name: 'Inbox' })).getAllByRole('option')
-    expect(headings()).toEqual(['Handled4Could not be sent'])
+    // The log of what was handled is a read of its own, which can answer after the list is there.
+    await waitFor(() => expect(headings()).toEqual(['Handled4Could not be sent']))
     expect(waiting()).toHaveLength(3)
     await showOthers()
     expect(headings()).toEqual(['Waiting for another member’s reply1', 'Handled4Could not be sent'])

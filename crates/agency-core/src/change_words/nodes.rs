@@ -2,8 +2,9 @@
 //! who may read its funding, and the proof its teams ask it for. A reader reads the node's funding, a threshold decides
 //! which login new sessions run on and a proof key decides whose calls a team takes as the node's, so the prompt names
 //! each change of a node, whatever else the version does, and each key in full, as `agency runtime-proof-key` prints it.
+use super::says::Says;
 use super::{added, change, changed, removed, Change};
-use agency_proto::history::ChangeSubject;
+use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject};
 use agency_proto::org::printable;
 use agency_proto::org_nodes::{NodeFundingReader, NodeProof, OrgNode};
 use agency_proto::OrgDefinition;
@@ -23,7 +24,7 @@ pub(super) fn node_changes(
                 let fields = added(ChangeSubject::Node)
                     .with_id(&node.origin)
                     .with_name(&node.label);
-                changes.push(change(NODE, fields, words));
+                changes.push(change(NODE, fields, Says::InFields, words));
                 field_changes(
                     &OrgNode::new(node.origin.clone(), node.label.clone()),
                     node,
@@ -39,7 +40,7 @@ pub(super) fn node_changes(
                 .with_id(&node.origin)
                 .with_name(&node.label);
             let words = format!("remove node {}", node.origin);
-            changes.push(change(NODE, fields, words));
+            changes.push(change(NODE, fields, Says::InFields, words));
         }
     }
     team_proof_changes(before, after, changes);
@@ -50,24 +51,33 @@ pub(super) fn node_changes(
 fn team_proof_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for team in before.teams() {
         let (was, now) = (before.team_proof(&team.id), after.team_proof(&team.id));
-        let words = match (was, now) {
+        let (says, words) = match (was, now) {
             (was, now) if was == now => continue,
-            (_, None) => format!("stop asking team {} for a node's proof", team.id),
-            (None, Some(proof)) => format!(
-                "ask team {} for its node's proof ({})",
-                team.id,
-                proof.mode.name()
+            (_, None) => (
+                Says::step(ChangeStep::NoNodeProof),
+                format!("stop asking team {} for a node's proof", team.id),
             ),
-            (Some(_), Some(proof)) => format!(
-                "change the node's proof asked of team {} ({})",
-                team.id,
-                proof.mode.name()
+            (None, Some(proof)) => (
+                Says::Value(ChangeOutcome::NodeProof(proof.mode)),
+                format!(
+                    "ask team {} for its node's proof ({})",
+                    team.id,
+                    proof.mode.name()
+                ),
+            ),
+            (Some(_), Some(proof)) => (
+                Says::Value(ChangeOutcome::NodeProofChanged(proof.mode)),
+                format!(
+                    "change the node's proof asked of team {} ({})",
+                    team.id,
+                    proof.mode.name()
+                ),
             ),
         };
         let fields = changed(ChangeSubject::Team)
             .with_id(&team.id)
             .with_name(&team.label);
-        changes.push(change(NODE, fields, words));
+        changes.push(change(NODE, fields, says, words));
     }
 }
 
@@ -78,7 +88,8 @@ fn field_changes(old: &OrgNode, new: &OrgNode, changes: &mut Vec<Change>) {
         let fields = changed(ChangeSubject::Node)
             .with_id(origin)
             .with_name(&new.label);
-        changes.push(change(NODE, fields, words));
+        let says = Says::SentenceOnly("it says which setting of the node changed, and to what");
+        changes.push(change(NODE, fields, says, words));
     };
     if old.label != new.label {
         say(format!("rename node {origin} to {}", printable(&new.label)));
