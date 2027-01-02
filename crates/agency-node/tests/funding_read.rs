@@ -64,6 +64,7 @@ fn with_funding(alice: &Running) -> tempfile::NamedTempFile {
         // The node's own collector keeps the file, so its account counts; a test node never starts the collector.
         collector: Some(UsageCollector::Claude {
             config_dir: None,
+            session_config_dir: None,
             renew: false,
             command: None,
         }),

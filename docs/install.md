@@ -643,6 +643,16 @@ prints one JSON object. `source` is the source to use, `env` is what to set for 
 | `overThreshold` | Every readable source is past its threshold; this one has the most room before 100%. Sessions go on, and the overview should say so. |
 | `none` | Every source has reached a limit (a window at 100). There is no `source`, and the command exits with 3. |
 
+`env` names the login's directory. When the sessions of a source run with another directory than the login that reads its usage, name that one in the `collector` too: `sessionConfigDir` for `claude`, `sessionCodexHome` for `codex`, as an absolute path.
+
+```json
+{ "id": "personal-2", "label": "Claude (personal 2)", "kind": "subscription",
+  "collector": { "type": "claude", "configDir": "/Users/alice/.claude-accounts/personal-2",
+    "sessionConfigDir": "/Users/alice/.claude-accounts/sessions-2" } }
+```
+
+The node still reads the usage with the login in `configDir` (`codexHome`), and it is the Claude login there that it has renewed. `pick` and `list` give the session's directory in `env`. The node never opens the session's directory: sign in there yourself, with the same subscription, or the usage is that of another one. A version of the node that does not know these settings refuses the configuration, so update the node before you add them.
+
 `agency funding list` prints the same sources in order, with their `env`, threshold, and where each stands now, for a program that needs to know every configuration directory and which logins are past their threshold. Each source has three flags, always present:
 
 | Flag | True when |
