@@ -28,7 +28,7 @@ device?: Id,
 /**
  * The key the change puts in the org: a joiner's account key (`addMember`), the key of a device added
  * (`addDevice`) or of a seat's claiming device (`claimSeat`). An approval binds it (`held_approval`), so an approval
- * of "add device iPhone" is good for that key only.
+ * of "add device "iPhone"" is good for that key only.
  */
 key?: PublicKey, 
 /**
@@ -94,6 +94,6 @@ custody?: Array<Custody>,
  */
 newKpi?: Kpi, 
 /**
- * What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
+ * What it changes, in English words: `add member carol ("Carol")`, `add device "iPhone" for bob`.
  */
 what: string, receivedAt: string, };

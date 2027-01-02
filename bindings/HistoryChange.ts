@@ -32,8 +32,8 @@ agent?: NamedId,
  */
 place?: string, 
 /**
- * The id of the unit that `place` or `became.unit` names: two units may have one name. Absent where neither names a
- * unit.
+ * The id of the unit that something was put in or moved to, which `place` or `became.unit` names: two units may have
+ * one name. Absent where it is in none.
  */
 unit?: Id, 
 /**

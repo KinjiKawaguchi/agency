@@ -85,9 +85,9 @@ const SUBJECTS: Readonly<Record<ChangeSubject, true>> = {
 }
 
 const STEPS: Readonly<Record<ChangeStep, true>> = {
-  movedToUnits: true, unnamed: true, newKey: true, hostsTeams: true, person: true, noHead: true, noOwner: true, noAdder: true, noTalkCustody: true, noNodeProof: true, noJob: true, briefChanged: true,
-  briefCleared: true, noRunsOn: true, idRetired: true, idFreeAgain: true, practicesChanged: true, practicesCleared: true, noRuntime: true, noSevenDayThreshold: true, noUnit: true, noCustody: true,
-  teamOwnerAnswers: true, askAboutChanged: true, askAboutCleared: true, hostedByRoot: true, notHostedByRoot: true, noPlan: true, shownToTeams: true, notShownToTeams: true,
+  movedToUnits: true, unnamed: true, newKey: true, firstKey: true, noKey: true, hostsTeams: true, person: true, noHead: true, noOwner: true, noAdder: true, noTalkCustody: true, noNodeProof: true, noJob: true, briefGiven: true, briefChanged: true,
+  briefCleared: true, noRunsOn: true, idRetired: true, idFreeAgain: true, practicesGiven: true, practicesChanged: true, practicesCleared: true, noRuntime: true, noSevenDayThreshold: true, noUnit: true, noCustody: true,
+  teamOwnerAnswers: true, askAboutGiven: true, askAboutChanged: true, askAboutCleared: true, hostedByRoot: true, notHostedByRoot: true, noPlan: true, shownToTeams: true, notShownToTeams: true,
 }
 
 const unitName = wordOf<KpiUnit['unit']>({ money: true, percent: true, count: true, ratio: true, seconds: true })
@@ -120,6 +120,7 @@ const keyTerm = choiceOf<KeyTerm>({
 const outcome = choiceOf<ChangeOutcome>({
   weeklyBudgetUsd: count,
   unit: text,
+  inUnit: named,
   node: text,
   role: wordOf({ member: true, answerer: true }),
   root: wordOf({ newKey: true, recoveryStarted: true, recoveryCancelled: true }),
