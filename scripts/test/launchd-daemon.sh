@@ -104,6 +104,8 @@ if takes_password ""; then empty="takes"; else empty="refuses"; fi
 reading "As \`sysadminctl\` makes the account, macOS $empty an empty password for it: \`$(password_entries)\`."
 sudo dscl . -delete /Users/_agency AuthenticationAuthority
 sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:KerberosKeys
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:HeimdalSRPKey
 sudo dscl . -create /Users/_agency Password '*'
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
@@ -121,6 +123,7 @@ entries="$(password_entries)"
 reading "After the guide's steps: \`$entries\`."
 kerberos="$(sudo dscl . -read /Users/_agency | grep -oE '^[A-Za-z:_]*(Kerberos|SRP)[A-Za-z]*' | tr '\n' ' ' || true)"
 reading "Entries for Kerberos that macOS still keeps of the account: ${kerberos:-none}."
+[ -z "$kerberos" ] || fail "the account still has keys made from a password: $kerberos"
 [ "$entries" = "Password: *, AuthenticationAuthority: none, ShadowHashData: none" ] || fail "the account has a password: $entries"
 ! takes_password "" || fail "the account takes an empty password"
 ! takes_password "not its password" || fail "the account takes a password"
@@ -177,11 +180,11 @@ else
 fi
 sudo rm "$log"
 sudo launchctl kickstart -k "$job" || true
-within 30 answers || true
+if within 30 answers; then runs="runs"; else runs="does not start"; fi
 if [ -e "$log" ]; then
-  reading "With no log there, launchd makes one: \`$(stat -f '%Su:%Sg %Sp' "$log")\`."
+  reading "With no log there, launchd makes one (\`$(stat -f '%Su:%Sg %Sp' "$log")\`), and the daemon $runs."
 else
-  reading "With no log there, launchd makes none."
+  reading "With no log there, launchd makes none, and the daemon $runs."
 fi
 sudo install -o _agency -g _agency -m 600 /dev/null /var/log/local.agency.node.log
 sudo launchctl kickstart -k "$job" || true
@@ -211,7 +214,6 @@ sudo pkill -KILL -u _agency
 within 10 runs_nothing || fail "a process of the account outlives the removal: $(pgrep -l -u _agency)"
 sudo rm -r /var/agency /usr/local/agency
 sudo sysadminctl -deleteUser _agency -keepHome
-sudo dseditgroup -o delete _agency
 ! has_account || fail "the account is still there"
 ! has_group || fail "the group is still there"
 echo "launchd-daemon: ok"

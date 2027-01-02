@@ -204,13 +204,15 @@ sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -roleAcco
 sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
 sudo dscl . -delete /Users/_agency AuthenticationAuthority
 sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:KerberosKeys
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:HeimdalSRPKey
 sudo dscl . -create /Users/_agency Password '*'
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-`sysadminctl` makes such an account with the login shell `/usr/bin/false`, the home `/var/empty` and an empty password. The third command gives it its own home, and the next three take the password away, so that macOS accepts none for it.
+`sysadminctl` makes such an account with the login shell `/usr/bin/false`, the home `/var/empty` and an empty password. The third command gives it its own home, and the five after it take the password away, so that no password can sign in to it.
 
 Put the binary in a folder that root owns, so that the account can run it and nobody but root can change it. Then create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H /usr/local/agency/bin/agency` in place of `agency` and with `--dir /var/agency/node`.
 
@@ -233,7 +235,7 @@ sudo scripts/launchd-plist.sh --system _agency --agency /usr/local/agency/bin/ag
 sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
 ```
 
-The daemon's file belongs to root and nobody else may write it: launchd refuses another. `/var/log/<label>.log` keeps the start lines and a crash. It is not in the data directory: launchd opens it before the node runs, and if it does so as root, a link that the account puts there would lead it to a file the account may not write. The node's log is `/var/agency/node/logs/node.jsonl`.
+The daemon's file belongs to root and nobody else may write it: launchd refuses another. `/var/log/<label>.log` keeps the start lines and a crash. On macOS 26, launchd opens it as the account, which may make no file in `/var/log`: without the file that the first command makes, the daemon does not start. The node's log is `/var/agency/node/logs/node.jsonl`.
 
 | To | Run |
 |---|---|
@@ -260,13 +262,12 @@ sudo launchctl bootout system/local.agency.node
 sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
 ```
 
-To remove everything else too, the data directory, its keys, the binary and the account, run these after the two commands above. The first ends what still runs as the account, such as a process that a plugin left behind:
+To remove everything else too, the data directory, its keys, the binary and the account, run these after the two commands above. The first ends what still runs as the account, such as a process that a plugin left behind, and the last removes the account with its group:
 
 ```sh
 sudo pkill -KILL -u _agency
 sudo rm -r /var/agency /usr/local/agency
 sudo sysadminctl -deleteUser _agency -keepHome
-sudo dseditgroup -o delete _agency
 ```
 
 ### Run it with systemd (Linux)

@@ -210,13 +210,15 @@ sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -roleAcco
 sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
 sudo dscl . -delete /Users/_agency AuthenticationAuthority
 sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:KerberosKeys
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:HeimdalSRPKey
 sudo dscl . -create /Users/_agency Password '*'
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-`sysadminctl` が作るこのようなアカウントは、ログインシェルが `/usr/bin/false`、ホームが `/var/empty` で、パスワードは空です。3 つ目のコマンドでホームを決め、続く 3 つのコマンドでパスワードをなくします。こうすると、macOS はこのアカウントのどんなパスワードも受け付けません。
+`sysadminctl` が作るこのようなアカウントは、ログインシェルが `/usr/bin/false`、ホームが `/var/empty` で、パスワードは空です。3 つ目のコマンドでホームを決め、続く 5 つのコマンドでパスワードをなくします。こうすると、どんなパスワードでもこのアカウントにはサインインできません。
 
 バイナリは、root が所有するフォルダに置きます。アカウントは実行でき、変えられるのは root だけになります。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の代わりに `sudo -u _agency -H /usr/local/agency/bin/agency` とし、`--dir /var/agency/node` を指定して実行してください。
 
@@ -239,7 +241,7 @@ sudo scripts/launchd-plist.sh --system _agency --agency /usr/local/agency/bin/ag
 sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
 ```
 
-定義ファイルは root のもので、ほかのだれも書き込めません。そうでないファイルを launchd は読み込みません。`/var/log/<ラベル>.log` には、起動時の行とクラッシュが残ります。データディレクトリに置かないのは、ノードが動く前に launchd がこのファイルを開くからです。launchd が root として開くと、アカウントがそこに置いたリンクから、アカウントでは書き込めないファイルに書いてしまいます。ノードのログは `/var/agency/node/logs/node.jsonl` です。
+定義ファイルは root のもので、ほかのだれも書き込めません。そうでないファイルを launchd は読み込みません。`/var/log/<ラベル>.log` には、起動時の行とクラッシュが残ります。macOS 26 の launchd はこのファイルをノードのアカウントとして開きますが、このアカウントは `/var/log` にファイルを作れません。そのため、最初のコマンドで作るファイルがないと、デーモンは起動しません。ノードのログは `/var/agency/node/logs/node.jsonl` です。
 
 | したいこと | コマンド |
 |---|---|
@@ -266,13 +268,12 @@ sudo launchctl bootout system/local.agency.node
 sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
 ```
 
-残りのもの（データディレクトリ、鍵、バイナリ、アカウント）もすべて消すには、上の 2 つのコマンドのあとで次を実行します。最初のコマンドは、プラグインが残したプロセスなど、このアカウントでまだ動いているものを終わらせます。
+残りのもの（データディレクトリ、鍵、バイナリ、アカウント）もすべて消すには、上の 2 つのコマンドのあとで次を実行します。最初のコマンドは、プラグインが残したプロセスなど、このアカウントでまだ動いているものを終わらせ、最後のコマンドは、アカウントをグループごと消します。
 
 ```sh
 sudo pkill -KILL -u _agency
 sudo rm -r /var/agency /usr/local/agency
 sudo sysadminctl -deleteUser _agency -keepHome
-sudo dseditgroup -o delete _agency
 ```
 
 ### systemd で動かす（Linux）
