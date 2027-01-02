@@ -152,6 +152,7 @@ describe('what the script every page loads holds', () => {
     const lazy = [
       'api/activityAnswers.ts',
       'api/budgetAnswers.ts',
+      'api/changeFields.ts',
       'api/conversationAnswers.ts',
       'api/historyAnswers.ts',
       'api/membersAnswers.ts',
