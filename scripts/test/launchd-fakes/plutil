@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""A stand-in for macOS's plutil, for scripts/test/launchd-plist.sh where there is none. It knows the forms that
+scripts/launchd-plist.sh uses and refuses every other:
+
+    plutil -create xml1 <file>
+    plutil -insert <key or dictionary.key> -array|-dictionary <file>
+    plutil -insert <key or dictionary.key> -string|-integer|-bool <value> [-append] <file>
+    plutil -lint <file>
+"""
+import plistlib
+import sys
+
+VALUES = {'-string': str, '-integer': int, '-bool': {'YES': True, 'NO': False}.__getitem__}
+
+
+def insert(body: dict, key: str, rest: list[str]) -> None:
+    place, _, last = key.rpartition('.')
+    holder = body[place] if place else body
+    if rest in (['-array'], ['-dictionary']):
+        new = [] if rest == ['-array'] else {}
+    else:
+        new = VALUES[rest[0]](rest[1])
+        if rest[2:] == ['-append']:
+            holder[last].append(new)
+            return
+        if rest[2:]:
+            sys.exit(f'plutil (stand-in): unknown words {rest[2:]}')
+    if last in holder:
+        sys.exit(f'plutil (stand-in): {key} is there already')
+    holder[last] = new
+
+
+def main() -> None:
+    verb, *words, file = sys.argv[1:]
+    if [verb, *words] == ['-create', 'xml1']:
+        body = {}
+    else:
+        with open(file, 'rb') as source:
+            body = plistlib.load(source)
+        if verb == '-insert':
+            insert(body, words[0], words[1:])
+        elif [verb, *words] != ['-lint']:
+            sys.exit(f'plutil (stand-in): unknown form {sys.argv[1:]}')
+    if verb != '-lint':
+        with open(file, 'wb') as target:
+            plistlib.dump(body, target)
+
+
+main()

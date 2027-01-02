@@ -32,6 +32,7 @@ jobs:
       mutation: ${{ steps.pick.outputs.mutation }}
       mutation-kotlin: ${{ steps.pick.outputs.mutation-kotlin }}
       macos: ${{ steps.pick.outputs.macos }}
+      macos-daemon: ${{ steps.pick.outputs.macos-daemon }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,3 +80,9 @@ jobs:
     needs: pick-advisory
     if: needs.pick-advisory.outputs.macos == 'true'
     uses: ./.github/workflows/macos.yml
+
+  # The launchd script, and the guide's steps for the node as a daemon, on a Mac (macos-daemon.yml).
+  area-macos-daemon:
+    needs: pick-advisory
+    if: needs.pick-advisory.outputs.macos-daemon == 'true'
+    uses: ./.github/workflows/macos-daemon.yml
