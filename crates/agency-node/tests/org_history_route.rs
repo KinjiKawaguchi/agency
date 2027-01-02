@@ -6,12 +6,13 @@ use agency_core::orgs;
 use agency_core::reorganize::{self, Reorganization};
 use agency_core::units::set_budgets;
 use agency_proto::clock::Duration;
-use agency_proto::history::OrgHistory;
+use agency_proto::history::{OrgHistory, MOST_CHANGES};
 use agency_proto::org::{Role, TeamPlace};
+use agency_proto::AccountKey;
 use common::guests::{call, with_guest, CAROL};
 use common::{id, Running};
 use reqwest::Method;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 const OWNER: &str = "alice@example.com";
 const ROUTE: &str = "/api/orgs/acme/history";
@@ -282,4 +283,83 @@ async fn the_node_lists_the_capability_so_a_client_can_tell() {
         .filter_map(Value::as_str)
         .collect();
     assert!(listed.contains(&"history"), "{listed:?}");
+}
+
+/// One version that adds `each` seats, members and agents, each with what it brings, and takes carol's vote away.
+fn add_very_many(alice: &Running, each: usize) {
+    orgs::amend(&alice.node, &id("acme"), |body| {
+        let mut all = serde_json::to_value(&*body).unwrap();
+        let mut add = |list: &str, one: Value| {
+            all.as_object_mut()
+                .unwrap()
+                .entry(list)
+                .or_insert_with(|| json!([]))
+                .as_array_mut()
+                .unwrap()
+                .push(one);
+        };
+        for n in 0..each {
+            add("seats", json!({ "id": format!("seat-{n}"), "label": "Seat", "askAbout": ["Hiring"] }));
+            let agent = json!({ "id": format!("agent-{n}"), "label": "Agent", "job": "Writer", "brief": "Write." });
+            add("agents", agent);
+            let key = AccountKey::generate().public();
+            let member = json!({ "id": format!("m-{n}"), "label": "Member", "account": format!("m-{n}"),
+                "publicKey": key, "role": "member" });
+            add("people", member);
+        }
+        *body = serde_json::from_value(all).unwrap();
+        let carol = body.people.iter_mut().find(|one| one.id == id("carol"));
+        carol.unwrap().role = Role::Answerer;
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// An installed app refuses a page with a version that lists more changes than it takes, so the page lists those that weigh
+/// most and counts the rest. All of them are in a read of that version alone, and in what the command prints.
+#[tokio::test]
+async fn a_version_with_very_many_changes_is_listed_within_the_bound_and_whole_when_asked_for() {
+    let (alice, _) = with_guest().await;
+    reorganize::move_to_units(&alice.node, &id("acme"), &Reorganization::default()).unwrap();
+    add_very_many(&alice, 70);
+    let printed = printed_by_the_command(&alice, &[]).pop().unwrap();
+    let every = printed["changes"].as_array().unwrap();
+    assert!(every.len() > MOST_CHANGES, "{}", every.len());
+
+    let (entries, _) = entries_of(&alice, "").await;
+    let sizes: Vec<usize> = entries
+        .iter()
+        .flat_map(|entry| [&entry["changes"], &entry["changeDetails"]])
+        .map(|list| list.as_array().unwrap().len())
+        .collect();
+    assert!(sizes.iter().all(|one| *one <= MOST_CHANGES), "{sizes:?}");
+    let listed = entries.last().unwrap()["changes"].as_array().unwrap();
+    let left = every.len() - (MOST_CHANGES - 1);
+    let last = format!(
+        "make {left} more changes: `agency audit --org acme` on the node lists all of them"
+    );
+    assert_eq!(listed[MOST_CHANGES - 1], json!(last));
+    let role = json!("make carol an answerer");
+    assert!(listed.contains(&role), "a right is never only counted");
+
+    let version = printed["version"].as_u64().unwrap();
+    let alone = format!("?after={}&limit=1", version - 1);
+    let (cut, _) = entries_of(&alice, &alone).await;
+    assert_eq!(cut[0]["changes"].as_array().unwrap().len(), MOST_CHANGES);
+    let (whole, _) = entries_of(&alice, &format!("{alone}&changes=all")).await;
+    assert_eq!(whole, [printed], "what the command prints");
+}
+
+#[tokio::test]
+async fn every_change_is_given_of_one_version_at_a_time() {
+    let (alice, _) = with_guest().await;
+    for query in [
+        "?changes=all",
+        "?changes=all&limit=2",
+        "?changes=some&limit=1",
+        "?changes=&limit=1",
+    ] {
+        let (status, answer) = read(&alice, OWNER, query).await;
+        assert_eq!(status, 400, "{query}: {answer}");
+    }
 }

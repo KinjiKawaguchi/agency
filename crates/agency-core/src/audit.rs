@@ -14,6 +14,9 @@ use agency_proto::org::{printable, verify_successor, Person, SignedOrg, Successi
 use agency_proto::{Id, Kind, OrgDefinition};
 use std::collections::BTreeSet;
 
+mod bound;
+pub use bound::within_the_most;
+
 /// Which key of `before` (or, for the first version, of the version itself) signed `doc`: in words and as fields,
 /// worked out together so that the two never disagree.
 fn signer_of(before: Option<&SignedOrg>, doc: &SignedOrg) -> Option<(String, HistorySigner)> {
