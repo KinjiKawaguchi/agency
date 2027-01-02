@@ -132,8 +132,9 @@ fn note_settled(node: &Node, message: &Message) {
 /// What a runtime's failure leaves. It never undoes what is known by now: a message that the runtime's own conversation
 /// told of meanwhile is settled, as if the runtime had answered. The entry and the mark of a message that the runtime may
 /// have stored stay as they are, and the next copy is handed over again: one that was handed over before, and one whose
-/// runtime ran and gave no answer that can be read. Else a 400 or a 404 is final, and the entry says `refused` with the node's own words, and
-/// any other failure frees the slot (the id and the entry), since the outbox tries the same message again.
+/// runtime ran and gave no answer that can be read. Else a 400 or a 404 is final, and the entry says `refused` with the
+/// node's own words, and any other failure frees the slot (the id and the entry), since the outbox tries the same message
+/// again.
 fn settle_refusal(
     node: &Node,
     message: &Message,
