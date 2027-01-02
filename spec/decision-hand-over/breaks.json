@@ -1,0 +1,122 @@
+[
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "the id is not recorded before the runtime is given the decision, so a stop leaves no trace of it",
+    "edits": [
+      [
+        "/\\ mark' = \"inHand\"",
+        "/\\ mark' = mark"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "a mark found at the start is taken away with its id, as if nothing had been handed over",
+    "edits": [
+      [
+        "IF mark = \"inHand\" THEN \"cutShort\" ELSE mark",
+        "IF mark = \"inHand\" THEN \"none\" ELSE mark"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "an answer that was cut short is handed over again, as a ticket is",
+    "edits": [
+      [
+        "mark = \"cutShort\" /\\ kind = \"answer\" ->",
+        "mark = \"cutShort\" /\\ kind = \"answer\" /\\ FALSE ->"
+      ]
+    ]
+  },
+  {
+    "invariant": "DeliveredIsTrue",
+    "break": "a copy of an id that has the mark is told that it is a duplicate",
+    "edits": [
+      [
+        "mark = \"inHand\" -> ComeAgain",
+        "mark = \"inHand\" -> Told(\"delivered\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "DeliveredIsTrue",
+    "break": "a copy that comes while the runtime is asked is told that it is a duplicate",
+    "edits": [
+      [
+        "hand # \"idle\" -> ComeAgain",
+        "hand # \"idle\" -> Told(\"delivered\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a decision whose time is over is always told as expired, also when a try may have acted",
+    "edits": [
+      [
+        "IF isNoted THEN \"notKnown\" ELSE \"expired\"",
+        "\"expired\""
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "the sending node does not note the hand-over before its try",
+    "edits": [
+      [
+        "/\\ isNoted' = TRUE",
+        "/\\ isNoted' = isNoted"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "the refusal of one that is too old is taken as it is said, whatever an earlier try did",
+    "edits": [
+      [
+        "Told(IF wasNoted THEN \"notKnown\" ELSE \"refused\")",
+        "Told(\"refused\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a ticket that was cut short and is then declined is told as refused",
+    "edits": [
+      [
+        "Ends(IF isRepeat THEN \"notKnown\" ELSE \"refused\")",
+        "Ends(\"refused\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a hand-over that fails lets the id go, also of one that was cut short before",
+    "edits": [
+      [
+        "LetGo == IF isRepeat THEN \"cutShort\" ELSE \"none\"",
+        "LetGo == \"none\""
+      ]
+    ]
+  },
+  {
+    "invariant": "NotKnownHasACause",
+    "break": "the note is not taken back after a try that cannot have acted",
+    "edits": [
+      [
+        "/\\ isNoted' = wasNoted",
+        "/\\ isNoted' = isNoted"
+      ]
+    ]
+  },
+  {
+    "property": "EveryDecisionEnds",
+    "break": "a decision whose time is over stays in the outbox when a try may have acted",
+    "edits": [
+      [
+        "/\\ box = \"waiting\" /\\ try = \"idle\" /\\ isOld",
+        "/\\ box = \"waiting\" /\\ try = \"idle\" /\\ isOld /\\ ~isNoted"
+      ]
+    ]
+  }
+]
