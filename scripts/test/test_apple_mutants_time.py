@@ -61,9 +61,9 @@ class TheShareOfAFile(unittest.TestCase):
 
 # A real limit that ends a real process: far more than a process takes to start, and far less than the stand-ins below would live.
 LIMIT_SECONDS = 3
-LIVES_SECONDS = 120
-# How long a test waits for what comes at once on a machine that is free.
-SOON_SECONDS = 30
+LIVES_SECONDS = 40
+# How long a test waits for what comes at once on a machine that is free. It is less than the stand-ins have left when the limit comes, so none of them is taken for killed because it ended.
+SOON_SECONDS = 20
 
 # A process that holds a lock on a file, which the system takes back when the process ends, however it ends.
 HOLDER = f"""import fcntl, os, sys, time
