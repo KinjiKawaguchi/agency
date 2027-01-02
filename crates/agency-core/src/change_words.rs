@@ -278,7 +278,7 @@ fn group_fields(
     }
     let mut moved = was.clone();
     moved.parent = now.parent.clone();
-    (fields, places::moved_to(after, parent, &moved == now))
+    places::moved_to(fields, after, parent, &moved == now)
 }
 
 /// The fields of a team: what it was put in, moved under, or the node it went to. One that did both is only said to have
@@ -301,7 +301,7 @@ fn team_fields(
     }
     let mut moved = was.clone();
     moved.department = now.department.clone();
-    (fields, places::moved_to(after, unit, &moved == now))
+    places::moved_to(fields, after, unit, &moved == now)
 }
 
 fn seat_fields(
@@ -315,7 +315,7 @@ fn seat_fields(
         None => (places::put_in(fields, after, unit.as_ref()), Says::InFields),
         Some(was) => {
             let is_only_move = &after.seat_in(was.clone(), unit.clone()) == now;
-            (fields, places::moved_to(after, unit.as_ref(), is_only_move))
+            places::moved_to(fields, after, unit.as_ref(), is_only_move)
         }
     }
 }
@@ -332,7 +332,7 @@ fn agent_fields(
     };
     let mut moved = was.clone();
     moved.unit = now.unit.clone();
-    (fields, places::moved_to(after, unit, &moved == now))
+    places::moved_to(fields, after, unit, &moved == now)
 }
 
 /// Where a team goes: the node it moves to, and the node of a team that is added, which the words of a team's change do

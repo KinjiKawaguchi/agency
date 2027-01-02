@@ -85,7 +85,9 @@ function outcomeOf(raw: unknown): ChangeOutcome | undefined {
   return root === undefined ? undefined : { root }
 }
 
-const CHANGE_FIELDS: Readonly<Record<keyof HistoryChange, true>> = { kind: true, about: true, id: true, name: true, member: true, place: true, became: true, saysAll: true }
+// The agent that a unit's key is for is not read here: no page has words for it, and the node's sentence names it.
+type ReadField = Exclude<keyof HistoryChange, 'agent'>
+const CHANGE_FIELDS: Readonly<Record<ReadField, true>> = { kind: true, about: true, id: true, name: true, member: true, place: true, unit: true, became: true, saysAll: true }
 
 /**
  * Whether the fields that this app read say all that the node's sentence says: the node says it of the fields it gave, so it holds only where each of them, and what the change became, is one this app
@@ -106,6 +108,7 @@ function changeOf(raw: unknown): HistoryChange {
   const name = optionalName(given.name, 'name of a change')
   const member = optionalId(given.member, 'member of a change')
   const place = optionalName(given.place, 'place of a change')
+  const unit = optionalId(given.unit, 'unit of a change')
   const became = given.became === undefined ? undefined : outcomeOf(given.became)
   const saysAll = saysAllOf(given, became)
   return {
@@ -115,6 +118,7 @@ function changeOf(raw: unknown): HistoryChange {
     ...(name === undefined ? {} : { name }),
     ...(member === undefined ? {} : { member }),
     ...(place === undefined ? {} : { place }),
+    ...(unit === undefined ? {} : { unit }),
     ...(became === undefined ? {} : { became }),
     ...(saysAll === undefined ? {} : { saysAll }),
   }

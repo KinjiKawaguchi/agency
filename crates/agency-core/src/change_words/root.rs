@@ -3,7 +3,7 @@
 use super::places::unit_name;
 use super::says::Says;
 use super::{added, change, changed, removed, Change};
-use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange, RootStep};
+use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange, KeyTerm, RootStep};
 use agency_proto::unit_keys::Delegation;
 use agency_proto::{Id, OrgDefinition};
 
@@ -53,11 +53,7 @@ pub(super) fn root_changes(
             Some(person) => fields.with_name(&person.label),
             None => fields,
         };
-        let says = if fields.member.as_ref() == Some(&new.account) {
-            Says::InFields
-        } else {
-            Says::SentenceOnly("it names an account, which is not the id of its member")
-        };
+        let says = Says::Value(ChangeOutcome::Account(new.account.clone()));
         say(fields, says, format!("make {} the root", new.account));
     }
     unit_key_changes(before, after, changes);
@@ -92,8 +88,9 @@ fn unit_key_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut
             changed(ChangeSubject::UnitKey)
         };
         let fields = of_holder(of_unit(fields, after, &one.unit), after, &one.account);
-        let says = Says::SentenceOnly("it names the key and its terms");
-        changes.push(change("root", fields, says, key_words(one)));
+        let (words, terms) = key_words(one);
+        let says = Says::Value(ChangeOutcome::KeyTerms(terms));
+        changes.push(change("root", fields, says, words));
     }
     for one in &old.delegations {
         if new.delegations.iter().all(|kept| kept.unit != one.unit) {
@@ -110,9 +107,9 @@ pub(super) fn counted(count: u32, what: &str) -> String {
     format!("{count} {what}{plural}")
 }
 
-/// A person's key of a unit: which key, and how much its versions may hold. The delegation is taken apart whole, so a
-/// term added to it does not compile here until it has words.
-fn key_words(one: &Delegation) -> String {
+/// A person's key of a unit, in words and as its terms: which key, and how much its versions may hold. The delegation is
+/// taken apart whole, so a term added to it does not compile here until it has words.
+fn key_words(one: &Delegation) -> (String, Vec<KeyTerm>) {
     let Delegation {
         unit,
         account,
@@ -120,12 +117,19 @@ fn key_words(one: &Delegation) -> String {
         units,
         agents,
     } = one;
-    format!(
-        "set the key of unit {unit} for {account} (pairing code {}, at most {} below it, at most {} in it)",
-        public_key.pairing_code(),
+    let code = public_key.pairing_code();
+    let words = format!(
+        "set the key of unit {unit} for {account} (pairing code {code}, at most {} below it, at most {} in it)",
         counted(*units, "unit"),
         counted(*agents, "agent")
-    )
+    );
+    let terms = vec![
+        KeyTerm::Account(account.clone()),
+        KeyTerm::PairingCode(code),
+        KeyTerm::MostUnits(*units),
+        KeyTerm::MostAgents(*agents),
+    ];
+    (words, terms)
 }
 
 /// `fields` with the unit `id` of `definition`, and its name where the definition lists it.

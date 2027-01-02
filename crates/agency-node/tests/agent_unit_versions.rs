@@ -161,7 +161,7 @@ async fn the_owner_reads_the_lines_of_a_held_version_as_fields_too() {
     assert_eq!(
         held["changeDetails"],
         json!([{ "kind": "added", "about": "member", "id": "carol", "name": "Carol", "place": "Dev",
-            "saysAll": true }])
+            "unit": "dev", "saysAll": true }])
     );
 
     let (status, answer) = send(&alice, &signed_by(&alice, &agent_key(), add_worker)).await;
