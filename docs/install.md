@@ -210,9 +210,8 @@ Put the binary in a folder that root owns, so that the account can run it and no
 ```sh
 sudo mkdir -p /usr/local/agency/bin
 sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/agency/bin/agency
-cd /
-sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <your id> --label "<your name>" \
-  --url http://127.0.0.1:4400 --no-local-clients
+(cd / && sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <your id> --label "<your name>" \
+  --url http://127.0.0.1:4400 --no-local-clients)
 ```
 
 `--no-local-clients` is what keeps the other accounts of the Mac, your own included, out of the node ([A machine that other accounts log in to](#a-machine-that-other-accounts-log-in-to)). Without it, every account of the Mac reaches `127.0.0.1` and speaks to the node as its owner: it reads everything you can read there, and writes as you, except for what one of your devices must sign. Once the node has a sign-in setting, such a request no longer writes as you, but it still reads as you, and it can act as an agent of your teams.

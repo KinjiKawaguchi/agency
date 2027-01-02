@@ -216,9 +216,8 @@ sudo chmod 700 /var/agency
 ```sh
 sudo mkdir -p /usr/local/agency/bin
 sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/agency/bin/agency
-cd /
-sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <あなたの id> --label "<あなたの名前>" \
-  --url http://127.0.0.1:4400 --no-local-clients
+(cd / && sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <あなたの id> --label "<あなたの名前>" \
+  --url http://127.0.0.1:4400 --no-local-clients)
 ```
 
 `--no-local-clients` は、自分のものも含めて、Mac のほかのアカウントをノードに入れないための指定です（[他のアカウントもログインするマシン](#他のアカウントもログインするマシン)）。付けないと、Mac のどのアカウントも `127.0.0.1` に届き、ノードの管理者として扱われます。あなたがそこで読めるものをすべて読め、あなたとして書き込めます。できないのは、あなたが署名に使うブラウザとアプリの署名が要ることだけです。サインインの設定があるノードでは、そのようなリクエストはあなたとして書き込めなくなりますが、あなたとして読むことはでき、チームのエージェントとして振る舞うこともできます。
