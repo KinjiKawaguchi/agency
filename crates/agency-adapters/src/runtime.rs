@@ -889,6 +889,13 @@ impl TeamRuntime for CommandRuntime {
             .await
     }
 
+    async fn view_anew(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.inner
+            .views
+            .get_anew(team, view_run(&self.inner, team))
+            .await
+    }
+
     async fn decide(
         &self,
         team: &HostedTeam,

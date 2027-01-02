@@ -14,18 +14,88 @@
     "break": "a mark found at the start is taken away with its id, as if nothing had been handed over",
     "edits": [
       [
-        "IF mark = \"inHand\" THEN \"cutShort\" ELSE mark",
-        "IF mark = \"inHand\" THEN \"none\" ELSE mark"
+        "Written(IF mark = \"inHand\" THEN \"cutShort\" ELSE mark)",
+        "Written(IF mark = \"inHand\" THEN \"none\" ELSE mark)"
       ]
     ]
   },
   {
     "invariant": "CarriedOutOnce",
-    "break": "an answer that was cut short is handed over again, as a ticket is",
+    "break": "after a call without an answer the id is let go, and the next try is a first one",
     "edits": [
       [
-        "mark = \"cutShort\" /\\ kind = \"answer\" ->",
-        "mark = \"cutShort\" /\\ kind = \"answer\" /\\ FALSE ->"
+        "SettledAs(\"unanswered\", \"silent\")",
+        "SettledAs(\"none\", \"silent\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a later call that fails lets the id go",
+    "edits": [
+      [
+        "SettledAs(IF isRepeat THEN \"unanswered\" ELSE \"none\", \"again\")",
+        "SettledAs(\"none\", \"again\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "an answer is handed over again without a look in the team's view",
+    "edits": [
+      [
+        "\\/ ~IsThere /\\ mark = \"unanswered\" /\\ (Begin",
+        "\\/ mark = \"unanswered\" /\\ (Begin"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "an answer is handed over again although the view did not come",
+    "edits": [
+      [
+        "LookedFor ==\n    \\/ ComeAgain\n",
+        "LookedFor ==\n    \\/ ComeAgain\n    \\/ mark = \"unanswered\" /\\ Begin\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "the runtime writes the very same answer again, with nothing after it",
+    "edits": [
+      [
+        "IF isLast THEN effects ELSE IF effects = 0",
+        "IF effects = 0"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "somebody writes in the thread between an answer and an earlier call of it that lands after the look: what an id closes",
+    "edits": [
+      [
+        "/\\ isLast /\\ ~isOverlap",
+        "/\\ isLast"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "a priority that was cut short is handed over again, and writes over the one somebody set since",
+    "edits": [
+      [
+        "mark = \"cutShort\" /\\ kind = \"priority\" -> Told(\"notKnown\")",
+        "mark = \"cutShort\" /\\ kind = \"priority\" -> Begin"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "somebody sets another priority between a call without an answer and the next one: what an id closes",
+    "edits": [
+      [
+        "    /\\ kind = \"priority\" => IsPrioritySettled\n",
+        ""
       ]
     ]
   },
@@ -34,8 +104,8 @@
     "break": "a copy of an id that has the mark is told that it is a duplicate",
     "edits": [
       [
-        "mark = \"inHand\" -> ComeAgain",
-        "mark = \"inHand\" -> Told(\"delivered\")"
+        "      [] hand = \"idle\" /\\ mark = \"inHand\" -> ComeAgain",
+        "      [] hand = \"idle\" /\\ mark = \"inHand\" -> Told(\"delivered\")"
       ]
     ]
   },
@@ -46,6 +116,16 @@
       [
         "hand # \"idle\" -> ComeAgain",
         "hand # \"idle\" -> Told(\"delivered\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "DeliveredIsTrue",
+    "break": "a judgement is told as delivered since its block waits no more, or is not shown",
+    "edits": [
+      [
+        "IsThere == kind = \"answer\" /\\ effects > 0",
+        "IsThere == kind = \"judge\" \\/ effects > 0"
       ]
     ]
   },
@@ -81,21 +161,51 @@
   },
   {
     "invariant": "RefusedIsTrue",
-    "break": "a ticket that was cut short and is then declined is told as refused",
+    "break": "what the runtime declines after a call that may have acted is told as refused",
     "edits": [
       [
-        "Ends(IF isRepeat THEN \"notKnown\" ELSE \"refused\")",
-        "Ends(\"refused\")"
+        "SettledAs(\"cutShort\", \"notKnown\")",
+        "SettledAs(\"cutShort\", \"refused\")"
       ]
     ]
   },
   {
     "invariant": "RefusedIsTrue",
-    "break": "a hand-over that fails lets the id go, also of one that was cut short before",
+    "break": "the node's own checks refuse one that may have acted, and it is told as refused",
     "edits": [
       [
-        "LetGo == IF isRepeat THEN \"cutShort\" ELSE \"none\"",
-        "LetGo == \"none\""
+        "(Begin \\/ ToldAnd(\"notKnown\", \"cutShort\"))",
+        "(Begin \\/ ToldAnd(\"refused\", \"cutShort\"))"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a copy of what was applied is refused for what changed since, and told so",
+    "edits": [
+      [
+        "      [] hand = \"idle\" /\\ mark = \"applied\" -> Told(\"delivered\")\n      [] hand = \"idle\" /\\ mark \\in {\"cutShort\", \"unanswered\"} ->\n",
+        "      [] hand = \"idle\" /\\ mark = \"applied\" -> Told(\"refused\")\n      [] hand = \"idle\" /\\ mark \\in {\"cutShort\", \"unanswered\"} ->\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a copy of what may have acted is refused for what changed since, and told so",
+    "edits": [
+      [
+        "            \\/ ~IsThere /\\ ToldAnd(\"notKnown\", \"cutShort\")",
+        "            \\/ ~IsThere /\\ ToldAnd(\"refused\", \"cutShort\")"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a stop in the middle of a call is forgotten when the decision is handed over again",
+    "edits": [
+      [
+        "isRepeat' = (mark \\in {\"cutShort\", \"unanswered\"})",
+        "isRepeat' = (mark = \"unanswered\")"
       ]
     ]
   },

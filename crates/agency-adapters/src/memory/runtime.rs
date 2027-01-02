@@ -428,6 +428,10 @@ impl TeamRuntime for MemoryRuntime {
         self.team_view(team, true)
     }
 
+    async fn view_anew(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.view_with_team_turn(team).await
+    }
+
     async fn members(
         &self,
         team: &HostedTeam,

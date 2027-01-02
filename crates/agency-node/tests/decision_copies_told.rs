@@ -10,8 +10,8 @@ use agency_core::orgs::move_team;
 use agency_core::outbox::deliver_due;
 use agency_proto::client::DecisionState;
 use agency_proto::clock::Duration;
-use agency_proto::refusal::RefusalCode;
 use agency_proto::{AccountKey, Envelope, EnvelopeId, EnvelopeKind, Kind, Payload, Signed};
+use common::harness_runtime::{here, of_each_other_kind, Call, Told, COME_AGAIN, NOT_KNOWN};
 use common::{
     alice, answer, device, for_bob, id, joined_bob, post, sign_answer_as, Running, ENVELOPES, TOKEN,
 };
@@ -20,11 +20,8 @@ use serde_json::json;
 use std::sync::{Arc, Mutex};
 
 type Memory = Arc<Mutex<MemoryRuntimeState>>;
-type Told = Result<Accepted, (ErrorKind, Option<RefusalCode>)>;
 
 const ELSEWHERE: &str = "https://node-elsewhere.example";
-const NOT_KNOWN: Told = Err((ErrorKind::Conflict, Some(RefusalCode::EnvelopeCutShort)));
-const COME_AGAIN: Told = Err((ErrorKind::Unavailable, None));
 
 /// What changes at the team's node after it took the first copy.
 #[derive(Clone, Copy, Debug)]
@@ -243,5 +240,63 @@ async fn the_person_whose_answer_was_lost_is_told_that_it_was_delivered() {
         let log = agency_core::client::decision_log(&way.bob.node, None).unwrap();
         let state = log.entries.into_iter().next().unwrap().state;
         assert_eq!(state, DecisionState::Delivered, "{change:?}");
+    }
+}
+
+/// A reply that got no answer, and that a check refuses by now: it is looked for, and the runtime is not asked again.
+#[tokio::test]
+async fn a_copy_of_what_got_no_answer_is_looked_for_and_not_told_as_refused() {
+    for (has_landed, last) in [(true, Ok(Accepted::Applied)), (false, NOT_KNOWN)] {
+        let here = here(&[Call::Late]).await;
+        let reply = here.reply();
+        assert_eq!(here.tried(&reply).await, COME_AGAIN);
+        if has_landed {
+            here.harness.land();
+        }
+        here.alice.clock.advance(Duration::days(8));
+        here.looks_fail(true);
+        assert_eq!(here.tried(&reply).await, COME_AGAIN, "nothing is known yet");
+        here.looks_fail(false);
+        assert_eq!(here.tried(&reply).await, last);
+        let again = last.map(|_| Accepted::Duplicate);
+        assert_eq!(here.tried(&reply).await, again);
+        assert_eq!(here.harness.calls(), 1, "the runtime is not asked again");
+    }
+}
+
+#[tokio::test]
+async fn a_copy_of_any_other_kind_that_got_no_answer_is_not_told_as_refused() {
+    for kind in 0..4 {
+        let here = here(&[Call::Silent]).await;
+        let signed = of_each_other_kind(&here).swap_remove(kind);
+        assert_eq!(here.tried(&signed).await, COME_AGAIN);
+        here.alice.clock.advance(Duration::days(8));
+        assert_eq!(here.tried(&signed).await, NOT_KNOWN);
+        assert_eq!(here.harness.calls(), 1, "the runtime is not asked again");
+    }
+}
+
+/// Told as "not known", it has ended for its person: it is not handed over later, when the check passes again.
+#[tokio::test]
+async fn what_was_told_as_not_known_is_not_handed_over_when_the_team_is_back() {
+    for is_reply in [true, false] {
+        let here = here(&[Call::Late]).await;
+        let mut others = of_each_other_kind(&here).into_iter();
+        let signed = match is_reply {
+            true => here.reply(),
+            false => others
+                .find(|one| one.body.kind == EnvelopeKind::Prioritize)
+                .unwrap(),
+        };
+        let moved_to = |place: String| {
+            drop(move_team(&here.alice.node, &id("acme"), &id("app"), place).unwrap());
+        };
+        assert_eq!(here.tried(&signed).await, COME_AGAIN);
+        moved_to(ELSEWHERE.into());
+        assert_eq!(here.tried(&signed).await, NOT_KNOWN);
+        here.alice.clock.advance(Duration::minutes(1));
+        moved_to(here.alice.url());
+        assert_eq!(here.tried(&signed).await, NOT_KNOWN);
+        assert_eq!(here.harness.calls(), 1, "the runtime is not asked again");
     }
 }

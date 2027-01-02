@@ -11,6 +11,27 @@ use std::path::PathBuf;
 /// that the id and its mark are written at once, and ones that a release which knows no marks reads over.
 const IN_HAND: &str = "in-hand:";
 const CUT_SHORT: &str = "cut-short:";
+/// The entry of an id whose envelope the runtime was handed and gave no answer to. The id itself is not in the file then, so
+/// that a release which does not know this mark takes the next copy as a first one.
+const UNANSWERED: &str = "unanswered:";
+
+fn marked(mark: &str, id: &EnvelopeId) -> String {
+    format!("{mark}{}", id.as_str())
+}
+
+/// `applied` without any mark of `id`, and the time the last of them held: when the runtime was first handed it.
+fn without_marks(
+    applied: BTreeMap<String, String>,
+    id: &EnvelopeId,
+) -> (BTreeMap<String, String>, Option<String>) {
+    let marks = [IN_HAND, CUT_SHORT, UNANSWERED].map(|mark| marked(mark, id));
+    let since = marks.iter().find_map(|mark| applied.get(mark).cloned());
+    let rest = applied
+        .into_iter()
+        .filter(|(key, _)| !marks.contains(key))
+        .collect();
+    (rest, since)
+}
 
 /// The entry that names the whole signed envelope an id was recorded for, by its digest. It stays for as long as its id.
 const DOCUMENT: &str = "document:";
@@ -33,15 +54,18 @@ fn without_document(
 
 /// How far the envelope with this id is, in the record as it was read.
 fn state_in(applied: &BTreeMap<String, String>, id: &EnvelopeId) -> Option<TakenEnvelope> {
-    let has = |mark: &str| applied.contains_key(&format!("{mark}{}", id.as_str()));
-    let state = if has(CUT_SHORT) {
-        TakenEnvelope::CutShort
-    } else if has(IN_HAND) {
+    let marked_at = |mark: &str| applied.get(&marked(mark, id)).cloned();
+    if !applied.contains_key(id.as_str()) {
+        return marked_at(UNANSWERED).map(|since| TakenEnvelope::Unanswered { since });
+    }
+    // The id says more than the mark of an unanswered one: a release that does not know it took a later copy.
+    Some(if let Some(since) = marked_at(CUT_SHORT) {
+        TakenEnvelope::CutShort { since }
+    } else if marked_at(IN_HAND).is_some() {
         TakenEnvelope::InHand
     } else {
         TakenEnvelope::Applied
-    };
-    has("").then_some(state)
+    })
 }
 
 impl DataDir {
@@ -82,7 +106,8 @@ impl AppliedLog for DataDir {
     }
 
     fn record_applying(&self, id: &EnvelopeId, document: &str, at: &str) -> Result<()> {
-        let mut applied = without_document(self.applied()?, id);
+        let (applied, since) = without_marks(self.applied()?, id);
+        let mut applied = without_document(applied, id);
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
         if let Some(now) = agency_proto::clock::parse(at) {
@@ -91,9 +116,7 @@ impl AppliedLog for DataDir {
         }
         applied.insert(id.as_str().to_owned(), at.to_owned());
         applied.insert(document_key(id, document), at.to_owned());
-        // One that was cut short is in hand again.
-        applied.remove(&format!("{CUT_SHORT}{}", id.as_str()));
-        applied.insert(format!("{IN_HAND}{}", id.as_str()), at.to_owned());
+        applied.insert(marked(IN_HAND, id), since.unwrap_or_else(|| at.to_owned()));
         write_json(&self.applied_path(), &applied)
     }
 
@@ -108,8 +131,10 @@ impl AppliedLog for DataDir {
     }
 
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()> {
-        let mut applied = self.applied()?;
-        applied.remove(&format!("{IN_HAND}{}", id.as_str()));
+        let (mut applied, since) = without_marks(self.applied()?, id);
+        if let Some(since) = since {
+            applied.entry(id.as_str().to_owned()).or_insert(since);
+        }
         write_json(&self.applied_path(), &applied)
     }
 
@@ -129,10 +154,30 @@ impl AppliedLog for DataDir {
         write_json(&self.applied_path(), &told)
     }
 
-    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
-        let mut applied = without_document(self.applied()?, id);
+    fn cut_short(&self, id: &EnvelopeId) -> Result<()> {
+        let (mut applied, since) = without_marks(self.applied()?, id);
+        if let Some(since) = since {
+            applied
+                .entry(id.as_str().to_owned())
+                .or_insert_with(|| since.clone());
+            applied.insert(marked(CUT_SHORT, id), since);
+        }
+        write_json(&self.applied_path(), &applied)
+    }
+
+    fn leave_unanswered(&self, id: &EnvelopeId) -> Result<()> {
+        let (mut applied, since) = without_marks(self.applied()?, id);
         applied.remove(id.as_str());
-        applied.remove(&format!("{IN_HAND}{}", id.as_str()));
+        if let Some(since) = since {
+            applied.insert(marked(UNANSWERED, id), since);
+        }
+        write_json(&self.applied_path(), &applied)
+    }
+
+    fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
+        let (applied, _) = without_marks(self.applied()?, id);
+        let mut applied = without_document(applied, id);
+        applied.remove(id.as_str());
         write_json(&self.applied_path(), &applied)
     }
 
@@ -197,50 +242,129 @@ impl AppliedLog for DataDir {
 mod tests {
     use super::*;
 
-    const AT: &str = "2026-12-01T12:00:00Z";
-    const LATER: &str = "2026-12-01T13:00:00Z";
+    const FIRST: &str = "2026-12-01T12:00:00Z";
+    const DOC: &str = "ab12";
     const AFTER_ITS_WINDOW: &str = "2026-12-08T12:06:00Z";
+    const LATER: &str = "2026-12-01T12:05:00Z";
 
-    fn id(byte: u8) -> EnvelopeId {
-        EnvelopeId::from_bytes([byte; 16])
+    fn log() -> (tempfile::TempDir, DataDir, EnvelopeId) {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_owned());
+        (dir, data, EnvelopeId::from_bytes([1; 16]))
     }
 
-    fn told(data: &DataDir, document: &str) -> Option<TakenEnvelope> {
-        data.document_taken(&id(1), document).unwrap()
+    fn since(taken: Option<TakenEnvelope>) -> Option<String> {
+        match taken {
+            Some(TakenEnvelope::CutShort { since } | TakenEnvelope::Unanswered { since }) => {
+                Some(since)
+            }
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_time_of_the_first_call_stays_through_every_later_mark() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        let taken = data.envelope_taken(&id).unwrap();
+        assert!(matches!(taken, Some(TakenEnvelope::Unanswered { .. })));
+        data.record_applying(&id, DOC, LATER).unwrap();
+        assert_eq!(
+            data.envelope_taken(&id).unwrap(),
+            Some(TakenEnvelope::InHand)
+        );
+        data.cut_short_applying(&|_| false).unwrap();
+        let taken = data.envelope_taken(&id).unwrap();
+        assert!(matches!(taken, Some(TakenEnvelope::CutShort { .. })));
+        assert_eq!(since(taken).as_deref(), Some(FIRST));
+        data.record_applying(&id, DOC, LATER).unwrap();
+        data.cut_short(&id).unwrap();
+        let taken = data.envelope_taken(&id).unwrap();
+        assert_eq!(since(taken).as_deref(), Some(FIRST));
+    }
+
+    #[test]
+    fn one_that_was_unanswered_ends_as_applied_or_is_let_go_whole() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        data.settle_applying(&id).unwrap();
+        assert_eq!(
+            data.envelope_taken(&id).unwrap(),
+            Some(TakenEnvelope::Applied)
+        );
+        assert_eq!(data.applied().unwrap().len(), 2, "no mark is left");
+        data.forget_applied(&id).unwrap();
+        assert!(data.applied().unwrap().is_empty());
+    }
+
+    /// A release that does not know the mark reads the ids alone: it takes the next copy as a first one, as it always did.
+    #[test]
+    fn one_that_is_unanswered_is_not_among_the_ids_that_were_applied() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        assert!(!data.is_applied(&id).unwrap());
+        data.cut_short(&id).unwrap();
+        assert!(data.is_applied(&id).unwrap());
+    }
+
+    /// Such a release applies the next copy, and leaves the mark it does not know beside the id.
+    #[test]
+    fn one_that_an_older_release_applied_since_is_applied() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        let mut applied = data.applied().unwrap();
+        applied.insert(id.as_str().to_owned(), LATER.to_owned());
+        write_json(&data.applied_path(), &applied).unwrap();
+        assert_eq!(
+            data.envelope_taken(&id).unwrap(),
+            Some(TakenEnvelope::Applied)
+        );
     }
 
     #[test]
     fn only_the_document_an_id_was_recorded_for_is_told_how_far_it_is() {
-        let dir = tempfile::tempdir().unwrap();
-        let data = DataDir::new(dir.path().to_owned());
-        data.record_applying(&id(1), "ab12", AT).unwrap();
-        assert_eq!(told(&data, "ab12"), Some(TakenEnvelope::InHand));
-        data.cut_short_applying(&|_| false).unwrap();
-        assert_eq!(told(&data, "ab12"), Some(TakenEnvelope::CutShort));
-        data.record_applying(&id(1), "ab12", LATER).unwrap();
-        data.settle_applying(&id(1)).unwrap();
-        assert_eq!(told(&data, "ab12"), Some(TakenEnvelope::Applied));
-        for other in ["", "ab1", "ab123", "cd34"] {
-            assert_eq!(told(&data, other), None, "{other}");
+        let (_dir, data, id) = log();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        assert_eq!(
+            data.document_taken(&id, DOC).unwrap(),
+            Some(TakenEnvelope::InHand)
+        );
+        for leave in [
+            DataDir::leave_unanswered,
+            DataDir::cut_short,
+            DataDir::settle_applying,
+        ] {
+            leave(&data, &id).unwrap();
+            let taken = data.envelope_taken(&id).unwrap();
+            assert!(taken.is_some());
+            assert_eq!(data.document_taken(&id, DOC).unwrap(), taken);
+            for other in ["", "ab1", "ab123", "cd34"] {
+                assert_eq!(data.document_taken(&id, other).unwrap(), None, "{other}");
+            }
         }
-        assert_eq!(data.document_taken(&id(2), "ab12").unwrap(), None);
+        let other = EnvelopeId::from_bytes([2; 16]);
+        assert_eq!(data.document_taken(&other, DOC).unwrap(), None);
     }
 
     #[test]
     fn a_document_is_kept_for_as_long_as_its_id() {
-        let dir = tempfile::tempdir().unwrap();
-        let data = DataDir::new(dir.path().to_owned());
-        data.record_applying(&id(1), "ab12", AT).unwrap();
-        data.record_applying(&id(1), "cd34", LATER).unwrap();
-        assert_eq!(told(&data, "ab12"), None, "another document has the id now");
-        data.forget_applied(&id(1)).unwrap();
+        let (_dir, data, id) = log();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        data.record_applying(&id, "cd34", LATER).unwrap();
+        let earlier = data.document_taken(&id, DOC).unwrap();
+        assert_eq!(earlier, None, "another document has the id now");
+        data.forget_applied(&id).unwrap();
         assert!(data.applied().unwrap().is_empty());
-        data.record_applying(&id(1), "ab12", AT).unwrap();
-        data.record_applying(&id(2), "ab12", AFTER_ITS_WINDOW)
-            .unwrap();
+        data.record_applying(&id, DOC, FIRST).unwrap();
+        let other = EnvelopeId::from_bytes([2; 16]);
+        data.record_applying(&other, DOC, AFTER_ITS_WINDOW).unwrap();
         let kept = data.applied().unwrap();
         assert!(
-            kept.keys().all(|key| key.contains(id(2).as_str())),
+            kept.keys().all(|key| key.contains(other.as_str())),
             "{kept:?}"
         );
     }

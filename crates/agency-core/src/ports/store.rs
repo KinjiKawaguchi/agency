@@ -226,14 +226,18 @@ pub trait ConversationStore {
 }
 
 /// How far an envelope is whose id is recorded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TakenEnvelope {
     /// It was applied to its end, or by a release that wrote no marks.
     Applied,
     /// It is being applied.
     InHand,
-    /// The node stopped while it applied it: nobody can know whether it took effect.
-    CutShort,
+    /// The node stopped while it applied it, or the runtime refused it after a call that may have acted: nobody can know
+    /// whether it took effect. `since` is when the runtime was first handed it.
+    CutShort { since: String },
+    /// The runtime was handed it and gave no answer that says how that ended, and it waits for its next try. `since` is
+    /// when the runtime was first handed it.
+    Unanswered { since: String },
 }
 
 /// The envelopes already applied, for replay protection.
@@ -241,19 +245,23 @@ pub trait AppliedLog {
     /// Whether the envelope was applied. A record that is there and cannot be read is an error, never "not applied", and
     /// is not written over by the records that follow.
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
-    /// Records the id with a mark beside it, in one write: the envelope is being applied. `document` is the digest of the
-    /// whole signed envelope, which this node has verified.
+    /// Records the id with a mark beside it, in one write: the envelope is being applied. An earlier mark's `since` stays.
+    /// `document` is the digest of the whole signed envelope, which this node has verified.
     fn record_applying(&self, id: &EnvelopeId, document: &str, at: &str) -> Result<()>;
     /// `envelope_taken`, when the envelope recorded with this id is the very document whose digest is given.
     fn document_taken(&self, id: &EnvelopeId, document: &str) -> Result<Option<TakenEnvelope>>;
     /// How far the envelope with this id is, none when the id is not recorded: one answer from one read, since another
     /// process may write between two.
     fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>>;
-    /// Takes the mark away and keeps the id: the envelope was applied.
+    /// Takes the mark away and records the id: the envelope was applied.
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()>;
     /// Turns each mark of an envelope that is being applied, but those `is_in_hand` names, into `TakenEnvelope::CutShort`:
     /// whoever was applying it is gone.
     fn cut_short_applying(&self, is_in_hand: &dyn Fn(&str) -> bool) -> Result<()>;
+    /// Turns the envelope's mark into `TakenEnvelope::CutShort`.
+    fn cut_short(&self, id: &EnvelopeId) -> Result<()>;
+    /// Turns the envelope's mark into `TakenEnvelope::Unanswered`.
+    fn leave_unanswered(&self, id: &EnvelopeId) -> Result<()>;
     /// Lets the id go: a copy of the envelope is taken as a first one again. For a decision whose effect failed in a way
     /// its sender should retry.
     fn forget_applied(&self, id: &EnvelopeId) -> Result<()>;

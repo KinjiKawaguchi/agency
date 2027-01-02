@@ -286,8 +286,8 @@ async fn tell_here(node: &Node, parcel: &Parcel, state: MessageState, reason: Op
 }
 
 /// How a decision for a team on this node ends that the outbox lets go: whatever its last try said, one that was applied
-/// was delivered, and of one that was cut short nobody can know it. Nor can they of one that still has the mark of being
-/// applied: it may be in another process's hands, or that process ended.
+/// was delivered, and of one that was cut short, or that the runtime gave no answer to, nobody can know it. Nor can they of
+/// one that still has the mark of being applied: it may be in another process's hands, or that process ended.
 fn known_end(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
     let (ParcelBody::Envelope(signed), Outcome::Refused(_), true) =
         (&parcel.body, &outcome, is_applied_here(node, parcel))
@@ -296,7 +296,7 @@ fn known_end(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
     };
     match crate::strict_records::envelope_taken(node, &signed.body.id) {
         Ok(Some(TakenEnvelope::Applied)) => Outcome::Delivered,
-        Ok(Some(TakenEnvelope::CutShort | TakenEnvelope::InHand)) => not_known(),
+        Ok(Some(_)) => not_known(),
         _ => outcome,
     }
 }

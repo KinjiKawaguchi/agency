@@ -10,6 +10,7 @@ pub mod drafts;
 pub mod evaluation;
 pub mod guests;
 pub mod handoff;
+pub mod harness_runtime;
 pub mod oidc_issuer;
 pub mod plugin_reads;
 pub mod plugins;
