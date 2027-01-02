@@ -279,4 +279,37 @@ mod tests {
             "the next read has the answer of the run given up on, not a run of its own"
         );
     }
+
+    /// A run that was under way may have read the team before the moment that is asked about.
+    #[tokio::test]
+    async fn a_read_anew_takes_neither_what_is_kept_nor_a_run_under_way() {
+        let swr: Arc<Swr<u64>> =
+            Arc::new(Swr::new(Duration::from_secs(60), Duration::from_secs(600)));
+        let gate = Arc::new(tokio::sync::Semaphore::new(0));
+        let runs = Arc::new(AtomicU64::new(0));
+        let run: Run<u64> = {
+            let (gate, runs) = (gate.clone(), runs.clone());
+            Arc::new(move || {
+                let (gate, runs) = (gate.clone(), runs.clone());
+                Box::pin(async move {
+                    let number = runs.fetch_add(1, Ordering::SeqCst) + 1;
+                    gate.acquire().await.unwrap().forget();
+                    Ok(number)
+                })
+            })
+        };
+        let under_way = {
+            let (swr, run) = (swr.clone(), run.clone());
+            tokio::spawn(async move { swr.get(&team(), run).await })
+        };
+        while runs.load(Ordering::SeqCst) == 0 {
+            tokio::task::yield_now().await;
+        }
+        gate.add_permits(3);
+        assert_eq!(swr.get_anew(&team(), run.clone()).await.unwrap(), 2);
+        assert_eq!(under_way.await.unwrap().unwrap(), 1);
+        assert_eq!(swr.get_anew(&team(), run.clone()).await.unwrap(), 3);
+        let kept = swr.get(&team(), run).await.unwrap();
+        assert_eq!(kept, 3, "it is kept for the reads that follow");
+    }
 }

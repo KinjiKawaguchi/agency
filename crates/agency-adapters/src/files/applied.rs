@@ -205,3 +205,74 @@ impl AppliedLog for DataDir {
         write_json(&self.task_changes_path(), &changes)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIRST: &str = "2026-12-01T12:00:00Z";
+    const LATER: &str = "2026-12-01T12:05:00Z";
+
+    fn log() -> (tempfile::TempDir, DataDir, EnvelopeId) {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_owned());
+        (dir, data, EnvelopeId::from_bytes([1; 16]))
+    }
+
+    fn since(taken: Option<TakenEnvelope>) -> Option<String> {
+        match taken {
+            Some(TakenEnvelope::CutShort { since } | TakenEnvelope::Unanswered { since }) => {
+                Some(since)
+            }
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_time_of_the_first_call_stays_through_every_later_mark() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        let taken = data.envelope_taken(&id).unwrap();
+        assert!(matches!(taken, Some(TakenEnvelope::Unanswered { .. })));
+        data.record_applying(&id, LATER).unwrap();
+        assert_eq!(
+            data.envelope_taken(&id).unwrap(),
+            Some(TakenEnvelope::InHand)
+        );
+        data.cut_short_applying(&|_| false).unwrap();
+        let taken = data.envelope_taken(&id).unwrap();
+        assert!(matches!(taken, Some(TakenEnvelope::CutShort { .. })));
+        assert_eq!(since(taken).as_deref(), Some(FIRST));
+        data.record_applying(&id, LATER).unwrap();
+        data.cut_short(&id).unwrap();
+        let taken = data.envelope_taken(&id).unwrap();
+        assert_eq!(since(taken).as_deref(), Some(FIRST));
+    }
+
+    #[test]
+    fn one_that_was_unanswered_ends_as_applied_or_is_let_go_whole() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        data.settle_applying(&id).unwrap();
+        assert_eq!(
+            data.envelope_taken(&id).unwrap(),
+            Some(TakenEnvelope::Applied)
+        );
+        assert_eq!(data.applied().unwrap().len(), 1, "no mark is left");
+        data.forget_applied(&id).unwrap();
+        assert!(data.applied().unwrap().is_empty());
+    }
+
+    /// A release that does not know the mark reads the ids alone: it takes the next copy as a first one, as it always did.
+    #[test]
+    fn one_that_is_unanswered_is_not_among_the_ids_that_were_applied() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        assert!(!data.is_applied(&id).unwrap());
+        data.cut_short(&id).unwrap();
+        assert!(data.is_applied(&id).unwrap());
+    }
+}

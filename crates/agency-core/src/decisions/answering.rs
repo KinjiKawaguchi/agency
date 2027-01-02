@@ -191,3 +191,101 @@ fn request_before(
             })
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agency_proto::{EnvelopeId, EnvelopeKind, Payload};
+    use serde_json::{json, Value};
+
+    const SINCE: &str = "2026-12-01T12:00:00Z";
+
+    fn message(by: Option<&str>, text: &str, choice: Option<&str>, at: &str) -> Value {
+        let whole = json!({ "from": "owner", "text": text, "at": at, "by": by, "choice": choice });
+        let given = whole.as_object().unwrap().clone().into_iter();
+        Value::Object(given.filter(|(_, value)| !value.is_null()).collect())
+    }
+
+    /// The request as the look finds it in a view whose `r-1` has this thread.
+    fn found(kind: EnvelopeKind, target: &str, thread: Value) -> Option<Request> {
+        let request = json!({
+            "id": "r-1", "kind": "question", "title": "Which key?", "context": "", "from": "dev", "blocks": [],
+            "createdAt": "2026-12-01T09:00:00Z", "options": [], "answerWith": { "kind": "answer", "target": "r-1" },
+            "waiting": "team", "thread": thread,
+        });
+        let view = json!({
+            "org": "acme", "team": "app", "label": "App", "generatedAt": SINCE, "people": [], "work": [], "epics": [],
+            "requests": [request],
+        });
+        let person = Id::parse("alice").unwrap();
+        let envelope = Envelope {
+            id: EnvelopeId::from_bytes([1; 16]),
+            kind,
+            org: Id::parse("acme").unwrap(),
+            team: Id::parse("app").unwrap(),
+            target: target.into(),
+            payload: Payload {
+                text: "The new one".into(),
+                choice: Some("a".into()),
+                seen: None,
+            },
+            account: person.clone(),
+            at: SINCE.into(),
+        };
+        let view = serde_json::from_value(view).unwrap();
+        request_before(&view, &envelope, &person, clock::parse(SINCE).unwrap())
+    }
+
+    #[test]
+    fn only_the_same_decision_of_the_same_member_since_the_first_call_is_found() {
+        let text = "The new one";
+        let (alice, a) = (Some("alice"), Some("a"));
+        let at = "2026-12-01T12:00:05Z";
+        for (one, is_found) in [
+            (message(alice, text, a, at), true),
+            (message(alice, text, a, "2026-12-01T11:59:58Z"), true),
+            (message(alice, text, a, "2026-12-01T11:59:57Z"), false),
+            (message(Some("bob"), text, a, at), false),
+            (message(None, text, a, at), false),
+            (message(alice, "The old one", a, at), false),
+            (message(alice, text, Some("b"), at), false),
+            (message(alice, text, None, at), false),
+        ] {
+            let thread = json!([one]);
+            let is_there = found(EnvelopeKind::Answer, "r-1", thread.clone()).is_some();
+            assert_eq!(is_there, is_found, "{thread}");
+        }
+        let thread = json!([message(alice, text, a, at)]);
+        assert!(found(EnvelopeKind::Judge, "r-1", thread.clone()).is_none());
+        assert!(found(EnvelopeKind::Answer, "r-2", thread).is_none());
+    }
+
+    /// The decision log and the decision record have the request as it was when it was answered.
+    #[test]
+    fn the_request_is_given_as_it_was_before_the_answer() {
+        let earlier = message(None, "Please look", None, "2026-12-01T10:00:00Z");
+        let mine = message(
+            Some("alice"),
+            "The new one",
+            Some("a"),
+            "2026-12-01T12:00:05Z",
+        );
+        let later = message(None, "Thanks", None, "2026-12-01T12:01:00Z");
+        let request = found(
+            EnvelopeKind::Answer,
+            "r-1",
+            json!([earlier, mine.clone(), later]),
+        );
+        let request = request.unwrap();
+        let texts: Vec<_> = request
+            .thread
+            .iter()
+            .flatten()
+            .map(|one| &one.text)
+            .collect();
+        assert_eq!(texts, ["Please look"]);
+        assert_eq!(request.waiting, None);
+        let first = found(EnvelopeKind::Answer, "r-1", json!([mine])).unwrap();
+        assert_eq!(first.thread, None);
+    }
+}
