@@ -258,12 +258,12 @@ pub(crate) fn outcome_of<T>(sent: Result<T, PeerError>) -> Outcome {
 pub async fn deliver(node: &Node, parcel: &Parcel) -> Result<Outcome> {
     note_handed_over(node, parcel)?;
     let tried = send(node, parcel).await;
-    let outcome = known_end(node, parcel, bounded(node, parcel, tried.outcome));
     let is_decision = matches!(parcel.body, ParcelBody::Envelope(_));
     let parcel = &Parcel {
         is_handed_over: parcel.is_handed_over || (is_decision && tried.may_have_acted),
         ..parcel.clone()
     };
+    let outcome = known_end(node, parcel, bounded(node, parcel, tried.outcome));
     if let Outcome::Refused(refused) = &outcome {
         let reason = Some(refused.message.clone());
         tell_here(node, parcel, MessageState::Refused, reason).await;
@@ -282,7 +282,8 @@ async fn tell_here(node: &Node, parcel: &Parcel, state: MessageState, reason: Op
 }
 
 /// How a decision for a team on this node ends that the outbox lets go: whatever its last try said, one that was applied
-/// was delivered, and of one that was cut short nobody can know it.
+/// was delivered, and of one that was cut short nobody can know it. Nor can they of one that still has the mark of being
+/// applied: it may be in another process's hands, or that process ended.
 fn known_end(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
     let (ParcelBody::Envelope(signed), Outcome::Refused(_), true) =
         (&parcel.body, &outcome, is_applied_here(node, parcel))
@@ -291,7 +292,7 @@ fn known_end(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
     };
     match crate::strict_records::envelope_taken(node, &signed.body.id) {
         Ok(Some(TakenEnvelope::Applied)) => Outcome::Delivered,
-        Ok(Some(TakenEnvelope::CutShort)) => not_known(),
+        Ok(Some(TakenEnvelope::CutShort | TakenEnvelope::InHand)) => not_known(),
         _ => outcome,
     }
 }
@@ -311,12 +312,16 @@ fn expiry(node: &Node, parcel: &Parcel) -> Outcome {
     known_end(node, parcel, end)
 }
 
-/// An attempt that failed for the last time that a decision for a team on this node is tried is a refusal.
+/// An attempt that failed for the last time that a decision for a team on this node is tried is a refusal. That the
+/// runtime did not take it is said only when no try can have acted.
 fn bounded(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
     match outcome {
         Outcome::Unreachable(why)
             if is_applied_here(node, parcel) && parcel.attempts + 1 >= LOCAL_TRIES =>
         {
+            if parcel.is_handed_over {
+                return not_known();
+            }
             let message =
                 format!("the team's runtime did not take it after {LOCAL_TRIES} tries: {why}");
             Outcome::Refused(message.into())

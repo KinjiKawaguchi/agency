@@ -1,5 +1,5 @@
-//! What a decision is told as when its 7 days end before its way did: expired only when no try can have acted, else as one
-//! of which nobody can know whether it took effect.
+//! What a decision is told as when its 7 days, or its tries for a team on this node, end before its way did: as expired or
+//! not taken only when no try can have acted, else as one of which nobody can know whether it took effect.
 mod common;
 
 use agency_adapters::memory::{AgentMessageGate, MemoryRuntimeState};
@@ -178,4 +178,83 @@ async fn a_decision_of_a_team_here_whose_id_is_gone_does_not_expire() {
 
     deliver_due(&alice.node).await.unwrap();
     assert_eq!(end(&alice).1.as_deref(), Some(NOT_KNOWN));
+}
+
+/// Alice's answer for her own team, in her node's outbox.
+async fn kept_here() -> (Running, Memory, Signed<Envelope>) {
+    let (alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = sign_answer(&alice, &key, "r-1", answer("a"));
+    sent_by(&alice, &signed).await;
+    (alice, memory, signed)
+}
+
+/// Tries until the outbox lets the decision go, and says how it ended.
+async fn after_its_tries(node: &Running) -> (String, Option<String>) {
+    for _ in 0..7 {
+        deliver_due(&node.node).await.unwrap();
+        node.clock.advance(Duration::hours(2));
+    }
+    end(node)
+}
+
+/// A command beside the node was interrupted after the runtime took the decision: no start of the node finds its mark.
+#[tokio::test]
+async fn a_decision_in_the_hands_of_another_process_is_not_told_as_not_taken() {
+    let (alice, memory, signed) = kept_here().await;
+    let gate = AgentMessageGate::default();
+    memory.lock().unwrap().decision_gate = Some(gate.clone());
+    let node = alice.node.clone();
+    let beside = tokio::spawn(async move {
+        accept_envelope(&node, &id("acme"), &id("app"), signed)
+            .await
+            .map(|_| ())
+    });
+    let wait = tokio::time::timeout(std::time::Duration::from_secs(10), gate.entered.notified());
+    wait.await.expect("the runtime is asked");
+    beside.abort();
+    let _ = beside.await;
+    memory.lock().unwrap().decision_gate = None;
+
+    assert_eq!(after_its_tries(&alice).await.1.as_deref(), Some(NOT_KNOWN));
+    assert!(memory.lock().unwrap().applied.is_empty(), "no second try");
+}
+
+/// The first try's end counts as much as the last one's.
+#[tokio::test]
+async fn a_decision_of_a_team_here_is_told_as_not_taken_only_when_its_runtime_answered_each_try() {
+    let stalled = format!("{} 20 seconds", RuntimeError::STALL_PREFIX);
+    let busy = "the harness is busy";
+    for (first, then, code) in [
+        (busy, busy, None),
+        (stalled.as_str(), busy, Some(NOT_KNOWN)),
+        (busy, stalled.as_str(), Some(NOT_KNOWN)),
+    ] {
+        let (alice, memory, _) = kept_here().await;
+        memory.lock().unwrap().refuses_decision = failure(first);
+        for _ in 0..6 {
+            deliver_due(&alice.node).await.unwrap();
+            alice.clock.advance(Duration::hours(2));
+            if first != busy {
+                memory.lock().unwrap().refuses_decision = failure(then);
+            }
+        }
+        memory.lock().unwrap().refuses_decision = failure(then);
+        deliver_due(&alice.node).await.unwrap();
+        let (message, told) = end(&alice);
+        assert_eq!(told.as_deref(), code, "{first}, {then}");
+        assert_eq!(message.contains("did not take it after"), code.is_none());
+    }
+}
+
+/// The node stopped while it handed the decision over, and its record of ids cannot be read when it starts.
+#[tokio::test]
+async fn a_decision_of_a_team_here_whose_record_cannot_be_read_is_not_told_as_not_taken() {
+    let (mut alice, memory, _) = kept_here().await;
+    stopped_while_handing_over(&alice, &memory).await;
+    std::fs::write(alice.data_dir().join("applied.json"), "{ not a record").unwrap();
+    alice.restart().await;
+    memory.lock().unwrap().decision_gate = None;
+    assert_eq!(after_its_tries(&alice).await.1.as_deref(), Some(NOT_KNOWN));
+    assert!(memory.lock().unwrap().applied.is_empty(), "no second try");
 }
