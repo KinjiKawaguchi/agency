@@ -15,6 +15,7 @@ use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
 use crate::push_rules::{rule_candidates, told_rule_candidates};
 use crate::push_team_nodes::team_node_candidates;
 use crate::push_units::unit_candidates;
+use crate::push_versions::UnreadVersion;
 use crate::web_push::{failure_at, record_sends, Sent};
 use agency_proto::client::{
     default_push_events, GuestRef, PushEvent, PushToken, PushTokenInput, PushTokenList,
@@ -23,6 +24,7 @@ use agency_proto::clock;
 use agency_proto::digest::sha256_hex;
 use agency_proto::Timestamp;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 /// The most tokens kept; the oldest is dropped first.
 pub const MAX_TOKENS: usize = 20;
@@ -224,6 +226,8 @@ pub struct Pass {
     /// The recoveries this pass found started, worded for the node's log: a channel that is never empty,
     /// for a node with no device registered.
     pub recoveries: Vec<String>,
+    /// The versions of an org that this pass could not read, for the node's log: what they changed is not told.
+    pub unread: BTreeSet<UnreadVersion>,
 }
 
 /// What sending one notice to one kind of destination came to.
@@ -569,12 +573,13 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let requests = waiting_requests.candidates;
     let mut waiting: Vec<String> = requests.iter().map(|one| one.key.clone()).collect();
     waiting.sort();
+    let mut pass = Pass::default();
     let mut others = device_candidates(node, is_hidden);
-    others.extend(root_change_candidates(node, is_hidden)?);
+    others.extend(root_change_candidates(node, is_hidden, &mut pass.unread)?);
     others.extend(crate::push_events::approval_candidates(node, is_hidden)?);
     others.extend(decision_candidates(node, is_hidden)?);
     let replies = reply_candidates(node, is_hidden).await?;
-    let units = unit_candidates(node, is_hidden)?;
+    let units = unit_candidates(node, is_hidden, &mut pass.unread)?;
     let rules = rule_candidates(node, is_hidden);
     let told_rules = told_rule_candidates(node, is_hidden);
     let Some(mut notified) = node.store().notified()? else {
@@ -592,7 +597,6 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
             at: clock::format(node.now()),
         })?;
         // A recovery is told on the first pass too: the owner can cancel it only while it waits.
-        let mut pass = Pass::default();
         let told = send_fresh(
             node,
             recovery_candidates(node)?,
@@ -611,7 +615,6 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let earlier = node.store().push_retries()?;
     record_changed_baseline(&requests, &mut notified);
     let is_upgrade = !notified.iter().any(|key| key == KINDS_MARKER);
-    let mut pass = Pass::default();
     let mut candidates = requests;
     candidates.extend(recovery_candidates(node)?);
     // An outage that is going on is told whenever it is found: it is not news from the past.

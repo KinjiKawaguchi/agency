@@ -2,10 +2,12 @@
 //! message, so a version an agent signed is said in the words of `change_notice`.
 use super::{PendingRootChange, RootChange};
 use crate::change_notice::noticed;
-use crate::error::Result;
+use crate::change_words::every_change_with_fields;
 use crate::node::Node;
-use agency_proto::org::{printable, SignedOrg};
+use crate::push_versions::{readable, UnreadVersion};
+use agency_proto::org::SignedOrg;
 use agency_proto::OrgDefinition;
+use std::collections::BTreeSet;
 
 /// What the words of a version an agent signed begin with: whose it is, before what it changes.
 pub(super) fn opening_of(held: &SignedOrg) -> String {
@@ -17,26 +19,29 @@ pub(super) fn opening_of(held: &SignedOrg) -> String {
 }
 
 impl PendingRootChange {
-    /// `what`, and for a version an agent signed what its notice says, by the fields its sentences have over the version
-    /// it was signed after. Sentences of another release have none, and are said as they are. `None` where this node
-    /// keeps no such version: nothing tells then what to withhold, and the notice says only that a change waits.
-    pub(crate) fn what_in_a_push(&self, node: &Node) -> Result<Option<String>> {
+    /// `what`, and for a version an agent signed what its notice says, over the version it was signed after. `None` where
+    /// this node keeps no such version or cannot read it: nothing tells then what to withhold, and the notice says only that
+    /// a change waits. Another change that waits is told all the same.
+    pub(crate) fn what_in_a_push(
+        &self,
+        node: &Node,
+        unread: &mut BTreeSet<UnreadVersion>,
+    ) -> Option<String> {
         let RootChange::Unit { held, .. } = &self.change else {
-            return Ok(Some(self.what()));
+            return Some(self.what());
         };
         let signed_after = held.body.version.saturating_sub(1);
-        let before = node.store().load_org_version(&self.org, signed_after)?;
-        Ok(before.and_then(|before| self.noticed_over(&before.body)))
+        readable(node, &self.org, signed_after, unread).map(|before| told_over(&before.body, held))
     }
+}
 
-    fn noticed_over(&self, before: &OrgDefinition) -> Option<String> {
-        let RootChange::Unit { held, changes } = &self.change else {
-            return None;
-        };
-        let details = self.details_in(before);
-        let words = noticed(&opening_of(held), changes, details.as_deref());
-        Some(printable(&words))
-    }
+/// What a notice says of `held`, worked out from the two versions. The sentences it is held with are not read: another
+/// release may have worded them, and only the fields of a sentence, which those have not, tell what to withhold.
+fn told_over(before: &OrgDefinition, held: &SignedOrg) -> String {
+    let (changes, details): (Vec<String>, Vec<_>) = every_change_with_fields(before, &held.body)
+        .into_iter()
+        .unzip();
+    noticed(&opening_of(held), &changes, Some(&details))
 }
 
 #[cfg(test)]

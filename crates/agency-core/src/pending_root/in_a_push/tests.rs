@@ -68,7 +68,10 @@ fn versions(edit: impl FnOnce(&mut Value)) -> [Value; 2] {
 }
 
 fn told(before: &Value, held: &PendingRootChange) -> String {
-    held.noticed_over(&read(before)).unwrap()
+    let RootChange::Unit { held, .. } = &held.change else {
+        panic!("no version of an agent: {held:?}");
+    };
+    told_over(&read(before), held)
 }
 
 #[test]
@@ -112,40 +115,36 @@ fn the_notice_of_a_long_held_version_names_what_weighs_most_and_counts_the_rest(
     assert!(said.ends_with(" more"), "{said}");
 }
 
-/// Sentences that another release held it with have no fields: they stay as they are, in their order, and are bounded the
-/// same way.
+/// The sentences another release held it with may say what a push withholds, in words this release does not know. The
+/// notice has today's words, and the owner still reads the kept ones, which the change is known by.
 #[test]
-fn older_sentences_stay_in_the_notice_as_far_as_a_push_holds_them() {
-    let [before, after] = versions(|after| after["units"][0]["plan"] = plan(8880));
-    let older = vec![
-        "change team dev".to_owned(),
-        "change seat designer".to_owned(),
+fn a_version_held_in_other_words_is_told_in_todays_and_withholds_the_same() {
+    let [before, after] = versions(|after| {
+        after["units"][0]["plan"] = plan(8880);
+        after["seats"][0]["relays"] = json!(["alice"]);
+    });
+    let other = vec![
+        "from now on alice answers for the seat designer".to_owned(),
+        "raise the plan of team dev from 7770 to 8880 USD".to_owned(),
     ];
-    assert_eq!(
-        told(&before, &held(&after, older)),
-        format!("{OPENING}change team dev; change seat designer")
-    );
-    let many: Vec<String> = (0..100).map(|n| format!("change seat seat-{n}")).collect();
-    let said = told(&before, &held(&after, many.clone()));
-    assert!(said.len() < 800, "{} octets: {said}", said.len());
-    let named = said.matches("change seat").count();
-    assert!(named > 3);
+    let held_as = |kept: Vec<String>| held(&after, kept);
+    let said = told(&before, &held_as(other.clone()));
     assert_eq!(
         said,
-        format!(
-            "{OPENING}{}; and {} more",
-            many[..named].join("; "),
-            100 - named
-        )
+        format!("{OPENING}change who answers for seat designer; change the plan of team dev")
     );
+    assert_eq!(said, told(&before, &held_as(sentences(&before, &after))));
+    let kept = held_as(other.clone());
+    assert_eq!(kept.what(), format!("{OPENING}{}", other.join("; ")));
+    assert_eq!(kept.as_ref_for_desk().changes, other);
 }
 
 #[test]
-fn a_hidden_character_in_a_held_sentence_is_shown_as_a_mark() {
-    let [before, after] = versions(|_| {});
-    let hiding = vec!["change \u{202e}team dev".to_owned()];
+fn a_hidden_character_in_a_name_is_shown_as_a_mark() {
+    let [before, after] = versions(|after| after["units"][1]["label"] = json!("Op\u{202e}s"));
+    let said = told(&before, &held(&after, vec![]));
     assert_eq!(
-        told(&before, &held(&after, hiding)),
-        format!("{OPENING}change ?team dev")
+        said,
+        format!("{OPENING}rename department ops from \"Ops\" to \"Op?s\"")
     );
 }

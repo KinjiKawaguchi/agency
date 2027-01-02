@@ -5,12 +5,14 @@ use crate::change_words::every_change_with_fields;
 use crate::error::Result;
 use crate::node::Node;
 use crate::orgs::load;
+use crate::push_versions::{readable, UnreadVersion};
 use agency_proto::agent_unit_keys::delegation_of;
 use agency_proto::clock::{self, OffsetDateTime};
 use agency_proto::history::{ChangeKind, ChangeSubject, HistoryChange, HistorySigner, SignerKey};
 pub use agency_proto::history::{HistoryEntry, SignatureCheck};
 use agency_proto::org::{printable, verify_successor, Person, SignedOrg, Succession};
 use agency_proto::{Id, Kind, OrgDefinition};
+use std::collections::BTreeSet;
 
 /// Which key of `before` (or, for the first version, of the version itself) signed `doc`: in words and as fields,
 /// worked out together so that the two never disagree.
@@ -167,22 +169,23 @@ fn entry(kept_before: Option<&SignedOrg>, doc: &SignedOrg) -> HistoryEntry {
 
 /// The entries of the versions an agent's unit key signed among the newest `count` versions of `org`, signed at or after
 /// `since`, oldest first. It loads those versions and the one before them, and no older one, so that the push pass that
-/// asks every 30 seconds does not read a long history each time.
+/// asks every 30 seconds does not read a long history each time. It is the push's alone: a version that cannot be read is
+/// put in `unread` and read as one this node does not keep, so there is no entry of it nor of the one after it.
 pub(crate) fn recent_agent_entries(
     node: &Node,
     org: &Id,
     count: u64,
     since: OffsetDateTime,
+    unread: &mut BTreeSet<UnreadVersion>,
 ) -> Result<Vec<HistoryEntry>> {
     let current = load(node, org)?;
     let first = current.body.version.saturating_sub(count);
-    let mut before: Option<SignedOrg> = match first.checked_sub(1) {
-        Some(version) => node.store().load_org_version(org, version)?,
-        None => None,
-    };
+    let mut before: Option<SignedOrg> = first
+        .checked_sub(1)
+        .and_then(|version| readable(node, org, version, unread));
     let mut entries = vec![];
     for version in first..=current.body.version {
-        let Some(doc) = node.store().load_org_version(org, version)? else {
+        let Some(doc) = readable(node, org, version, unread) else {
             before = None;
             continue;
         };
