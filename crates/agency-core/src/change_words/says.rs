@@ -43,6 +43,18 @@ pub(super) fn person_of(definition: &OrgDefinition, id: &Id) -> NamedId {
     NamedId::new(id.clone(), person.map(|one| one.label.as_str()))
 }
 
+/// A member by the name `after` has for them, or by the one `before` had where `after` no longer has them.
+pub(super) fn person_of_either([before, after]: [&OrgDefinition; 2], id: &Id) -> NamedId {
+    let is_here = after.people.iter().any(|one| &one.id == id);
+    person_of(if is_here { after } else { before }, id)
+}
+
+/// An agent by the name `after` has for it, or by the one `before` had where `after` no longer has it.
+pub(super) fn agent_of_either([before, after]: [&OrgDefinition; 2], id: &Id) -> NamedId {
+    let is_here = after.agents().iter().any(|one| &one.id == id);
+    agent_of(if is_here { after } else { before }, id)
+}
+
 pub(super) fn agent_of(definition: &OrgDefinition, id: &Id) -> NamedId {
     let agent = definition.agents().iter().find(|one| &one.id == id);
     NamedId::new(id.clone(), agent.map(|one| one.label.as_str()))

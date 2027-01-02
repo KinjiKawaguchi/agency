@@ -3,7 +3,7 @@
 //! which login new sessions run on and a proof key decides whose calls a team takes as the node's, so the prompt names
 //! each change of a node, whatever else the version does, and each key in full, as `agency runtime-proof-key` prints it.
 use super::entries::Entry;
-use super::says::{person_of, Says};
+use super::says::{person_of, person_of_either, Says};
 use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject};
 use agency_proto::org::printable;
@@ -147,7 +147,10 @@ fn field_changes(
         .filter(|one: &&NodeFundingReader| !now.iter().any(|reader| reader.member == one.member));
     for NodeFundingReader { member, .. } in stopped {
         say(
-            Says::Value(ChangeOutcome::NoFundingReader(person_of(before, member))),
+            Says::Value(ChangeOutcome::NoFundingReader(person_of_either(
+                [before, after],
+                member,
+            ))),
             format!("stop member {member} reading the funding of node {origin}"),
         );
     }

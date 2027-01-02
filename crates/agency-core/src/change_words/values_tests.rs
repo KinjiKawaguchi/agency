@@ -305,7 +305,24 @@ fn a_removed_key_of_an_agent_names_the_agent_as_it_was() {
     assert_eq!((fields.became, fields.says_all), (None, Some(true)));
 }
 
-/// The member who no longer reads may be gone: the name is that of the version before.
+/// An agent renamed in the version that takes its key away has the name it has now: it is the name on every screen.
+#[test]
+fn a_renamed_agent_that_loses_its_key_has_its_new_name() {
+    let before = base();
+    let mut after = with(&before, &[("/root", "agentDelegations", json!([]))]);
+    let agents = after["agents"].as_array_mut().unwrap();
+    let scout = agents.iter_mut().find(|one| one["id"] == "scout").unwrap();
+    scout["label"] = json!("Finder");
+    let fields = fields_of(
+        &before,
+        &after,
+        "remove the key of unit dev for agent scout",
+    );
+    assert_eq!(fields.agent, Some(named("scout", Some("Finder"))));
+}
+
+/// The member who no longer reads may be gone: the name is that of the version before then, and the one they have now
+/// where they are still here.
 #[test]
 fn who_reads_a_nodes_funding_is_named_by_id_and_name() {
     let node = "https://host.example";
@@ -336,6 +353,15 @@ fn who_reads_a_nodes_funding_is_named_by_id_and_name() {
         &without_bob,
         &format!("stop member bob reading the funding of node {node}"),
         ChangeOutcome::NoFundingReader(bob()),
+    );
+    let mut renamed = base();
+    let people = renamed["people"].as_array_mut().unwrap();
+    people.last_mut().unwrap()["label"] = json!("Robert");
+    check(
+        &readers("a"),
+        &renamed,
+        &format!("stop member bob reading the funding of node {node}"),
+        ChangeOutcome::NoFundingReader(named("bob", Some("Robert"))),
     );
 }
 
