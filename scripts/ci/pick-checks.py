@@ -24,7 +24,7 @@ import re
 import subprocess
 import sys
 
-AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-on-windows', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'apple-build', 'apple-page-tests', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
+AREAS = ('rust', 'web', 'e2e', 'apple', 'android', 'android-protocol', 'desktop', 'desktop-words', 'desktop-on-windows', 'desktop-mutants', 'repo', 'workflows', 'mutation', 'proofs', 'proofs-rules', 'kani', 'macos', 'macos-daemon', 'apple-build', 'apple-page-tests', 'mutation-python', 'mutation-kotlin', 'apple-mutants', 'mutation-client-protocol')
 EVERYTHING = frozenset(AREAS)
 
 # The checks that build on another area's output: the end-to-end runs drive the built web client against the built node, and the desktop's
@@ -179,6 +179,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
     (('.github/workflows/proto-kani.yml',), ('kani', 'workflows', 'repo'), "the Kani proofs' workflow: it runs, and is linted"),
     (('.github/workflows/tla-model.yml',), ('proofs', 'proofs-rules', 'workflows', 'repo'), "the TLA+ models' workflow: it runs, and is linted"),
     (('.github/workflows/macos.yml',), ('macos', 'workflows', 'repo'), 'the macOS workflow: it runs, and is linted'),
+    (('.github/workflows/macos-daemon.yml',), ('macos-daemon', 'workflows', 'repo'), "the workflow of the guide's steps for the macOS daemon: it runs, and is linted"),
     (('.github/workflows/apple-build.yml',), ('apple-build', 'workflows', 'repo'), "the workflow that builds the Apple apps: it runs, and is linted"),
     (('.github/workflows/apple-mutants.yml',), ('apple-mutants', 'workflows', 'repo'), "the Apple mutants' workflow: it runs, and is linted"),
     (('.github/workflows/apple-page-tests.yml',), ('apple-page-tests', 'workflows', 'repo'), "the workflow that runs the page folder's tests on a Mac: it runs, and is linted"),
@@ -215,6 +216,8 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      ('e2e', 'repo'), 'installs the browsers of the end-to-end runs and runs the legs of the browser tests'),
     (('scripts/systemd-unit.sh', 'scripts/test/systemd-holds-plugins.sh', 'scripts/test/systemd-fakes/**'), ('e2e', 'repo'),
      'a step of the end-to-end runs: a node in the system unit the script writes, with a plugin that works against it'),
+    (('scripts/launchd-plist.sh', 'scripts/test/launchd-plist.sh', 'scripts/test/launchd-daemon.sh'), ('macos-daemon', 'repo'),
+     "the launchd script and its tests: they also run on a Mac, with the guide's steps for the daemon"),
     (('scripts/**',), ('repo',), 'a script, tested by its own tests'),
 
     # The protocol and what every client reads.

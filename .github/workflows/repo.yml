@@ -200,7 +200,7 @@ jobs:
           desktop/release/windows/test/run.sh
       - name: Test the launchd script, against a stand-in for plutil
         run: |
-          shellcheck -x scripts/launchd-plist.sh scripts/test/launchd-plist.sh
+          shellcheck -x scripts/launchd-plist.sh scripts/test/launchd-plist.sh scripts/test/launchd-daemon.sh
           scripts/test/launchd-plist.sh
       - name: Test the deploy script, against stand-ins for launchctl and curl
         run: scripts/test/deploy-macos.sh

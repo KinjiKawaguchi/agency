@@ -12,6 +12,7 @@ pick-advisory
 area-mutation-rust / mutation-rust
 area-mutation-kotlin / mutation-kotlin
 area-macos / test
+area-macos-daemon / daemon
 area-desktop-mutants / mutants
 area-apple-mutants / mutants
 renovate-go

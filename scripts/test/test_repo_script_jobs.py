@@ -11,8 +11,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 JOBS = yaml.safe_load((ROOT / '.github' / 'workflows' / 'repo.yml').read_text())['jobs']
 SCRIPT_JOBS = ('linux-scripts', 'linux-release-scripts', 'linux-packaging-scripts')
-# Shell tests that another workflow runs: the workflows' linting, and the end-to-end run that has the node built (as root).
-ELSEWHERE = {'scripts/test/zizmor-ignores.sh', 'scripts/test/actionlint-patch.sh', 'scripts/test/systemd-holds-plugins.sh'}
+# Shell tests that another workflow runs: the workflows' linting, the end-to-end run that has the node built (as root), and the guide's steps on a Mac.
+ELSEWHERE = {'scripts/test/zizmor-ignores.sh', 'scripts/test/actionlint-patch.sh', 'scripts/test/systemd-holds-plugins.sh', 'scripts/test/launchd-daemon.sh'}
 LOCATIONS = ('scripts/test/*.sh', 'android/release/test/*.sh', 'desktop/release/test/*.sh', 'desktop/release/windows/test/*.sh')
 
 
