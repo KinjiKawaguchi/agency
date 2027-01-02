@@ -50,8 +50,9 @@
 \* Assumed of a runtime that lists `decisionId` (docs/protocol.md): it begins a record before it writes, and keeps it for as
 \* long as a copy can come; what the decision writes carries the id, so that a call that finds a record begun knows whether
 \* it was written; it records a refusal only when nothing was written; it lists the feature for as long as the decision
-\* lives, and one call without the id makes the decision one of the other kinds. Nothing is assumed of who writes in between,
-\* and that a priority whose first call never landed is set late, over one somebody set since, is not counted.
+\* lives. One call without the id, or a runtime that is found not to list the feature any more, makes the decision one of the
+\* other kinds to its end, which the node writes down with its mark. Nothing is assumed of who writes in between, and that
+\* a priority whose first call never landed is set late, over one somebody set since, is not counted.
 \* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic; the envelope
 \* passes the checks made before its id is read (the member, the device, the place of the team) each time it arrives. A team
 \* on the sending node itself is not modelled.
