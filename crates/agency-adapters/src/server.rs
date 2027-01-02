@@ -547,13 +547,11 @@ async fn post_message(
     let result = async {
         let (org, team) = (parse_id(&org)?, parse_id(&team)?);
         let signed: Signed<agency_proto::Message> = parse_body(&bytes)?;
-        agency_core::conversations::accept_message(
-            &fed.node,
-            &org,
-            &team,
-            signed,
-            unseen::Asker::Federation,
-        )
+        let node = fed.node.clone();
+        to_its_end(async move {
+            let asker = unseen::Asker::Federation;
+            agency_core::conversations::accept_message(&node, &org, &team, signed, asker).await
+        })
         .await
     };
     let result = result.await.map(|accepted| match accepted {
@@ -561,6 +559,16 @@ async fn post_message(
         Accepted::Duplicate => json!({ "duplicate": true }),
     });
     respond(&fed, &method, &uri, result)
+}
+
+/// Runs `work` in a task of its own and waits for it. A sender that gives up and closes the connection drops the handler
+/// that waits, never the work: what was begun with a team's runtime is settled, and a copy is told how it ended.
+async fn to_its_end<T: Send + 'static>(
+    work: impl std::future::Future<Output = Result<T, Error>> + Send + 'static,
+) -> Result<T, Error> {
+    tokio::spawn(work)
+        .await
+        .unwrap_or_else(|_| Err(Error::internal("the work ended before its answer")))
 }
 
 fn parse_envelope_id(raw: &str) -> Result<agency_proto::EnvelopeId, Error> {

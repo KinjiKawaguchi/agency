@@ -95,6 +95,7 @@ pub struct Node {
     agent_calls: crate::agent_keys::AgentCalls,
     /// The outbox's lanes a delivery has in hand (see `outbox::deliver_due`); in memory only.
     outbox_lanes: crate::outbox::LanesInFlight,
+    in_hand: crate::in_hand::InHand,
     /// The last describe of each available plugin (see `plugins::describe_all`), in memory only.
     plugin_descriptions: crate::plugins::Descriptions,
     /// How the last read of each plugin attachment since the start ended (see `plugins::read_due`), in memory only.
@@ -181,6 +182,7 @@ impl Node {
             held_answers: crate::agent_tools::HeldAnswers::default(),
             agent_calls: crate::agent_keys::AgentCalls::new(started_at),
             outbox_lanes: crate::outbox::LanesInFlight::default(),
+            in_hand: crate::in_hand::InHand::default(),
             plugin_descriptions: crate::plugins::Descriptions::default(),
             plugin_readings: crate::plugins::Readings::default(),
             harness_settings: crate::harness_settings::Answers::default(),
@@ -461,6 +463,10 @@ impl Node {
 
     pub(crate) fn outbox_lanes(&self) -> &crate::outbox::LanesInFlight {
         &self.outbox_lanes
+    }
+
+    pub(crate) fn in_hand(&self) -> &crate::in_hand::InHand {
+        &self.in_hand
     }
 
     pub(crate) fn journal(&self) -> &dyn Journal {
