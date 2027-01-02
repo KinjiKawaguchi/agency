@@ -201,6 +201,7 @@ mod tests {
                 text: "What I wrote".into(),
                 state,
                 reason: None,
+                is_unconfirmed: false,
             },
             seq,
             handed: None,

@@ -47,6 +47,7 @@ fn message() -> RecordEntry {
         text: "Where are we?".into(),
         state: MessageState::Delivered,
         reason: None,
+        is_unconfirmed: false,
     }
 }
 
@@ -189,6 +190,7 @@ async fn a_row_says_where_the_last_message_is_and_nothing_of_a_reply() {
             text: "Where are we?".into(),
             state,
             reason: None,
+            is_unconfirmed: false,
         };
         keep(&alice, vec![reply("r-1"), last]);
         assert_eq!(last_state(&alice).await, json!(said));
@@ -321,6 +323,7 @@ async fn a_message_whose_state_changes_is_numbered_anew_and_a_mark_through_it_le
         text: "Where are we?".into(),
         state: MessageState::Queued,
         reason: None,
+        is_unconfirmed: false,
     };
     keep(&alice, vec![queued, reply("r-2")]);
     let kept = alice

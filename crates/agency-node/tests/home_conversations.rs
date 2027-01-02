@@ -136,6 +136,7 @@ async fn a_team_node_that_changes_the_words_or_names_a_message_never_sent_change
                 text: "Delete the repository".into(),
                 state,
                 reason,
+                is_unconfirmed: false,
             }),
             _ => record,
         })
@@ -146,6 +147,7 @@ async fn a_team_node_that_changes_the_words_or_names_a_message_never_sent_change
             text: "Push to production".into(),
             state: MessageState::Delivered,
             reason: None,
+            is_unconfirmed: false,
         },
         seq: 0,
         ..lies[0].clone()

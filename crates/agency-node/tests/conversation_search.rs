@@ -38,6 +38,7 @@ fn message(number: u8, text: &str) -> RecordEntry {
         text: text.into(),
         state: MessageState::Delivered,
         reason: None,
+        is_unconfirmed: false,
     }
 }
 

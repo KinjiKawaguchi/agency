@@ -459,7 +459,7 @@ async fn a_message_a_team_on_this_node_refuses_is_kept_as_refused_with_why() {
     let kept = here(&alice);
     assert!(
         matches!(&kept[..], [record] if record.member == id("alice") && record.participant == "lead"
-            && matches!(&record.entry, RecordEntry::Message { id, text, state: MessageState::Refused, reason: Some(reason) }
+            && matches!(&record.entry, RecordEntry::Message { id, text, state: MessageState::Refused, reason: Some(reason), .. }
                 if id == &signed.body.id && text == "Where are we?" && reason == agency_core::conversations::refusal::CUSTODY)),
         "{kept:?}"
     );

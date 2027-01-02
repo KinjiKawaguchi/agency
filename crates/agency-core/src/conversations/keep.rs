@@ -3,8 +3,8 @@
 //! runtime (a team on this node) or to the team's node. For a team on another node, the home node keeps its own copy of
 //! what its member signed, so that the member's record is never the team node's word (RED-73).
 use super::{
-    accept_message, gone, is_known, refusal, store, with_state, ConversationRecord, Handed,
-    MessageState, RecordEntry,
+    accept_message, ended_here, gone, is_answered, is_known, refusal, store, ConversationRecord,
+    Handed, MessageState, RecordEntry,
 };
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
@@ -166,6 +166,9 @@ fn already_kept(
         if is_other(&parcel) {
             return Err(conflict());
         }
+        if has_arrived(node, message)? {
+            return Ok(Found::Answer(MessageOutcome::Delivered));
+        }
         let reason = parcel
             .last_error
             .unwrap_or_else(|| refusal::REFUSED_BY_TEAM_NODE.to_owned());
@@ -206,6 +209,13 @@ fn already_kept(
     }
 }
 
+/// Whether the conversation says that a message arrived which the outbox gave up: it was delivered, or answered.
+fn has_arrived(node: &Node, message: &Message) -> Result<bool> {
+    let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
+    let is_delivered = |record: &ConversationRecord| matches!(&record.entry, RecordEntry::Message { id, state: MessageState::Delivered, .. } if id == &message.id);
+    Ok(kept.iter().any(is_delivered) || is_answered(&kept, &message.id))
+}
+
 /// The member's record of a message they signed, in `state`.
 fn record_of(
     node: &Node,
@@ -230,6 +240,7 @@ fn record_of(
             text: message.text.clone(),
             state,
             reason,
+            is_unconfirmed: false,
         },
         seq: 0,
         handed: None,
@@ -315,7 +326,8 @@ fn keep_handed(node: &Node, message: &Message, origin: &str) -> Result<()> {
 
 /// For a team on this node, when the outbox lets a message go that the team did not take: the conversation says `refused`
 /// with the node's reason, or `expired`, so that the member sees what became of a message this node answered with 202. A
-/// message that the conversation holds as `queued` was cut short, and is changed. One that is settled, or of which more
+/// message that the conversation holds as `queued` was cut short, and is changed, until the runtime tells more of it; one
+/// that it does not hold was never handed over, and its end is certain. One that is settled, or of which more
 /// is known, is left as it is: the runtime took it, or its own refusal has its record. Written under the team's write
 /// lock, as the team's other writes are, through `store`.
 pub(crate) async fn refused_here(
@@ -333,7 +345,7 @@ pub(crate) async fn refused_here(
     let is_settled = taken == Some(TakenMessage::Settled) || own.is_some_and(is_noted);
     let records = match own {
         Some(_) if is_settled || is_known(&kept, &message.id) => return Ok(()),
-        Some(_) => with_state(kept, &message.id, state, reason),
+        Some(_) => ended_here(kept, &message.id, state, reason),
         None => {
             let record = record_of(node, &message.org, message, state, reason)?;
             [kept, vec![record]].concat()
@@ -343,7 +355,8 @@ pub(crate) async fn refused_here(
 }
 
 /// After the outbox settled a message for a team on another node: a refusal or an expiry is said on the member's own
-/// copy, unless more is known of it by now: a try this node stopped waiting for may have reached the agent. After a
+/// copy, unless more is known of it by now: a try this node stopped waiting for may have reached the agent. It is this
+/// node's own word, and what the team's node tells later holds instead. After a
 /// delivery only which node took it is noted: that node says what became of it next. A team on this node is
 /// `refused_here`'s, under the write lock.
 pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<()> {
@@ -378,6 +391,6 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
         node,
         &message.org,
         &message.team,
-        with_state(kept, &message.id, state, reason),
+        ended_here(kept, &message.id, state, reason),
     )
 }

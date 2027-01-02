@@ -10,6 +10,7 @@ use agency_proto::clock::{self, Duration, OffsetDateTime};
 use agency_proto::conversation::{
     ConversationEntry, ConversationEntryKind, MAX_FEED_LIMIT, MAX_WAIT_SECONDS,
 };
+use agency_proto::EnvelopeId;
 use agency_proto::Id;
 
 /// A message handed over less than this long ago with no reply yet is waited for.
@@ -142,7 +143,7 @@ pub fn merge_runtime(
                 ..merged
             },
             Taken::Added(record) => Merged {
-                records: [merged.records, vec![record]].concat(),
+                records: [arrived(merged.records, &entry.in_reply_to), vec![record]].concat(),
                 kept: merged.kept + 1,
                 replies: merged.replies + 1,
                 ..merged
@@ -153,6 +154,30 @@ pub fn merge_runtime(
                 ..merged
             },
         },
+    )
+}
+
+/// The records once an agent replied to the messages `ids`: one that this node had ended by itself did arrive.
+fn arrived(records: Vec<ConversationRecord>, ids: &[EnvelopeId]) -> Vec<ConversationRecord> {
+    ids.iter().fold(records, |kept, id| {
+        let is_ended_here = kept
+            .iter()
+            .any(|record| record.is_message(id) && is_unconfirmed(record));
+        match is_ended_here {
+            true => with_state(kept, id, MessageState::Delivered, None),
+            false => kept,
+        }
+    })
+}
+
+/// Whether the record is a message whose end is this node's own word.
+fn is_unconfirmed(record: &ConversationRecord) -> bool {
+    matches!(
+        record.entry,
+        RecordEntry::Message {
+            is_unconfirmed: true,
+            ..
+        }
     )
 }
 
@@ -187,8 +212,9 @@ fn handed<'a>(
     })
 }
 
-/// `delivered`, `expired` and `refused` move a message that waits, and only one that waits: a delivered message is never
-/// refused after, nor a refused one delivered. Saying it again changes nothing; anything else is dropped. A refusal is
+/// `delivered`, `expired` and `refused` move a message that waits, or that this node ended by itself, and no other: a
+/// delivered message is never refused after, nor one delivered that the team's side refused. The first word of that side
+/// stays. Saying it again changes nothing; anything else is dropped. A refusal is
 /// kept in the node's own words (`refusal::runtime_refused`), never the feed's.
 fn state_taken(
     records: &[ConversationRecord],
@@ -199,8 +225,8 @@ fn state_taken(
         return Taken::Dropped;
     };
     match handed(records, entry, id) {
-        Some((_, now)) if now == state => Taken::Same,
-        Some((_, MessageState::Queued)) => {
+        Some((record, now)) if now == state && !is_unconfirmed(record) => Taken::Same,
+        Some((record, now)) if now == MessageState::Queued || is_unconfirmed(record) => {
             let reason = (state == MessageState::Refused)
                 .then(|| super::refusal::runtime_refused(entry.refused_because.as_deref()));
             Taken::State(id.clone(), state, reason)
@@ -231,7 +257,8 @@ fn reply_taken(
     let since = now - Duration::days(REPLY_DAYS);
     let answers_handed = entry.in_reply_to.iter().all(|id| {
         handed(records, entry, id).is_some_and(|(record, state)| {
-            matches!(state, MessageState::Queued | MessageState::Delivered)
+            let is_open = matches!(state, MessageState::Queued | MessageState::Delivered);
+            (is_open || is_unconfirmed(record))
                 && clock::parse(&record.taken_at).is_some_and(|at| at > since)
         })
     });
