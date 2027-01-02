@@ -195,8 +195,8 @@ pub(crate) fn find_cut_short(node: &Node) {
 /// fails, after the runtime took the decision cannot let a copy be applied again (`refuse_a_copy`). An effect that fails
 /// lets the id go, so that a copy is taken as a first one: it applied nothing here, and the refusal it gets is the
 /// runtime's again. One that was cut short before stays so when it fails again: a refusal now does not say that the first
-/// hand-over applied nothing. A record that cannot be written is a failure before the effect, and nothing is handed over. The
-/// caller holds the write lock, and runs this to its end.
+/// hand-over applied nothing. A record that cannot be written is a failure before the effect, and nothing is handed
+/// over. The caller holds the write lock, and runs this to its end.
 async fn recorded_first<T>(
     node: &Node,
     id: &EnvelopeId,
