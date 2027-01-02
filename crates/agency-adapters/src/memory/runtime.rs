@@ -126,6 +126,11 @@ pub struct MemoryRuntimeState {
     /// A gate `message` waits at for the team named, before it takes the message, as a harness that is slow for one
     /// team does; the other teams' messages pass.
     pub message_gate: Option<(agency_proto::Id, AgentMessageGate)>,
+    /// While set, a decision waits here before the runtime looks at it, and a new ticket once it is made, before the
+    /// runtime answers.
+    pub decision_gate: Option<AgentMessageGate>,
+    /// While set, `decide` answers it and applies nothing.
+    pub refuses_decision: Option<RuntimeError>,
     /// The node's own writes: what the runtime describes itself as, how each write comes to, and what was sent.
     pub node_writes: NodeWrites,
     /// The settings it was handed (`applySettings`), in order. It applies each one, unless `refuses_settings` is set;
@@ -506,29 +511,15 @@ impl TeamRuntime for MemoryRuntime {
         _team: &HostedTeam,
         ticket: agency_proto::create_ticket::NewTicket,
     ) -> Result<agency_proto::create_ticket::TicketCreated, RuntimeError> {
-        let mut state = self.0.lock().map_err(|_| poisoned())?;
-        if state.cannot_create {
-            return Err(RuntimeError {
-                status: 404,
-                message: "the team runtime does not take new tickets".into(),
-            });
-        }
-        let reference = match state.created.iter().find(|(made, _)| made.id == ticket.id) {
-            Some((_, reference)) => reference.clone(),
-            None => {
-                let reference = format!("app#{}", 100 + state.created.len());
-                state.created.push((ticket, reference.clone()));
-                reference
-            }
+        let (made, gate) = {
+            let mut state = self.0.lock().map_err(|_| poisoned())?;
+            (make_ticket(&mut state, ticket), state.decision_gate.clone())
         };
-        if state.create_answers_lost > 0 {
-            state.create_answers_lost -= 1;
-            return Err(RuntimeError {
-                status: 503,
-                message: "the answer was lost".into(),
-            });
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
         }
-        Ok(agency_proto::create_ticket::TicketCreated { reference })
+        made
     }
 
     async fn ask(&self, _team: &HostedTeam, from: &str, ask: Ask) -> Result<Asked, RuntimeError> {
@@ -775,7 +766,15 @@ impl TeamRuntime for MemoryRuntime {
         _team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
+        let gate = self.0.lock().map_err(|_| poisoned())?.decision_gate.clone();
+        if let Some(gate) = gate {
+            gate.entered.notify_one();
+            gate.release.notified().await;
+        }
         let mut state = self.0.lock().map_err(|_| poisoned())?;
+        if let Some(refusal) = state.refuses_decision.clone() {
+            return Err(refusal);
+        }
         if answered_asked(&mut state, &decision) {
             state.applied.push(decision);
             return Ok(());
@@ -912,4 +911,33 @@ impl TeamRuntime for MemoryRuntime {
             events,
         })
     }
+}
+
+/// Makes the ticket, or gives the one it made for the same envelope.
+fn make_ticket(
+    state: &mut MemoryRuntimeState,
+    ticket: agency_proto::create_ticket::NewTicket,
+) -> Result<agency_proto::create_ticket::TicketCreated, RuntimeError> {
+    if state.cannot_create {
+        return Err(RuntimeError {
+            status: 404,
+            message: "the team runtime does not take new tickets".into(),
+        });
+    }
+    let reference = match state.created.iter().find(|(made, _)| made.id == ticket.id) {
+        Some((_, reference)) => reference.clone(),
+        None => {
+            let reference = format!("app#{}", 100 + state.created.len());
+            state.created.push((ticket, reference.clone()));
+            reference
+        }
+    };
+    if state.create_answers_lost > 0 {
+        state.create_answers_lost -= 1;
+        return Err(RuntimeError {
+            status: 503,
+            message: "the answer was lost".into(),
+        });
+    }
+    Ok(agency_proto::create_ticket::TicketCreated { reference })
 }

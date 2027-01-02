@@ -27,6 +27,7 @@ const many = (count: number) => Array.from({ length: count }, (_, n) => failed(`
 
 interface Shown {
   unsentCount?: number
+  unknownCount?: number
   isShort?: boolean
   isSeen?: boolean
   locale?: Locale
@@ -37,7 +38,7 @@ interface Shown {
 /** What the line at the top of the pane leaves to the page. */
 const LeftToPage = () => <span data-testid="left">{useSaidByPage().teams}</span>
 
-function show(teams: readonly TroubledTeam[], { unsentCount = 0, isShort = false, isSeen = true, locale = 'en', nodes }: Shown = {}) {
+function show(teams: readonly TroubledTeam[], { unsentCount = 0, unknownCount = 0, isShort = false, isSeen = true, locale = 'en', nodes }: Shown = {}) {
   const node = createMockNode({ convergence: true })
   const handle = (request: Request) => (request.url.endsWith('/convergence') ? Promise.resolve(Response.json(convergenceWith(nodes ?? []))) : node.handle(request))
   const client = createQueryClient([0, 0])
@@ -46,7 +47,7 @@ function show(teams: readonly TroubledTeam[], { unsentCount = 0, isShort = false
     <QueryClientProvider client={client}>
       <ApiProvider client={createApiClient(handle)}>
         <I18nProvider initial={locale}>
-          <InboxNotices isSeen={isSeen} teams={teams} unsentCount={unsentCount} onShowUnsent={onShowUnsent} isShort={isShort} hasNodes={nodes !== undefined} />
+          <InboxNotices isSeen={isSeen} teams={teams} unsent={{ unsent: unsentCount, unknown: unknownCount }} onShowUnsent={onShowUnsent} isShort={isShort} hasNodes={nodes !== undefined} />
           <LeftToPage />
         </I18nProvider>
       </ApiProvider>
@@ -113,6 +114,19 @@ describe('what went wrong, over the list of the inbox', () => {
     expect(await lines()).toEqual([said])
     await userEvent.setup().click(within(await frame()).getByRole('button', { name: 'Show' }))
     expect(onShowUnsent).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['en', 1, 'Not known if 1 reply took effect'],
+    ['en', 2, 'Not known if 2 replies took effect'],
+    ['ja', 2, '2 件の返信が、反映されたか分かりません'],
+  ] as const)('says apart, in %s, of %i replies that it is not known if they took effect, and leads to those', async (locale, unknownCount, said) => {
+    const { onShowUnsent } = show([], { unsentCount: 1, unknownCount, locale })
+    expect((await lines())[1]).toBe(said)
+    const buttons = within(await frame()).getAllByRole('button')
+    await userEvent.click(buttons[1] as HTMLElement)
+    await userEvent.click(buttons[0] as HTMLElement)
+    expect(onShowUnsent.mock.calls).toEqual([['unknown'], ['unsent']])
   })
 
   it('has one frame for both kinds, the replies first', async () => {

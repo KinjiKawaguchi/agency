@@ -231,6 +231,14 @@ describe('a decision of the log that answers a request', () => {
     expect(rows()[0]?.className).toBe('decided is-failed is-open')
   })
 
+  it('says in its own words that nobody can know whether a decision took effect, and quotes the node for any other reason', async () => {
+    const cutShort = { kind: 'refused', message: 'The node stopped.', code: 'envelopeCutShort' } as const
+    await show({ log: [logged('c', { state: cutShort }), logged('t', { kind: 'prioritize', choice: 'high', state: cutShort }), logged('r', { state: { kind: 'refused', message: 'Taken.' } })] })
+    const ours = 'It is not known whether this took effect. Check how it stands now before you decide again.'
+    expect(rows().map((row) => row.querySelector('.decided-detail')?.textContent)).toEqual([ours, ours, 'The node did not accept it: “Taken.”'])
+    expect(rows().map((row) => row.querySelector('.decided-tag')?.textContent)).toEqual(['Not known if it took effect', 'Not known if it took effect', 'Could not be sent'])
+  })
+
   it('says whom the decision was made for, only when the node names one', async () => {
     const relay = { id: 'seat-1', label: 'Carol' }
     await show({ log: [logged('a', { relayedFor: relay }), logged('b', { relayedFor: { ...relay, label: '   ' } }), logged('c')] })
@@ -297,6 +305,18 @@ describe('a decision kept in this browser that the node has not taken', () => {
       'This decision was signed more than seven days ago. Discard it and decide again.',
       'Discarding it gives back what you wrote.',
     ])
+  })
+
+  it('says of an answer and of a priority that may have taken effect only that nobody can know, never that it was refused or not sent', async () => {
+    const cutShort = { status: 409, reason: 'The node stopped.', code: 'envelopeCutShort' }
+    await show({ kept: [failed('a', cutShort), failed('p', { kind: 'priority', ...cutShort })] })
+    const row = document.querySelector<HTMLElement>('.failed-answer-rows details') as HTMLElement
+    expect(row.querySelector('.failed-answer-label')).toHaveTextContent('Not known if it took effect')
+    await userEvent.click(row.querySelector('summary') as HTMLElement)
+    const ours = 'It is not known whether this took effect. Check how it stands now before you decide again.'
+    expect(detailsOf(row)).toEqual([ours, 'Discarding it gives back what you wrote.'])
+    expect(rows()[0]?.querySelector('.decided-tag')).toHaveTextContent('Not known if it took effect')
+    expect(detailsOf(rows()[0] as HTMLElement)).toEqual([ours])
   })
 
   it('gives a failed priority the words of the refusals of a priority, and no note of a request put back', async () => {
@@ -467,6 +487,16 @@ describe('the group of the recent decisions', () => {
     cleanup()
     await show({ log: many(2), isFolded: true })
     expect(said()).toBe(0)
+  })
+
+  it('says in its head that it is not known if one took effect, unless another could not be sent', async () => {
+    const cutShort = logged('c', { state: { kind: 'refused', message: 'The node stopped.', code: 'envelopeCutShort' } })
+    const tags = () => Array.from((group() as HTMLElement).querySelectorAll('.decided-tag')).map((tag) => tag.textContent)
+    await show({ log: [cutShort], isFolded: true })
+    expect(tags()).toEqual(['Not known if it took effect'])
+    cleanup()
+    await show({ log: [cutShort, logged('r', { state: { kind: 'refused', message: 'Taken.' } })], isFolded: true })
+    expect(tags()).toEqual(['Could not be sent'])
   })
 
   it('is open while words are searched, though it is folded', async () => {

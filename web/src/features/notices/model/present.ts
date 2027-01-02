@@ -3,6 +3,7 @@ import type { DecisionLog, DeviceList } from '@/api/clientApi'
 import type { Team } from '@/api/teams'
 import type { Messages } from '@/i18n/en'
 import type { NoticeEvent } from './engine'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import '@/i18n/areas/notices'
 
 export interface Lookups {
@@ -52,6 +53,12 @@ function waitingTargetOf(owner: Team | undefined, org: string, team: string, par
   const member = owner?.agentParties.get(participant) ?? owner?.personParties.get(participant)
   const talkWith = owner?.view.people.find((one) => one.id === participant)?.talkWith
   return { to: '/talk', ...(talkWith === undefined ? {} : { conversation: { org, team, talkWith } }), ...(member === undefined ? {} : { member: { org, id: member } }) }
+}
+
+/** Whether the log says of a refused decision that nobody can know if it took effect: it is then not told as refused. */
+function mayHaveTakenEffect(lookups: Lookups, id: string): boolean {
+  const state = lookups.decisions?.entries.find((one) => one.id === id)?.state
+  return state?.kind === 'refused' && isOutcomeUnknown(state.code)
 }
 
 /**
@@ -112,13 +119,16 @@ export function noticesFor(events: readonly NoticeEvent[], lookups: Lookups, t: 
     found.push({ tone: 'info', target: place === undefined ? { to: '/talk' } : { to: '/talk', conversation: place }, ...(place === undefined ? {} : { tag: `reply/${place.org}/${place.team}/${place.talkWith}` }), message: text.reply(agents.size, one?.label ?? '' /* stand-in-ok(optional): the label is named only for one agent of a conversation that was read; for any other the message names none */), plain: text.hidden.reply })
   }
 
-  const decided = events.filter((event) => event.kind === 'decision').map((event) => ({ id: event.key.slice('decision:'.length, event.key.lastIndexOf(':')), state: event.key.slice(event.key.lastIndexOf(':') + 1) }))
-  for (const state of ['refused', 'queued', 'applied', 'delivered']) {
+  const decided = events.filter((event) => event.kind === 'decision').map((event) => ({ id: event.key.slice('decision:'.length, event.key.lastIndexOf(':')), state: event.key.slice(event.key.lastIndexOf(':') + 1) })).map((one) => ({ ...one, state: one.state === 'refused' && mayHaveTakenEffect(lookups, one.id) ? 'unknown' : one.state }))
+  for (const state of ['unknown', 'refused', 'queued', 'applied', 'delivered']) {
     const some = decided.filter((one) => one.state === state)
     if (some.length === 0) continue
     const entry = lookups.decisions?.entries.find((one) => one.id === some[0]?.id)
-    const reason = entry?.state.kind === 'refused' ? entry.state.message : undefined
-    found.push({ tone: state === 'refused' ? 'error' : 'info', target: { to: '/desk' }, ...(some.length === 1 ? { tag: `decision/${some[0]?.id}` } : {}), message: text.decision(state, some.length, entry?.title ?? '' /* stand-in-ok(optional): a decision logged without a title has none to name, in a notice of something that has just happened */, reason), plain: state === 'refused' && some.length === 1 ? text.hidden.decisionRefused : text.decision(state, some.length, '', undefined) })
+    const reason = state === 'refused' && entry?.state.kind === 'refused' ? entry.state.message : undefined
+    // The card of a decision that may have taken effect has the reason and the way to decide again.
+    const target: NoticeTarget = state === 'unknown' && some.length === 1 ? { to: '/desk', item: `decided:${some[0]?.id}` } : { to: '/desk' }
+    const single = some.length === 1 ? { refused: text.hidden.decisionRefused, unknown: text.hidden.decisionUnknown }[state] : undefined
+    found.push({ tone: state === 'refused' || state === 'unknown' ? 'error' : 'info', target, ...(some.length === 1 ? { tag: `decision/${some[0]?.id}` } : {}), message: text.decision(state, some.length, entry?.title ?? '' /* stand-in-ok(optional): a decision logged without a title has none to name, in a notice of something that has just happened */, reason), plain: single ?? text.decision(state, some.length, '', undefined) })
   }
 
   return found.length <= MOST ? found : [...found.slice(0, MOST - 1), { tone: 'info', target: { to: '/desk' }, message: text.more(found.length - (MOST - 1)), plain: text.more(found.length - (MOST - 1)) }]

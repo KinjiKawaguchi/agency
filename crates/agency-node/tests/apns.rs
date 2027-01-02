@@ -295,6 +295,7 @@ fn a_refused_decision_names_where_to_look_and_its_title_only_when_it_has_one() {
         team: Id::parse("app").unwrap(),
         id: "0123456789abcdef0123456789abcdef".into(),
         title: title.map(str::to_owned),
+        is_outcome_unknown: false,
     };
     let (alert, agency, thread, collapse) = alert_of(decision(Some("Ship it?")));
     assert_eq!(
@@ -310,6 +311,28 @@ fn a_refused_decision_names_where_to_look_and_its_title_only_when_it_has_one() {
     assert_eq!(
         alert,
         json!({ "loc-key": "PUSH_DECISION_REFUSED_NO_TITLE" })
+    );
+}
+
+#[test]
+fn a_decision_that_may_have_taken_effect_is_told_in_the_nodes_words_and_not_as_refused() {
+    let decision = |title: Option<&str>| NoticeKind::Decision {
+        org: Id::parse("acme").unwrap(),
+        team: Id::parse("app").unwrap(),
+        id: "0123456789abcdef0123456789abcdef".into(),
+        title: title.map(str::to_owned),
+        is_outcome_unknown: true,
+    };
+    let (alert, agency, ..) = alert_of(decision(Some("Ship\nit?")));
+    assert_eq!(
+        alert,
+        json!({ "body": "Not known if the decision \u{201c}Ship?it?\u{201d} took effect" })
+    );
+    assert_eq!(agency["type"], "decision");
+    let (alert, ..) = alert_of(decision(None));
+    assert_eq!(
+        alert,
+        json!({ "body": "Not known if a decision took effect" })
     );
 }
 
@@ -416,6 +439,7 @@ fn only_a_requests_alert_asks_to_wake_the_app() {
             team: Id::parse("app").unwrap(),
             id: "dc-1".into(),
             title: None,
+            is_outcome_unknown: false,
         },
         badge: 1,
     };
@@ -465,6 +489,7 @@ fn every_kind() -> Vec<Notice> {
                 team: team(),
                 id: "r-1".into(),
                 title: None,
+                is_outcome_unknown: false,
             },
             badge: 0,
         },

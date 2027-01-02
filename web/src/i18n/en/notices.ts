@@ -14,6 +14,7 @@ export const notices = {
   device: (count: number, label: string) => (count === 1 ? `${label} asks to be added as a device.` : `${count} devices ask to be added.`),
   decision: (state: string, count: number, title: string, reason: string | undefined) => {
     const named = count === 1 && title !== '' ? ` “${title}”` : ''
+    if (state === 'unknown') return count > 1 ? `Not known if ${count} decisions took effect` : title === '' ? 'Not known if a decision took effect' : `Not known if the decision${named} took effect`
     if (state === 'refused') return count === 1 ? `A decision${named} was refused${reason === undefined ? '' : `: ${reason}`}` : `${count} decisions were refused.`
     if (state === 'queued') return count === 1 ? `A decision${named} is saved, not delivered: its node cannot be reached yet.` : `${count} decisions are saved, not delivered.`
     return count === 1 ? `A decision${named} was ${state}.` : `${count} decisions were ${state}.`
@@ -28,6 +29,7 @@ export const notices = {
     blocked: 'Work is blocked',
     device: 'A device is waiting to be added',
     decisionRefused: 'A decision was refused',
+    decisionUnknown: 'Not known if a decision took effect',
     reply: 'An AI agent replied',
   },
 } as const

@@ -15,7 +15,9 @@ beforeAll(() => warmInbox())
 it.each([
   ['judge', 'Drop support for the old export format?', 'this device cannot write to agents: its key is not kept as this team takes'],
   ['answer', 'Add a second frontend agent', 'the request does not offer this choice'],
-] as const)('gives the draft back for a refused %s in the node log', async (kind, title, message) => {
+  ['judge', 'Drop support for the old export format?', 'The node stopped.', 'envelopeCutShort', /^It is not known whether this took effect\./],
+  ['answer', 'Add a second frontend agent', 'The node stopped.', 'envelopeCutShort', /^It is not known whether this took effect\./],
+] as const)('gives the draft back for a refused %s in the node log', async (kind, title, message, code?: string, said?: RegExp) => {
   const node = createTestNode()
   const note = 'Keep this with my answer.'
   let logged: DecisionEntry | undefined
@@ -24,7 +26,7 @@ it.each([
     if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
     const { envelope: { body } } = await request.json() as { envelope: Signed<Envelope> }
     expect(body.kind).toBe(kind)
-    logged = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: note, ...(kind === 'answer' ? { choice: 'approve', choiceLabel: 'Approve' } : {}), state: { kind: 'refused', message } }
+    logged = { id: body.id, target: body.target, kind: body.kind, org: 'acme', team: 'app', decidedAt: body.at, text: note, ...(kind === 'answer' ? { choice: 'approve', choiceLabel: 'Approve' } : {}), state: { kind: 'refused', message, ...(code === undefined ? {} : { code }) } }
     return Response.json({ outcome: 'queued' }, { status: 202 })
   })
   const path = kind === 'judge' ? '/desk?item=acme%3Aapp%3Aapp%2314' : PROPOSAL_OPEN
@@ -35,7 +37,10 @@ it.each([
   await user.type(box.getByRole('textbox'), note)
   await user.click(box.getByRole('button', { name: /^Decide/ }))
   const again = await screen.findByRole('button', { name: 'Decide again' })
-  expect(within(again.closest('article')!).getByRole('button', { name: 'Next request' })).toBeVisible()
+  const card = within(again.closest('article')!)
+  expect(card.getByRole('button', { name: 'Next request' })).toBeVisible()
+  if (said !== undefined) expect(card.getByText(said)).toBeVisible()
+  expect(card.getByText(said === undefined ? 'The decision was not accepted' : 'Not known if it took effect')).toBeVisible()
   await user.click(again)
   expect((await openDecide(title)).getByRole('textbox')).toHaveValue(note)
 })
@@ -121,6 +126,36 @@ it.each(['refused', 'applied'] as const)('shows the matching %s log alongside th
     expect(article.queryByRole('button', { name: 'Decide again' })).not.toBeInTheDocument()
   }
   expect(posts).toBe(1)
+})
+
+it.each([
+  ['the answer and the log', 'envelopeCutShort', 'envelopeCutShort'],
+  ['the log alone', undefined, 'envelopeCutShort'],
+  ['the answer alone', 'envelopeCutShort', undefined],
+] as const)('does not say that a decision was not accepted when nobody can know, by %s', async (_from, answered, recorded) => {
+  const node = createTestNode()
+  const user = userEvent.setup()
+  let logged: DecisionEntry | undefined
+  const client = createApiClient((request) => {
+    if (logged !== undefined && request.method === 'GET' && new URL(request.url).pathname === '/api/decisions') return Promise.resolve(Response.json({ entries: [logged] }))
+    if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+    return Promise.resolve(Response.json({ error: 'The home node refused the answer.', code: answered }, { status: 409 }))
+  })
+  renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+  await screen.findByRole('button', { name: 'Decide again' })
+  const kept = loadOutbox()[0]
+  if (kept?.kind !== 'answer') throw new Error('A signed answer must be kept')
+  const { id, target, at, kind } = kept.envelope.body
+  const state = { kind: 'refused', message: 'The team declined this answer.', ...(recorded === undefined ? {} : { code: recorded }) } as const
+  logged = { id, target, kind, org: kept.org, team: kept.team, text: '', decidedAt: at, choice: 'approve', choiceLabel: 'Approve', state }
+  await refreshQueries(DECISIONS_KEY)
+  const article = within(screen.getByRole('article', { name: 'Add a second frontend agent' }))
+  expect(await article.findByText('Not known if it took effect')).toBeVisible()
+  expect(article.getByText('It is not known whether this took effect. Check how it stands now before you decide again.')).toBeVisible()
+  expect(article.queryByText(/did not accept|declined|refused/)).not.toBeInTheDocument()
+  expect(article.getByRole('button', { name: 'Decide again' })).toBeVisible()
 })
 
 it('retries the same signed answer and gives it up before reopening the decision after a refusal', async () => {

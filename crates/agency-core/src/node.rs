@@ -495,6 +495,7 @@ impl Node {
     pub fn serves(&self) {
         self.is_serving
             .store(true, std::sync::atomic::Ordering::Relaxed);
+        crate::decisions::find_cut_short(self);
     }
 
     pub(crate) fn is_serving(&self) -> bool {

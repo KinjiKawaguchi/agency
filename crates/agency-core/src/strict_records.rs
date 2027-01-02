@@ -6,7 +6,7 @@
 use crate::conversations::ConversationRecord;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
-use crate::ports::TakenMessage;
+use crate::ports::{TakenEnvelope, TakenMessage};
 use agency_proto::{EnvelopeId, Id};
 
 fn unreadable() -> Error {
@@ -16,9 +16,9 @@ fn unreadable() -> Error {
     )
 }
 
-/// Whether the decision's envelope was applied here already.
-pub(crate) fn is_applied(node: &Node, id: &EnvelopeId) -> Result<bool> {
-    node.store().is_applied(id).map_err(|_| unreadable())
+/// How far the decision's envelope is, none when its id is not recorded.
+pub(crate) fn envelope_taken(node: &Node, id: &EnvelopeId) -> Result<Option<TakenEnvelope>> {
+    node.store().envelope_taken(id).map_err(|_| unreadable())
 }
 
 /// Whether the message was taken here already.

@@ -326,9 +326,12 @@ async fn read_one(node: &Node, doc: &SignedOrg, origin: &str) -> NodeConvergence
             unreachable(NOT_SERVED, ReasonCode::NotServed)
         }
         Err(PeerError::Status { .. }) => unreachable(REFUSED, ReasonCode::Refused),
-        Err(PeerError::Unreachable(_) | PeerError::Unread(_) | PeerError::NotConnected(_)) => {
-            unreachable(NO_ANSWER, ReasonCode::CouldNotReach)
-        }
+        Err(
+            PeerError::Unreachable(_)
+            | PeerError::Unread(_)
+            | PeerError::NotConnected(_)
+            | PeerError::Unopened(_),
+        ) => unreachable(NO_ANSWER, ReasonCode::CouldNotReach),
     }
 }
 
