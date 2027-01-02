@@ -6,6 +6,7 @@ mod order;
 
 pub(crate) use order::{is_behind_an_answer, numbered};
 
+use crate::conversations::MessageState;
 use crate::error::Result;
 use crate::kept::apply_here;
 use crate::node::Node;
@@ -170,8 +171,20 @@ pub(crate) fn outcome_of<T>(sent: Result<T, PeerError>) -> Outcome {
 /// Delivers one parcel, then removes it, moves it to the refused box, or schedules its next attempt.
 pub async fn deliver(node: &Node, parcel: &Parcel) -> Result<Outcome> {
     let outcome = bounded(node, parcel, send(node, parcel).await);
+    if let Outcome::Refused(reason) = &outcome {
+        tell_here(node, parcel, MessageState::Refused, Some(reason.clone())).await;
+    }
     settle(node, parcel, &outcome)?;
     Ok(outcome)
+}
+
+/// Says in the conversation of a team on this node that a message of its parcel goes no further, before the parcel is let
+/// go: a stop between the two leaves a message that is ended again, never one of which nobody is told. The end stands
+/// whether or not it could be written down.
+async fn tell_here(node: &Node, parcel: &Parcel, state: MessageState, reason: Option<String>) {
+    if let (ParcelBody::Message(signed), true) = (&parcel.body, is_applied_here(node, parcel)) {
+        let _ = crate::conversations::refused_here(node, &signed.body, state, reason).await;
+    }
 }
 
 /// An attempt that failed for the last time that a decision for a team on this node is tried is a refusal.
@@ -294,32 +307,25 @@ fn staleness(
     }
 }
 
-/// What a sweep leaves: the parcels still to deliver, the refusals it made, and the messages for a team on this node
-/// that expired, which the conversation is told of under the team's write lock (`conversations::refused_here`).
+/// What a sweep leaves: the parcels still to deliver, and the refusals it made.
 struct Swept {
     kept: Vec<Parcel>,
     refused: Vec<Outcome>,
-    expired_here: Vec<agency_proto::Message>,
 }
 
 /// Settles the parcels that are of no use any more, and answers the others, and the refusals made.
-fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
+async fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
     let newest = newest_waiting(&parcels);
     let mut swept = Swept {
         kept: vec![],
         refused: vec![],
-        expired_here: vec![],
     };
     for parcel in parcels {
         match staleness(node, &parcel, &newest) {
             Some(Stale::Expired) => {
                 let outcome = Outcome::Refused(EXPIRED_REASON.to_owned());
+                tell_here(node, &parcel, MessageState::Expired, None).await;
                 settle(node, &parcel, &outcome)?;
-                if let (ParcelBody::Message(signed), true) =
-                    (&parcel.body, is_applied_here(node, &parcel))
-                {
-                    swept.expired_here.push(signed.body.clone());
-                }
                 swept.refused.push(outcome);
             }
             Some(Stale::Superseded) => node.store().remove_parcel(&parcel.id)?,
@@ -432,18 +438,7 @@ async fn deliver_in_order(node: &Node, parcels: Vec<Parcel>) -> Result<Vec<Outco
     let Swept {
         kept: mut parcels,
         refused: mut outcomes,
-        expired_here,
-    } = sweep(node, parcels)?;
-    for message in expired_here {
-        // The expiry stands whether or not it could be written down: the parcel is settled.
-        let _ = crate::conversations::refused_here(
-            node,
-            &message,
-            crate::conversations::MessageState::Expired,
-            None,
-        )
-        .await;
-    }
+    } = sweep(node, parcels).await?;
     // Two versions of an org queued in the same second go in version order: a node takes only the next one. Two
     // decisions of the same second go in the order the node kept them: an envelope's id is random.
     let version = |parcel: &Parcel| match &parcel.body {
