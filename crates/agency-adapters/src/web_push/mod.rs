@@ -33,8 +33,7 @@ const TTL_SECONDS: &str = "3600";
 /// A title or a label longer than this is cut, so a message always fits the one record.
 const TEXT_CHARS: usize = 200;
 /// The most octets of the body of a notice that names changes one by one, of a unit or of what waits for the root key:
-/// more than the core puts in it, so that how many more there are is never cut off, and what is left of the one record
-/// beside the longest title.
+/// more than the core puts in it. `fit` shortens it where the one length every message has holds less.
 const CHANGES_BODY_OCTETS: usize = 900;
 
 pub struct WebPush {
@@ -300,6 +299,12 @@ pub fn payload(notice: &Notice) -> Value {
     message
 }
 
+/// The notice's message as a browser gets it, in at most `ece::PADDED_MESSAGE` octets; `None` when its facts alone are
+/// longer.
+pub fn message(notice: &Notice) -> Option<String> {
+    fit::fitted(&payload(notice), notice.counted_rest(), ece::PADDED_MESSAGE)
+}
+
 /// What a topic's HKDF info starts with, so that it is no other function of the subscription's secret (RFC 8291's
 /// keys are derived with infos of their own).
 const TOPIC_INFO: &[u8] = b"agency web push topic\0";
@@ -374,7 +379,7 @@ impl WebPush {
         let mut salt = [0u8; 16];
         getrandom::fill(&mut salt).expect("the operating system gives random bytes");
         let secret = p256::SecretKey::generate();
-        let message = fit::fitted(&payload(notice), ece::PADDED_MESSAGE)
+        let message = message(notice)
             .ok_or_else(|| PushError::Failed("a push message is too long".to_owned()))?;
         ece::encrypt(
             message.as_bytes(),

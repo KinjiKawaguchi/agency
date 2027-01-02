@@ -8,7 +8,7 @@ use crate::node::Node;
 pub use crate::notice::{Notice, NoticeKind};
 use crate::push_devices::check_device;
 use crate::push_events::{
-    decision_candidates, device_candidates, recovery_candidates, reply_candidates,
+    decision_candidates, device_candidates, is_told, recovery_candidates, reply_candidates,
     root_change_candidates,
 };
 use crate::push_retries::{failure_of, retry_failed, Destination, Retry};
@@ -576,7 +576,11 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     let mut pass = Pass::default();
     let mut others = device_candidates(node, is_hidden);
     others.extend(root_change_candidates(node, is_hidden, &mut pass.unread)?);
-    others.extend(crate::push_events::approval_candidates(node, is_hidden)?);
+    others.extend(crate::push_events::approval_candidates(
+        node,
+        is_hidden,
+        &mut pass.unread,
+    )?);
     others.extend(decision_candidates(node, is_hidden)?);
     let replies = reply_candidates(node, is_hidden).await?;
     let units = unit_candidates(node, is_hidden, &mut pass.unread)?;
@@ -641,7 +645,7 @@ async fn notify_owner(node: &Node) -> Result<Pass> {
     candidates.extend(rules);
     let fresh: Vec<Candidate> = candidates
         .iter()
-        .filter(|one| !notified.contains(&one.key))
+        .filter(|one| !is_told(&one.key, &notified))
         .map(|one| Candidate {
             key: one.key.clone(),
             notice: one.notice.clone(),

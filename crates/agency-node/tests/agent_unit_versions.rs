@@ -157,7 +157,10 @@ async fn the_owner_reads_the_lines_of_a_held_version_as_fields_too() {
         me["rootChanges"][0].clone()
     };
     let held = read().await;
-    assert_eq!(held["changes"], json!(["add member carol (Carol)"]));
+    assert_eq!(
+        held["changes"],
+        json!(["add member carol (\"Carol\") to unit dev"])
+    );
     assert_eq!(
         held["changeDetails"],
         json!([{ "kind": "added", "about": "member", "id": "carol", "name": "Carol", "place": "Dev",

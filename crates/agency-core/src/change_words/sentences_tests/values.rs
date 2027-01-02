@@ -86,9 +86,12 @@ fn party(one: &Participant) -> String {
 
 pub(super) fn step(fields: &HistoryChange, step: ChangeStep) -> String {
     let of = phrase(fields);
-    let unit = fields.unit.as_ref().map_or("?", |id| id.as_str());
     match step {
-        ChangeStep::NoUnit => format!("take {of} out of unit {unit}"),
+        ChangeStep::NoUnit => match &fields.was {
+            Some(ChangeOutcome::InUnit(unit)) => format!("take {of} out of unit {}", unit.id),
+            other => panic!("no unit that it was in: {other:?}"),
+        },
+        ChangeStep::AskAboutGiven => format!("say what to ask {of} about"),
         ChangeStep::AskAboutChanged => format!("change what to ask {of} about"),
         ChangeStep::AskAboutCleared => format!("clear what to ask {of} about"),
         ChangeStep::HostedByRoot => format!("let the root's node host {of}"),
@@ -119,6 +122,26 @@ pub(super) fn sentence(fields: &HistoryChange, became: &ChangeOutcome) -> String
         (ChangeOutcome::Unit(_), None) => {
             let unit = fields.unit.as_ref().map_or("?", |id| id.as_str());
             format!("move {of} to unit {unit}")
+        }
+        (ChangeOutcome::Unit(_), Some(ChangeOutcome::InUnit(old))) => {
+            let unit = fields.unit.as_ref().map_or("?", |id| id.as_str());
+            format!("move {of} from unit {} to unit {unit}", old.id)
+        }
+        (ChangeOutcome::AnsweredBy(_), None) => {
+            format!("let {} answer for {of}", answerers(Some(became)))
+        }
+        (ChangeOutcome::Custody(_), None) => {
+            format!("keep the key of {of} in {}", kept(Some(became)))
+        }
+        (ChangeOutcome::Step(ChangeStep::NoCustody), None) => {
+            format!("state no place where the key of {of} is kept")
+        }
+        (ChangeOutcome::KpiKind(now), None) => {
+            format!("say that {of} is of the kind {}", kind_of(*now))
+        }
+        (ChangeOutcome::KpiUnit(now), None) => format!("measure {of} as {}", unit_of(now)),
+        (ChangeOutcome::GoodWhen(now), None) => {
+            format!("say that {of} is good when {}", good(*now))
         }
         (ChangeOutcome::AnsweredBy(_) | ChangeOutcome::Step(ChangeStep::TeamOwnerAnswers), was) => {
             let now = answerers(Some(became));

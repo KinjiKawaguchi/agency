@@ -8,6 +8,7 @@ mod values;
 use super::complete_tests::{definition, key, read, set};
 use super::property_tests::changes;
 use super::{all_changes, Change, UNNAMED_WORDS};
+use crate::owner_changes::quoted;
 use agency_proto::agent_settings::RunsOn;
 use agency_proto::history::{
     ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, RootStep,
@@ -40,8 +41,17 @@ fn noun(about: ChangeSubject) -> &'static str {
     }
 }
 
+/// The name of something that is added, and the unit it is put in.
+fn named_in(fields: &HistoryChange) -> String {
+    let name = quoted(fields.name.as_deref().unwrap_or("?"));
+    match &fields.unit {
+        Some(unit) => format!("({name}) to unit {unit}"),
+        None => format!("({name})"),
+    }
+}
+
 /// The sentence of a change that became nothing beside what was done.
-fn plain(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
+fn plain(fields: &HistoryChange) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let name = fields.name.as_deref().unwrap_or("?");
     let member = fields.member.as_ref().map_or("?", |id| id.as_str());
@@ -59,33 +69,50 @@ fn plain(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
         (ChangeSubject::WeeklyBudget, ChangeKind::Removed) => {
             format!("clear the weekly budget of unit {id}")
         }
-        (ChangeSubject::Device, ChangeKind::Added) => format!("add device {name} for {member}"),
+        (ChangeSubject::Device, ChangeKind::Added) => {
+            format!("add device {} for {member}", quoted(name))
+        }
         (ChangeSubject::Device, ChangeKind::Changed) => format!("change device {id} of {member}"),
         (ChangeSubject::Device, ChangeKind::Removed) => format!("remove device {id} of {member}"),
-        (ChangeSubject::Team, ChangeKind::Changed) if fields.place.is_some() => format!(
-            "place team {id} on the node {}",
-            origin_of(fields.place.as_deref().unwrap_or("?"))
-        ),
-        (about, ChangeKind::Added) => format!("add {} {id} ({name})", noun(about)),
+        (about, ChangeKind::Added) => format!("add {} {id} {}", noun(about), named_in(fields)),
         (about, ChangeKind::Changed) => format!("change {} {id}", noun(about)),
         (about, ChangeKind::Removed) => format!("remove {} {id}", noun(about)),
     }
 }
 
-fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
+fn step_sentence(
+    fields: &HistoryChange,
+    step: ChangeStep,
+    origin_of: &dyn Fn(&str) -> String,
+) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let of_org = fields.about == ChangeSubject::Org;
     match step {
         ChangeStep::MovedToUnits => "move the org to units".into(),
         ChangeStep::Unnamed => UNNAMED_WORDS.into(),
+        ChangeStep::UnitTurned => {
+            let this = noun(fields.about);
+            let other = if this == "team" { "department" } else { "team" };
+            if fields.kind == ChangeKind::Added {
+                format!("add {this} {id} {}, which was a {other}", named_in(fields))
+            } else {
+                format!("remove {this} {id}, which is a {other} now")
+            }
+        }
+        ChangeStep::Placed => format!(
+            "place team {id} on the node {}",
+            origin_of(fields.place.as_deref().unwrap_or("?"))
+        ),
         ChangeStep::NewKey if fields.about == ChangeSubject::Device => {
             let member = fields.member.as_ref().map_or("?", |id| id.as_str());
             format!("replace the key of device {id} of {member}")
         }
         ChangeStep::NewKey => format!("replace the key of member {id}"),
+        ChangeStep::FirstKey => format!("give member {id} a key"),
+        ChangeStep::NoKey => format!("take the key of member {id} away"),
         ChangeStep::HostsTeams if fields.kind == ChangeKind::Added => {
-            let name = fields.name.as_deref().unwrap_or("?");
-            format!("add member {id} ({name}) as an account that only hosts teams")
+            let name = named_in(fields);
+            format!("add member {id} {name} as an account that only hosts teams")
         }
         ChangeStep::HostsTeams => format!("make {id} an account that only hosts teams"),
         ChangeStep::Person => format!("make {id} a person"),
@@ -104,11 +131,13 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
         }
         ChangeStep::NoNodeProof => format!("stop asking team {id} for a node's proof"),
         ChangeStep::NoJob => format!("clear the job of agent {id}"),
+        ChangeStep::BriefGiven => format!("set the brief of agent {id}"),
         ChangeStep::BriefChanged => format!("change the brief of agent {id}"),
         ChangeStep::BriefCleared => format!("clear the brief of agent {id}"),
         ChangeStep::NoRunsOn => format!("clear what agent {id} runs on"),
         ChangeStep::IdRetired => format!("retire the agent id {id}"),
         ChangeStep::IdFreeAgain => format!("let the agent id {id} be used again"),
+        ChangeStep::PracticesGiven => format!("set the practices of team {id}"),
         ChangeStep::PracticesChanged => format!("change the practices of team {id}"),
         ChangeStep::PracticesCleared => format!("clear the practices of team {id}"),
         ChangeStep::NoRuntime => format!("clear the runtime of node {id}"),
@@ -116,6 +145,7 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
         ChangeStep::NoUnit
         | ChangeStep::NoCustody
         | ChangeStep::TeamOwnerAnswers
+        | ChangeStep::AskAboutGiven
         | ChangeStep::AskAboutChanged
         | ChangeStep::AskAboutCleared
         | ChangeStep::HostedByRoot
@@ -130,7 +160,7 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
 fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let Some(became) = &fields.became else {
-        return plain(fields, origin_of);
+        return plain(fields);
     };
     match became {
         ChangeOutcome::WeeklyBudgetUsd(_)
@@ -154,20 +184,26 @@ fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> St
             format!("move team {id} to the node {}", origin_of(name))
         }
         ChangeOutcome::Role(role) => match (fields.kind, role) {
-            (ChangeKind::Added, _) => format!("{} as answerer", plain(fields, origin_of)),
+            (ChangeKind::Added, _) => format!("{} as answerer", plain(fields)),
             (_, Role::Answerer) => format!("make {id} an answerer"),
             (_, Role::Member) => format!("make {id} a member"),
         },
         ChangeOutcome::Root(RootStep::NewKey) => "move the root to a new key".into(),
         ChangeOutcome::Root(RootStep::RecoveryStarted) => "start a recovery".into(),
         ChangeOutcome::Root(RootStep::RecoveryCancelled) => "cancel the waiting recovery".into(),
+        ChangeOutcome::InUnit(unit) => panic!("nothing becomes what it was in: {unit:?}"),
+        ChangeOutcome::Account(now)
+            if fields.about == ChangeSubject::Member && fields.was.is_none() =>
+        {
+            format!("let account {now} act as member {id}")
+        }
         ChangeOutcome::Account(now) => match &fields.was {
             Some(ChangeOutcome::Account(was)) => {
                 format!("move member {id} from account {was} to account {now}")
             }
             _ => format!("make {now} the root"),
         },
-        ChangeOutcome::Step(step) => step_sentence(fields, *step),
+        ChangeOutcome::Step(step) => step_sentence(fields, *step, origin_of),
         ChangeOutcome::Head(head) => match fields.about {
             ChangeSubject::Org => format!("make {} the org's head", head.id),
             ChangeSubject::Department => format!("make {} the head of department {id}", head.id),
@@ -186,7 +222,7 @@ fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> St
             format!("let only the hardware write to the agents of team {id}")
         }
         ChangeOutcome::Takes(taken) => match &taken.name {
-            Some(name) => format!("{id} takes seat {} ({name})", taken.id),
+            Some(name) => format!("{id} takes seat {} ({})", taken.id, quoted(name)),
             None => format!("{id} takes {}, which is no seat", taken.id),
         },
         ChangeOutcome::GivesUp(given) => format!("{id} gives up {}", given.id),
@@ -195,7 +231,7 @@ fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> St
             format!("stop revoking {count} key(s)")
         }
         ChangeOutcome::Keys(count) => format!("revoke {count} key(s)"),
-        ChangeOutcome::Job(job) => format!("make agent {id} {job}"),
+        ChangeOutcome::Job(job) => format!("make agent {id} {}", quoted(job)),
         ChangeOutcome::RunsOn(RunsOn {
             product,
             model,

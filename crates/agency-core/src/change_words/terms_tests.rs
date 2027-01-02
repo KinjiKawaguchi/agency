@@ -181,7 +181,7 @@ fn the_devices_of_a_new_member_are_named() {
         .push(tab);
     assert_eq!(
         describe(Some(&read(&definition())), &read(&after)),
-        "acme: add device Phone for bob, add device Tab for bob, add member bob (Bob)"
+        "acme: add device \"Phone\" for bob, state no place where the key of device phone of bob is kept, add device \"Tab\" for bob, state no place where the key of device tab of bob is kept, add member bob (\"Bob\")"
     );
 }
 

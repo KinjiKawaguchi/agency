@@ -208,7 +208,7 @@ async fn a_member_added_as_a_node_account_is_said_as_one() {
     .unwrap();
     assert_eq!(
         every_change(&before, &doc.body),
-        ["add member host (Host) as an account that only hosts teams"]
+        ["add member host (\"Host\") as an account that only hosts teams"]
     );
 }
 

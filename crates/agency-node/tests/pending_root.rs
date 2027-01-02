@@ -64,7 +64,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
     );
     let waiting = pending_root::waiting(&alice.node).unwrap();
     assert_eq!(waiting.len(), 1);
-    assert_eq!(waiting[0].what(), "add device Laptop for bob");
+    assert_eq!(waiting[0].what(), "add device \"Laptop\" for bob");
 
     let run = sign_held(&alice.node, &id("acme"), &held_ids(&alice))
         .await
@@ -73,7 +73,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
     let prompts = alice.root_keys.prompts();
     assert_eq!(prompts.len(), 1);
     assert!(
-        prompts[0].contains("add device Laptop for bob"),
+        prompts[0].contains("add device \"Laptop\" for bob"),
         "{prompts:?}"
     );
     // The label is the requester's word; the prompt names the key, by the pairing code the device itself shows.
@@ -92,7 +92,7 @@ async fn a_device_change_from_a_member_waits_without_a_prompt_and_one_press_sign
                 .body
         ),
         format!(
-            "add device Laptop for bob (pairing code {})",
+            "add device \"Laptop\" for bob (pairing code {})",
             key.public().pairing_code()
         )
     );
@@ -138,8 +138,8 @@ async fn changes_are_signed_at_most_three_to_a_prompt_and_every_joiner_takes_its
     assert_eq!(
         prompts[0],
         format!(
-            "Sign 3 changes for acme: add member carol (CAROL) (pairing code {}), add member dave (DAVE) (pairing code {}), \
-             add member erin (ERIN) (pairing code {})",
+            "Sign 3 changes for acme: add member carol (\"CAROL\") (pairing code {}), add member dave (\"DAVE\") (pairing code {}), \
+             add member erin (\"ERIN\") (pairing code {})",
             code(&joiners[0]),
             code(&joiners[1]),
             code(&joiners[2])
@@ -224,7 +224,7 @@ async fn only_the_changes_the_owner_was_shown_are_signed() {
     assert_eq!(run.signed.len(), 1);
     let left = pending_root::waiting(&alice.node).unwrap();
     assert_eq!(left.len(), 1);
-    assert_eq!(left[0].what(), "add device Phone for bob");
+    assert_eq!(left[0].what(), "add device \"Phone\" for bob");
 }
 
 #[tokio::test]
@@ -425,7 +425,10 @@ async fn the_owners_desk_lists_what_waits_and_no_one_else_sees_it() {
     held_device_for_bob(&alice, &bob, "Laptop").await;
     let (status, me) = common::body(common::get(&alice, "/api/me").send().await.unwrap()).await;
     assert_eq!(status, 200, "{me}");
-    assert_eq!(me["rootChanges"][0]["what"], "add device Laptop for bob");
+    assert_eq!(
+        me["rootChanges"][0]["what"],
+        "add device \"Laptop\" for bob"
+    );
     assert_eq!(me["rootChanges"][0]["kind"], "addDevice");
     assert_eq!(me["rootChanges"][0]["member"], "bob");
     assert_eq!(me["rootChanges"][0]["label"], "Laptop");
@@ -501,7 +504,7 @@ async fn the_owner_is_told_once_of_each_held_change_by_a_token_that_wants_device
         unreachable!()
     };
     assert_eq!(org, &id("acme"));
-    assert_eq!(what.as_deref(), Some("add device Laptop for bob"));
+    assert_eq!(what.as_deref(), Some("add device \"Laptop\" for bob"));
 }
 
 #[tokio::test]
@@ -685,7 +688,7 @@ async fn a_hardware_key_that_a_file_vouches_for_is_held_even_where_the_root_key_
     assert_eq!(
         named,
         format!(
-            "add device Phone for bob (hardware key, pairing code {})",
+            "add device \"Phone\" for bob (hardware key, pairing code {})",
             phone.public().pairing_code()
         ),
         "the prompt names the custody the owner approves"

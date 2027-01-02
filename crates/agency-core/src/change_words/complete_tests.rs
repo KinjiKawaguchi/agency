@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 
 /// One change of the field at `name` under `at` (a JSON pointer into the definition): its two values, `null` for left
 /// out. `None` for a field that is not changed on its own, with why beside it.
-type Cases = fn(&str) -> Option<[Value; 2]>;
+pub(super) type Cases = fn(&str) -> Option<[Value; 2]>;
 
 fn fields_of<T: DeserializeOwned>() -> Vec<String> {
     let error = serde_json::from_value::<T>(json!({ "noSuchField": 1 }))

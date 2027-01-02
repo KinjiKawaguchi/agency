@@ -22,6 +22,7 @@ pub(super) fn kpi_changes(
         &before.kpis,
         &after.kpis,
         |fields, _| fields,
+        first_kpi_lines,
         kpi_lines,
         changes,
     );
@@ -80,6 +81,31 @@ fn kpi_lines(entry: &Entry, was: &Kpi, now: &Kpi) -> Vec<Change> {
     .into_iter()
     .flatten()
     .collect()
+}
+
+/// What a KPI that is added measures, and whether teams see its number.
+fn first_kpi_lines(entry: &Entry, kpi: &Kpi) -> Vec<Change> {
+    let of = entry.words();
+    let value = |became: ChangeOutcome, words: String| entry.line(Says::Value(became), words);
+    let shown = kpi.shown_to_teams.then(|| {
+        let words = format!("show teams the number of {of}");
+        entry.line(Says::step(ChangeStep::ShownToTeams), words)
+    });
+    let measured = [
+        value(
+            ChangeOutcome::KpiKind(kpi.kind),
+            format!("say that {of} is of the kind {}", kind_words(kpi.kind)),
+        ),
+        value(
+            ChangeOutcome::KpiUnit(kpi.unit.clone()),
+            format!("measure {of} as {}", unit_words(&kpi.unit)),
+        ),
+        value(
+            ChangeOutcome::GoodWhen(kpi.good_when),
+            format!("say that {of} is good when {}", good_words(kpi.good_when)),
+        ),
+    ];
+    shown.into_iter().chain(measured).collect()
 }
 
 fn kind_words(kind: KpiKind) -> &'static str {

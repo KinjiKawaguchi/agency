@@ -5,10 +5,13 @@
 //! words, by the token that wants what waits for the root key.
 mod common;
 
+use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::config::PushConfig;
+use agency_core::held_approvals;
 use agency_core::notice::{Notice, NoticeKind};
+use agency_core::pending_root::{self, RootChange, SigningMark, UsedApproval};
 use agency_core::push::notify_waiting;
-use agency_node::background::{push, NamedVersions};
+use agency_node::background::{push, UnreadVersions};
 use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::clock::Duration;
 use agency_proto::org::{OrgDefinition, Person, SignedOrg, TeamPlace};
@@ -18,7 +21,7 @@ use agency_proto::{AccountKey, Signed};
 use common::agent_unit::{agent_key, current, delegated_over, delegated_with};
 use common::{body, id, post, Running, TOKEN};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 const TOKEN_A: &str = "ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12";
 const TOKEN_B: &str = "cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34";
@@ -343,7 +346,7 @@ fn held_sent(running: &Running) -> Vec<Option<String>> {
         .collect()
 }
 
-const HELD: &str = "sign what the agent scout changed in unit dev: add member carol (Carol); change who answers for seat designer";
+const HELD: &str = "sign what the agent scout changed in unit dev: add member carol (\"Carol\") to unit dev; change who answers for seat designer";
 
 #[tokio::test]
 async fn a_held_version_is_told_once_in_the_words_of_a_unit_notice() {
@@ -378,41 +381,194 @@ async fn a_held_version_is_told_without_what_it_changes_where_the_version_before
     assert_eq!(held_sent(&alice), [None]);
 }
 
-/// A version among the newest ones that cannot be read keeps back the words of the change that is held over it, and what an
-/// agent changed in the version after it, and nothing else: a request is told. The log names the version once.
-#[tokio::test]
-async fn a_version_that_cannot_be_read_keeps_back_no_other_notice_and_is_named_once_in_the_log() {
+/// `with_a_held_version`, with the team `app` on alice's node and the memory its runtime keeps its requests in.
+async fn with_a_held_version_and_a_team() -> (Running, Arc<Mutex<MemoryRuntimeState>>) {
     let (alice, memory) = common::alice().await;
     let limited = |delegation: AgentDelegation| delegation.with_limits(10, 50, 2, 5);
     let (alice, _bob) = delegated_over(alice, limited).await;
     let app = TeamPlace::new(id("app"), "app", alice.node.config().url.clone());
     agency_core::orgs::add_team(&alice.node, &id("acme"), app).unwrap();
     hold_a_version(&alice).await;
-    agent_version(&alice, add("w1")).await;
-    let unread = current(&alice).body.version - 1;
-    std::fs::write(signed_after(&alice), "{").unwrap();
-    let ask = |id: &str| {
-        let asked = (id.to_owned(), "Ship it?".to_owned());
-        memory.lock().unwrap().requests.push(asked);
-    };
-    let named = Arc::new(NamedVersions::default());
-    for request in ["r-2", "r-3"] {
-        ask(request);
-        push(alice.node.clone(), alice.logger(), named.clone()).await;
-    }
-    let requests: Vec<String> = sent(&alice)
+    (alice, memory)
+}
+
+fn ask(memory: &Mutex<MemoryRuntimeState>, request: &str) {
+    let asked = (request.to_owned(), "Ship it?".to_owned());
+    memory.lock().unwrap().requests.push(asked);
+}
+
+fn requests_sent(running: &Running) -> Vec<String> {
+    sent(running)
         .into_iter()
         .filter_map(|(_, notice)| match notice.kind {
             NoticeKind::Request { request, .. } => Some(request),
             _ => None,
         })
-        .collect();
-    assert_eq!(requests, ["r-2", "r-3"]);
+        .collect()
+}
+
+/// The lines of the log that name `version` as one that cannot be read.
+fn said_unreadable(running: &Running, version: u64) -> Vec<String> {
+    let log = std::fs::read_to_string(running.data_dir().join("logs/node.jsonl")).unwrap();
+    let line = format!("version {version} of the org acme cannot be read");
+    log.lines()
+        .filter(|one| one.contains(&line))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A version among the newest ones that cannot be read keeps back the words of the change that is held over it, and what an
+/// agent changed in the version after it, and nothing else: a request is told. The log names the version once.
+#[tokio::test]
+async fn a_version_that_cannot_be_read_keeps_back_no_other_notice_and_is_named_once_in_the_log() {
+    let (alice, memory) = with_a_held_version_and_a_team().await;
+    agent_version(&alice, add("w1")).await;
+    let unread = current(&alice).body.version - 1;
+    std::fs::write(signed_after(&alice), "{").unwrap();
+    let last = Arc::new(UnreadVersions::default());
+    for request in ["r-2", "r-3"] {
+        ask(&memory, request);
+        push(alice.node.clone(), alice.logger(), last.clone()).await;
+    }
+    assert_eq!(requests_sent(&alice), ["r-2", "r-3"]);
     assert_eq!(held_sent(&alice), [None]);
     assert!(units_sent(&alice).is_empty(), "{:?}", units_sent(&alice));
-    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
-    let line = format!("version {unread} of the org acme cannot be read");
-    let said: Vec<&str> = log.lines().filter(|one| one.contains(&line)).collect();
-    assert_eq!(said.len(), 1, "{log}");
+    let said = said_unreadable(&alice, unread);
+    assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].contains("\"level\":\"error\""), "{said:?}");
+}
+
+/// A read that failed keeps the words back for now: the notice that only says that a change waits leaves the whole one to
+/// come, once, and never comes after it. The log names the version each time it is found unreadable anew.
+#[tokio::test]
+async fn the_whole_notice_follows_once_the_version_can_be_read_again() {
+    let alice = with_a_held_version().await;
+    agent_version(&alice, add("w1")).await;
+    let (path, version) = (signed_after(&alice), current(&alice).body.version - 1);
+    let written = std::fs::read(&path).unwrap();
+    let last = Arc::new(UnreadVersions::default());
+    let whole = Some(HELD.to_owned());
+    let broken = b"{".to_vec();
+    for (file, told) in [
+        (&broken, vec![None]),
+        (&broken, vec![None]),
+        (&written, vec![None, whole.clone()]),
+        (&broken, vec![None, whole.clone()]),
+        (&written, vec![None, whole.clone()]),
+    ] {
+        std::fs::write(&path, file).unwrap();
+        push(alice.node.clone(), alice.logger(), last.clone()).await;
+        assert_eq!(held_sent(&alice), told);
+    }
+    let ids: Vec<String> = sent(&alice)
+        .into_iter()
+        .filter(|(_, notice)| matches!(notice.kind, NoticeKind::RootChange { .. }))
+        .map(|(_, notice)| notice.collapse_id())
+        .collect();
+    assert_eq!(ids[0], ids[1], "the whole one takes the place of the other");
+    assert_eq!(said_unreadable(&alice, version).len(), 2);
+}
+
+/// The version that a held change was signed after, and the one its signing mark names, are named in the log also when they
+/// are none of the newest ones, which the notices of an agent's versions read.
+#[tokio::test]
+async fn an_unreadable_version_that_only_a_held_change_rests_on_is_named_in_the_log() {
+    let alice = with_a_held_version().await;
+    let mut one = alice.node.store().pending_roots().unwrap().remove(0);
+    let RootChange::Unit { held, .. } = &mut one.change else {
+        panic!("no version of an agent: {one:?}");
+    };
+    held.body.version = 1000;
+    alice.node.store().put_pending_root(&one).unwrap();
+    for version in ["000999", "002000"] {
+        let kept = format!("orgs/acme.history/{version}.json");
+        std::fs::write(alice.data_dir().join(kept), "{").unwrap();
+    }
+    push(alice.node.clone(), alice.logger(), Arc::default()).await;
+    assert_eq!(held_sent(&alice), [None]);
+    assert_eq!(said_unreadable(&alice, 999).len(), 1);
+    one.signing = Some(SigningMark {
+        version: 2000,
+        digest: "0".repeat(64),
+    });
+    alice.node.store().put_pending_root(&one).unwrap();
+    push(alice.node.clone(), alice.logger(), Arc::default()).await;
+    assert_eq!(said_unreadable(&alice, 2000).len(), 1);
+}
+
+/// The whole notice that a phone did not take is tried again once the version can be read, and not forgotten meanwhile.
+#[tokio::test]
+async fn a_whole_notice_to_try_again_waits_while_the_version_cannot_be_read() {
+    let alice = with_a_held_version().await;
+    agent_version(&alice, add("w1")).await;
+    let refuse = |is_refusing: bool| alice.notifier.0.lock().unwrap().failing = is_refusing;
+    refuse(true);
+    notify_waiting(&alice.node).await.unwrap();
+    refuse(false);
+    let path = signed_after(&alice);
+    let written = std::fs::read(&path).unwrap();
+    std::fs::write(&path, "{").unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert!(held_sent(&alice).is_empty(), "{:?}", held_sent(&alice));
+    std::fs::write(&path, written).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(held_sent(&alice), [Some(HELD.to_owned())]);
+}
+
+/// A change whose signing was begun in a version that cannot be read may wait or be signed: neither is told until the
+/// version can be read, every other notice goes out, and no list that a person reads leaves the change out.
+#[tokio::test]
+async fn a_change_that_may_be_signed_in_an_unreadable_version_keeps_back_no_other_notice() {
+    for is_signed in [false, true] {
+        let (alice, memory) = with_a_held_version_and_a_team().await;
+        let node = &alice.node;
+        let newest = current(&alice);
+        let version = newest.body.version;
+        let mut held = node.store().pending_roots().unwrap().remove(0);
+        let digest = if is_signed {
+            newest.digest()
+        } else {
+            "0".repeat(64)
+        };
+        held.signing = Some(SigningMark { version, digest });
+        held.approvals = vec![UsedApproval {
+            once: "once".to_owned(),
+            device: id("phone"),
+            version,
+        }];
+        node.store().put_pending_root(&held).unwrap();
+        let kept = format!("orgs/acme.history/{version:06}.json");
+        let path = alice.data_dir().join(kept);
+        let written = std::fs::read(&path).unwrap();
+        std::fs::write(&path, "{").unwrap();
+        ask(&memory, "r-2");
+        let last = Arc::new(UnreadVersions::default());
+        push(node.clone(), alice.logger(), last.clone()).await;
+        assert_eq!(requests_sent(&alice), ["r-2"]);
+        assert!(held_sent(&alice).is_empty(), "{:?}", held_sent(&alice));
+        assert!(approved_sent(&alice).is_empty());
+        assert_eq!(said_unreadable(&alice, version).len(), 1);
+        assert!(pending_root::waiting(node).is_err());
+        assert!(held_approvals::used(node).is_err());
+        std::fs::write(&path, written).unwrap();
+        push(node.clone(), alice.logger(), last).await;
+        let (waits, signed) = if is_signed {
+            (vec![], vec![version])
+        } else {
+            (vec![Some(HELD.to_owned())], vec![])
+        };
+        assert_eq!(held_sent(&alice), waits);
+        assert_eq!(approved_sent(&alice), signed);
+    }
+}
+
+/// The versions that the notices of a change signed on a device's approval name.
+fn approved_sent(running: &Running) -> Vec<u64> {
+    sent(running)
+        .into_iter()
+        .filter_map(|(_, notice)| match notice.kind {
+            NoticeKind::RootApproved { version, .. } => Some(version),
+            _ => None,
+        })
+        .collect()
 }
