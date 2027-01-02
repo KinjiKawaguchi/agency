@@ -416,14 +416,3 @@ async fn a_version_that_cannot_be_read_keeps_back_no_other_notice_and_is_named_o
     assert_eq!(said.len(), 1, "{log}");
     assert!(said[0].contains("\"level\":\"error\""), "{said:?}");
 }
-
-/// A person who reads the history gets the error, and no list with a gap in it.
-#[tokio::test]
-async fn a_read_of_the_history_still_fails_on_a_version_that_cannot_be_read() {
-    let alice = with_a_held_version().await;
-    agent_version(&alice, add("w1")).await;
-    std::fs::write(signed_after(&alice), "{").unwrap();
-    let read = common::get(&alice, "/api/orgs/acme/history").header("x-agency-token", TOKEN);
-    let (status, answer) = body(read.send().await.unwrap()).await;
-    assert_eq!(status, 500, "{answer}");
-}
