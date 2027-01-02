@@ -301,6 +301,7 @@ RULES: tuple[tuple[tuple[str, ...], tuple[str, ...], str], ...] = (
      'what the native protocol check builds with: its probe, the rules its library keeps, and the builder and the Gradle runner it shares with the inbox'),
     (('android/tools/**',), ('android', 'repo'), 'the Android words tools, which a test of the picker reads for the web files they load'),
     (('android/release/**',), ('android', 'repo'), 'the release scripts, tested with the scripts'),
+    (('android/app/tools/**',), ('android', 'repo'), 'the check of the notices on an emulator, whose tools are tested with the scripts'),
     (code_of('android-organization-reads', 'android-talk-admission'), ('android', 'proofs'), 'the code the TLA+ models of the organization reads and of the admitted conversation calls stand for'),
     (code_of('android-signing'), ('android', 'proofs'), 'the authenticated signing lifecycle'),
     (code_of('android-message-store', 'android-message-delivery'), ('android', 'proofs'), 'the signed message retention model maps to this store'),
