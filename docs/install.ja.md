@@ -196,6 +196,86 @@ LaunchAgent はログイン時に `agency serve` を起動し、止まったら�
 
 ハーネスの置き場所を変えたときなど、`PATH` が変わったら、スクリプトを実行し直してから `bootout` と `bootstrap` をやり直します。
 
+### デーモンとして動かす（macOS）
+
+上の LaunchAgent が動くのは、自分がサインインしているあいだだけです。だれもサインインしていなくても Mac の起動とともにノードを動かし、自分のアカウントとも分けるには、ノード専用のアカウントで、launchd のデーモンとして動かします。
+FileVault が有効な Mac では、再起動のあと、だれかが画面でディスクのロックを解除するまで、macOS はデーモンを起動しません。
+
+ログインシェルもパスワードもないアカウントを作ります。macOS では、名前を `_` で始め、id を、このようなアカウントのために決められた範囲から選びます。macOS 26 では 450 から 499 です。自分の Mac での範囲は、`sysadminctl -help` の最後の行に出ます。
+ここでは id を 475 にします。`dscl . -search /Users UniqueID 475` と `dscl . -search /Groups PrimaryGroupID 475` がどちらも何も表示しなければ、空いています。どちらかが名前を表示したら、範囲の中の別の id を同じように調べ、初めの 2 つのコマンドで使ってください。
+
+```sh
+sudo dseditgroup -o create -i 475 -r "Agency" _agency
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -roleAccount
+sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
+sudo dscl . -delete /Users/_agency AuthenticationAuthority
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:KerberosKeys
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:HeimdalSRPKey
+sudo dscl . -create /Users/_agency Password '*'
+sudo mkdir -p /var/agency
+sudo chown _agency:_agency /var/agency
+sudo chmod 700 /var/agency
+```
+
+`sysadminctl` が作るこのようなアカウントは、ログインシェルが `/usr/bin/false`、ホームが `/var/empty` で、パスワードは空です。3 つ目のコマンドでホームを決め、続く 5 つのコマンドでパスワードをなくします。こうすると、どんなパスワードでもこのアカウントにはサインインできません。
+
+バイナリは、root が所有するフォルダに置きます。アカウントは実行でき、変えられるのは root だけになります。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の代わりに `sudo -u _agency -H /usr/local/agency/bin/agency` とし、`--dir /var/agency/node` を指定して実行してください。
+
+```sh
+sudo mkdir -p /usr/local/agency/bin
+sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/agency/bin/agency
+(cd / && sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <あなたの id> --label "<あなたの名前>" \
+  --url http://127.0.0.1:4400 --no-local-clients)
+```
+
+`--no-local-clients` は、自分のものも含めて、Mac のほかのアカウントをノードに入れないための指定です（[他のアカウントもログインするマシン](#他のアカウントもログインするマシン)）。付けないと、Mac のどのアカウントも `127.0.0.1` に届き、ノードの管理者として扱われます。あなたがそこで読めるものをすべて読め、あなたとして書き込めます。できないのは、あなたが署名に使うブラウザとアプリの署名が要ることだけです。サインインの設定があるノードでは、そのようなリクエストはあなたとして書き込めなくなりますが、あなたとして読むことはでき、チームのエージェントとして振る舞うこともできます。
+この指定を付けると、`http://127.0.0.1:4400/` は自分にも 403 を返します。アプリは、[Cloudflare Access](#cloudflare-access-の背後に置いて外から使う) か [OpenID Connect のプロバイダ](#openid-connect-のプロバイダで外から届くようにする)を通して、ノードの公開アドレスで開きます。ブラウザを追加する前に、どちらかを設定してください。チームのエージェントが `agency mcp` を使うには、[エージェント自身の鍵](#自分用の鍵を持つエージェント)が要ります。指定を省くのは、どのアカウントも、そこで動くどのプログラムも、自分と同じように信頼できる Mac だけにしてください。
+
+次に、デーモンのログを作り、デーモンに持たせる `PATH` を渡して定義ファイルを書き、読み込みます。
+
+```sh
+sudo install -o _agency -g _agency -m 600 /dev/null /var/log/local.agency.node.log
+sudo scripts/launchd-plist.sh --system _agency --agency /usr/local/agency/bin/agency --dir /var/agency/node \
+  --path /usr/local/agency/bin:/usr/bin:/bin:/usr/sbin:/sbin --out /Library/LaunchDaemons/local.agency.node.plist
+sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
+```
+
+定義ファイルは root のもので、ほかのだれも書き込めません。そうでないファイルを launchd は読み込みません。`/var/log/<ラベル>.log` には、起動時の行とクラッシュが残ります。macOS 26 の launchd はこのファイルをノードのアカウントとして開きますが、このアカウントは `/var/log` にファイルを作れません。そのため、最初のコマンドで作るファイルがないと、デーモンは起動しません。ノードのログは `/var/agency/node/logs/node.jsonl` です。
+
+| したいこと | コマンド |
+|---|---|
+| 動いているか確かめる | `sudo launchctl print system/local.agency.node \| grep state` |
+| 再起動する | `sudo launchctl kickstart -k system/local.agency.node` |
+| 次に読み込むか Mac を再起動するまで止める | `sudo launchctl bootout system/local.agency.node` |
+| 更新する | 新しいバイナリを上と同じ `sudo install` で置き、再起動する（`scripts/deploy-macos.sh` が再起動できるのは LaunchAgent だけです） |
+
+- **鍵。** このアカウントには、だれかがロックを解除するログインキーチェーンがありません。そのためノードは組織の鍵をファイルで `/var/agency/.config/agency` の下に置きます。`config.json` に `"rootKeys": "keychain"` があると、スクリプトは断ります。パスフレーズを付ければ、組織の鍵のファイルに封ができます（[ノード、組織、チームを作る](#ノード組織チームを作る)）。このノードがルートで、組織が unit の形のときは、シーケンサ鍵も要ります。macOS はこれをログインキーチェーンに置きますが、`AGENCY_SEQUENCER_KEYS_IN_FILES=1` を設定するとファイルに置きます。その代わり、このアカウントで動くどのプログラムも、その鍵を読んで署名できるようになります。それでよければ、この設定を `sequencer-key-set` に渡し（`sudo -u _agency -H env AGENCY_SEQUENCER_KEYS_IN_FILES=1 /usr/local/agency/bin/agency ...`）、デーモンにも次のように渡して、読み込み直します。
+
+  ```sh
+  sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
+  ```
+
+- **`PATH`。** `PATH` にあるフォルダに書き込める人は、このアカウントで、その鍵を使って何が動くかを決められます。Homebrew のフォルダには、たいてい自分のアカウントが書き込めます。それが `PATH` にあると、自分として動くものは何でもノードとしても動けるので、アカウントを分けた意味がなくなります。`--path` には root が所有するフォルダだけを渡し、チームランタイムが実行するツール（scrum のハーネスなら `scrum`、`node`、`gh`）をそこに置いてください。上のバイナリと同じく `sudo` でコピーし、自分のフォルダへのリンクにはしません。スクリプトは、root 以外も書き込めるフォルダとバイナリをひとつずつ警告し、定義ファイルはそのまま書きます。
+- **ログイン。** ツールには、このアカウントでログインします。ログインのコマンドを `sudo -u _agency -H` を付けて実行し（たとえば `sudo -u _agency -H gh auth login`）、Mac を再起動したあともログインしたままか確かめてください。自分のアカウントのログインは、デーモンには渡りません。
+- **プラグイン。** Linux のシステムのユニットと違い、デーモンはプラグインのプロセスを抑えません。プラグインがノードのプロセスグループの外に出したプロセスは、ノードが終わっても残ります。
+- **すでにあるノード。** この手順は新しいノードを作るものです。キーチェーンの鍵は取り出してコピーできないので、自分のアカウントのノードを移すには、フォルダを動かすだけでは足りません。その手順はここにはありません。
+
+デーモンをやめるには、読み込みを解き、定義ファイルとログを消します。`/var/agency` の下のデータディレクトリと鍵は、自分で消すまで残ります。鍵を消すと、その鍵をルートとする組織のために署名できる人がいなくなります。
+
+```sh
+sudo launchctl bootout system/local.agency.node
+sudo rm /Library/LaunchDaemons/local.agency.node.plist /var/log/local.agency.node.log
+```
+
+残りのもの（データディレクトリ、鍵、バイナリ、アカウント）もすべて消すには、上の 2 つのコマンドのあとで次を実行します。最初のコマンドは、プラグインが残したプロセスなど、このアカウントでまだ動いているものを終わらせ、最後のコマンドは、アカウントをグループごと消します。
+
+```sh
+sudo pkill -KILL -u _agency
+sudo rm -r /var/agency /usr/local/agency
+sudo sysadminctl -deleteUser _agency -keepHome
+```
+
 ### systemd で動かす（Linux）
 
 ユニットの定義ファイルは `scripts/systemd-unit.sh` で作ります（Debian パッケージでは `/usr/share/doc/agency/systemd-unit.sh`、リリースの tarball では `systemd-unit.sh` という名前で入っています）。

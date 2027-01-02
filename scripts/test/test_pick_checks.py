@@ -48,6 +48,8 @@ EXAMPLES = {
     "the Python mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-python.yml', {'mutation-python', 'workflows', 'repo'}),
     "the Kotlin mutants' workflow: it runs, and is linted": ('.github/workflows/mutation-kotlin.yml', {'mutation-kotlin', 'workflows', 'repo'}),
     'the macOS workflow: it runs, and is linted': ('.github/workflows/macos.yml', {'macos', 'workflows', 'repo'}),
+    "the workflow of the guide's steps for the macOS daemon: it runs, and is linted": ('.github/workflows/macos-daemon.yml', {'macos-daemon', 'workflows', 'repo'}),
+    "the launchd script and its tests: they also run on a Mac, with the guide's steps for the daemon": ('scripts/launchd-plist.sh', {'macos-daemon', 'repo'}),
     'the steps of the Apple build: it runs, and is linted': ('.github/actions/build-apple-app/action.yml', {'apple-build', 'workflows', 'repo'}),
     'the workflow that builds the Apple apps: it runs, and is linted': ('.github/workflows/apple-build.yml', {'apple-build', 'workflows', 'repo'}),
     "the Apple mutants' workflow: it runs, and is linted": ('.github/workflows/apple-mutants.yml', {'apple-mutants', 'workflows', 'repo'}),
@@ -326,7 +328,7 @@ class RulesTest(unittest.TestCase):
 
     def test_a_protocol_change_runs_every_client_that_reads_the_protocol_and_the_proofs(self):
         picked = selected('crates/agency-proto/src/envelope.rs')
-        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'desktop-mutants', 'desktop-on-windows', 'apple-build', 'apple-page-tests', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
+        self.assertEqual(picked, ALL - {'workflows', 'repo', 'macos', 'macos-daemon', 'desktop-mutants', 'desktop-on-windows', 'apple-build', 'apple-page-tests', 'apple-mutants', 'mutation-python', 'mutation-kotlin', 'mutation-client-protocol', 'proofs', 'proofs-rules'}, 'the desktop builds agency-proto (desktop-decide); the TLA+ models do not read it')
         self.assertNotIn('desktop', selected('crates/agency-client-protocol/src/lib.rs'), 'the desktop builds no other crate of the repository')
 
     def test_the_kani_proofs_run_for_what_they_read_and_for_nothing_else(self):

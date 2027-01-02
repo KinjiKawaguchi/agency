@@ -1,0 +1,43 @@
+name: macos-daemon
+
+# The launchd script with macOS's own plutil, and the steps of docs/install.md, "Run it as a daemon (macOS)", on a real Mac: the account, the node as a daemon
+# that runs as it, a restart, a crash, the log and the removal (scripts/test/launchd-daemon.sh). It adds an account and a system daemon, so it runs only on a runner
+# that GitHub throws away afterwards, and the script refuses any other machine. It cannot show what happens when a Mac restarts.
+# A pull request runs it through pr-advisory.yml (`area-macos-daemon`) when the launchd script, one of its two tests or this file changes. Nothing else runs it, except a hand.
+#
+# The node it starts is a published release, held to its SHA-256 below, as the guide installs one: a build from source would take most of the run and would judge the
+# node and not the daemon. Change the version and the sum together when the guide's steps need something newer.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  daemon:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the launchd script with macOS's own plutil
+        run: |
+          [ "$(command -v plutil)" = /usr/bin/plutil ]
+          scripts/test/launchd-plist.sh
+      - name: Get the release of the node that the steps run
+        env:
+          VERSION: 0.29.0
+          SHA256: 25b00c8df4aacd95400d2f3c9d3e5a13c9f7940da1e6fdd68635c9ee0ebcf06e
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --max-time 120 -o "$RUNNER_TEMP/agency.tar.gz" \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/agency-$VERSION-macos-arm64.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/agency.tar.gz" | shasum -a 256 -c
+          mkdir "$RUNNER_TEMP/release"
+          tar xzf "$RUNNER_TEMP/agency.tar.gz" -C "$RUNNER_TEMP/release" --strip-components 1
+          mkdir -p ~/.local/bin
+          cp "$RUNNER_TEMP/release/agency" ~/.local/bin/agency
+      - name: Run the guide's steps for the daemon, and remove what they made
+        run: scripts/test/launchd-daemon.sh
