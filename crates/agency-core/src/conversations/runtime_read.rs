@@ -215,7 +215,7 @@ fn handed<'a>(
 /// `delivered`, `expired` and `refused` move a message that waits, or that this node ended by itself, and no other: a
 /// delivered message is never refused after, nor one delivered that the team's side refused. The first word of that side
 /// stays. Saying it again changes nothing; anything else is dropped. A refusal is
-/// kept in the node's own words (`refusal::runtime_refused`), never the feed's.
+/// kept in the node's own words (`refused_why`), never the feed's.
 fn state_taken(
     records: &[ConversationRecord],
     entry: &ConversationEntry,
@@ -228,10 +228,24 @@ fn state_taken(
         Some((record, now)) if now == state && !is_unconfirmed(record) => Taken::Same,
         Some((record, now)) if now == MessageState::Queued || is_unconfirmed(record) => {
             let reason = (state == MessageState::Refused)
-                .then(|| super::refusal::runtime_refused(entry.refused_because.as_deref()));
+                .then(|| refused_why(record, entry.refused_because.as_deref()));
             Taken::State(id.clone(), state, reason)
         }
         _ => Taken::Dropped,
+    }
+}
+
+/// Why the team's side refused the message, in the node's own words: the reason `word` of the feed when it is one of the
+/// protocol's. Without one, a message that this node had ended as refused keeps the reason it has, which says more.
+fn refused_why(record: &ConversationRecord, word: Option<&str>) -> String {
+    let told = super::refusal::runtime_refused(word);
+    match &record.entry {
+        RecordEntry::Message {
+            state: MessageState::Refused,
+            reason: Some(own),
+            ..
+        } if told == super::refusal::RUNTIME_REFUSED => own.clone(),
+        _ => told,
     }
 }
 

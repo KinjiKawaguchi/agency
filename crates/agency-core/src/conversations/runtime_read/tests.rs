@@ -196,6 +196,43 @@ fn a_reply_to_a_message_the_teams_side_ended_is_dropped() {
     assert_eq!(state_of(&merged.records, 1), MessageState::Expired);
 }
 
+/// A feed's `refused` that gives no reason word the node knows says less than the sentence this node has; one that does
+/// says more. Either way the end is the team's side's from then on.
+#[test]
+fn a_refusal_without_a_reason_keeps_the_reason_this_node_has() {
+    use crate::conversations::refusal::{NO_AGENT, RUNTIME_REFUSED};
+    let custody = format!("{RUNTIME_REFUSED}: custody");
+    for (ended, word, kept_reason) in [
+        (MessageState::Refused, None, NO_AGENT),
+        (MessageState::Refused, Some("in my words"), NO_AGENT),
+        (MessageState::Refused, Some("custody"), custody.as_str()),
+        (MessageState::Expired, None, RUNTIME_REFUSED),
+    ] {
+        let waits = vec![message("owner", "lead", 1, MessageState::Queued, 5)];
+        let own = (ended == MessageState::Refused).then(|| NO_AGENT.to_owned());
+        let records = crate::conversations::ended_here(waits, &mid(1), ended, own);
+        let told = ConversationEntry {
+            message: Some(mid(1)),
+            refused_because: word.map(str::to_owned),
+            ..entry(ConversationEntryKind::Refused, "owner", "lead")
+        };
+        let merged = merge_runtime(records, &[told], now());
+        assert_eq!((merged.kept, merged.dropped), (1, 0), "{ended:?} {word:?}");
+        let RecordEntry::Message {
+            state,
+            reason,
+            is_unconfirmed,
+            ..
+        } = &merged.records[0].entry
+        else {
+            panic!("a message");
+        };
+        assert_eq!(*state, MessageState::Refused);
+        assert_eq!(reason.as_deref(), Some(kept_reason), "{ended:?} {word:?}");
+        assert!(!is_unconfirmed);
+    }
+}
+
 #[test]
 fn a_reply_leaves_a_message_that_waits_as_it_is() {
     let kept = vec![message("owner", "lead", 1, MessageState::Queued, 5)];
