@@ -134,10 +134,11 @@ fn a_held_version_has_fields_only_over_a_version_of_its_org() {
 }
 
 /// A version that was held by a release that had one sentence for all that changed of an entry: the owner sees the
-/// sentences it was held with, and an approval binds them, so one made before the node was replaced is taken after it. No
-/// field is said of them, and the sentences of this release are another change.
+/// sentences it was held with, and the digest of the change is made of them, as it was. No field is said of them, and the
+/// sentences of this release are another change. No device's approval of this kind is taken (`rank_needed`): the owner
+/// signs it with `agency root-sign`.
 #[test]
-fn a_change_held_with_older_sentences_keeps_them_and_its_approval() {
+fn a_change_held_with_older_sentences_keeps_them_and_its_digest() {
     let root = AccountKey::from_seed([1; 32]);
     let phone = AccountKey::from_seed([2; 32]);
     let device = json!({ "id": phone.public().device_id(), "label": "Phone", "publicKey": phone.public(),
@@ -178,7 +179,8 @@ fn a_change_held_with_older_sentences_keeps_them_and_its_approval() {
         let now = agency_proto::clock::parse("2026-12-17T12:01:00Z").unwrap();
         check_held_approval(&newest, &held_before.as_ref_for_desk(), &signed, now).map(|_| ())
     };
-    assert_eq!(check(&shown), Ok(()));
+    assert_eq!(rank_needed(&newest.body, &shown), None);
+    assert_eq!(check(&shown), Ok(()), "the digest is of the sentences kept");
     let now_said = held(&after, sentences(&newest.body, &after)).as_ref_in(&newest.body);
     assert_eq!(
         now_said.changes,

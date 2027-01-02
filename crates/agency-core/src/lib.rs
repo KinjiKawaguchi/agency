@@ -16,6 +16,7 @@ pub mod audit;
 pub mod audit_config;
 pub mod budget;
 pub mod capabilities;
+mod change_notice;
 pub mod change_plan;
 pub mod change_words;
 pub mod claim_presence;

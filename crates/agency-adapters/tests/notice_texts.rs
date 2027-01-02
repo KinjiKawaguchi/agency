@@ -96,6 +96,38 @@ fn a_notice_is_sent_with_nothing_that_hides_or_reorders_a_line() {
     }
 }
 
+/// The words of a version, as long as the node writes them (750 octets and how many more there are) and each character
+/// one that JSON writes in two, with every id as long as an id may be: APNs takes no payload of more than 4,096 octets.
+#[test]
+fn the_notices_of_a_version_are_within_what_apns_takes() {
+    let longest = || id(&"o".repeat(40));
+    let what = || Some("\"".repeat(750) + "; and 1000000 more");
+    let kinds = [
+        NoticeKind::RootChange {
+            org: longest(),
+            id: "f".repeat(16),
+            what: what(),
+            waiting: u32::MAX,
+        },
+        NoticeKind::Unit {
+            org: longest(),
+            unit: longest(),
+            agent: longest(),
+            label: Some("\"".repeat(100)),
+            what: what(),
+            is_removal: true,
+        },
+    ];
+    for kind in kinds {
+        let payload = apns::payload(&Notice { kind, badge: 99 }, None).to_string();
+        assert!(
+            payload.len() <= 4_096,
+            "{} octets: {payload}",
+            payload.len()
+        );
+    }
+}
+
 #[test]
 fn the_rest_of_a_text_is_kept_as_written() {
     let notice = &notices()[0];
