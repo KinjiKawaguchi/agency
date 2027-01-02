@@ -278,9 +278,10 @@ async fn a_copy_of_any_other_kind_that_got_no_answer_is_not_told_as_refused() {
     }
 }
 
-/// Told as "not known", it has ended for its person: it is not handed over later, when the check passes again.
+/// Told as "not known", it has ended for its person: it is not handed over later, when the check passes again. Here the
+/// node's clock ran ahead, so that the decision was too old, and was set right.
 #[tokio::test]
-async fn what_was_told_as_not_known_is_not_handed_over_when_the_team_is_back() {
+async fn what_was_told_as_not_known_is_not_handed_over_when_the_check_passes_again() {
     for is_reply in [true, false] {
         let here = here(&[Call::Late]).await;
         let mut others = of_each_other_kind(&here).into_iter();
@@ -290,14 +291,10 @@ async fn what_was_told_as_not_known_is_not_handed_over_when_the_team_is_back() {
                 .find(|one| one.body.kind == EnvelopeKind::Prioritize)
                 .unwrap(),
         };
-        let moved_to = |place: String| {
-            drop(move_team(&here.alice.node, &id("acme"), &id("app"), place).unwrap());
-        };
         assert_eq!(here.tried(&signed).await, COME_AGAIN);
-        moved_to(ELSEWHERE.into());
+        here.alice.clock.advance(Duration::days(8));
         assert_eq!(here.tried(&signed).await, NOT_KNOWN);
-        here.alice.clock.advance(Duration::minutes(1));
-        moved_to(here.alice.url());
+        here.alice.clock.advance(Duration::days(-8));
         assert_eq!(here.tried(&signed).await, NOT_KNOWN);
         assert_eq!(here.harness.calls(), 1, "the runtime is not asked again");
     }
