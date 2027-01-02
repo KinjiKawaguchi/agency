@@ -189,14 +189,18 @@ async fn send(node: &Node, parcel: &Parcel) -> Tried {
     }
     let sent = post(node, parcel).await;
     let may_have_acted = sent.as_ref().is_err_and(PeerError::may_have_acted);
-    // The receiver looks at the age before the id, and keeps no id for longer: it does not say that no try was applied.
+    // The receiver keeps no id for longer than that, and a refusal that no node wrote is no answer of the receiver's:
+    // neither says that no try was applied.
     let is_too_old = matches!(&sent, Err(PeerError::Status { code, .. }) if *code == Some(RefusalCode::EnvelopeExpired));
+    let is_without_words = sent.as_ref().is_err_and(PeerError::is_without_words);
     let outcome = match (&parcel.body, outcome_of(sent)) {
         // The team's node is another machine: its refusal is kept and shown in this node's own words only.
         (ParcelBody::Message(_), Outcome::Refused(said)) => {
             Outcome::Refused(crate::conversations::refusal::in_own_words(&said.message).into())
         }
-        (_, Outcome::Refused(_)) if is_too_old && parcel.is_handed_over => not_known(),
+        (_, Outcome::Refused(_)) if (is_too_old || is_without_words) && parcel.is_handed_over => {
+            not_known()
+        }
         (_, outcome) => outcome,
     };
     Tried {

@@ -202,16 +202,17 @@ pub(crate) fn find_cut_short(node: &Node) {
 /// and nothing is handed over. The caller holds the write lock, and runs this to its end.
 async fn recorded_first<T>(
     node: &Node,
-    id: &EnvelopeId,
+    signed: &Signed<Envelope>,
     effect: impl std::future::Future<Output = Result<T>>,
 ) -> Result<T> {
+    let id = &signed.body.id;
     let _held = node.in_hand().take(id).ok_or_else(in_hand)?;
     let is_repeat = matches!(
         crate::strict_records::envelope_taken(node, id)?,
         Some(TakenEnvelope::CutShort { .. } | TakenEnvelope::Unanswered { .. })
     );
     node.store()
-        .record_applying(id, &node.now_text())
+        .record_applying(id, &signed.digest(), &node.now_text())
         .map_err(|_| {
             Error::new(
                 ErrorKind::Unavailable,
@@ -398,6 +399,57 @@ pub(crate) async fn accept_envelope_for(
     signed: Signed<Envelope>,
     asker: unseen::Asker,
 ) -> Result<(Accepted, Answered)> {
+    match verify_and_apply(node, org, team, &signed, asker).await {
+        Err(error) if is_refusal(&error) => after_a_refusal(node, &signed, error).await,
+        other => other,
+    }
+}
+
+/// What a document that is refused now is told when this node took this very one before: the same body under the same
+/// signature, which passed every check then. A person who left, a device taken away, a team that moved or a time that ran
+/// out since says nothing of what became of the first copy, and its sender has to know that. Only who holds the signed
+/// document is told, and only how that one ended; one that differs in anything gets its refusal. A record that cannot be
+/// read says nothing.
+async fn after_a_refusal(
+    node: &Node,
+    signed: &Signed<Envelope>,
+    error: Error,
+) -> Result<(Accepted, Answered)> {
+    // That one was found out just now, with a look in the view where one is made.
+    if error.code == Some(RefusalCode::EnvelopeCutShort) {
+        return Err(error);
+    }
+    let digest = signed.digest();
+    let taken = || node.store().document_taken(&signed.body.id, &digest);
+    // Who applies it holds the write lock until its end, so a copy is told to come again without waiting for it.
+    match taken().ok().flatten() {
+        None => return Err(error),
+        Some(TakenEnvelope::InHand) => return Err(in_hand()),
+        Some(_) => {}
+    }
+    let _guard = node.write_lock().lock().await;
+    match taken().ok().flatten() {
+        None => Err(error),
+        Some(TakenEnvelope::Applied) => Ok((Accepted::Duplicate, Answered::default())),
+        Some(TakenEnvelope::InHand) => Err(in_hand()),
+        Some(TakenEnvelope::CutShort { since } | TakenEnvelope::Unanswered { since }) => {
+            let found = answering::found(node, signed, &since).await?;
+            let Some(answered) = found else {
+                note_unsettled(node, node.store().cut_short(&signed.body.id));
+                return Err(cut_short());
+            };
+            Ok((Accepted::Applied, answered))
+        }
+    }
+}
+
+async fn verify_and_apply(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    signed: &Signed<Envelope>,
+    asker: unseen::Asker,
+) -> Result<(Accepted, Answered)> {
     let envelope = &signed.body;
     envelope.validate().map_err(Error::bad_request)?;
     if &envelope.org != org || &envelope.team != team {
@@ -412,7 +464,7 @@ pub(crate) async fn accept_envelope_for(
     let found =
         definition.and_then(|definition| definition.device(&envelope.account, &signed.signer));
     let is_valid = unseen::check(
-        &signed,
+        signed,
         Kind::Envelope,
         found.map(|(_, device)| &device.public_key),
     );
@@ -470,7 +522,7 @@ pub(crate) async fn accept_envelope_for(
         return Ok((copy, Answered::default()));
     }
     if !envelope.kind.answers_a_request() {
-        recorded_first(node, &envelope.id, async {
+        recorded_first(node, signed, async {
             match envelope.kind {
                 EnvelopeKind::Prioritize => {
                     crate::priorities::apply(node, &hosted, envelope, &person.id).await
@@ -482,18 +534,17 @@ pub(crate) async fn accept_envelope_for(
             }
         })
         .await?;
-        crate::applied_decisions::note_applied(node, &signed, &person.id, None, None);
+        crate::applied_decisions::note_applied(node, signed, &person.id, None, None);
         return Ok((Accepted::Applied, Answered::default()));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
     let answer = Answer {
         hosted: &hosted,
         definition,
-        signed: &signed,
+        signed,
         person: &person.id,
-        custody,
     };
-    let answered = answering::apply(node, &answer, taken).await?;
+    let answered = answering::apply(node, &answer, custody, taken).await?;
     Ok((Accepted::Applied, answered))
 }
 

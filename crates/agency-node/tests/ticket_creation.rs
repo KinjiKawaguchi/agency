@@ -225,7 +225,11 @@ async fn a_ticket_that_stays_cut_short_leaves_the_mark_of_another_decision_alone
     let signed = create(&alice, &key, 8, "app#10", "Stopped", None);
     stopped_while_making(&mut alice, &memory, &signed).await;
     let other = EnvelopeId::from_bytes([9; 16]);
-    alice.node.store().record_applying(&other, T_NOW).unwrap();
+    alice
+        .node
+        .store()
+        .record_applying(&other, "ab12", T_NOW)
+        .unwrap();
     memory.lock().unwrap().cannot_create = true;
     accept(&alice, signed.clone()).await.unwrap_err();
     let taken = |id| alice.node.store().envelope_taken(id).unwrap();

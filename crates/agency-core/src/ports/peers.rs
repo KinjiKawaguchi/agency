@@ -68,6 +68,13 @@ impl PeerError {
         }
     }
 
+    /// Whether this is a refusal without a sentence of a node's: its text is its status alone, as a proxy in front of a
+    /// node may answer.
+    pub fn is_without_words(&self) -> bool {
+        matches!(self, Self::Status { status, message, code: None }
+            if message.split(' ').next() == Some(status.to_string().as_str()))
+    }
+
     /// Whether the node was given what was sent and may have acted on it, though no answer says so: none came back, or
     /// one that could not be read, or the node says this of its team's runtime.
     pub fn may_have_acted(&self) -> bool {

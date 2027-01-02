@@ -54,8 +54,8 @@
     "break": "an answer is handed over again although the view did not come",
     "edits": [
       [
-        "    \\/ ComeAgain\n",
-        "    \\/ ComeAgain\n    \\/ mark = \"unanswered\" /\\ Begin\n"
+        "LookedFor ==\n    \\/ ComeAgain\n",
+        "LookedFor ==\n    \\/ ComeAgain\n    \\/ mark = \"unanswered\" /\\ Begin\n"
       ]
     ]
   },
@@ -104,8 +104,8 @@
     "break": "a copy of an id that has the mark is told that it is a duplicate",
     "edits": [
       [
-        "mark = \"inHand\" -> ComeAgain",
-        "mark = \"inHand\" -> Told(\"delivered\")"
+        "      [] hand = \"idle\" /\\ mark = \"inHand\" -> ComeAgain",
+        "      [] hand = \"idle\" /\\ mark = \"inHand\" -> Told(\"delivered\")"
       ]
     ]
   },
@@ -174,8 +174,28 @@
     "break": "the node's own checks refuse one that may have acted, and it is told as refused",
     "edits": [
       [
-        "ToldAnd(\"notKnown\", \"cutShort\")",
-        "ToldAnd(\"refused\", \"cutShort\")"
+        "(Begin \\/ ToldAnd(\"notKnown\", \"cutShort\"))",
+        "(Begin \\/ ToldAnd(\"refused\", \"cutShort\"))"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a copy of what was applied is refused for what changed since, and told so",
+    "edits": [
+      [
+        "      [] hand = \"idle\" /\\ mark = \"applied\" -> Told(\"delivered\")\n      [] hand = \"idle\" /\\ mark \\in {\"cutShort\", \"unanswered\"} ->\n",
+        "      [] hand = \"idle\" /\\ mark = \"applied\" -> Told(\"refused\")\n      [] hand = \"idle\" /\\ mark \\in {\"cutShort\", \"unanswered\"} ->\n"
+      ]
+    ]
+  },
+  {
+    "invariant": "RefusedIsTrue",
+    "break": "a copy of what may have acted is refused for what changed since, and told so",
+    "edits": [
+      [
+        "            \\/ ~IsThere /\\ ToldAnd(\"notKnown\", \"cutShort\")",
+        "            \\/ ~IsThere /\\ ToldAnd(\"refused\", \"cutShort\")"
       ]
     ]
   },

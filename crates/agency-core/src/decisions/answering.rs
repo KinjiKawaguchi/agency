@@ -27,7 +27,6 @@ pub(super) struct Answer<'a> {
     pub(super) definition: &'a OrgDefinition,
     pub(super) signed: &'a Signed<Envelope>,
     pub(super) person: &'a Id,
-    pub(super) custody: Custody,
 }
 
 /// What a look in the team's view found.
@@ -51,6 +50,7 @@ enum Reading {
 pub(super) async fn apply(
     node: &Node,
     answer: &Answer<'_>,
+    custody: Custody,
     taken: Option<TakenEnvelope>,
 ) -> Result<Answered> {
     if let Some(TakenEnvelope::CutShort { since } | TakenEnvelope::Unanswered { since }) = &taken {
@@ -63,9 +63,35 @@ pub(super) async fn apply(
             Look::NotThere => {}
         }
     }
-    match hand_over(node, answer).await {
+    match hand_over(node, answer, custody).await {
         Ok(answered) => Ok(noted(node, answer, answered)),
         Err(error) => after_a_failure(node, answer, error).await,
+    }
+}
+
+/// What an answer or a judgement that was handed over before, at `since` first, answered, when it shows in the view of its
+/// team's runtime here: for a document that a check refuses by now. The caller holds the write lock.
+pub(super) async fn found(
+    node: &Node,
+    signed: &Signed<Envelope>,
+    since: &str,
+) -> Result<Option<Answered>> {
+    let envelope = &signed.body;
+    let hosted = node.hosted(&envelope.org, &envelope.team);
+    let doc = node.store().load_org_shared(&envelope.org)?;
+    let (true, Some(hosted), Some(doc)) = (envelope.kind.answers_a_request(), hosted, doc) else {
+        return Ok(None);
+    };
+    let answer = Answer {
+        hosted: &hosted,
+        definition: &doc.body,
+        signed,
+        person: &envelope.account,
+    };
+    match look(node, &answer, since, Reading::Anew).await {
+        Look::There(answered) => Ok(Some(took_effect(node, &answer, *answered))),
+        Look::NotThere => Ok(None),
+        Look::NotShown => Err(not_shown()),
     }
 }
 
@@ -87,9 +113,9 @@ async fn after_a_failure(node: &Node, answer: &Answer<'_>, error: Error) -> Resu
 }
 
 /// Checks who decides, and hands the decision to the runtime.
-async fn hand_over(node: &Node, answer: &Answer<'_>) -> Result<Answered> {
+async fn hand_over(node: &Node, answer: &Answer<'_>, custody: Custody) -> Result<Answered> {
     let (hosted, envelope, person) = (answer.hosted, &answer.signed.body, answer.person);
-    crate::answer_custody::check(hosted, answer.definition, envelope, answer.custody)?;
+    crate::answer_custody::check(hosted, answer.definition, envelope, custody)?;
     let answered = check_addressee(node, hosted, answer.definition, envelope, person).await?;
     let party = answered.relayed_for.as_ref();
     let decision = RuntimeDecision {
@@ -100,7 +126,7 @@ async fn hand_over(node: &Node, answer: &Answer<'_>) -> Result<Answered> {
         on_behalf_of: party.map(|party| party.id.to_string()),
         payload: envelope.payload.clone(),
     };
-    recorded_first(node, &envelope.id, async {
+    recorded_first(node, answer.signed, async {
         let decided = node.runtime().decide(hosted, decision).await;
         decided.map_err(runtime_refusal)
     })
