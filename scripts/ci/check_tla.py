@@ -7,8 +7,8 @@ requests (spec/request-let-go), of the move of a device key (spec/key-move), of 
 (spec/android-organization-reads) and of its talk host (spec/android-*: drafts and their editor, signing,
 signed-message retention, delivery, admitted conversation calls, disconnect and voice capture) and of the desktop app's
 decisions and messages (spec/desktop-deciding, spec/desktop-sending), of the order in which the web, iPhone and Android apps
-send the answers to one request (spec/answer-order) and of the order the node's outbox sends answers in
-(spec/node-outbox) with TLC. A model is
+send the answers to one request (spec/answer-order), of the order the node's outbox sends answers in
+(spec/node-outbox) and of the hand-over of a decision to the team's runtime (spec/decision-hand-over) with TLC. A model is
 written in TLA+ (`<Module>.tla`) or, when it checks safety only, in Quint (`<Module>.qnt`, made into TLA+ by
 scripts/ci/check_tla_lower.py); a model that needs liveness, fairness or ENABLED stays in TLA+.
 
@@ -87,6 +87,7 @@ MODELS = (
     ("desktop-sending", "Sending", "Sending"),
     ("answer-order", "AnswerOrder", "AnswerOrder"),
     ("node-outbox", "Outbox", "Outbox"),
+    ("decision-hand-over", "HandOver", "HandOver"),
 )
 SECTIONS = ("INVARIANTS", "PROPERTY")
 
