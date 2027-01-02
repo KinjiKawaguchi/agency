@@ -248,7 +248,7 @@ impl PendingRootChange {
         account_of(&self.change)
     }
 
-    fn is_expired(&self, node: &Node) -> bool {
+    pub(crate) fn is_expired(&self, node: &Node) -> bool {
         let end = clock::parse(&self.received_at).map(|at| at + Duration::days(PENDING_ROOT_DAYS));
         end.is_none_or(|end| end <= node.now())
     }

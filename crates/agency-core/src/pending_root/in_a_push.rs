@@ -19,12 +19,23 @@ pub(super) fn opening_of(held: &SignedOrg) -> String {
 }
 
 impl PendingRootChange {
-    /// `what`, and for a version an agent signed what its notice says, over the version it was signed after. `None` where
+    /// What a push says of the change, where that rests on no other version; `None` for a version an agent signed.
+    pub(crate) fn what_alone_in_a_push(&self) -> Option<String> {
+        match &self.change {
+            RootChange::Unit { .. } => None,
+            RootChange::Owner(change) => Some(change.told().unwrap_or_else(|| self.what())),
+            RootChange::Join { .. } | RootChange::Device { .. } | RootChange::ClaimSeat { .. } => {
+                Some(self.what())
+            }
+        }
+    }
+
+    /// `what_alone_in_a_push`, and for a version an agent signed what its notice says, over the version it was signed after. `None` where
     /// this node keeps no such version, and an error where it cannot read it: nothing tells then what to withhold, and the
     /// notice says only that a change waits.
     pub(crate) fn what_in_a_push(&self, node: &Node) -> Result<Option<String>, UnreadVersion> {
         let RootChange::Unit { held, .. } = &self.change else {
-            return Ok(Some(self.what()));
+            return Ok(self.what_alone_in_a_push());
         };
         let signed_after = held.body.version.saturating_sub(1);
         let before = read(node, &self.org, signed_after)?;

@@ -201,6 +201,23 @@ describe('a notice pushed by the node', () => {
     expect([odd?.title, Array.from(odd?.options.body ?? '').length]).toEqual(['Scout?gnp.exe', 240])
   })
 
+  it('shows a change signed on a device’s approval by the node’s own title and body, what to do first, tagged by its version', async () => {
+    const approved = { type: 'approved', org: 'acme', id: '86dde98cf540b29e', device: 'phone', version: 12 }
+    const unless = 'If you did not approve it, remove that device now.'
+    const words = { title: 'A change to acme was signed on device phone\'s approval', body: `${unless} What it changed: ${'w'.repeat(400)}.` }
+    const shown = (await pushed(payload({ agency: approved, ...words }))).shown[0]
+    expect(shown).toMatchObject({ title: words.title, options: { tag: 'approved/86dde98cf540b29e/12', data: { url: '/desk' } } })
+    expect(shown?.options.body?.startsWith(unless)).toBe(true)
+    for (const odd of [{ id: 'a/b' }, { version: '12' }]) expect((await pushed(payload({ agency: { ...approved, ...odd }, ...words }))).shown[0]?.options.tag).toBeUndefined()
+  })
+
+  it('shows a kind it does not know by the node’s own title and body, made printable, and leads to the desk', async () => {
+    const words = { title: 'A newer notice', body: 'Do\u202E this now.' }
+    expect((await pushed(payload({ agency: { type: 'telegram', org: 'acme', id: 'x' }, ...words }))).shown).toEqual([
+      { title: words.title, options: { body: 'Do? this now.', icon: '/icons/icon-192.png', data: { url: '/desk' } } },
+    ])
+  })
+
   it('words a broken rule by its unit’s label, opens the unit’s page, and tags it by its plugin, as the node collapses it', async () => {
     const rule = { type: 'rule', org: 'acme', unit: 'app', plugin: 'deps' }
     expect((await pushed(payload({ agency: rule, detail: 'App' }))).shown[0]).toEqual({

@@ -91,14 +91,43 @@ pub(crate) fn recovery_candidates(node: &Node) -> Result<Vec<Candidate>> {
     Ok(candidates)
 }
 
-/// What the key of a held change's notice starts with while the version that it was signed after cannot be read. That
-/// notice says only that a change waits, and leaves the key of the whole one free: once the version can be read, the
-/// whole one is news and takes its place (they have one `collapse_id`).
-const UNREAD_ROOT: &str = "root-unread/";
+/// What stands after the kind in the key of a notice that says less than it will, since a version it rests on cannot be
+/// read. It leaves the key of the whole one free: once the version can be read, the whole one is news and takes its place
+/// (they have one `collapse_id`).
+const UNREAD: &str = "-unread";
 
-/// The key of the whole notice, for the `key` of one that says only that a change waits.
+fn root_key(id: &str, is_whole: bool) -> String {
+    let unread = if is_whole { "" } else { UNREAD };
+    format!("root{unread}/{id}")
+}
+
+fn approved_key(id: &str, version: u64, is_whole: bool) -> String {
+    let unread = if is_whole { "" } else { UNREAD };
+    format!("approved{unread}/{id}/{version}")
+}
+
+/// The key of the whole notice, for the `key` of one that says less.
 pub(crate) fn whole_key(key: &str) -> Option<String> {
-    key.strip_prefix(UNREAD_ROOT).map(|id| format!("root/{id}"))
+    ["root", "approved"].into_iter().find_map(|kind| {
+        let rest = key.strip_prefix(kind)?.strip_prefix(UNREAD)?;
+        rest.starts_with('/').then(|| format!("{kind}{rest}"))
+    })
+}
+
+/// Whether the warning that the change of `id` was signed in `version` on a device's approval is still to be sent: only
+/// that it may have been was told, or a destination is to be sent the whole one again.
+pub(crate) fn is_warning_owed(node: &Node, id: &str, version: u64) -> Result<bool> {
+    let whole = approved_key(id, version, true);
+    let told = node.store().notified()?.unwrap_or_default();
+    let is_told = |key: &str| told.iter().any(|one| one == key);
+    if is_told(&approved_key(id, version, false)) && !is_told(&whole) {
+        return Ok(true);
+    }
+    Ok(node
+        .store()
+        .push_retries()?
+        .iter()
+        .any(|one| one.key == whole))
 }
 
 /// Whether the notice of `key` is no news: it was told, or the whole one was, which it must not take the place of.
@@ -132,10 +161,10 @@ pub(crate) fn root_change_candidates(
                 one.what_in_a_push(node)
             };
             let (key, what) = match what {
-                Ok(what) => (format!("root/{id}"), what),
+                Ok(what) => (root_key(&id, true), what),
                 Err(version) => {
                     unread.insert(version);
-                    (format!("{UNREAD_ROOT}{id}"), None)
+                    (root_key(&id, false), None)
                 }
             };
             Candidate {
@@ -156,31 +185,35 @@ pub(crate) fn root_change_candidates(
 }
 
 /// The held changes the root's node signed on a device's approval, by handle and version: each is told once, to every
-/// device of the owner (`NoticeKind::RootApproved`).
+/// device of the owner (`NoticeKind::RootApproved`). While the version cannot be read, that it may have been signed is told.
 pub(crate) fn approval_candidates(
     node: &Node,
     is_hidden: bool,
     unread: &mut BTreeSet<UnreadVersion>,
 ) -> Result<Vec<Candidate>> {
-    Ok(crate::held_approvals::used_or(node, &mut notes(unread))?
-        .into_iter()
-        .map(|used| {
-            let id = crate::pending_root::notice_id_of(&used.id);
+    let mut candidates = vec![];
+    for (change, spent) in crate::held_approvals::spent(node, &mut notes(unread))? {
+        let id = change.notice_id();
+        candidates.extend(spent.into_iter().map(|spent| {
             Candidate {
-                key: format!("approved/{id}/{}", used.version),
+                key: approved_key(&id, spent.version, spent.is_known),
                 notice: Notice {
                     kind: NoticeKind::RootApproved {
-                        org: used.org,
-                        id,
-                        device: used.device,
-                        version: used.version,
-                        what: (!is_hidden).then_some(used.what),
+                        org: change.org.clone(),
+                        id: id.clone(),
+                        device: spent.device,
+                        version: spent.version,
+                        what: change
+                            .what_alone_in_a_push()
+                            .filter(|_| spent.is_known && !is_hidden),
+                        is_known: spent.is_known,
                     },
                     badge: 0,
                 },
             }
-        })
-        .collect())
+        }));
+    }
+    Ok(candidates)
 }
 
 /// How many of the newest replies are candidates: fewer than the keys kept of the kind, so that a reply whose key was

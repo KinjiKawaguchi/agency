@@ -65,6 +65,7 @@ pub(super) fn every_kind(text: Option<&str>) -> Vec<Notice> {
             device: id("d-a652124afda7"),
             version: 12,
             what: text(),
+            is_known: true,
         },
         NoticeKind::Reply {
             org: id("acme"),

@@ -58,6 +58,9 @@ pub enum NoticeKind {
         device: Id,
         version: u64,
         what: Option<String>,
+        /// Whether the version was signed. Not known while this node cannot read it: the notice then says that it may have
+        /// been, and the whole one takes its place once it can.
+        is_known: bool,
     },
     /// An agent replied to the owner: the conversation (the team and the agent's `talkWith`), the reply's id, and
     /// the agent's label (absent when the node hides titles or has none). Never the reply's text.
@@ -221,12 +224,14 @@ impl Notice {
                 device,
                 version,
                 what,
+                is_known,
             } => NoticeKind::RootApproved {
                 org: org.clone(),
                 id: id.clone(),
                 device: device.clone(),
                 version: *version,
                 what: shown(what),
+                is_known: *is_known,
             },
         };
         Notice {
@@ -379,13 +384,27 @@ pub fn root_change_text(org: &Id, what: Option<&str>) -> (String, String) {
 }
 
 /// The words of the notice that a held change was signed on a device's approval, written by the node as a recovery's
-/// are: the org, the device, and what changed (only the org and the device when the node hides titles), and what to do
-/// when the owner did not approve it.
-pub fn approved_text(org: &Id, device: &Id, what: Option<&str>) -> (String, String) {
-    let title = format!("A change to {org} was signed on device {device}'s approval");
+/// are: the org, the device, what to do when the owner did not approve it, and what changed (left out when the node hides
+/// titles). What to do comes first, so that a text cut short still says it. Where it is not known that the change was
+/// signed (`is_known`), the title says that it may have been, and the body where to look.
+pub fn approved_text(
+    org: &Id,
+    device: &Id,
+    what: Option<&str>,
+    is_known: bool,
+) -> (String, String) {
+    let signed = if is_known {
+        "was signed"
+    } else {
+        "may have been signed"
+    };
+    let title = format!("A change to {org} {signed} on device {device}'s approval");
     let unless = "If you did not approve it, remove that device now.";
     let body = match what {
-        Some(what) => format!("{}. {unless}", printable(what)),
+        _ if !is_known => {
+            format!("{unless} This node cannot read the version yet: look at the history of {org}.")
+        }
+        Some(what) => format!("{unless} What it changed: {}.", printable(what)),
         None => unless.to_owned(),
     };
     (title, body)
@@ -622,23 +641,29 @@ mod tests {
     }
 
     #[test]
-    fn an_approval_notice_names_the_org_the_device_and_what_changed_and_what_to_do_if_unknown() {
+    fn an_approval_notice_says_first_what_to_do_and_then_what_changed() {
         let (org, device) = (Id::parse("acme").unwrap(), Id::parse("d-phone").unwrap());
         let unless = "If you did not approve it, remove that device now.";
-        let (title, body) = approved_text(&org, &device, Some("let browsers write"));
+        let signed = "A change to acme was signed on device d-phone's approval";
+        for (what, body) in [
+            (
+                Some("let browsers write"),
+                format!("{unless} What it changed: let browsers write."),
+            ),
+            (None, unless.to_owned()),
+        ] {
+            assert_eq!(
+                approved_text(&org, &device, what, true),
+                (signed.to_owned(), body)
+            );
+        }
+        let look = "This node cannot read the version yet: look at the history of acme.";
         assert_eq!(
-            title,
-            "A change to acme was signed on device d-phone's approval"
-        );
-        assert_eq!(body, format!("let browsers write. {unless}"));
-        let (title, body) = approved_text(&org, &device, None);
-        assert_eq!(
-            title,
-            "A change to acme was signed on device d-phone's approval"
-        );
-        assert_eq!(
-            body, unless,
-            "only the org and the device when titles are hidden"
+            approved_text(&org, &device, None, false),
+            (
+                "A change to acme may have been signed on device d-phone's approval".to_owned(),
+                format!("{unless} {look}")
+            )
         );
     }
 
