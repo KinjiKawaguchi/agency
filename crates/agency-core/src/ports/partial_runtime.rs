@@ -51,6 +51,10 @@ pub trait PartialRuntime: Send + Sync {
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         self.view(team).await
     }
+    /// A runtime that keeps no view reads it at each call.
+    async fn view_anew(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.view_with_team_turn(team).await
+    }
     async fn decide(
         &self,
         team: &HostedTeam,
@@ -283,6 +287,10 @@ impl<T: PartialRuntime> TeamRuntime for T {
 
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
         PartialRuntime::view_with_team_turn(self, team).await
+    }
+
+    async fn view_anew(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        PartialRuntime::view_anew(self, team).await
     }
 
     async fn decide(

@@ -5,43 +5,58 @@
 \*
 \* The variables and the code they stand for:
 \*
-\*   kind      "answer" (also a judgement, a priority and a task's change) or "ticket" (createTicket)
+\*   kind      "answer", "judge", "priority" (prioritize: a value the runtime sets each time it is called), or "once":
+\*             createTicket, setStatus and assign, which the runtime does once for an id however often it is called
 \*   isOld     the envelope is past its 7 days (Envelope::is_expired)
-\*   the team's node (crates/agency-core/src/decisions.rs, in_hand.rs, crates/agency-adapters/src/files/applied.rs):
+\*   the team's node (crates/agency-core/src/decisions.rs, decisions/answering.rs, in_hand.rs,
+\*   crates/agency-adapters/src/files/applied.rs):
 \*   isUp      the node runs
-\*   mark      TakenEnvelope of the id in applied.json: "none" (not taken), "inHand", "cutShort", "applied"
+\*   mark      TakenEnvelope of the id in applied.json: "none" (not taken), "inHand", "unanswered", "cutShort", "applied"
 \*   hand      the hand-over this process has in hand (InHand, recorded_first): "idle", "asked" (the runtime is given the
-\*             decision), and how the runtime ended it: "acted", "declined" (400 or 404), "failed" (it cannot act now)
-\*   isRepeat  recorded_first's is_repeat: the id was cut short before this hand-over
+\*             decision), and how the call ended: "acted", "declined" (400 or 404), "failed" (it cannot act now), "silent"
+\*             (no answer says how it ended: RuntimeError::may_have_acted)
+\*   isRepeat  recorded_first's is_repeat: an earlier hand-over may have acted
+\*   the team's runtime, which takes no id with an answer or a judgement:
+\*   isLate    a call that the node stopped waiting for may still be carried out
+\*   isLast    the words are the last ones of the request's thread, or the priority is the one decided: the same again
+\*             changes nothing
+\*   isOverlap an answer was handed over again while an earlier call was still to land
 \*   the sending node (crates/agency-core/src/outbox.rs):
 \*   box       the parcel: "waiting", "delivered", "refused", "expired", "notKnown" (the code envelopeCutShort)
 \*   isNoted   Parcel::is_handed_over, as it is on disk
 \*   wasNoted  is_handed_over of the parcel a try began with
 \*   try       "idle", "sent" (on its way to the team's node), "open" (the node hands it over, the connection is open)
 \*   ghosts:
-\*   effects   how often the runtime carried the decision out, counted to 2
-\*   wasCut    a connection was lost after the sending, or a node stopped
+\*   effects   how often the runtime carried the decision out, counted to 2: a priority set again counts only when somebody
+\*             set another one in between
+\*   wasCut    a connection was lost after the sending, a node stopped, or the runtime gave no answer
 \*
-\* The actions: Send is `deliver` up to its post (note_handed_over); Arrive is `accept_envelope_for` with refuse_a_copy;
-\* Act, Decline and Fail are the runtime's; Settle is the end of recorded_first with the answer to the sender, and
-\* SettleUnwritten the same when the file cannot be written; NoConnection and Lose are the PeerErrors that cannot and that
-\* may have acted, and Lose is also a stop of the sending node; Start is find_cut_short, and StartUnwritten the same when the file cannot be written; Expire is
-\* `expiry`.
+\* The actions: Send is `deliver` up to its post (note_handed_over); Arrive is `accept_envelope_for` with refuse_a_copy and
+\* the look of answering::apply; Act, Decline, Fail, Silent and Land are the runtime's, and Write is somebody who writes in
+\* the thread or sets another priority; Settle is the end of recorded_first and answering::after_a_failure with the answer to the sender, and its
+\* file may not be written; NoConnection and Lose are the PeerErrors that cannot and that may have acted, and Lose is also a
+\* stop of the sending node; Start is find_cut_short, whose file may not be written; Expire is `expiry`.
 \*
-\* Assumed: a runtime that says it declined or failed carried nothing out, and one that gives no answer is not modelled
-\* (agency#6423); a runtime makes one ticket for an id; the envelope passes every other check each time it arrives; one
-\* process of the team's node hands decisions over; writing applied.json is atomic. A team on the sending node itself is
-\* not modelled.
+\* Assumed of the runtime: one that says it declined or failed carried nothing out in that call; the very same answer again,
+\* with nothing after it, writes nothing; a judgement on a block that is gone is declined; a ticket and a task's change are
+\* done once; its view shows the words of an answer from the moment they stand there, and a judgement that
+\* cleared its block it does not show. What a runtime without ids cannot give is assumed in Write: nobody writes in the
+\* thread between an answer and an earlier call of it that lands after the node looked, and nobody sets another priority
+\* between a call without an answer, or one that is still to land, and the next one (agency#6423).
+\* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic; the envelope
+\* passes the checks made before its id is read (the member, the device, the place of the team) each time it arrives. A team
+\* on the sending node itself is not modelled.
 EXTENDS Naturals
 
-VARIABLES kind, isOld, isUp, mark, hand, isRepeat, box, isNoted, wasNoted, try, effects, wasCut
+VARIABLES kind, isOld, isUp, mark, hand, isRepeat, box, isNoted, wasNoted, try, effects, isLate, isLast, isOverlap, wasCut
 
-teamVars == <<isUp, mark, hand, isRepeat, effects>>
+runVars == <<effects, isLate, isLast, isOverlap>>
+teamVars == <<isUp, mark, hand, isRepeat, runVars>>
 sendVars == <<box, isNoted, wasNoted, try>>
 vars == <<kind, isOld, teamVars, sendVars, wasCut>>
 
 Init ==
-    /\ kind \in {"answer", "ticket"}
+    /\ kind \in {"answer", "judge", "priority", "once"}
     /\ isOld = FALSE
     /\ isUp = TRUE
     /\ mark = "none"
@@ -52,6 +67,9 @@ Init ==
     /\ wasNoted = FALSE
     /\ try = "idle"
     /\ effects = 0
+    /\ isLate = FALSE
+    /\ isLast = FALSE
+    /\ isOverlap = FALSE
     /\ wasCut = FALSE
 
 GrowOld ==
@@ -100,16 +118,35 @@ Lose ==
 
 \* The team's node.
 
+\* The mark a write leaves, when the file can be written.
+Written(new) == mark' \in {new, mark}
+
 Begin ==
     /\ hand' = "asked"
-    /\ isRepeat' = (mark = "cutShort")
+    /\ isRepeat' = (mark \in {"cutShort", "unanswered"})
     /\ mark' = "inHand"
     /\ try' = "open"
-    /\ UNCHANGED <<isUp, effects, box, isNoted, wasNoted>>
+    /\ isOverlap' = (isOverlap \/ isLate)
+    /\ UNCHANGED <<isUp, effects, isLate, isLast, box, isNoted, wasNoted>>
 
 Told(how) == Ends(how) /\ UNCHANGED teamVars
 
 ComeAgain == TriesAgain /\ UNCHANGED teamVars
+
+ToldAnd(how, new) ==
+    /\ Ends(how)
+    /\ Written(new)
+    /\ UNCHANGED <<isUp, hand, isRepeat, runVars>>
+
+\* What a look finds in a view that is shown.
+IsThere == kind = "answer" /\ effects > 0
+
+\* An answer or a judgement of which an earlier hand-over may have acted.
+LookedFor ==
+    \/ ComeAgain
+    \/ IsThere /\ ToldAnd("delivered", "applied")
+    \/ ~IsThere /\ mark = "cutShort" /\ Told("notKnown")
+    \/ ~IsThere /\ mark = "unanswered" /\ (Begin \/ ToldAnd("notKnown", "cutShort"))
 
 Arrive ==
     /\ try = "sent" /\ isUp
@@ -117,83 +154,110 @@ Arrive ==
          [] ~isOld /\ hand # "idle" -> ComeAgain
          [] ~isOld /\ hand = "idle" /\ mark = "inHand" -> ComeAgain
          [] ~isOld /\ hand = "idle" /\ mark = "applied" -> Told("delivered")
-         [] ~isOld /\ hand = "idle" /\ mark = "cutShort" /\ kind = "answer" -> Told("notKnown")
+         [] ~isOld /\ hand = "idle" /\ mark = "cutShort" /\ kind = "priority" -> Told("notKnown")
+         [] ~isOld /\ hand = "idle" /\ mark \in {"cutShort", "unanswered"} /\ kind \in {"answer", "judge"} -> LookedFor
          [] OTHER -> Begin
     /\ UNCHANGED <<kind, isOld, wasCut>>
 
+\* The team's runtime.
+
+CarriedOut ==
+    /\ effects' = IF kind \in {"judge", "once"} THEN 1 ELSE IF isLast THEN effects ELSE IF effects = 0 THEN 1 ELSE 2
+    /\ isLast' = TRUE
+
+IsBlockGone == kind = "judge" /\ effects > 0
+
 Act ==
-    /\ hand = "asked"
+    /\ hand = "asked" /\ ~IsBlockGone
     /\ hand' = "acted"
-    /\ effects' = IF kind = "ticket" \/ effects = 0 THEN 1 ELSE 2
-    /\ UNCHANGED <<kind, isOld, isUp, mark, isRepeat, sendVars, wasCut>>
+    /\ CarriedOut
+    /\ UNCHANGED <<kind, isOld, isUp, mark, isRepeat, isLate, isOverlap, sendVars, wasCut>>
 
-Decline ==
+Ended(how) ==
     /\ hand = "asked"
-    /\ hand' = "declined"
-    /\ UNCHANGED <<kind, isOld, isUp, mark, isRepeat, effects, sendVars, wasCut>>
+    /\ hand' = how
+    /\ UNCHANGED <<kind, isOld, isUp, mark, isRepeat, sendVars>>
 
-Fail ==
-    /\ hand = "asked"
-    /\ hand' = "failed"
-    /\ UNCHANGED <<kind, isOld, isUp, mark, isRepeat, effects, sendVars, wasCut>>
+Decline == Ended("declined") /\ UNCHANGED <<runVars, wasCut>>
 
-\* What the sender is told when its connection is still open.
-Answer ==
+Fail == Ended("failed") /\ UNCHANGED <<runVars, wasCut>>
+
+\* It was carried out, or it may be later.
+Silent ==
+    /\ Ended("silent")
+    /\ \/ CarriedOut /\ isLate' = isLate
+       \/ isLate' = TRUE /\ UNCHANGED <<effects, isLast>>
+    /\ wasCut' = TRUE
+    /\ UNCHANGED isOverlap
+
+\* One of the calls that are late is carried out; after more than one, another may still be late.
+Land ==
+    /\ isLate
+    /\ CarriedOut
+    /\ isLate' \in {FALSE, isOverlap}
+    /\ UNCHANGED <<kind, isOld, isUp, mark, hand, isRepeat, isOverlap, sendVars, wasCut>>
+
+\* No call of a priority is to come any more.
+IsPrioritySettled == mark \in {"cutShort", "applied"} /\ ~isLate
+
+Write ==
+    /\ isLast /\ ~isOverlap
+    /\ kind = "priority" => IsPrioritySettled
+    /\ isLast' = FALSE
+    /\ UNCHANGED <<kind, isOld, isUp, mark, hand, isRepeat, effects, isLate, isOverlap, sendVars, wasCut>>
+
+\* What the sender is told when its connection is still open. A try that may have acted leaves the note.
+Answer(how) ==
     CASE try # "open" -> UNCHANGED sendVars
-      [] try = "open" /\ hand = "acted" -> Ends("delivered")
-      [] try = "open" /\ hand = "declined" -> Ends(IF isRepeat THEN "notKnown" ELSE "refused")
-      [] try = "open" /\ hand = "failed" -> TriesAgain
+      [] try = "open" /\ how = "again" -> TriesAgain
+      [] try = "open" /\ how = "silent" -> try' = "idle" /\ UNCHANGED <<box, isNoted, wasNoted>>
+      [] OTHER -> Ends(how)
 
-LetGo == IF isRepeat THEN "cutShort" ELSE "none"
+SettledAs(new, how) == Written(new) /\ Answer(how)
 
+\* A look after the call may find what it did, or an earlier one; or it finds nothing, or the view is not shown.
 Settle ==
-    /\ hand \in {"acted", "declined", "failed"}
-    /\ mark' = IF hand = "acted" THEN "applied" ELSE LetGo
+    /\ hand \notin {"idle", "asked"}
     /\ hand' = "idle"
-    /\ Answer
-    /\ UNCHANGED <<kind, isOld, isUp, isRepeat, effects, wasCut>>
+    /\ \/ hand = "acted" /\ SettledAs("applied", "delivered")
+       \/ hand = "silent" /\ SettledAs("unanswered", "silent")
+       \/ hand = "failed" /\ SettledAs(IF isRepeat THEN "unanswered" ELSE "none", "again")
+       \/ hand = "declined" /\ ~isRepeat /\ SettledAs("none", "refused")
+       \/ hand = "declined" /\ isRepeat /\ SettledAs("cutShort", "notKnown")
+       \/ (hand = "silent" \/ isRepeat) /\ IsThere /\ SettledAs("applied", "delivered")
+    /\ UNCHANGED <<kind, isOld, isUp, isRepeat, runVars, wasCut>>
 
-SettleUnwritten ==
-    /\ hand \in {"acted", "declined", "failed"}
-    /\ hand' = "idle"
-    /\ Answer
-    /\ UNCHANGED <<kind, isOld, isUp, mark, isRepeat, effects, wasCut>>
-
-\* The open connection ends with the node.
+\* The open connection ends with the node. A call of the runtime may go on without it.
 Stop ==
     /\ isUp
     /\ isUp' = FALSE
     /\ hand' = "idle"
     /\ isRepeat' = FALSE
+    /\ isLate' = (isLate \/ hand = "asked")
     /\ try' = IF try = "open" THEN "idle" ELSE try
     /\ wasCut' = TRUE
-    /\ UNCHANGED <<kind, isOld, mark, effects, box, isNoted, wasNoted>>
+    /\ UNCHANGED <<kind, isOld, mark, effects, isLast, isOverlap, box, isNoted, wasNoted>>
 
 Start ==
     /\ ~isUp
     /\ isUp' = TRUE
-    /\ mark' = IF mark = "inHand" THEN "cutShort" ELSE mark
-    /\ UNCHANGED <<kind, isOld, hand, isRepeat, effects, sendVars, wasCut>>
-
-StartUnwritten ==
-    /\ ~isUp
-    /\ isUp' = TRUE
-    /\ UNCHANGED <<kind, isOld, mark, hand, isRepeat, effects, sendVars, wasCut>>
+    /\ Written(IF mark = "inHand" THEN "cutShort" ELSE mark)
+    /\ UNCHANGED <<kind, isOld, hand, isRepeat, runVars, sendVars, wasCut>>
 
 Next ==
     \/ GrowOld \/ Send \/ Expire \/ NoConnection \/ Lose
-    \/ Arrive \/ Act \/ Decline \/ Fail \/ Settle \/ SettleUnwritten
-    \/ Stop \/ Start \/ StartUnwritten
+    \/ Arrive \/ Settle \/ Stop \/ Start
+    \/ Act \/ Decline \/ Fail \/ Silent \/ Land \/ Write
 
 \* Time passes, a try that gets no answer is given up, and the outbox sweeps what is old. Nothing is asked of the team's
 \* node or of its runtime: a decision ends also when they never come back.
 Spec == Init /\ [][Next]_vars /\ WF_vars(GrowOld) /\ WF_vars(Lose) /\ WF_vars(Expire)
 
 TypeOK ==
-    /\ kind \in {"answer", "ticket"}
-    /\ {isOld, isUp, isRepeat, isNoted, wasNoted, wasCut} \subseteq BOOLEAN
-    /\ mark \in {"none", "inHand", "cutShort", "applied"}
-    /\ hand \in {"idle", "asked", "acted", "declined", "failed"}
+    /\ kind \in {"answer", "judge", "priority", "once"}
+    /\ {isOld, isUp, isRepeat, isLate, isLast, isOverlap, isNoted, wasNoted, wasCut} \subseteq BOOLEAN
+    /\ mark \in {"none", "inHand", "unanswered", "cutShort", "applied"}
+    /\ hand \in {"idle", "asked", "acted", "declined", "failed", "silent"}
     /\ box \in {"waiting", "delivered", "refused", "expired", "notKnown"}
     /\ try \in {"idle", "sent", "open"}
     /\ effects \in 0..2
