@@ -87,15 +87,14 @@ fn unsaid(base: &Value, at: &str, field: &str, [old, new]: &[Value; 2]) -> Vec<S
         let said = every_change(&read(&before), &read(&after));
         let prompt = describe(Some(&read(&before)), &read(&after));
         let is_named = said.len() > 1 && !said.iter().any(|one| one == UNNAMED_WORDS);
-        if !is_named || prompt == "acme: rename the org to Acme Two" {
+        if !is_named || prompt == "acme: rename the org from \"Acme\" to \"Acme Two\"" {
             found.push(format!("{at}/{field} ({way}): {said:?}"));
         }
     }
     found
 }
 
-/// Fields that one general sentence says together, as "change member bob": of two in a group, one does not show
-/// beside the other. A field in no group shows beside each other field.
+/// Fields that one sentence says together: of two in a group, one does not show beside the other. A field in no group shows beside each other field.
 pub(super) type Together = &'static [&'static [&'static str]];
 
 /// The fields of the object at `at` that another change of the same object hides: changed beside each other field,
@@ -245,20 +244,14 @@ fn every_field_of_the_definition_is_said() {
 
 #[test]
 fn every_field_of_a_unit_is_said() {
-    // A unit that stops being a team is removed and added as a department, which says the whole of it anew.
-    let together: Together = &[&["label", "parent", "head", "plan", "team"]];
-    check_on::<OrgUnit>(&definition(), "/units/0", &["id"], together, |field| {
+    check::<OrgUnit>("/units/0", &["id"], |field| {
         Some(match field {
             "label" => [json!("Dev"), json!("Development")],
             "parent" => [Value::Null, json!("ops")],
             "head" => [Value::Null, json!("scout")],
-            "team" => [json!({ "node": "https://host.example" }), Value::Null],
+            "team" => [team(), Value::Null],
             "addedBy" => [Value::Null, json!("scout")],
-            "plan" => [
-                Value::Null,
-                json!({ "allocation": { "newFeature": 100, "improvement": 0, "maintenance": 0, "debt": 0, "incident": 0 },
-                    "weeklyBudgetUsd": 10 }),
-            ],
+            "plan" => [Value::Null, plan(10)],
             "weeklyBudgetUsd" => [Value::Null, json!(10)],
             "targets" => [
                 Value::Null,
@@ -267,6 +260,37 @@ fn every_field_of_a_unit_is_said() {
             _ => return None,
         })
     });
+}
+
+fn team() -> Value {
+    json!({ "node": "https://host.example" })
+}
+
+/// The same of a unit that becomes a team beside the other change, and a plan that goes with the team.
+#[test]
+fn every_field_of_a_unit_that_becomes_a_team_is_said() {
+    fn case(field: &str) -> Option<[Value; 2]> {
+        Some(match field {
+            "label" => [json!("Dev"), json!("Development")],
+            "parent" => [json!("ops"), json!("qa")],
+            "head" => [json!("scout"), json!("alice")],
+            "team" => [Value::Null, team()],
+            "addedBy" => [json!("scout"), Value::Null],
+            "plan" => [plan(10), plan(20)],
+            "weeklyBudgetUsd" => [json!(10), json!(20)],
+            "targets" => [
+                json!([{ "kpi": "speed", "value": "3", "by": "2026-12-31" }]),
+                Value::Null,
+            ],
+            _ => return None,
+        })
+    }
+    check::<OrgUnit>("/units/0", &["id"], case);
+}
+
+fn plan(usd: u32) -> Value {
+    json!({ "allocation": { "newFeature": 100, "improvement": 0, "maintenance": 0, "debt": 0, "incident": 0 },
+        "weeklyBudgetUsd": usd })
 }
 
 #[test]
@@ -429,7 +453,10 @@ fn what_leads_is_named_however_many_other_changes_stand_beside_it() {
         at("set a key of unit dev for agent scout")
             < at("set a weekly budget of 10 USD for unit qa")
     );
-    assert!(at("set a weekly budget of 10 USD for unit qa") < at("change seat seat-0"));
+    assert!(
+        at("set a weekly budget of 10 USD for unit qa")
+            < at("rename seat seat-0 from \"Seat 0\" to \"Chair 0\"")
+    );
     assert!(said.contains("and 5 other changes: seat"), "{said}");
     // The list of a held version's changes is in the same order, with none counted.
     let listed: Vec<String> = every_change_leading_first(&before, &read(&base))
@@ -455,10 +482,13 @@ fn what_no_words_name_is_said_beside_another_change_and_first() {
     let after = read(&base);
     assert_eq!(
         every_change(&before, &after),
-        ["rename the org to Acme Two", UNNAMED_WORDS]
+        [
+            "rename the org from \"Acme\" to \"Acme Two\"",
+            UNNAMED_WORDS
+        ]
     );
     assert_eq!(
         describe(Some(&before), &after),
-        "other: change something this prompt does not name, rename the org to Acme Two"
+        "other: change something this prompt does not name, rename the org from \"Acme\" to \"Acme Two\""
     );
 }

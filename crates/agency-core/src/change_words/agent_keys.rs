@@ -1,7 +1,7 @@
 //! The keys units are delegated to for agents (`root.agentDelegations`, agency#2024), in words: the unit, the agent,
 //! what the key reaches, and the pairing code of a key that is set or replaced, so that the owner sees which key it is.
 use super::root::{counted, of_unit};
-use super::says::{agent_of, external_of, unit_of, Says};
+use super::says::{agent_of, agent_of_either, external_of, unit_of, Says};
 use super::{added, change, changed, removed, Change};
 use agency_proto::agent_unit_keys::{AgentDelegation, DelegationTerms};
 use agency_proto::history::{ChangeOutcome, ChangeSubject, KeyBound, KeyReach, KeyTerm, NamedId};
@@ -258,7 +258,7 @@ pub(super) fn agent_key_changes(
     for one in old {
         if !new.iter().any(|kept| same(kept, one)) {
             let fields = of_unit(removed(ChangeSubject::UnitKey), before, &one.unit)
-                .with_agent(agent_of(before, &one.agent));
+                .with_agent(agent_of_either([before, after], &one.agent));
             let words = format!(
                 "remove the key of unit {} for agent {}",
                 one.unit, one.agent

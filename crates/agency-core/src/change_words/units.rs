@@ -1,14 +1,14 @@
 //! What a unit says beside its place in the org, and the lists a version keeps of what it took out, in words: who may
 //! write to a team's agents, who owns and takes part in a team, a unit's targets, keys that stop being revoked, and
 //! retired agent ids.
-use super::says::{agent_of, person_of, Says};
+use super::entries::Entry;
+use super::kpis::target_changes;
+use super::says::{person_of, Says};
+use super::teams::TEAM;
 use super::{added, change, changed, removed, Change};
-use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject};
+use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject, NamedId, Participant};
 use agency_proto::{Custody, Id, OrgDefinition};
 use std::collections::BTreeMap;
-
-/// The kind of a change to a team: never only counted.
-const TEAM: &str = "team";
 
 fn talk_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for unit in after.units().filter(|unit| unit.team.is_some()) {
@@ -67,10 +67,89 @@ fn party_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Ve
             };
             changes.push(change(TEAM, of(), says, words));
         }
-        if old_part != new_part {
-            let says = Says::SentenceOnly("it says that the list changed, and not how");
-            let words = format!("change who takes part in team {id}");
-            changes.push(change(TEAM, of(), says, words));
+        let entry = Entry::new(TEAM, format!("team {id}"), of());
+        for (name, now) in &new_part {
+            let was = old_part.get(name);
+            if was != Some(now) {
+                changes.push(part_line(&entry, [before, after], name, was, now));
+            }
+        }
+        for (name, was) in old_part
+            .iter()
+            .filter(|(name, _)| !new_part.contains_key(*name))
+        {
+            let knew = known_as(before, name, was);
+            let words = format!(
+                "no longer say that {name} of team {id} is {}",
+                words_for(&knew)
+            );
+            let was = ChangeOutcome::TakesPart(knew);
+            changes.push(entry.value_changed(was, ChangeOutcome::TakesNoPart(name.clone()), words));
+        }
+    }
+}
+
+/// Whom `definition` knows the participant `name` of a team as, which its parties give as `id`.
+fn known_as(definition: &OrgDefinition, name: &Id, id: &Id) -> Participant {
+    let agents = definition
+        .agents()
+        .iter()
+        .map(|one| (ChangeSubject::Agent, &one.id, &one.label));
+    let people = definition
+        .people
+        .iter()
+        .map(|one| (ChangeSubject::Member, &one.id, &one.label));
+    let seats = definition
+        .seats
+        .iter()
+        .map(|one| (ChangeSubject::Seat, &one.id, &one.label));
+    let externals = definition
+        .externals
+        .iter()
+        .map(|one| (ChangeSubject::ExternalParty, &one.id, &one.label));
+    let mut found = agents
+        .chain(people)
+        .chain(seats)
+        .chain(externals)
+        .filter(|one| one.1 == id);
+    let (kind, label) = match (found.next(), found.next()) {
+        (Some((kind, _, label)), None) => (Some(kind), Some(label.as_str())),
+        _ => (None, None),
+    };
+    Participant::new(name.clone(), kind, NamedId::new(id.clone(), label))
+}
+
+fn words_for(one: &Participant) -> String {
+    let kind = match one.kind {
+        Some(ChangeSubject::Agent) => "agent ",
+        Some(ChangeSubject::Member) => "member ",
+        Some(ChangeSubject::Seat) => "seat ",
+        Some(ChangeSubject::ExternalParty) => "external party ",
+        _ => "",
+    };
+    format!("{kind}{}", one.known_as.id)
+}
+
+fn part_line(
+    entry: &Entry,
+    [before, after]: [&OrgDefinition; 2],
+    name: &Id,
+    was: Option<&Id>,
+    now: &Id,
+) -> Change {
+    let known = known_as(after, name, now);
+    let words = format!(
+        "say that {name} of {} is {}",
+        entry.words(),
+        words_for(&known)
+    );
+    let now = ChangeOutcome::TakesPart(known);
+    match was {
+        None => entry.line(Says::Value(now), words),
+        Some(was) => {
+            let knew = known_as(before, name, was);
+            let words = format!("{words}, and no longer {}", words_for(&knew));
+            entry.value_changed(ChangeOutcome::TakesPart(knew), now, words)
         }
     }
 }
@@ -82,45 +161,15 @@ fn adder_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Ve
         else {
             continue;
         };
-        if old.added_by() == new.added_by() {
-            continue;
-        }
         let id = &unit.id;
         let about = if unit.team.is_some() {
             ChangeSubject::Team
         } else {
             ChangeSubject::Department
         };
-        let (says, words) = match new.added_by() {
-            None => (
-                Says::step(ChangeStep::NoAdder),
-                format!("say that no agent added unit {id}"),
-            ),
-            Some(agent) => (
-                Says::Value(ChangeOutcome::AddedBy(agent_of(after, agent))),
-                format!("say that agent {agent} added unit {id}"),
-            ),
-        };
         let fields = changed(about).with_id(id).with_name(&unit.label);
-        changes.push(change(TEAM, fields, says, words));
-    }
-}
-
-fn target_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
-    for unit in after.units() {
-        let id = &unit.id;
-        if before.targets_of(id) == after.targets_of(id) {
-            continue;
-        }
-        let about = if unit.team.is_some() {
-            ChangeSubject::Team
-        } else {
-            ChangeSubject::Department
-        };
-        let fields = changed(about).with_id(id).with_name(&unit.label);
-        let words = format!("change the targets of unit {id}");
-        let says = Says::SentenceOnly("it says that the list changed, and not how");
-        changes.push(change("target", fields, says, words));
+        let entry = Entry::new(TEAM, format!("unit {id}"), fields);
+        changes.extend(entry.added_by(after, old.added_by(), new.added_by()));
     }
 }
 

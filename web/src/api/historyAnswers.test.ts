@@ -72,6 +72,17 @@ describe('reading the history answer', () => {
     expect(ofAgent).not.toHaveProperty('agent')
   })
 
+  it('leaves the sentence to say what a thing was before, and each value that no page has words for', () => {
+    const budget = changeWith({ saysAll: true, became: { weeklyBudgetUsd: 60 }, was: { weeklyBudgetUsd: 50 } })
+    expect(budget).toMatchObject({ became: { weeklyBudgetUsd: 60 }, saysAll: false })
+    expect(budget).not.toHaveProperty('was')
+    for (const became of [{ custody: 'browser' }, { answeredBy: [{ id: 'carol' }] }, { plannedWeeklyBudgetUsd: 80 }, { step: 'shownToTeams' }]) {
+      const line = changeWith({ saysAll: true, became })
+      expect(line?.saysAll).toBe(false)
+      expect(line).not.toHaveProperty('became')
+    }
+  })
+
   it('reads a valid signature with its signer, and an invalid or unchecked one with none: the node gives the signer for a valid signature only', () => {
     expect(readHistory({ entries: [entry] }).entries[0]).toMatchObject({ signature: 'valid', signedBy: 'root key 3f9c' })
     const { signedBy: _none, ...unsigned } = entry

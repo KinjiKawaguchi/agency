@@ -82,16 +82,19 @@ fn take_by(object: &mut Map<String, Value>, key: &str, id: &str) -> Map<String, 
 }
 
 /// What is left of two units with the same id. A unit that gains or loses its team is said as a department and a team,
-/// each removed or added.
+/// one removed and one added, with what it was and is beside them.
 fn left_of_units(mut before: Value, mut after: Value) -> [Value; 2] {
-    let has_both_teams = before.get("team").is_some() && after.get("team").is_some();
+    let has_team = [&before, &after].map(|unit| unit.get("team").is_some());
+    let has_both_teams = has_team == [true, true];
     for unit in [&mut before, &mut after] {
         let Some(unit) = unit.as_object_mut() else {
             continue;
         };
         without(unit, &COVERED_OF_A_UNIT);
-        // A team's plan is said with the team's change; only a team has one.
-        unit.remove("plan");
+        // A plan is said as a team's. Every node refuses one of a unit that is no team.
+        if has_team != [false, false] {
+            unit.remove("plan");
+        }
         if !has_both_teams {
             unit.remove("team");
         } else if let Some(team) = unit.get_mut("team").and_then(Value::as_object_mut) {
@@ -200,6 +203,23 @@ mod tests {
             object.insert("later".to_owned(), json!(1));
             assert!(differs(&base, &after), "set at {at}");
             assert!(differs(&after, &base), "taken back at {at}");
+        }
+    }
+
+    /// Every node refuses a plan of a unit that is no team, and no words say one.
+    #[test]
+    fn a_plan_is_left_unsaid_only_of_a_unit_that_is_no_team_in_either_version() {
+        let unit = |has_team: bool, usd: u32| {
+            let mut all = definition();
+            if !has_team {
+                all["units"][0].as_object_mut().unwrap().remove("team");
+            }
+            all["units"][0]["plan"] = json!({ "weeklyBudgetUsd": usd });
+            all
+        };
+        for (was, is) in [(false, false), (false, true), (true, false), (true, true)] {
+            let is_left = differs(&unit(was, 1), &unit(is, 2));
+            assert_eq!(is_left, !was && !is, "a team before: {was}, after: {is}");
         }
     }
 

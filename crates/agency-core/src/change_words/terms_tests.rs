@@ -1,9 +1,11 @@
 //! What a key is given is said term by term, when it is new as when it changes, and so is every field of a member and
 //! of a device: alone, and beside a change of any other.
-use super::complete_tests::{cases_of, check_on, definition, delegation, key, read, set, Together};
+use super::complete_tests::{cases_of, check_on, definition, delegation, key, read, set};
 use super::{describe, every_change};
 use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::org::{Device, Person};
+use agency_proto::org_units::Agent;
+use agency_proto::seat::{External, Seat};
 use agency_proto::unit_keys::Delegation;
 use serde_json::{json, Value};
 
@@ -185,11 +187,7 @@ fn the_devices_of_a_new_member_are_named() {
 
 #[test]
 fn every_field_of_a_member_is_said() {
-    let together: Together = &[
-        &["publicKey", "account"],
-        &["label", "department", "unit", "askAbout", "hostedBy"],
-    ];
-    check_on::<Person>(&with_bob(), "/people/1", &["id"], together, |field| {
+    check_on::<Person>(&with_bob(), "/people/1", &["id"], &[], |field| {
         Some(match field {
             "label" => [json!("Bob"), json!("Robert")],
             "account" => [json!("bob"), json!("carol")],
@@ -213,14 +211,56 @@ fn every_field_of_a_member_is_said() {
 
 #[test]
 fn every_field_of_a_device_is_said() {
-    let together: Together = &[&["label", "addedAt", "custody"]];
     let at = "/people/1/devices/0";
-    check_on::<Device>(&with_bob(), at, &["id"], together, |field| {
+    check_on::<Device>(&with_bob(), at, &["id"], &[], |field| {
         Some(match field {
             "label" => [json!("Phone"), json!("Old phone")],
             "publicKey" => [key(3), key(4)],
             "addedAt" => [json!("2026-11-24T12:00:00Z"), json!("2026-12-01T00:00:00Z")],
             "custody" => [json!("hardware"), json!("browser")],
+            _ => return None,
+        })
+    });
+}
+
+#[test]
+fn every_field_of_a_seat_an_external_party_an_agent_and_a_kpi_is_said() {
+    let mut base = with_bob();
+    set(
+        &mut base,
+        "",
+        "seats",
+        &json!([{ "id": "designer", "label": "Designer" }]),
+    );
+    let vendor = json!([{ "id": "vendor", "label": "Vendor", "relays": ["alice"] }]);
+    set(&mut base, "", "externals", &vendor);
+    let speed = json!([{ "id": "speed", "label": "Speed", "kind": "product", "unit": "count", "goodWhen": "higher" }]);
+    set(&mut base, "", "kpis", &speed);
+    check_on::<Seat>(&base, "/seats/0", &["id"], &[], |field| {
+        Some(match field {
+            "label" => [json!("Designer"), json!("Artist")],
+            "department" | "unit" => [Value::Null, json!("dev")],
+            "askAbout" => [Value::Null, json!(["logos"])],
+            "relays" => [Value::Null, json!(["bob"])],
+            _ => return None,
+        })
+    });
+    check_on::<External>(&base, "/externals/0", &["id"], &[], |field| {
+        Some(match field {
+            "label" => [json!("Vendor"), json!("Supplier")],
+            "askAbout" => [Value::Null, json!(["parts"])],
+            "relays" => [json!(["alice"]), json!(["bob"])],
+            "addedBy" => [Value::Null, json!("scout")],
+            _ => return None,
+        })
+    });
+    check_on::<Agent>(&base, "/agents/0", &["id"], &[], |field| {
+        Some(match field {
+            "label" => [json!("Scout"), json!("Guide")],
+            "unit" => [json!("dev"), json!("qa")],
+            "job" | "brief" => [Value::Null, json!("Look")],
+            "runsOn" => [Value::Null, json!({ "product": "codex" })],
+            "addedBy" => [Value::Null, json!("scout")],
             _ => return None,
         })
     });

@@ -41,6 +41,11 @@ unit?: Id,
  */
 became?: ChangeOutcome, 
 /**
+ * What it was before, written as `became` is. Given where the sentence says from what it changed, and where something
+ * with a value of its own was taken away.
+ */
+was?: ChangeOutcome, 
+/**
  * Whether these fields say all that the sentence says. Where it is `false`, the sentence says more, and a reader
  * shows it. Absent from a node older than the field, of whose lines this is not known.
  */

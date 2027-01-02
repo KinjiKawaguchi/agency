@@ -1,8 +1,8 @@
 use super::*;
-use agency_proto::history::NamedId;
+use agency_proto::history::{ChangeOutcome, NamedId};
 use agency_proto::org::Person;
 use agency_proto::org::Root;
-use agency_proto::AccountKey;
+use agency_proto::{AccountKey, Id};
 
 fn org() -> OrgDefinition {
     let alice = Id::parse("alice").unwrap();
@@ -215,7 +215,10 @@ fn what_else_a_move_would_change_is_said_against_the_lift() {
     after.label = "Acme Inc".into();
     assert_eq!(
         every_change(&before, &after),
-        ["move the org to units", "rename the org to Acme Inc"]
+        [
+            "move the org to units",
+            "rename the org from \"Acme\" to \"Acme Inc\""
+        ]
     );
 }
 
