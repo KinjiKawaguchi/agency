@@ -70,7 +70,7 @@ fn a_change_of_a_threshold_a_reader_or_a_name_is_said_and_a_removal_too() {
         .with_funding(Some(NodeFundingRules::new().with_readers(vec![bob(4)])));
     let said = every_change(&before, &with(vec![renamed], 2));
     for words in [
-        "rename node https://mac.example to Studio",
+        "rename node https://mac.example from \"Mac\" to \"Studio\"",
         "clear the runtime of node https://mac.example",
         "clear the 7-day threshold of node https://mac.example",
         "pin another key of member bob to read the funding of node https://mac.example",

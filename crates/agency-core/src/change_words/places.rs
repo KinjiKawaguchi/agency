@@ -27,23 +27,6 @@ fn named<'a>(definition: &OrgDefinition, unit: Option<&'a Id>) -> Option<(&'a Id
     unit.and_then(|id| Some((id, unit_name(definition, id)?)))
 }
 
-/// `fields` of something that differs from what it was by its unit alone (`is_only_move`), with the unit it is in now.
-/// One that is in no unit any more, or that changed in something else too, is only said to have changed.
-pub(super) fn moved_to(
-    fields: HistoryChange,
-    definition: &OrgDefinition,
-    unit: Option<&Id>,
-    is_only_move: bool,
-) -> (HistoryChange, Says) {
-    match named(definition, unit.filter(|_| is_only_move)) {
-        Some((id, name)) => (
-            fields.with_unit(id.clone()),
-            Says::Value(ChangeOutcome::unit(&name)),
-        ),
-        None => (fields, Says::InFields),
-    }
-}
-
 /// The node at `origin` as `after` names it, where that name can mean no other node; its origin otherwise. Nothing keeps
 /// the labels of an org's nodes apart, and what a reader is told here is where the org's work runs.
 pub(super) fn node_name<'a>(

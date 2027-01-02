@@ -92,21 +92,28 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Result<Vec
         .iter()
         .map(|one| (count(&one.org), one.clone()))
         .collect();
-    Ok(counted
+    counted
         .into_iter()
-        .map(|(waiting, one)| Candidate {
-            key: format!("root/{}", one.notice_id()),
-            notice: Notice {
-                kind: NoticeKind::RootChange {
-                    what: (!is_hidden).then(|| one.what()),
-                    id: one.notice_id(),
-                    org: one.org,
-                    waiting,
+        .map(|(waiting, one)| {
+            let what = if is_hidden {
+                None
+            } else {
+                one.what_in_a_push(node)?
+            };
+            Ok(Candidate {
+                key: format!("root/{}", one.notice_id()),
+                notice: Notice {
+                    kind: NoticeKind::RootChange {
+                        what,
+                        id: one.notice_id(),
+                        org: one.org,
+                        waiting,
+                    },
+                    badge: 0,
                 },
-                badge: 0,
-            },
+            })
         })
-        .collect())
+        .collect()
 }
 
 /// The held changes the root's node signed on a device's approval, by handle and version: each is told once, to every

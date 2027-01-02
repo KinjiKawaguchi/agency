@@ -63,9 +63,9 @@ fn who_heads_owns_or_added_a_unit_is_named_by_id_and_name() {
             "/units/1",
             "head",
             "bob",
-            "change department qa",
+            "make bob the head of department qa",
             ChangeOutcome::Head(named("bob", Some("Bob"))),
-            "change department qa",
+            "make no one the head of department qa",
             ChangeStep::NoHead,
         ),
         (
@@ -202,19 +202,16 @@ fn what_is_put_in_a_unit_or_moved_to_it_has_the_units_id_beside_its_name() {
         let added = fields_of(&before, &after, "add agent clerk (Clerk)");
         assert_eq!(added.place.as_deref(), Some("Finance"));
         assert_eq!(added.unit.as_ref().map(Id::as_str), Some(unit));
-        for words in [
-            "change member bob",
-            "change department qa",
-            "change team dev",
-        ] {
-            let moved = fields_of(&before, &after, words);
+        for what in ["member bob", "department qa", "team dev"] {
+            let words = format!("move {what} to unit {unit}");
+            let moved = fields_of(&before, &after, &words);
             assert_eq!(moved.became, Some(ChangeOutcome::unit("Finance")));
             assert_eq!(moved.unit.as_ref().map(Id::as_str), Some(unit), "{words}");
         }
     }
     let renamed = with(&before, &[("/units/1", "label", json!("Quality"))]);
-    let fields = fields_of(&before, &renamed, "change department qa");
-    assert_eq!((fields.unit, fields.became), (None, None));
+    let words = "rename department qa from \"QA\" to \"Quality\"";
+    assert_eq!(fields_of(&before, &renamed, words).unit, None);
 }
 
 fn terms_of(fields: HistoryChange) -> Vec<KeyTerm> {
@@ -308,7 +305,24 @@ fn a_removed_key_of_an_agent_names_the_agent_as_it_was() {
     assert_eq!((fields.became, fields.says_all), (None, Some(true)));
 }
 
-/// The member who no longer reads may be gone: the name is that of the version before.
+/// An agent renamed in the version that takes its key away has the name it has now: it is the name on every screen.
+#[test]
+fn a_renamed_agent_that_loses_its_key_has_its_new_name() {
+    let before = base();
+    let mut after = with(&before, &[("/root", "agentDelegations", json!([]))]);
+    let agents = after["agents"].as_array_mut().unwrap();
+    let scout = agents.iter_mut().find(|one| one["id"] == "scout").unwrap();
+    scout["label"] = json!("Finder");
+    let fields = fields_of(
+        &before,
+        &after,
+        "remove the key of unit dev for agent scout",
+    );
+    assert_eq!(fields.agent, Some(named("scout", Some("Finder"))));
+}
+
+/// The member who no longer reads may be gone: the name is that of the version before then, and the one they have now
+/// where they are still here.
 #[test]
 fn who_reads_a_nodes_funding_is_named_by_id_and_name() {
     let node = "https://host.example";
@@ -339,6 +353,15 @@ fn who_reads_a_nodes_funding_is_named_by_id_and_name() {
         &without_bob,
         &format!("stop member bob reading the funding of node {node}"),
         ChangeOutcome::NoFundingReader(bob()),
+    );
+    let mut renamed = base();
+    let people = renamed["people"].as_array_mut().unwrap();
+    people.last_mut().unwrap()["label"] = json!("Robert");
+    check(
+        &readers("a"),
+        &renamed,
+        &format!("stop member bob reading the funding of node {node}"),
+        ChangeOutcome::NoFundingReader(named("bob", Some("Robert"))),
     );
 }
 
@@ -386,23 +409,15 @@ fn a_text_that_is_not_shown_is_only_said_to_have_changed() {
     }
 }
 
-/// The lines whose sentence says that something changed and not how: no value stands for what is not said.
+/// The same targets in another order are another version to sign, and no single target says so.
 #[test]
 fn a_line_that_does_not_say_how_is_marked() {
-    let target = json!([{ "kpi": "speed", "value": "3", "by": "2026-12-31" }]);
-    let before = base();
-    let after = with(
-        &before,
-        &[
-            ("/units/0", "targets", target),
-            ("/units/0/team", "participants", json!({ "scout": "scout" })),
-        ],
-    );
-    for words in [
-        "change the targets of unit dev",
-        "change who takes part in team dev",
-    ] {
-        let fields = fields_of(&before, &after, words);
-        assert_eq!((fields.became, fields.says_all), (None, Some(false)));
-    }
+    let target = |kpi: &str| json!({ "kpi": kpi, "value": "3", "by": "2026-12-31" });
+    let ordered = |first, second| {
+        let targets = json!([target(first), target(second)]);
+        with(&base(), &[("/units/0", "targets", targets)])
+    };
+    let (before, after) = (ordered("speed", "cost"), ordered("cost", "speed"));
+    let fields = fields_of(&before, &after, "change the targets of unit dev");
+    assert_eq!((fields.became, fields.says_all), (None, Some(false)));
 }

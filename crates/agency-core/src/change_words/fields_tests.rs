@@ -106,8 +106,10 @@ fn members_their_devices_their_claims_and_seats_are_named_with_what_was_done() {
                 bob(Changed).with_outcome(ChangeOutcome::Role(Role::Answerer))
             ),
             said(
-                format!("change device {laptop} of bob"),
+                format!("rename device {laptop} of bob from \"Laptop\" to \"Desk\""),
                 of_bob(Changed, &laptop, "Desk")
+                    .with_was(ChangeOutcome::name("Laptop"))
+                    .with_outcome(ChangeOutcome::name("Desk"))
             ),
             said("add device Phone for bob", of_bob(Added, &phone, "Phone")),
             said(
@@ -291,8 +293,10 @@ fn the_org_its_units_and_their_budgets() {
     let org = || one(Changed, About::Org).with_name("Acme Inc");
     assert_fields_of(
         &all,
-        "rename the org to Acme Inc",
-        org().with_outcome(ChangeOutcome::name("Acme Inc")),
+        "rename the org from \"Acme\" to \"Acme Inc\"",
+        org()
+            .with_was(ChangeOutcome::name("Acme"))
+            .with_outcome(ChangeOutcome::name("Acme Inc")),
     );
     assert_fields_of(
         &all,
@@ -308,8 +312,10 @@ fn the_org_its_units_and_their_budgets() {
     );
     assert_fields_of(
         &fields(&set, &again),
-        "set a weekly budget of 60 USD for unit app",
-        budget(Changed).with_outcome(ChangeOutcome::WeeklyBudgetUsd(60)),
+        "change the weekly budget of unit app from 50 to 60 USD",
+        budget(Changed)
+            .with_was(ChangeOutcome::WeeklyBudgetUsd(50))
+            .with_outcome(ChangeOutcome::WeeklyBudgetUsd(60)),
     );
     assert_fields_of(
         &fields(&again, &cleared),
@@ -338,8 +344,10 @@ fn nodes_and_the_settings_of_agents_and_teams() {
     assert_eq!(
         fields(&added, &renamed),
         [said(
-            format!("rename node {origin} to Second"),
-            node(Changed, "Second").with_outcome(ChangeOutcome::name("Second"))
+            format!("rename node {origin} from \"Two\" to \"Second\""),
+            node(Changed, "Second")
+                .with_was(ChangeOutcome::name("Two"))
+                .with_outcome(ChangeOutcome::name("Second"))
         )]
     );
     let gone = next(&renamed, |body| *body = body.clone().with_nodes(vec![]));

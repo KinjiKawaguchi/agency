@@ -78,7 +78,7 @@ async fn every_version_is_listed_with_its_signer_and_every_change() {
         "add seat dan",
         "bob takes seat dan",
         "remove seat dan",
-        "change team app",
+        "move team app to the node",
     ] {
         assert!(text.contains(words), "{words}:\n{text}");
     }
