@@ -192,3 +192,24 @@ pub(crate) async fn reply_candidates(node: &Node, is_hidden: bool) -> Result<Vec
     }
     Ok(candidates)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Another code says that the decision was refused, whichever codes a log holds.
+    #[test]
+    fn only_a_decision_cut_short_is_one_of_unknown_outcome() {
+        let refused = |code: Option<RefusalCode>| DecisionState::Refused {
+            message: "no".into(),
+            code: code.map(|code| code.as_str().to_owned()),
+        };
+        let cut_short = Some(RefusalCode::EnvelopeCutShort);
+        assert!(is_outcome_unknown(&refused(cut_short)));
+        assert!(!is_outcome_unknown(&refused(Some(
+            RefusalCode::EnvelopeExpired
+        ))));
+        assert!(!is_outcome_unknown(&refused(None)));
+        assert!(!is_outcome_unknown(&DecisionState::Delivered));
+    }
+}

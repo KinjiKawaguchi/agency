@@ -5,6 +5,7 @@ mod common;
 
 use agency_adapters::memory::MemoryRuntimeState;
 use agency_core::decisions::{accept_envelope, Accepted};
+use agency_core::ports::TakenEnvelope;
 use agency_core::ErrorKind;
 use agency_proto::create_ticket::NewTicket;
 use agency_proto::refusal::RefusalCode;
@@ -214,6 +215,22 @@ async fn a_ticket_cut_short_and_then_refused_is_told_as_one_nobody_can_know() {
     memory.lock().unwrap().cannot_create = false;
     let again = accept(&alice, signed).await.unwrap();
     assert_eq!((again, made(&memory).len()), (Accepted::Applied, 1));
+}
+
+/// A decision of another team, or of a command beside the node, may be applied at the same moment.
+#[tokio::test]
+async fn a_ticket_that_stays_cut_short_leaves_the_mark_of_another_decision_alone() {
+    let (mut alice, memory) = alice().await;
+    let key = device(&alice).await;
+    let signed = create(&alice, &key, 8, "app#10", "Stopped", None);
+    stopped_while_making(&mut alice, &memory, &signed).await;
+    let other = EnvelopeId::from_bytes([9; 16]);
+    alice.node.store().record_applying(&other, T_NOW).unwrap();
+    memory.lock().unwrap().cannot_create = true;
+    accept(&alice, signed.clone()).await.unwrap_err();
+    let taken = |id| alice.node.store().envelope_taken(id).unwrap();
+    assert_eq!(taken(&signed.body.id), Some(TakenEnvelope::CutShort));
+    assert_eq!(taken(&other), Some(TakenEnvelope::InHand));
 }
 
 #[tokio::test]
