@@ -86,9 +86,10 @@ impl AppliedLog for DataDir {
     fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>> {
         let applied = self.applied()?;
         let marked_at = |mark: &str| applied.get(&marked(mark, id)).cloned();
-        if let Some(since) = marked_at(UNANSWERED) {
-            return Ok(Some(TakenEnvelope::Unanswered { since }));
+        if !applied.contains_key(id.as_str()) {
+            return Ok(marked_at(UNANSWERED).map(|since| TakenEnvelope::Unanswered { since }));
         }
+        // The id says more than the mark of an unanswered one: a release that does not know it took a later copy.
         let state = if let Some(since) = marked_at(CUT_SHORT) {
             TakenEnvelope::CutShort { since }
         } else if marked_at(IN_HAND).is_some() {
@@ -96,7 +97,7 @@ impl AppliedLog for DataDir {
         } else {
             TakenEnvelope::Applied
         };
-        Ok(applied.contains_key(id.as_str()).then_some(state))
+        Ok(Some(state))
     }
 
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()> {
@@ -274,5 +275,20 @@ mod tests {
         assert!(!data.is_applied(&id).unwrap());
         data.cut_short(&id).unwrap();
         assert!(data.is_applied(&id).unwrap());
+    }
+
+    /// Such a release applies the next copy, and leaves the mark it does not know beside the id.
+    #[test]
+    fn one_that_an_older_release_applied_since_is_applied() {
+        let (_dir, data, id) = log();
+        data.record_applying(&id, FIRST).unwrap();
+        data.leave_unanswered(&id).unwrap();
+        let mut applied = data.applied().unwrap();
+        applied.insert(id.as_str().to_owned(), LATER.to_owned());
+        write_json(&data.applied_path(), &applied).unwrap();
+        assert_eq!(
+            data.envelope_taken(&id).unwrap(),
+            Some(TakenEnvelope::Applied)
+        );
     }
 }

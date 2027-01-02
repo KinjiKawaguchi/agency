@@ -5,8 +5,8 @@
 \*
 \* The variables and the code they stand for:
 \*
-\*   kind      "answer", "judge", or "once": createTicket, setStatus, assign and prioritize, which the runtime does once
-\*             however often it is called
+\*   kind      "answer", "judge", "priority" (prioritize: a value the runtime sets each time it is called), or "once":
+\*             createTicket, setStatus and assign, which the runtime does once for an id however often it is called
 \*   isOld     the envelope is past its 7 days (Envelope::is_expired)
 \*   the team's node (crates/agency-core/src/decisions.rs, decisions/answering.rs, in_hand.rs,
 \*   crates/agency-adapters/src/files/applied.rs):
@@ -18,7 +18,8 @@
 \*   isRepeat  recorded_first's is_repeat: an earlier hand-over may have acted
 \*   the team's runtime, which takes no id with an answer or a judgement:
 \*   isLate    a call that the node stopped waiting for may still be carried out
-\*   isLast    the words are the last ones of the request's thread: the same words again write nothing
+\*   isLast    the words are the last ones of the request's thread, or the priority is the one decided: the same again
+\*             changes nothing
 \*   isOverlap an answer was handed over again while an earlier call was still to land
 \*   the sending node (crates/agency-core/src/outbox.rs):
 \*   box       the parcel: "waiting", "delivered", "refused", "expired", "notKnown" (the code envelopeCutShort)
@@ -26,20 +27,22 @@
 \*   wasNoted  is_handed_over of the parcel a try began with
 \*   try       "idle", "sent" (on its way to the team's node), "open" (the node hands it over, the connection is open)
 \*   ghosts:
-\*   effects   how often the runtime carried the decision out, counted to 2
+\*   effects   how often the runtime carried the decision out, counted to 2: a priority set again counts only when somebody
+\*             set another one in between
 \*   wasCut    a connection was lost after the sending, a node stopped, or the runtime gave no answer
 \*
 \* The actions: Send is `deliver` up to its post (note_handed_over); Arrive is `accept_envelope_for` with refuse_a_copy and
 \* the look of answering::apply; Act, Decline, Fail, Silent and Land are the runtime's, and Write is somebody who writes in
-\* the thread; Settle is the end of recorded_first and answering::after_a_failure with the answer to the sender, and its
+\* the thread or sets another priority; Settle is the end of recorded_first and answering::after_a_failure with the answer to the sender, and its
 \* file may not be written; NoConnection and Lose are the PeerErrors that cannot and that may have acted, and Lose is also a
 \* stop of the sending node; Start is find_cut_short, whose file may not be written; Expire is `expiry`.
 \*
 \* Assumed of the runtime: one that says it declined or failed carried nothing out in that call; the very same answer again,
-\* with nothing after it, writes nothing; a judgement on a block that is gone is declined; a ticket, a task's change and a
-\* priority are done once; its view shows the words of an answer from the moment they stand there, and a judgement that
+\* with nothing after it, writes nothing; a judgement on a block that is gone is declined; a ticket and a task's change are
+\* done once; its view shows the words of an answer from the moment they stand there, and a judgement that
 \* cleared its block it does not show. What a runtime without ids cannot give is assumed in Write: nobody writes in the
-\* thread between an answer and an earlier call of it that lands after the node looked (agency#6423).
+\* thread between an answer and an earlier call of it that lands after the node looked, and nobody sets another priority
+\* between a call without an answer, or one that is still to land, and the next one (agency#6423).
 \* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic; the envelope
 \* passes the checks made before its id is read (the member, the device, the place of the team) each time it arrives. A team
 \* on the sending node itself is not modelled.
@@ -53,7 +56,7 @@ sendVars == <<box, isNoted, wasNoted, try>>
 vars == <<kind, isOld, teamVars, sendVars, wasCut>>
 
 Init ==
-    /\ kind \in {"answer", "judge", "once"}
+    /\ kind \in {"answer", "judge", "priority", "once"}
     /\ isOld = FALSE
     /\ isUp = TRUE
     /\ mark = "none"
@@ -151,14 +154,15 @@ Arrive ==
          [] ~isOld /\ hand # "idle" -> ComeAgain
          [] ~isOld /\ hand = "idle" /\ mark = "inHand" -> ComeAgain
          [] ~isOld /\ hand = "idle" /\ mark = "applied" -> Told("delivered")
-         [] ~isOld /\ hand = "idle" /\ mark \in {"cutShort", "unanswered"} /\ kind # "once" -> LookedFor
+         [] ~isOld /\ hand = "idle" /\ mark = "cutShort" /\ kind = "priority" -> Told("notKnown")
+         [] ~isOld /\ hand = "idle" /\ mark \in {"cutShort", "unanswered"} /\ kind \in {"answer", "judge"} -> LookedFor
          [] OTHER -> Begin
     /\ UNCHANGED <<kind, isOld, wasCut>>
 
 \* The team's runtime.
 
 CarriedOut ==
-    /\ effects' = IF kind # "answer" THEN 1 ELSE IF isLast THEN effects ELSE IF effects = 0 THEN 1 ELSE 2
+    /\ effects' = IF kind \in {"judge", "once"} THEN 1 ELSE IF isLast THEN effects ELSE IF effects = 0 THEN 1 ELSE 2
     /\ isLast' = TRUE
 
 IsBlockGone == kind = "judge" /\ effects > 0
@@ -193,8 +197,12 @@ Land ==
     /\ isLate' \in {FALSE, isOverlap}
     /\ UNCHANGED <<kind, isOld, isUp, mark, hand, isRepeat, isOverlap, sendVars, wasCut>>
 
+\* No call of a priority is to come any more.
+IsPrioritySettled == mark \in {"cutShort", "applied"} /\ ~isLate
+
 Write ==
     /\ isLast /\ ~isOverlap
+    /\ kind = "priority" => IsPrioritySettled
     /\ isLast' = FALSE
     /\ UNCHANGED <<kind, isOld, isUp, mark, hand, isRepeat, effects, isLate, isOverlap, sendVars, wasCut>>
 
@@ -246,7 +254,7 @@ Next ==
 Spec == Init /\ [][Next]_vars /\ WF_vars(GrowOld) /\ WF_vars(Lose) /\ WF_vars(Expire)
 
 TypeOK ==
-    /\ kind \in {"answer", "judge", "once"}
+    /\ kind \in {"answer", "judge", "priority", "once"}
     /\ {isOld, isUp, isRepeat, isLate, isLast, isOverlap, isNoted, wasNoted, wasCut} \subseteq BOOLEAN
     /\ mark \in {"none", "inHand", "unanswered", "cutShort", "applied"}
     /\ hand \in {"idle", "asked", "acted", "declined", "failed", "silent"}

@@ -80,6 +80,26 @@
     ]
   },
   {
+    "invariant": "CarriedOutOnce",
+    "break": "a priority that was cut short is handed over again, and writes over the one somebody set since",
+    "edits": [
+      [
+        "mark = \"cutShort\" /\\ kind = \"priority\" -> Told(\"notKnown\")",
+        "mark = \"cutShort\" /\\ kind = \"priority\" -> Begin"
+      ]
+    ]
+  },
+  {
+    "invariant": "CarriedOutOnce",
+    "break": "somebody sets another priority between a call without an answer and the next one: what an id closes",
+    "edits": [
+      [
+        "    /\\ kind = \"priority\" => IsPrioritySettled\n",
+        ""
+      ]
+    ]
+  },
+  {
     "invariant": "DeliveredIsTrue",
     "break": "a copy of an id that has the mark is told that it is a duplicate",
     "edits": [

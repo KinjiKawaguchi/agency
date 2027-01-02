@@ -1,8 +1,9 @@
 //! An answer or a judgement on its way to the team's runtime. `decide` carries no id the runtime could catch a second call
 //! by, so after a call that may have acted this node looks in the team's view for what the call would have left there:
 //! right after it, before each later try, and when a later try is refused. One that is there took effect. Nothing is handed
-//! over again before the view was seen without it. One that is not there is handed over again at the outbox's pace, and is never told as refused, since the first call may have been carried out
-//! and its request be gone. After a stop of the node in the middle it is looked for and not handed over again.
+//! over again before the view was seen without it. One that is not there is handed over again at the outbox's pace, and is
+//! never told as refused, since the first call may have been carried out and its request be gone. After a stop of the node
+//! in the middle it is looked for and not handed over again.
 use super::{check_addressee, cut_short, is_refusal, note_unsettled, recorded_first, Answered};
 use crate::config::HostedTeam;
 use crate::decisions::runtime_refusal;
@@ -157,7 +158,8 @@ async fn look(node: &Node, answer: &Answer<'_>, since: &str, reading: Reading) -
 }
 
 /// The request that `envelope` answered, as it was before the answer, when its thread holds the same words and the same
-/// choice from the same member, written since the runtime was first handed them.
+/// choice from the same member, written since the runtime was first handed them. White space around the words does not
+/// count: a runtime may trim them.
 fn request_before(
     view: &TeamView,
     envelope: &Envelope,
@@ -166,7 +168,7 @@ fn request_before(
 ) -> Option<Request> {
     let is_it = |message: &ThreadMessage| {
         message.by.as_ref() == Some(person)
-            && message.text == envelope.payload.text
+            && message.text.trim() == envelope.payload.text.trim()
             && message.choice == envelope.payload.choice
             && clock::parse(message.at.as_str()).is_some_and(|at| at >= since - SKEW)
     };
@@ -220,7 +222,7 @@ mod tests {
             team: Id::parse("app").unwrap(),
             target: target.into(),
             payload: Payload {
-                text: "The new one".into(),
+                text: "The new one ".into(),
                 choice: Some("a".into()),
                 seen: None,
             },
@@ -239,6 +241,8 @@ mod tests {
         for (one, is_found) in [
             (message(alice, text, a, at), true),
             (message(alice, text, a, "2026-12-01T11:59:58Z"), true),
+            (message(alice, " The new one\n", a, at), true),
+            (message(alice, "The  new one", a, at), false),
             (message(alice, text, a, "2026-12-01T11:59:57Z"), false),
             (message(Some("bob"), text, a, at), false),
             (message(None, text, a, at), false),

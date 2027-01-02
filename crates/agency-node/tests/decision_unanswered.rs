@@ -646,10 +646,10 @@ fn of_each_other_kind(here: &Here) -> Vec<Signed<Envelope>> {
     .collect()
 }
 
-/// The runtime does each of these once, however often it is called.
+/// The runtime does each of these once for its id, however often it is called.
 #[tokio::test]
-async fn every_other_decision_is_handed_over_again_after_no_answer_and_after_a_stop() {
-    for kind in 0..4 {
+async fn a_ticket_and_a_task_s_change_are_handed_over_again_after_no_answer_and_after_a_stop() {
+    for kind in 1..4 {
         let mut here = here(&[Call::Silent, Call::HangsIdle]).await;
         let signed = of_each_other_kind(&here).swap_remove(kind);
         assert_eq!(here.tried(&signed).await, COME_AGAIN);
@@ -658,6 +658,20 @@ async fn every_other_decision_is_handed_over_again_after_no_answer_and_after_a_s
         assert_eq!(here.tried(&signed).await, Ok(Accepted::Duplicate));
         assert_eq!(here.harness.calls(), 3);
     }
+}
+
+/// The runtime is given no id with a priority: one handed over again after a stop would write over what somebody set on
+/// the board since.
+#[tokio::test]
+async fn a_priority_is_handed_over_again_after_no_answer_and_not_after_a_stop() {
+    let mut here = here(&[Call::Silent, Call::HangsIdle]).await;
+    let signed = of_each_other_kind(&here).swap_remove(0);
+    assert_eq!(here.tried(&signed).await, COME_AGAIN);
+    here.stopped(&signed).await;
+    for _ in 0..2 {
+        assert_eq!(here.tried(&signed).await, NOT_KNOWN);
+    }
+    assert_eq!(here.harness.calls(), 2, "the runtime is not asked again");
 }
 
 #[tokio::test]

@@ -153,9 +153,14 @@ pub enum Accepted {
 
 /// What a copy of an envelope is told, before anything of it is applied: that it is a duplicate once its effect ended,
 /// and to come again while this node, or a command beside it, applies it. One whose end is not known is no copy to
-/// refuse: it is handed over again when the runtime does it once all the same, and looked for otherwise (`answering`).
-fn refuse_a_copy(taken: Option<&TakenEnvelope>) -> Result<Option<Accepted>> {
+/// refuse: it is handed over again when the runtime does it once for its id, and looked for otherwise (`answering`). A
+/// priority that was cut short is refused: the runtime is given no id with it, and would write over what somebody set
+/// since.
+fn refuse_a_copy(kind: EnvelopeKind, taken: Option<&TakenEnvelope>) -> Result<Option<Accepted>> {
     match taken {
+        Some(TakenEnvelope::CutShort { .. }) if kind == EnvelopeKind::Prioritize => {
+            Err(cut_short())
+        }
         None | Some(TakenEnvelope::CutShort { .. } | TakenEnvelope::Unanswered { .. }) => Ok(None),
         Some(TakenEnvelope::Applied) => Ok(Some(Accepted::Duplicate)),
         Some(TakenEnvelope::InHand) => Err(in_hand()),
@@ -461,7 +466,7 @@ pub(crate) async fn accept_envelope_for(
     }
     let _guard = node.write_lock().lock().await;
     let taken = crate::strict_records::envelope_taken(node, &envelope.id)?;
-    if let Some(copy) = refuse_a_copy(taken.as_ref())? {
+    if let Some(copy) = refuse_a_copy(envelope.kind, taken.as_ref())? {
         return Ok((copy, Answered::default()));
     }
     if !envelope.kind.answers_a_request() {
