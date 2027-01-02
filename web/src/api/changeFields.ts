@@ -85,7 +85,7 @@ const SUBJECTS: Readonly<Record<ChangeSubject, true>> = {
 }
 
 const STEPS: Readonly<Record<ChangeStep, true>> = {
-  movedToUnits: true, unnamed: true, newKey: true, firstKey: true, noKey: true, hostsTeams: true, person: true, noHead: true, noOwner: true, noAdder: true, noTalkCustody: true, noNodeProof: true, noJob: true, briefGiven: true, briefChanged: true,
+  movedToUnits: true, unnamed: true, unitTurned: true, placed: true, newKey: true, firstKey: true, noKey: true, hostsTeams: true, person: true, noHead: true, noOwner: true, noAdder: true, noTalkCustody: true, noNodeProof: true, noJob: true, briefGiven: true, briefChanged: true,
   briefCleared: true, noRunsOn: true, idRetired: true, idFreeAgain: true, practicesGiven: true, practicesChanged: true, practicesCleared: true, noRuntime: true, noSevenDayThreshold: true, noUnit: true, noCustody: true,
   teamOwnerAnswers: true, askAboutGiven: true, askAboutChanged: true, askAboutCleared: true, hostedByRoot: true, notHostedByRoot: true, noPlan: true, shownToTeams: true, notShownToTeams: true,
 }

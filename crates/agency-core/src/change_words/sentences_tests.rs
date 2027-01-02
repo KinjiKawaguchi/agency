@@ -51,7 +51,7 @@ fn named_in(fields: &HistoryChange) -> String {
 }
 
 /// The sentence of a change that became nothing beside what was done.
-fn plain(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
+fn plain(fields: &HistoryChange) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let name = fields.name.as_deref().unwrap_or("?");
     let member = fields.member.as_ref().map_or("?", |id| id.as_str());
@@ -74,22 +74,35 @@ fn plain(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
         }
         (ChangeSubject::Device, ChangeKind::Changed) => format!("change device {id} of {member}"),
         (ChangeSubject::Device, ChangeKind::Removed) => format!("remove device {id} of {member}"),
-        (ChangeSubject::Team, ChangeKind::Changed) if fields.place.is_some() => format!(
-            "place team {id} on the node {}",
-            origin_of(fields.place.as_deref().unwrap_or("?"))
-        ),
         (about, ChangeKind::Added) => format!("add {} {id} {}", noun(about), named_in(fields)),
         (about, ChangeKind::Changed) => format!("change {} {id}", noun(about)),
         (about, ChangeKind::Removed) => format!("remove {} {id}", noun(about)),
     }
 }
 
-fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
+fn step_sentence(
+    fields: &HistoryChange,
+    step: ChangeStep,
+    origin_of: &dyn Fn(&str) -> String,
+) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let of_org = fields.about == ChangeSubject::Org;
     match step {
         ChangeStep::MovedToUnits => "move the org to units".into(),
         ChangeStep::Unnamed => UNNAMED_WORDS.into(),
+        ChangeStep::UnitTurned => {
+            let this = noun(fields.about);
+            let other = if this == "team" { "department" } else { "team" };
+            if fields.kind == ChangeKind::Added {
+                format!("add {this} {id} {}, which was a {other}", named_in(fields))
+            } else {
+                format!("remove {this} {id}, which is a {other} now")
+            }
+        }
+        ChangeStep::Placed => format!(
+            "place team {id} on the node {}",
+            origin_of(fields.place.as_deref().unwrap_or("?"))
+        ),
         ChangeStep::NewKey if fields.about == ChangeSubject::Device => {
             let member = fields.member.as_ref().map_or("?", |id| id.as_str());
             format!("replace the key of device {id} of {member}")
@@ -147,7 +160,7 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
 fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
     let id = fields.id.as_deref().unwrap_or("?");
     let Some(became) = &fields.became else {
-        return plain(fields, origin_of);
+        return plain(fields);
     };
     match became {
         ChangeOutcome::WeeklyBudgetUsd(_)
@@ -171,7 +184,7 @@ fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> St
             format!("move team {id} to the node {}", origin_of(name))
         }
         ChangeOutcome::Role(role) => match (fields.kind, role) {
-            (ChangeKind::Added, _) => format!("{} as answerer", plain(fields, origin_of)),
+            (ChangeKind::Added, _) => format!("{} as answerer", plain(fields)),
             (_, Role::Answerer) => format!("make {id} an answerer"),
             (_, Role::Member) => format!("make {id} a member"),
         },
@@ -190,7 +203,7 @@ fn sentence_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> St
             }
             _ => format!("make {now} the root"),
         },
-        ChangeOutcome::Step(step) => step_sentence(fields, *step),
+        ChangeOutcome::Step(step) => step_sentence(fields, *step, origin_of),
         ChangeOutcome::Head(head) => match fields.about {
             ChangeSubject::Org => format!("make {} the org's head", head.id),
             ChangeSubject::Department => format!("make {} the head of department {id}", head.id),

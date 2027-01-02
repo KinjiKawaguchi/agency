@@ -92,7 +92,7 @@ fn what_is_added_names_the_unit_it_is_in_and_nothing_where_it_is_in_none() {
         &after,
         "place team web on the node https://host.example",
     );
-    assert_eq!(placed.became, None);
+    assert_eq!(placed.became, Some(ChangeOutcome::Step(ChangeStep::Placed)));
     assert_eq!(placed.place.as_deref(), Some("Host"));
 }
 

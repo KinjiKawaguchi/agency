@@ -5,7 +5,7 @@ use super::places::{node_name, node_outcome, put_in};
 use super::plans::plan_lines;
 use super::says::Says;
 use super::{added, change, changed, removed, Change};
-use agency_proto::history::{ChangeOutcome, ChangeSubject};
+use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject};
 use agency_proto::org::{Department, TeamPlace, TeamPlan};
 use agency_proto::org_model::Unit;
 use agency_proto::{Id, OrgDefinition};
@@ -20,6 +20,7 @@ pub(super) fn department_and_team_changes(
 ) {
     let both = [before, after];
     let units = both.map(|one| one.units().collect::<Vec<_>>());
+    let mut lines = vec![];
     let departments = List {
         kind: "department",
         about: ChangeSubject::Department,
@@ -37,7 +38,7 @@ pub(super) fn department_and_team_changes(
                 .collect(),
         },
         |entry, was, now| department_lines(entry, both, was, now),
-        changes,
+        &mut lines,
     );
     let teams = List {
         kind: TEAM,
@@ -54,7 +55,12 @@ pub(super) fn department_and_team_changes(
             None => plan_lines(entry, both, None, one.plan.as_ref()),
         },
         |entry, was, now| team_lines(entry, both, was, now),
-        changes,
+        &mut lines,
+    );
+    changes.extend(
+        lines
+            .into_iter()
+            .map(|line| with_its_other_side(&units, line)),
     );
     turned_unit_changes(both, &units, changes);
     team_node_changes(before, after, changes);
@@ -85,6 +91,31 @@ fn turned_unit_changes(
         changes.extend(plan_lines(&team, both, old.as_ref(), new.as_ref()));
         changes.extend(entry.renamed(&was.label, &now.label));
     }
+}
+
+/// `line`, and of one that adds or removes a unit which only became a team or stopped being one, what the unit is on the
+/// other side: it stays, and neither line reads as one that comes or goes.
+fn with_its_other_side(units: &[Vec<Unit>; 2], line: Change) -> Change {
+    let id = line.fields.id.as_deref().and_then(|id| Id::parse(id).ok());
+    if id.and_then(|id| turned(units, &id)).is_none() {
+        return line;
+    }
+    let other = match line.fields.about {
+        ChangeSubject::Team => "department",
+        _ => TEAM,
+    };
+    let side = match line.fields.kind {
+        ChangeKind::Added => format!("which was a {other}"),
+        ChangeKind::Removed => format!("which is a {other} now"),
+        ChangeKind::Changed => return line,
+    };
+    let words = format!("{}, {side}", line.words);
+    change(
+        line.kind,
+        line.fields,
+        Says::step(ChangeStep::UnitTurned),
+        words,
+    )
 }
 
 /// The unit `id` as it was and as it is, where it is a team in one of the two versions only.
@@ -211,7 +242,7 @@ fn team_node_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mu
             None => changes.push(change(
                 TEAM,
                 of().with_place(node_name(before, after, &team.node)),
-                Says::InFields,
+                Says::step(ChangeStep::Placed),
                 format!("place team {id} on the node {}", team.node),
             )),
             Some(_) => {}

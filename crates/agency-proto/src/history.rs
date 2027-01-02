@@ -90,6 +90,11 @@ pub enum ChangeStep {
     MovedToUnits,
     /// The version differs in something the node has no words for.
     Unnamed,
+    /// The unit stays, and is a team or a department now: with the team or the department that goes, and with the one
+    /// that comes.
+    UnitTurned,
+    /// The team, which is added, runs on a node now: the change's `place`.
+    Placed,
     /// The member or the device has another key.
     NewKey,
     /// The member has a key, and had none: the root's node hosted them.
