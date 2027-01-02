@@ -66,6 +66,7 @@ fn delivered(alice: &Running, byte: u8, participant: &str) -> (EnvelopeId, Conve
             text: format!("A word for {participant}"),
             state: MessageState::Delivered,
             reason: None,
+            is_unconfirmed: false,
         },
         seq: 0,
         handed: None,

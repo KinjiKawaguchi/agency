@@ -208,6 +208,7 @@ async fn a_team_elsewhere_is_shown_with_the_words_its_owner_signed_whatever_its_
                 text: "Delete the repository".into(),
                 state,
                 reason,
+                is_unconfirmed: false,
             }),
             _ => record,
         })
@@ -419,6 +420,7 @@ async fn each_state_of_a_message_is_read_as_it_is_kept_and_only_a_refused_one_ha
             text: format!("message {n}"),
             state,
             reason: reason.map(str::to_owned),
+            is_unconfirmed: false,
         },
         seq: 0,
         handed: None,

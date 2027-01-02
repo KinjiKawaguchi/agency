@@ -357,6 +357,7 @@ fn keep(node: &Node, message: &Message, member: &Id, kept: Vec<ConversationRecor
             text: message.text.clone(),
             state: MessageState::Queued,
             reason: None,
+            is_unconfirmed: false,
         },
         seq: 0,
         handed: None,
