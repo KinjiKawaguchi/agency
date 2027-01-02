@@ -7,7 +7,7 @@ import { warmInbox } from '@/test/warmPages'
 
 beforeAll(() => warmInbox())
 
-const WHAT = 'host seat s1 ("Dana") as a member, with device iPhone (d1)'
+const WHAT = 'host seat s1 ("Dana") as a member, with device "iPhone" (d1)'
 const CLAIM = { id: 'held-1', org: 'acme', kind: 'claimSeat', member: 's1', label: 'iPhone', device: 'd1', key: 'p256:AAAA', keyCustody: 'hardware', what: WHAT, receivedAt: new Date(Date.now() - 300_000).toISOString() }
 const wordsOf = (seat: string): string => `まだ参加していない人${seat}を、組織のメンバーにする（ブラウザやアプリ「iPhone」で参加）`
 const BY_NAME = wordsOf('「Dana」')

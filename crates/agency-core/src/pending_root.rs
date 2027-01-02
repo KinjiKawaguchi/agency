@@ -148,7 +148,8 @@ impl PendingRootChange {
         };
         printable(&format!(
             "host {place}, with device {} ({})",
-            device.label, device.id
+            quoted_label(&device.label),
+            device.id
         ))
     }
 

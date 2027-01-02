@@ -173,7 +173,7 @@ async fn a_held_confirmation_names_the_unit_as_it_is_called_now() {
     };
     let expected = |unit: &str| {
         format!(
-            r#"host seat finance ("Finance") as a member of lab ("{unit}"), with device Firefox ({})"#,
+            r#"host seat finance ("Finance") as a member of lab ("{unit}"), with device "Firefox" ({})"#,
             dave.public().device_id()
         )
     };
