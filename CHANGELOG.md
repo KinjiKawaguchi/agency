@@ -1,5 +1,105 @@
 # Changelog
 
+## [0.30.0](https://github.com/KinjiKawaguchi/agency/compare/v0.29.0...v0.30.0) (2027-01-02)
+
+
+### Features
+
+* **apps:** name an organization's changes as the web does ([#6384](https://github.com/KinjiKawaguchi/agency/issues/6384)) ([f3abde4](https://github.com/KinjiKawaguchi/agency/commit/f3abde4e096211ba1f597ba51d01b2a4922e81fb)), closes [#6375](https://github.com/KinjiKawaguchi/agency/issues/6375)
+* **funding:** set a session's config directory apart from the login ([#6466](https://github.com/KinjiKawaguchi/agency/issues/6466)) ([42db84e](https://github.com/KinjiKawaguchi/agency/commit/42db84e077696509638cc95d8c4cf80160754bd5)), closes [#6451](https://github.com/KinjiKawaguchi/agency/issues/6451)
+* **install:** run the node as its own account on macOS ([#6491](https://github.com/KinjiKawaguchi/agency/issues/6491)) ([310bfc5](https://github.com/KinjiKawaguchi/agency/commit/310bfc5fade7d1700a44f7c6690828e6ac1a3f9e))
+* **node:** give the lines of a held agent change as fields ([#6421](https://github.com/KinjiKawaguchi/agency/issues/6421)) ([c9b24f4](https://github.com/KinjiKawaguchi/agency/commit/c9b24f4bdaeaa496d0131a23a5b738d94585e422))
+* **node:** mark the lines whose fields say less than the sentence ([#6428](https://github.com/KinjiKawaguchi/agency/issues/6428)) ([5ac69b0](https://github.com/KinjiKawaguchi/agency/commit/5ac69b00d017307f29ddfd7907cee1eda8323c49))
+* **node:** say a key, an agent and a node in a change's fields ([#6446](https://github.com/KinjiKawaguchi/agency/issues/6446)) ([e6b9b4e](https://github.com/KinjiKawaguchi/agency/commit/e6b9b4e609d489643df3965815238d9dfaaaa668))
+* **node:** say each change of an org version in a line of its own ([#6457](https://github.com/KinjiKawaguchi/agency/issues/6457)) ([1bf3d7b](https://github.com/KinjiKawaguchi/agency/commit/1bf3d7bef6e99ca16240bdaae801874dd180b8f1))
+* **node:** say since when a node is behind the organization's version ([#6285](https://github.com/KinjiKawaguchi/agency/issues/6285)) ([7257fd1](https://github.com/KinjiKawaguchi/agency/commit/7257fd1c97438247c8cf093a1d6f5db0e98e6222)), closes [#6240](https://github.com/KinjiKawaguchi/agency/issues/6240)
+* **node:** say what an addition to the org brings ([#6470](https://github.com/KinjiKawaguchi/agency/issues/6470)) ([d51caa2](https://github.com/KinjiKawaguchi/agency/commit/d51caa26991f6de6a067b92f1f0ec4c43dbfa508))
+* **node:** say which part of the way to an agent is silent ([#6409](https://github.com/KinjiKawaguchi/agency/issues/6409)) ([90d3acc](https://github.com/KinjiKawaguchi/agency/commit/90d3acc3a8b3e05c5c321132e0fd76a06f5693a3))
+* **node:** send the built files of the web client compressed ([#6368](https://github.com/KinjiKawaguchi/agency/issues/6368)) ([7b485b0](https://github.com/KinjiKawaguchi/agency/commit/7b485b099e6ad9281858083087d8cf7043479f29))
+* **node:** tell what kind of client a device is ([#6399](https://github.com/KinjiKawaguchi/agency/issues/6399)) ([8b38931](https://github.com/KinjiKawaguchi/agency/commit/8b38931a7a67b0bda7382e2890796d794da0feb7))
+* **timeline:** show which background runs failed or were stopped ([#6256](https://github.com/KinjiKawaguchi/agency/issues/6256)) ([eaab41e](https://github.com/KinjiKawaguchi/agency/commit/eaab41e598161c53177e1ebcd34e533e4633ab9c))
+* **web:** bring the last shared looks of chat and inbox to the sample ([#6350](https://github.com/KinjiKawaguchi/agency/issues/6350)) ([3cd993e](https://github.com/KinjiKawaguchi/agency/commit/3cd993e199da1836f0dfc9b1815878e6a28508df)), closes [#6288](https://github.com/KinjiKawaguchi/agency/issues/6288)
+* **web:** draw plans, permissions and sight as their samples do ([#6313](https://github.com/KinjiKawaguchi/agency/issues/6313)) ([e2f5265](https://github.com/KinjiKawaguchi/agency/commit/e2f5265b2e42a223edaaad2ad5f39af6ef296499))
+* **web:** draw the last old buttons with the common one ([#6378](https://github.com/KinjiKawaguchi/agency/issues/6378)) ([fd465aa](https://github.com/KinjiKawaguchi/agency/commit/fd465aa6167d6457e6431899652280dc3a88983a))
+* **web:** list the devices that ask to be registered ([#6333](https://github.com/KinjiKawaguchi/agency/issues/6333)) ([afe6e19](https://github.com/KinjiKawaguchi/agency/commit/afe6e1955a70d2a8265336912c71c26b380fe7f0))
+* **web:** name the part of the way that is silent ([#6422](https://github.com/KinjiKawaguchi/agency/issues/6422)) ([a66fe57](https://github.com/KinjiKawaguchi/agency/commit/a66fe578e0fda1a1a8bad356191674093831467d))
+* **web:** say each kind of trouble of the inbox in one line ([#6335](https://github.com/KinjiKawaguchi/agency/issues/6335)) ([0c99201](https://github.com/KinjiKawaguchi/agency/commit/0c9920117e4297155c0e56852f4fbed3e0cac7ed)), closes [#6240](https://github.com/KinjiKawaguchi/agency/issues/6240)
+* **web:** say many recoveries that wait in one warning ([#6374](https://github.com/KinjiKawaguchi/agency/issues/6374)) ([a455155](https://github.com/KinjiKawaguchi/agency/commit/a4551557224eacbe8c5b83bf7f28c785e4c7b426))
+* **web:** say the changes of targets that wait in one line ([#6370](https://github.com/KinjiKawaguchi/agency/issues/6370)) ([b3dce8a](https://github.com/KinjiKawaguchi/agency/commit/b3dce8a2ba7fcc63f3e71ff01a2e8f3f0f139b49))
+* **web:** say the teams missing from the chat in one line ([#6352](https://github.com/KinjiKawaguchi/agency/issues/6352)) ([7ce98cd](https://github.com/KinjiKawaguchi/agency/commit/7ce98cd34c8fa788da82a861f31973a7077e8c5a)), closes [#6240](https://github.com/KinjiKawaguchi/agency/issues/6240)
+* **web:** say which nodes are behind on an organization's changes ([#6349](https://github.com/KinjiKawaguchi/agency/issues/6349)) ([0eaf9f7](https://github.com/KinjiKawaguchi/agency/commit/0eaf9f7178120f768ab755c662d247181f4aa87c))
+
+
+### Bug fixes
+
+* **inbox:** name the seat in a held change by its name, not its id ([#6416](https://github.com/KinjiKawaguchi/agency/issues/6416)) ([cf817fb](https://github.com/KinjiKawaguchi/agency/commit/cf817fb99ac2859dd483bc10bf6d54f5aa249c68))
+* **node:** count a message as received once its runtime took it ([#6427](https://github.com/KinjiKawaguchi/agency/issues/6427)) ([7414a07](https://github.com/KinjiKawaguchi/agency/commit/7414a07b65002e78a459eefd30b3fd1328eba73d))
+* **node:** keep a node late while newer versions go on being signed ([#6289](https://github.com/KinjiKawaguchi/agency/issues/6289)) ([6ed7faf](https://github.com/KinjiKawaguchi/agency/commit/6ed7faf9ffbdcbe8213fa58b91174ba0bbadcdc4))
+* **node:** look for an unanswered answer before sending it again ([#6474](https://github.com/KinjiKawaguchi/agency/issues/6474)) ([83e03b0](https://github.com/KinjiKawaguchi/agency/commit/83e03b025726d6d07f043963153395c6d61d9957))
+* **node:** show a reply that came while the writer's node was away ([#6464](https://github.com/KinjiKawaguchi/agency/issues/6464)) ([535adf1](https://github.com/KinjiKawaguchi/agency/commit/535adf1da66b2e6c6b21f5fa36691a226c51210f))
+* **node:** take a proxy's 5xx for no answer of the node's ([#6403](https://github.com/KinjiKawaguchi/agency/issues/6403)) ([8c0b654](https://github.com/KinjiKawaguchi/agency/commit/8c0b654d4afaa398b3d7ec71067fcd70dfee85b2))
+* **node:** tell a copy how its decision ended, whatever changed since ([#6489](https://github.com/KinjiKawaguchi/agency/issues/6489)) ([75b7682](https://github.com/KinjiKawaguchi/agency/commit/75b76825e1b3f5b007df7db282c231a0eac31b76))
+* **node:** tell a held change in the words of this release ([#6463](https://github.com/KinjiKawaguchi/agency/issues/6463)) ([8a35232](https://github.com/KinjiKawaguchi/agency/commit/8a35232cadf494c695d379e33b81d98f60dfc738))
+* **node:** warn of each change signed on an approval ([#6483](https://github.com/KinjiKawaguchi/agency/issues/6483)) ([22f3ff5](https://github.com/KinjiKawaguchi/agency/commit/22f3ff57d0bd5505a3dadd6671522d6632704176))
+* say when nobody can know whether a decision took effect ([#6456](https://github.com/KinjiKawaguchi/agency/issues/6456)) ([6acb789](https://github.com/KinjiKawaguchi/agency/commit/6acb7898846657b3d7bd632d24957543bbc6f8e5))
+* **web:** bring a screen in Safari once its shared file is back ([#6311](https://github.com/KinjiKawaguchi/agency/issues/6311)) ([f332eec](https://github.com/KinjiKawaguchi/agency/commit/f332eec5be95f344cba55c5949d70c5e1ee7478e))
+* **web:** bring chat and inbox closer to the look of their samples ([#6292](https://github.com/KinjiKawaguchi/agency/issues/6292)) ([b00e1ce](https://github.com/KinjiKawaguchi/agency/commit/b00e1ceef6fc0fbfa9f042323e2c1626b6752dd2))
+* **web:** bring settings and members closer to their samples ([#6297](https://github.com/KinjiKawaguchi/agency/issues/6297)) ([0ae0e4c](https://github.com/KinjiKawaguchi/agency/commit/0ae0e4cf1678675170acbee3f3277e94667e0e79))
+* **web:** bring the organization's pages closer to their samples ([#6302](https://github.com/KinjiKawaguchi/agency/issues/6302)) ([a9bf03a](https://github.com/KinjiKawaguchi/agency/commit/a9bf03a5d7430d03d140ba793d5ccc35be954955))
+* **web:** do not offer a decision on a request with a kept answer ([#6310](https://github.com/KinjiKawaguchi/agency/issues/6310)) ([e2db2aa](https://github.com/KinjiKawaguchi/agency/commit/e2db2aaf35c779b90311ae990ce646bb5742d9fe))
+* **web:** hold an answer one by one when its request has changed ([#6322](https://github.com/KinjiKawaguchi/agency/issues/6322)) ([b6e27b3](https://github.com/KinjiKawaguchi/agency/commit/b6e27b3009118e75f6d2b629404dd6221d937b62))
+* **web:** keep an agent's state whole on the narrowest phone ([#6354](https://github.com/KinjiKawaguchi/agency/issues/6354)) ([87cd442](https://github.com/KinjiKawaguchi/agency/commit/87cd4425a400c32161840c5bddc1314d2e8cfe36)), closes [#6288](https://github.com/KinjiKawaguchi/agency/issues/6288)
+* **web:** keep each figure of the progress on one line ([#6338](https://github.com/KinjiKawaguchi/agency/issues/6338)) ([d63fa82](https://github.com/KinjiKawaguchi/agency/commit/d63fa82e70bf2ab51adb0a2befbff39b5276cd55))
+* **web:** keep the chat clear of the edge, and say an unknown address ([#6253](https://github.com/KinjiKawaguchi/agency/issues/6253)) ([53f581c](https://github.com/KinjiKawaguchi/agency/commit/53f581c1c595b4ae88f7b8f016932a3eb3a0ef40)), closes [#6251](https://github.com/KinjiKawaguchi/agency/issues/6251)
+* **web:** keep the comment mode on, and write on in a taken-back note ([#6296](https://github.com/KinjiKawaguchi/agency/issues/6296)) ([4910dbe](https://github.com/KinjiKawaguchi/agency/commit/4910dbe5146b6bf5a45169ece02c00108087299f))
+* **web:** keep the drafts of a tab with the account that wrote them ([#6339](https://github.com/KinjiKawaguchi/agency/issues/6339)) ([1096fc2](https://github.com/KinjiKawaguchi/agency/commit/1096fc2ac4725bd2fb3beee048fe23f61d9d8cac))
+* **web:** keep the nearest unit whole beside a long time ([#6440](https://github.com/KinjiKawaguchi/agency/issues/6440)) ([f99b557](https://github.com/KinjiKawaguchi/agency/commit/f99b55760087b022c2b388715da490a1b1410436)), closes [#6439](https://github.com/KinjiKawaguchi/agency/issues/6439)
+* **web:** keep the tab of targets filled while it loads ([#6301](https://github.com/KinjiKawaguchi/agency/issues/6301)) ([9ad5d72](https://github.com/KinjiKawaguchi/agency/commit/9ad5d72f1ae05dc0a71d7c2c1e392d3660a467d8)), closes [#6300](https://github.com/KinjiKawaguchi/agency/issues/6300)
+* **web:** keep the title of the progress whole on a narrow page ([#6324](https://github.com/KinjiKawaguchi/agency/issues/6324)) ([3e8f84a](https://github.com/KinjiKawaguchi/agency/commit/3e8f84ab5acad5aa4c0f458279c992cca4fc1c17))
+* **web:** let Skip reach every request that still waits ([#6337](https://github.com/KinjiKawaguchi/agency/issues/6337)) ([d4171fa](https://github.com/KinjiKawaguchi/agency/commit/d4171fac72c063660d5e25a27c9b06ed7ce48638)), closes [#6327](https://github.com/KinjiKawaguchi/agency/issues/6327)
+* **web:** let the goals tab go of numbers the node refuses ([#6414](https://github.com/KinjiKawaguchi/agency/issues/6414)) ([80675cb](https://github.com/KinjiKawaguchi/agency/commit/80675cb09889375a8929be036ddd744d806a4113))
+* **web:** list a target's finished work under one heading ([#6394](https://github.com/KinjiKawaguchi/agency/issues/6394)) ([1a98504](https://github.com/KinjiKawaguchi/agency/commit/1a98504f9f48ef822ca4383b961b7759ae48a297)), closes [#5799](https://github.com/KinjiKawaguchi/agency/issues/5799)
+* **web:** mend small points of the chat and of editing an organization ([#6287](https://github.com/KinjiKawaguchi/agency/issues/6287)) ([92a3d62](https://github.com/KinjiKawaguchi/agency/commit/92a3d62c77f7642f39408986353f2839c67bed15))
+* **web:** name the nearest unit in the bar of a person on a phone ([#6410](https://github.com/KinjiKawaguchi/agency/issues/6410)) ([1589524](https://github.com/KinjiKawaguchi/agency/commit/15895243abce4be780f1b75245428117c6e4dd68)), closes [#5740](https://github.com/KinjiKawaguchi/agency/issues/5740)
+* **web:** show the rows of the teams that were read in the side menu at once ([#6373](https://github.com/KinjiKawaguchi/agency/issues/6373)) ([0a8eccb](https://github.com/KinjiKawaguchi/agency/commit/0a8eccb4ac8ad7d525606539305ed2f8536fbeaa)), closes [#6358](https://github.com/KinjiKawaguchi/agency/issues/6358)
+* **web:** sign an answer only for the account that gave it ([#6332](https://github.com/KinjiKawaguchi/agency/issues/6332)) ([90f8c17](https://github.com/KinjiKawaguchi/agency/commit/90f8c17e1be6f87ef3afdca63d84d5c7b3a576b6)), closes [#6325](https://github.com/KinjiKawaguchi/agency/issues/6325)
+* **web:** tell the loading of the budget and the progress in place ([#6309](https://github.com/KinjiKawaguchi/agency/issues/6309)) ([0ce5ae5](https://github.com/KinjiKawaguchi/agency/commit/0ce5ae5073a810312536460c4fae90fc005a7d12))
+* **web:** the send shortcut works after dictating beside a page ([#6261](https://github.com/KinjiKawaguchi/agency/issues/6261)) ([bf2336e](https://github.com/KinjiKawaguchi/agency/commit/bf2336e6a6f26628608b52bdcefdc283f0900006)), closes [#6257](https://github.com/KinjiKawaguchi/agency/issues/6257)
+* **web:** the send shortcut works wherever its button says so ([#6268](https://github.com/KinjiKawaguchi/agency/issues/6268)) ([4c6f225](https://github.com/KinjiKawaguchi/agency/commit/4c6f225ceed14a60a7c057cb59bfa7bd0ecdfe82))
+
+
+### Performance
+
+* **web:** make what loads with the chat window lighter ([#6319](https://github.com/KinjiKawaguchi/agency/issues/6319)) ([97eac36](https://github.com/KinjiKawaguchi/agency/commit/97eac36949c34e1ec55b3545df1e82e973bfb9a0))
+
+
+### Refactoring
+
+* **web:** break every screen at the two common widths ([#6407](https://github.com/KinjiKawaguchi/agency/issues/6407)) ([caa3857](https://github.com/KinjiKawaguchi/agency/commit/caa3857cad9c1fac35605ea7f56be4686ff40e3b))
+* **web:** draw the last 18 controls with the common parts ([#6391](https://github.com/KinjiKawaguchi/agency/issues/6391)) ([629a607](https://github.com/KinjiKawaguchi/agency/commit/629a607783d2e5f86079664e31c01112d58c7714))
+* **web:** enter the recovery folder by its index ([#6248](https://github.com/KinjiKawaguchi/agency/issues/6248)) ([4f1b19b](https://github.com/KinjiKawaguchi/agency/commit/4f1b19b3cff2acfd72057fd1cfcdc8f6ba12ab66))
+* **web:** fetch the notices after the first script ([#6247](https://github.com/KinjiKawaguchi/agency/issues/6247)) ([f058767](https://github.com/KinjiKawaguchi/agency/commit/f058767f49fcb9dfa416433a0832dac4b95e2104))
+* **web:** give the device's key a place among the entities ([#6341](https://github.com/KinjiKawaguchi/agency/issues/6341)) ([8b9c5da](https://github.com/KinjiKawaguchi/agency/commit/8b9c5daec92c07dffaf3b03e7c4320b8504d2157))
+* **web:** keep the changes held for the root key as entities ([#6265](https://github.com/KinjiKawaguchi/agency/issues/6265)) ([8664809](https://github.com/KinjiKawaguchi/agency/commit/86648099de2b5a3e4977ce5cd7a7b7f358f237d8))
+* **web:** keep the changes of devices with the settings ([#6281](https://github.com/KinjiKawaguchi/agency/issues/6281)) ([341b0c9](https://github.com/KinjiKawaguchi/agency/commit/341b0c92d1a594d623599fe05f0e14eda460ab82))
+* **web:** keep the text a device signs in shared folders ([#6279](https://github.com/KinjiKawaguchi/agency/issues/6279)) ([1a5e38a](https://github.com/KinjiKawaguchi/agency/commit/1a5e38a547f732c567422f69ed8f1acaa9c1f1b8))
+* **web:** keep what is on its way to the node as an entity ([#6249](https://github.com/KinjiKawaguchi/agency/issues/6249)) ([db65234](https://github.com/KinjiKawaguchi/agency/commit/db65234fd2dcfa0cc445c4241270c9b746f81c11))
+* **web:** make the approval of a held change a feature ([#6273](https://github.com/KinjiKawaguchi/agency/issues/6273)) ([c206045](https://github.com/KinjiKawaguchi/agency/commit/c2060456a0adba0a0ec2d5a6627aa5646a238c40))
+* **web:** make the notices a feature ([#6357](https://github.com/KinjiKawaguchi/agency/issues/6357)) ([237ac32](https://github.com/KinjiKawaguchi/agency/commit/237ac328dcc29a911027d240a06d810ac04b1b04)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** make the recovery of an org a feature ([#6267](https://github.com/KinjiKawaguchi/agency/issues/6267)) ([7f488ef](https://github.com/KinjiKawaguchi/agency/commit/7f488ef9f487e1e270cbbf419b861f066b4f722c)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** make the teams of the viewer an entity ([#6245](https://github.com/KinjiKawaguchi/agency/issues/6245)) ([0cf95f5](https://github.com/KinjiKawaguchi/agency/commit/0cf95f5a97babbf19de791fe2ede7f0d4bb69098)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+* **web:** open the forms of a unit in one light dialog ([#6412](https://github.com/KinjiKawaguchi/agency/issues/6412)) ([84787ef](https://github.com/KinjiKawaguchi/agency/commit/84787efe6cb4a07bfce387f24924550c5f10f07d))
+* **web:** read every field of a change of the org ([#6460](https://github.com/KinjiKawaguchi/agency/issues/6460)) ([57f0e38](https://github.com/KinjiKawaguchi/agency/commit/57f0e38729f80032569cf992054bbb0d52ba1a56))
+* **web:** take every colour from the theme ([#6400](https://github.com/KinjiKawaguchi/agency/issues/6400)) ([04e3981](https://github.com/KinjiKawaguchi/agency/commit/04e39815d7cc44138afe6494aded71ca736b2166))
+* **web:** take the last text sizes from the theme ([#6392](https://github.com/KinjiKawaguchi/agency/issues/6392)) ([a78f2e1](https://github.com/KinjiKawaguchi/agency/commit/a78f2e13a542617368d8173eba8d950a6a5b9749))
+* **web:** take the organization's text sizes from the theme ([#6388](https://github.com/KinjiKawaguchi/agency/issues/6388)) ([dc08a03](https://github.com/KinjiKawaguchi/agency/commit/dc08a03aec7d8355c3481af83626c49e453daefe))
+* **web:** take the text sizes of what is read from the theme ([#6382](https://github.com/KinjiKawaguchi/agency/issues/6382)) ([fd8f1e1](https://github.com/KinjiKawaguchi/agency/commit/fd8f1e15bfb16a5d5a46a6e27f28aaf55bb90288))
+
+
+### Documentation
+
+* **web:** describe the folders as they are, and mend old paths ([#6369](https://github.com/KinjiKawaguchi/agency/issues/6369)) ([96ee18b](https://github.com/KinjiKawaguchi/agency/commit/96ee18bf3803b4b4f0d1662b2e16e7f804d0cad0))
+
 ## [0.29.0](https://github.com/KinjiKawaguchi/agency/compare/v0.28.0...v0.29.0) (2026-12-31)
 
 
