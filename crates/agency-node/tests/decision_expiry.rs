@@ -198,26 +198,37 @@ async fn after_its_tries(node: &Running) -> (String, Option<String>) {
     end(node)
 }
 
-/// A command beside the node was interrupted after the runtime took the decision: no start of the node finds its mark.
-#[tokio::test]
-async fn a_decision_in_the_hands_of_another_process_is_not_told_as_not_taken() {
-    let (alice, memory, signed) = kept_here().await;
+/// A command beside the node is interrupted after the runtime took the decision: the node's outbox knows of no try.
+async fn interrupted_beside(node: &Running, memory: &Memory, signed: Signed<Envelope>) {
     let gate = AgentMessageGate::default();
     memory.lock().unwrap().decision_gate = Some(gate.clone());
-    let node = alice.node.clone();
+    let at = node.node.clone();
     let beside = tokio::spawn(async move {
-        accept_envelope(&node, &id("acme"), &id("app"), signed)
-            .await
-            .map(|_| ())
+        let accepted = accept_envelope(&at, &id("acme"), &id("app"), signed).await;
+        accepted.map(|_| ())
     });
     let wait = tokio::time::timeout(std::time::Duration::from_secs(10), gate.entered.notified());
     wait.await.expect("the runtime is asked");
     beside.abort();
     let _ = beside.await;
     memory.lock().unwrap().decision_gate = None;
+    assert!(!parcel(node).is_handed_over);
+}
 
+#[tokio::test]
+async fn a_decision_in_the_hands_of_another_process_is_not_told_as_not_taken() {
+    let (alice, memory, signed) = kept_here().await;
+    interrupted_beside(&alice, &memory, signed).await;
     assert_eq!(after_its_tries(&alice).await.1.as_deref(), Some(NOT_KNOWN));
     assert!(memory.lock().unwrap().applied.is_empty(), "no second try");
+}
+
+#[tokio::test]
+async fn a_decision_another_process_left_does_not_expire_when_the_node_starts_again() {
+    let (mut alice, memory, signed) = kept_here().await;
+    interrupted_beside(&alice, &memory, signed).await;
+    alice.restart().await;
+    assert_eq!(after_its_days(&alice).await.1.as_deref(), Some(NOT_KNOWN));
 }
 
 /// The first try's end counts as much as the last one's.
