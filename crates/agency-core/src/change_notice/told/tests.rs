@@ -64,6 +64,27 @@ fn a_notice_says_that_a_plan_a_kpi_or_who_answers_changed_and_not_how() {
     }
 }
 
+/// Of what is added, the notice says that it is there: a KPI by its id alone and once, and that there is somebody who
+/// answers.
+#[test]
+fn a_notice_says_what_is_added_and_neither_a_kpis_name_nor_who_answers() {
+    let after = org(1);
+    let mut before = after.clone();
+    for list in ["kpis", "seats", "externals"] {
+        before[list] = json!([]);
+    }
+    let unit = before["units"][0].as_object_mut().unwrap();
+    unit.remove("plan");
+    unit.remove("targets");
+    let mut changes = after.clone();
+    changes["units"] = before["units"].clone();
+    assert_eq!(
+        notice(&before, &changes),
+        "say who answers for seat designer; say who answers for external party vendor; add KPI speed; \
+        add seat designer (\"Designer\"); add external party vendor (\"Vendor\")"
+    );
+}
+
 /// What a notice said of these before they had lines of their own is still what it says, as of any other change.
 #[test]
 fn another_change_is_said_in_the_words_of_the_history() {
