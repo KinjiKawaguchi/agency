@@ -87,6 +87,13 @@ impl PendingRootChange {
         let kept = node.store().load_org_version(&self.org, mark.version)?;
         Ok(kept.and_then(|kept| (kept.digest() == mark.digest).then_some(mark.version)))
     }
+
+    /// The approvals spent on it in `version`: one spent on a version that was never published signed nothing.
+    pub(crate) fn approvals_in(&self, version: u64) -> impl Iterator<Item = &UsedApproval> {
+        self.approvals
+            .iter()
+            .filter(move |spent| spent.version == version)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -56,7 +56,11 @@ fn hold(alice: &Running, order: u64, change: Value) -> PendingRootChange {
 /// A target that was signed as the org's newest version on the phone's approval, by a node that stopped before it noted so
 /// beside the mark, and the file of that version.
 fn signed_on_an_approval(alice: &Running) -> PathBuf {
-    let held = hold(alice, 1, target());
+    sign(alice, hold(alice, 1, target()), 0)
+}
+
+/// Signs `held` as the org's newest version, with an approval of the phone that was spent on the version `ago` before it.
+fn sign(alice: &Running, held: PendingRootChange, ago: u64) -> PathBuf {
     let newest = alice.node.store().load_org(&id("acme")).unwrap().unwrap();
     let version = newest.body.version;
     let signed = PendingRootChange {
@@ -67,7 +71,7 @@ fn signed_on_an_approval(alice: &Running) -> PathBuf {
         approvals: vec![UsedApproval {
             once: "once".to_owned(),
             device: id("phone"),
-            version,
+            version: version - ago,
         }],
         ..held
     };
@@ -146,6 +150,41 @@ async fn a_change_that_may_be_signed_is_not_dropped_for_its_age() {
     pass(&alice).await;
     assert_eq!(warned(&alice), [(false, None), whole()]);
     assert!(pending_root::waiting(node).unwrap().is_empty());
+    assert_eq!(kept(&alice), 0);
+}
+
+/// The node may be down, or its list of held changes be read, before the first pass after the signing.
+#[tokio::test]
+async fn a_change_approved_in_the_last_second_of_its_time_is_warned_of() {
+    for is_listed_first in [false, true] {
+        let alice = ready().await;
+        let held = hold(&alice, 1, target());
+        alice
+            .clock
+            .advance(Duration::days(7) - Duration::seconds(1));
+        sign(&alice, held, 0);
+        alice.clock.advance(Duration::days(2));
+        if is_listed_first {
+            assert!(pending_root::waiting(&alice.node).unwrap().is_empty());
+        }
+        pass(&alice).await;
+        assert_eq!(warned(&alice), [whole()], "listed: {is_listed_first}");
+        pass(&alice).await;
+        assert_eq!(warned(&alice), [whole()], "once");
+        assert_eq!(kept(&alice), 0);
+    }
+}
+
+/// An approval spent on a version that was never published signed nothing: there is no warning to keep the change for.
+#[tokio::test]
+async fn a_change_signed_later_than_its_approval_is_dropped_at_its_time_without_a_warning() {
+    let alice = ready().await;
+    let held = hold(&alice, 1, target());
+    sign(&alice, held, 1);
+    pass(&alice).await;
+    alice.clock.advance(Duration::days(8));
+    pass(&alice).await;
+    assert!(warned(&alice).is_empty(), "{:?}", warned(&alice));
     assert_eq!(kept(&alice), 0);
 }
 

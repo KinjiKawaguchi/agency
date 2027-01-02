@@ -308,11 +308,8 @@ fn spent_on(node: &Node, one: &PendingRootChange, on_unread: OnUnread<'_>) -> Re
         Standing::Signed(version) => (version, true),
         Standing::Unknown(version) => (version, false),
     };
-    let in_it = one
-        .approvals
-        .iter()
-        .filter(|spent| spent.version == version);
-    Ok(in_it
+    Ok(one
+        .approvals_in(version)
         .map(|spent| Spent {
             device: spent.device.clone(),
             version,

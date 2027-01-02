@@ -114,13 +114,12 @@ pub(crate) fn whole_key(key: &str) -> Option<String> {
     })
 }
 
-/// Whether the warning that the change of `id` was signed in `version` on a device's approval is still to be sent: only
-/// that it may have been was told, or a destination is to be sent the whole one again.
+/// Whether the warning that the change of `id` was signed in `version` on a device's approval is still to be sent: the
+/// whole one was not told yet, or a destination is to be sent it again.
 pub(crate) fn is_warning_owed(node: &Node, id: &str, version: u64) -> Result<bool> {
     let whole = approved_key(id, version, true);
     let told = node.store().notified()?.unwrap_or_default();
-    let is_told = |key: &str| told.iter().any(|one| one == key);
-    if is_told(&approved_key(id, version, false)) && !is_told(&whole) {
+    if !told.contains(&whole) {
         return Ok(true);
     }
     Ok(node

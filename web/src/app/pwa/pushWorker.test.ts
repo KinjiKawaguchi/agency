@@ -143,6 +143,13 @@ describe('a notice pushed by the node', () => {
     for (const windows of [[window({ focused: true })], [window(), window({ focused: true })]]) expect((await pushed(payload(request), windows)).shown).toHaveLength(0)
   })
 
+  it('is shown while a window is in front when it warns of a change signed on a device’s approval, which no page tells', async () => {
+    const approved = { agency: { type: 'approved', org: 'acme', id: '86dde98cf540b29e', device: 'phone', version: 12 }, title: 'Signed', body: 'Look.' }
+    const front = [window({ focused: true })]
+    expect((await pushed(payload(approved), front)).shown).toMatchObject([{ title: 'Signed', options: { body: 'Look.' } }])
+    for (const other of [payload({ agency: { type: 'root', org: 'acme', id: 'x' } }), payload({ agency: { type: 'telegram' } }), '{', undefined]) expect((await pushed(other, front)).shown).toEqual([])
+  })
+
   it('words each kind as the iPhone’s alert does, in both languages, from its own strings file', async () => {
     const strings = (language: 'en' | 'ja'): Map<string, string> => {
       const text = readFileSync(join(process.cwd(), '..', 'apple', 'Shared', `${language}.lproj`, 'Localizable.strings'), 'utf8')

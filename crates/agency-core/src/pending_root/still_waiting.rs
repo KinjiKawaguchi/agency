@@ -54,8 +54,8 @@ impl PendingRootChange {
         match self.signed_in(node) {
             Err(_) => Ok(true),
             Ok(None) => Ok(false),
-            Ok(Some(_)) if self.approvals.is_empty() => Ok(false),
-            Ok(Some(version)) => is_warning_owed(node, &self.notice_id(), version),
+            Ok(Some(version)) => Ok(self.approvals_in(version).next().is_some()
+                && is_warning_owed(node, &self.notice_id(), version)?),
         }
     }
 }
