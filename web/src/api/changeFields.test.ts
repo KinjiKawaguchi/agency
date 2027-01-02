@@ -9,6 +9,7 @@ type OutcomeName = ChangeOutcome extends infer One ? (One extends unknown ? keyo
 const OUTCOMES: { readonly [Name in OutcomeName]: readonly unknown[] } = {
   weeklyBudgetUsd: [0, 50],
   unit: ['Web', ''],
+  inUnit: [BOB, { id: 'web' }],
   node: ['Lab'],
   role: ['member', 'answerer'],
   root: ['newKey', 'recoveryStarted', 'recoveryCancelled'],
