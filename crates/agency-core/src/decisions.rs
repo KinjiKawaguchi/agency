@@ -166,7 +166,8 @@ fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
 }
 
 /// What is said of a decision of which nobody can know whether it took effect.
-const CUT_SHORT: &str = "It is not known whether this took effect. Check how it stands now before you decide again.";
+const CUT_SHORT: &str =
+    "It is not known whether this took effect. Check how it stands now before you decide again.";
 
 /// The refusal of a decision of which nobody can know whether it took effect.
 pub(crate) fn cut_short() -> Error {
