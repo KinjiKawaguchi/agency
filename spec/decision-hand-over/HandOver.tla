@@ -40,8 +40,9 @@
 \* priority are done once; its view shows the words of an answer from the moment they stand there, and a judgement that
 \* cleared its block it does not show. What a runtime without ids cannot give is assumed in Write: nobody writes in the
 \* thread between an answer and an earlier call of it that lands after the node looked (agency#6423).
-\* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic. A team on the
-\* sending node itself is not modelled.
+\* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic; the envelope
+\* passes the checks made before its id is read (the member, the device, the place of the team) each time it arrives. A team
+\* on the sending node itself is not modelled.
 EXTENDS Naturals
 
 VARIABLES kind, isOld, isUp, mark, hand, isRepeat, box, isNoted, wasNoted, try, effects, isLate, isLast, isOverlap, wasCut
