@@ -1345,7 +1345,7 @@ impl TeamRuntime for CommandRuntime {
         team: &HostedTeam,
         message: RuntimeMessage,
     ) -> Result<(), RuntimeError> {
-        self.takes_messages(team).await?;
+        self.takes_messages(team).await.map_err(not_given)?;
         let result = async {
             let call_with = RuntimeCall::Message(Box::new(message));
             let _: Decided = call(&team.runtime, &request(team, call_with)).await?;
@@ -1404,6 +1404,14 @@ impl CommandRuntime {
             status: 404,
             message: "the team runtime takes no messages".into(),
         })
+    }
+}
+
+/// The failure of the question before a call: the call itself was not made, however the question ended.
+fn not_given(error: RuntimeError) -> RuntimeError {
+    match error.may_have_acted() {
+        true => unavailable(format!("the message was not given: {}", error.message)),
+        false => error,
     }
 }
 
