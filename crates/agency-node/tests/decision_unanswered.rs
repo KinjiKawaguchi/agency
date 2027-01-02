@@ -16,8 +16,8 @@ use agency_proto::runtime::RuntimeError;
 use agency_proto::ticket_change::{Seen, TaskChange};
 use agency_proto::view::{RequestKind, RequestTurn, ThreadMessage, WorkStatus};
 use agency_proto::{
-    AccountKey, Envelope, EnvelopeId, EnvelopeKind, Id, Kind, Payload, RuntimeDecision, Signed,
-    TeamView, Timestamp,
+    AccountKey, Device, DeviceChange, DeviceOp, Envelope, EnvelopeId, EnvelopeKind, Id, Kind,
+    Payload, RuntimeDecision, Signed, TeamView, Timestamp,
 };
 use async_trait::async_trait;
 use common::{alice_on, for_bob, hardware_device, id, joined_bob, memory_runtime, node, post};
@@ -732,6 +732,47 @@ async fn the_person_on_this_node_is_told_that_it_is_not_known() {
     let here = here(&[Call::Silent]).await;
     kept_by(&here.alice, &here.judgement()).await;
     tried_for_minutes(&here.alice, &[&here.alice]).await;
+    let state = state_at(&here.alice);
+    let DecisionState::Refused { code, .. } = &state else {
+        panic!("{state:?}");
+    };
+    assert_eq!(code.as_deref(), Some("envelopeCutShort"));
+}
+
+/// A change of alice's devices, signed by `phone`, which her node takes.
+async fn device_change(here: &Here, phone: &AccountKey, op: DeviceOp) {
+    let change = DeviceChange {
+        org: id("acme"),
+        account: here.alice.node.account(),
+        op,
+        at: here.harness.now(),
+    };
+    let signed = Signed::sign(Kind::Device, change, phone.public().device_id(), phone).unwrap();
+    let request = post(&here.alice, "/api/devices/changes", &json!(signed));
+    let response = request.header("x-agency-token", TOKEN).send().await;
+    assert_eq!(response.unwrap().status(), StatusCode::OK);
+}
+
+/// This node refuses the next try before it reads what became of the first: the device is no longer its person's.
+#[tokio::test]
+async fn a_try_that_is_refused_for_its_device_does_not_say_that_the_first_did_nothing() {
+    let mut here = here(&[Call::Silent]).await;
+    let phone = std::mem::replace(&mut here.key, AccountKey::generate());
+    let (laptop, now) = (here.key.public(), here.harness.now());
+    let device = Box::new(Device::new(
+        laptop.device_id(),
+        "Laptop".into(),
+        laptop.clone(),
+        now,
+    ));
+    device_change(&here, &phone, DeviceOp::Add { device }).await;
+    kept_by(&here.alice, &of_each_other_kind(&here).swap_remove(0)).await;
+    deliver_due(&here.alice.node).await.unwrap();
+    assert_eq!(here.harness.calls(), 1);
+    let device = laptop.device_id();
+    device_change(&here, &phone, DeviceOp::Remove { device }).await;
+    tried_for_minutes(&here.alice, &[&here.alice]).await;
+    assert_eq!(here.harness.calls(), 1, "the runtime is not asked again");
     let state = state_at(&here.alice);
     let DecisionState::Refused { code, .. } = &state else {
         panic!("{state:?}");
