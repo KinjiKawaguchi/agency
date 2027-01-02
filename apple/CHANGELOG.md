@@ -1,5 +1,107 @@
 # Changelog
 
+## [0.12.0](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.11.1...apple-v0.12.0) (2027-01-02)
+
+
+### Features
+
+* **apple:** ask once for sending speech, as voice is turned on ([#5864](https://github.com/KinjiKawaguchi/agency/issues/5864)) ([c9aa281](https://github.com/KinjiKawaguchi/agency/commit/c9aa2814c8935b95546485e04b86089722b5e37c))
+* **apple:** describe a held org KPI addition in Japanese ([#5375](https://github.com/KinjiKawaguchi/agency/issues/5375)) ([3bbeb0f](https://github.com/KinjiKawaguchi/agency/commit/3bbeb0f2bb145c596f2539d444e3ba1aa4ff8b89))
+* **apple:** make invite links and confirm claims on members screen ([#5583](https://github.com/KinjiKawaguchi/agency/issues/5583)) ([af30b68](https://github.com/KinjiKawaguchi/agency/commit/af30b6805d966e0a93ad62b6a30e65ae0c7defb5))
+* **apple:** offer an approval when the node lists heldApprovals ([#5556](https://github.com/KinjiKawaguchi/agency/issues/5556)) ([d9399e3](https://github.com/KinjiKawaguchi/agency/commit/d9399e3bdf2e82b1115eacd27a5f16d8eb442379))
+* **apple:** read a team's timelines and their plans' rows ([#5680](https://github.com/KinjiKawaguchi/agency/issues/5680)) ([17fb5e2](https://github.com/KinjiKawaguchi/agency/commit/17fb5e291e1a18279b87811daa95e46f4b283c16))
+* **apple:** say in the settings which account the app is signed in as ([#5512](https://github.com/KinjiKawaguchi/agency/issues/5512)) ([0d72e53](https://github.com/KinjiKawaguchi/agency/commit/0d72e5314f505a40827a8fa1c8196ed24f34002e))
+* **apple:** say on the members screen which orgs this node holds ([#5553](https://github.com/KinjiKawaguchi/agency/issues/5553)) ([201cd91](https://github.com/KinjiKawaguchi/agency/commit/201cd91524cadbcae2e935ff4d675006184377c3))
+* **apple:** show the seats no one has taken in the unit tree ([#5536](https://github.com/KinjiKawaguchi/agency/issues/5536)) ([b4a53f5](https://github.com/KinjiKawaguchi/agency/commit/b4a53f5d03dd9c8ea57608bdc5689696cd15c476))
+* **apple:** the owner approves a held change from the app ([#5400](https://github.com/KinjiKawaguchi/agency/issues/5400)) ([5d8c77d](https://github.com/KinjiKawaguchi/agency/commit/5d8c77d78fa5b0dd1d86eaa7a2d0975a85dec994))
+* **apple:** the owner sets who may write to a team's agents ([#5543](https://github.com/KinjiKawaguchi/agency/issues/5543)) ([69cd9e1](https://github.com/KinjiKawaguchi/agency/commit/69cd9e13a3c4aa6656f1d4704401c3c606cf2830))
+* **apple:** the settings sheet sets the plugin's own settings ([#5276](https://github.com/KinjiKawaguchi/agency/issues/5276)) ([5915508](https://github.com/KinjiKawaguchi/agency/commit/5915508dec1a9922f12d87a3593d4621bfbcecc0))
+* **apple:** the settings sheet sets what a broken rule does ([#5314](https://github.com/KinjiKawaguchi/agency/issues/5314)) ([3dcc91b](https://github.com/KinjiKawaguchi/agency/commit/3dcc91b452fd81b9278cf8f95aad451464b7d4af))
+* **apps:** name an organization's changes as the web does ([#6384](https://github.com/KinjiKawaguchi/agency/issues/6384)) ([f3abde4](https://github.com/KinjiKawaguchi/agency/commit/f3abde4e096211ba1f597ba51d01b2a4922e81fb)), closes [#6375](https://github.com/KinjiKawaguchi/agency/issues/6375)
+* **apps:** say on a KPI that its plugin cannot be read ([#5477](https://github.com/KinjiKawaguchi/agency/issues/5477)) ([3eb26be](https://github.com/KinjiKawaguchi/agency/commit/3eb26be85279219f2723af5997ab2cb47a146e6f))
+* **apps:** say on a KPI why its plugin has no number ([#5503](https://github.com/KinjiKawaguchi/agency/issues/5503)) ([b954b89](https://github.com/KinjiKawaguchi/agency/commit/b954b895d447fb5e50e05156d5ae7a237e7cdb74))
+* **apps:** say why a notified request is not in the inbox ([#5441](https://github.com/KinjiKawaguchi/agency/issues/5441)) ([e24cf34](https://github.com/KinjiKawaguchi/agency/commit/e24cf34eb97e2d1006e063ca339de07592d9f421))
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* **node:** a unit's own readings for its targets and finished work ([#5851](https://github.com/KinjiKawaguchi/agency/issues/5851)) ([6b5e47c](https://github.com/KinjiKawaguchi/agency/commit/6b5e47cf0bd12a7127d11dc0776fd03a882d6ce8))
+* **node:** approve a draft with the root key's presence prompt ([#5987](https://github.com/KinjiKawaguchi/agency/issues/5987)) ([36eea2d](https://github.com/KinjiKawaguchi/agency/commit/36eea2d695a91d084164c544ac77cea9586843d4))
+* **node:** give a team's timelines to its members ([#5665](https://github.com/KinjiKawaguchi/agency/issues/5665)) ([f9c146c](https://github.com/KinjiKawaguchi/agency/commit/f9c146c946b68f8d51a24820944dc7c9f4310719))
+* **node:** let a person hold a request that waits for them ([#5767](https://github.com/KinjiKawaguchi/agency/issues/5767)) ([a4befea](https://github.com/KinjiKawaguchi/agency/commit/a4befea72eb4c9a6e4a43bb49da62adf62ccb971))
+* **node:** let owners check an open seat invitation ([#6050](https://github.com/KinjiKawaguchi/agency/issues/6050)) ([5b6d6c6](https://github.com/KinjiKawaguchi/agency/commit/5b6d6c63d23e785ac16fe9aa9c26b7e860721cbf)), closes [#5893](https://github.com/KinjiKawaguchi/agency/issues/5893)
+* **node:** let the owner add an org KPI from a client ([#5369](https://github.com/KinjiKawaguchi/agency/issues/5369)) ([b3debbc](https://github.com/KinjiKawaguchi/agency/commit/b3debbc90bbab09d9a55ecbcfc0194a882f23ada))
+* **node:** list the requests a person is in talk about ([#5801](https://github.com/KinjiKawaguchi/agency/issues/5801)) ([51fa14f](https://github.com/KinjiKawaguchi/agency/commit/51fa14f048cc4a07159fd241a901c2931e5c7fe2))
+* **node:** make a seat's claim link from the owner's app ([#5561](https://github.com/KinjiKawaguchi/agency/issues/5561)) ([7054ec7](https://github.com/KinjiKawaguchi/agency/commit/7054ec72510a86cce874504aed81602d7c7d6732))
+* **node:** sign a draft of the org on an owner device's approval ([#5289](https://github.com/KinjiKawaguchi/agency/issues/5289)) ([69fbe48](https://github.com/KinjiKawaguchi/agency/commit/69fbe481cf2c12cd1ec717e6d02b1c71080a94a8))
+* **web:** add ten icons for the settings and account screens ([#5676](https://github.com/KinjiKawaguchi/agency/issues/5676)) ([2034d62](https://github.com/KinjiKawaguchi/agency/commit/2034d620deb2df717bc403ab301affb03fecdbd9))
+* **web:** build a person's page of the common parts ([#5778](https://github.com/KinjiKawaguchi/agency/issues/5778)) ([4ea0e77](https://github.com/KinjiKawaguchi/agency/commit/4ea0e77c7f8c7357e5cc1356a42b5c0ec2a2db2c))
+* **web:** build the unit tabs of the common parts, as in the sample ([#5805](https://github.com/KinjiKawaguchi/agency/issues/5805)) ([d4e2c96](https://github.com/KinjiKawaguchi/agency/commit/d4e2c96fa1947bb23a0987264627cbce447c6429))
+* **web:** check the whole chart draft before signing once ([#6059](https://github.com/KinjiKawaguchi/agency/issues/6059)) ([ed2c516](https://github.com/KinjiKawaguchi/agency/commit/ed2c5165a167631548649658ce269f4db2d436cb)), closes [#5889](https://github.com/KinjiKawaguchi/agency/issues/5889)
+* **web:** draw plans, permissions and sight as their samples do ([#6313](https://github.com/KinjiKawaguchi/agency/issues/6313)) ([e2f5265](https://github.com/KinjiKawaguchi/agency/commit/e2f5265b2e42a223edaaad2ad5f39af6ef296499))
+* **web:** explain changes and gaps in organization history ([#6004](https://github.com/KinjiKawaguchi/agency/issues/6004)) ([23a357b](https://github.com/KinjiKawaguchi/agency/commit/23a357b1728918e832b0d7823f140ab8d07d52ae)), closes [#5897](https://github.com/KinjiKawaguchi/agency/issues/5897)
+* **web:** give an open request the whole window ([#5973](https://github.com/KinjiKawaguchi/agency/issues/5973)) ([8d20dbe](https://github.com/KinjiKawaguchi/agency/commit/8d20dbedbe3ab4dd58986a0065d9f723470d71af))
+* **web:** keep a member’s state and team in view ([#6034](https://github.com/KinjiKawaguchi/agency/issues/6034)) ([6749f4e](https://github.com/KinjiKawaguchi/agency/commit/6749f4e7fabbcf71c5b46aabd450748f9db02654)), closes [#5888](https://github.com/KinjiKawaguchi/agency/issues/5888)
+* **web:** keep only settings in settings, and list them in the menu ([#5729](https://github.com/KinjiKawaguchi/agency/issues/5729)) ([d0ee400](https://github.com/KinjiKawaguchi/agency/commit/d0ee4003571c9c5b8f592f3aad53dd74e7cd943d))
+* **web:** keep plugin rules and settings beside each team plugin ([#6089](https://github.com/KinjiKawaguchi/agency/issues/6089)) ([df47d67](https://github.com/KinjiKawaguchi/agency/commit/df47d67885ffe8f7658d8fac2d74ecbf3eb0bca4)), closes [#5887](https://github.com/KinjiKawaguchi/agency/issues/5887)
+* **web:** keep the organization chart in view while searching ([#6021](https://github.com/KinjiKawaguchi/agency/issues/6021)) ([0755b29](https://github.com/KinjiKawaguchi/agency/commit/0755b29c8ee4663fd2fcc14e6e97c266cd8c4020)), closes [#5886](https://github.com/KinjiKawaguchi/agency/issues/5886)
+* **web:** open the card on a name in the organization and the menu ([#5952](https://github.com/KinjiKawaguchi/agency/issues/5952)) ([2a9fd0e](https://github.com/KinjiKawaguchi/agency/commit/2a9fd0e0c7fec3c01cccd634399d09e9ac52ea55)), closes [#5874](https://github.com/KinjiKawaguchi/agency/issues/5874)
+* **web:** put members, seats and parties in one list ([#5771](https://github.com/KinjiKawaguchi/agency/issues/5771)) ([7a25435](https://github.com/KinjiKawaguchi/agency/commit/7a25435080a18b0b56df490b4db341bef7d87d7c)), closes [#5739](https://github.com/KinjiKawaguchi/agency/issues/5739)
+* **web:** quote selections from request pages ([#6117](https://github.com/KinjiKawaguchi/agency/issues/6117)) ([84579ad](https://github.com/KinjiKawaguchi/agency/commit/84579adaea8bff8abadc0e3c1513f9b8177359cb)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** say who changed what in the org history ([#5761](https://github.com/KinjiKawaguchi/agency/issues/5761)) ([094746d](https://github.com/KinjiKawaguchi/agency/commit/094746d966a17f0f6f073dec519392c4e7f35a99))
+* **web:** show an agent's timeline on its page ([#5913](https://github.com/KinjiKawaguchi/agency/issues/5913)) ([1ed7542](https://github.com/KinjiKawaguchi/agency/commit/1ed7542aef8daeb87a7440253ede63346eea51c4))
+* **web:** show notifications in the settings as switches ([#5699](https://github.com/KinjiKawaguchi/agency/issues/5699)) ([d68d867](https://github.com/KinjiKawaguchi/agency/commit/d68d8678f82165f5f869941bf065007bd0bc5695))
+* **web:** show requests and changes to sign as one inbox list ([#5967](https://github.com/KinjiKawaguchi/agency/issues/5967)) ([79b9648](https://github.com/KinjiKawaguchi/agency/commit/79b9648c5c0e3f8f3fe902bf5d656d536f568a5c))
+* **web:** show the browsers and apps that sign as one list ([#5719](https://github.com/KinjiKawaguchi/agency/issues/5719)) ([6c6bc7b](https://github.com/KinjiKawaguchi/agency/commit/6c6bc7bb723248a7ac354bdd9d3417a2ff817f5e))
+* **web:** show the home nodes in the settings as one list ([#5708](https://github.com/KinjiKawaguchi/agency/issues/5708)) ([10e1e7b](https://github.com/KinjiKawaguchi/agency/commit/10e1e7b9734fa4e0b3ed58fddf0c6f27feec06eb))
+* **web:** show the lines of the org's chart, and who heads a unit ([#5811](https://github.com/KinjiKawaguchi/agency/issues/5811)) ([27d068d](https://github.com/KinjiKawaguchi/agency/commit/27d068d6d5686f8dc0dcbbe1f773090b7f3aef03))
+* **web:** show who asks in the inbox, and others' requests on demand ([#5776](https://github.com/KinjiKawaguchi/agency/issues/5776)) ([2405ccf](https://github.com/KinjiKawaguchi/agency/commit/2405ccf55658127ba148915cc682421838ad3d6e))
+
+
+### Bug fixes
+
+* **apple:** a plugin panel that is stale or unreadable says what the web says ([#5321](https://github.com/KinjiKawaguchi/agency/issues/5321)) ([64c4cc9](https://github.com/KinjiKawaguchi/agency/commit/64c4cc91efe36ef6d4e3c87d2f06e0c70f590395))
+* **apple:** align empty history and restore word checks ([#6126](https://github.com/KinjiKawaguchi/agency/issues/6126)) ([e0c462c](https://github.com/KinjiKawaguchi/agency/commit/e0c462c9350812c6376d0569ba1902c512023d8b)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **apple:** give the approval sheet a size on the Mac ([#5817](https://github.com/KinjiKawaguchi/agency/issues/5817)) ([5d9283c](https://github.com/KinjiKawaguchi/agency/commit/5d9283c5cc3d93c4363d32af42d8a8c0f798c142))
+* **apple:** keep the sign-in handler off the main actor ([#5616](https://github.com/KinjiKawaguchi/agency/issues/5616)) ([4f62bac](https://github.com/KinjiKawaguchi/agency/commit/4f62bac3e267d4639b29704a26f2229941dbb78f))
+* **apple:** open a waiting signature to read the whole change ([#5807](https://github.com/KinjiKawaguchi/agency/issues/5807)) ([cfafdef](https://github.com/KinjiKawaguchi/agency/commit/cfafdef46fe1363097c7cba203ba8eb731457224))
+* **apps:** send the answers to one request in the order written ([#5519](https://github.com/KinjiKawaguchi/agency/issues/5519)) ([6a8cd41](https://github.com/KinjiKawaguchi/agency/commit/6a8cd41c98a9d3d4cb7dd0d80d9f097f28c5d2ba))
+* **apps:** treat a queued decision and comment alike on iPhone and web ([#5504](https://github.com/KinjiKawaguchi/agency/issues/5504)) ([970538f](https://github.com/KinjiKawaguchi/agency/commit/970538f8ffe13e64b410d5ac985031247aa8f210))
+* call a unit of the org チーム in Japanese ([#5916](https://github.com/KinjiKawaguchi/agency/issues/5916)) ([91fbb5c](https://github.com/KinjiKawaguchi/agency/commit/91fbb5ca6b5f66991e8e1259ea5e81940ad4eac2))
+* clarify which browsers and apps can sign ([#6010](https://github.com/KinjiKawaguchi/agency/issues/6010)) ([7fa4335](https://github.com/KinjiKawaguchi/agency/commit/7fa4335eba525fcfb2108af89692cac3664cbdc1)), closes [#5894](https://github.com/KinjiKawaguchi/agency/issues/5894)
+* **clients:** keep the good-or-bad word of a KPI change line whole ([#5436](https://github.com/KinjiKawaguchi/agency/issues/5436)) ([b285d77](https://github.com/KinjiKawaguchi/agency/commit/b285d773e1a3d0f7a0a460a9f749446fed29c14d))
+* **clients:** write the KPI change line as one Japanese sentence ([#5432](https://github.com/KinjiKawaguchi/agency/issues/5432)) ([f46ead8](https://github.com/KinjiKawaguchi/agency/commit/f46ead8d0d47c91f616cf06985331d9e1ca1b9b3))
+* **outcomes:** stop promising a projection in the empty results words ([#5489](https://github.com/KinjiKawaguchi/agency/issues/5489)) ([f0f8f2f](https://github.com/KinjiKawaguchi/agency/commit/f0f8f2fa075e59114a4fd1578d090b23b5dbed81))
+* restore controls and details in client views ([#6130](https://github.com/KinjiKawaguchi/agency/issues/6130)) ([a6f7ce0](https://github.com/KinjiKawaguchi/agency/commit/a6f7ce05cbdbf192582345ea3483807763d5bf99)), closes [#5909](https://github.com/KinjiKawaguchi/agency/issues/5909)
+* **web:** align organization pages with the sample ([#6105](https://github.com/KinjiKawaguchi/agency/issues/6105)) ([a689309](https://github.com/KinjiKawaguchi/agency/commit/a68930920576fea631e8aacad4d3680798c0ca2d)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** align settings with the accepted sample ([#6095](https://github.com/KinjiKawaguchi/agency/issues/6095)) ([a6cc589](https://github.com/KinjiKawaguchi/agency/commit/a6cc58913b5b5e5e9fd8468f85705ee78692b34c)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** clarify settings and show the first latency group ([#5993](https://github.com/KinjiKawaguchi/agency/issues/5993)) ([efca891](https://github.com/KinjiKawaguchi/agency/commit/efca891f89829da76ad1f54e72e92f80eef36620)), closes [#5895](https://github.com/KinjiKawaguchi/agency/issues/5895)
+* **web:** give the pages of the organization their agreed frame ([#5966](https://github.com/KinjiKawaguchi/agency/issues/5966)) ([8098a9a](https://github.com/KinjiKawaguchi/agency/commit/8098a9ad13f567398eee3b32ce170e607e7661b0)), closes [#5925](https://github.com/KinjiKawaguchi/agency/issues/5925)
+* **web:** keep inbox failures visible and actionable ([#6119](https://github.com/KinjiKawaguchi/agency/issues/6119)) ([3a5d0d2](https://github.com/KinjiKawaguchi/agency/commit/3a5d0d2107ef197f34ef5d9d508fea0910147e18)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** keep the answer open and align the inbox list ([#6077](https://github.com/KinjiKawaguchi/agency/issues/6077)) ([03c82d5](https://github.com/KinjiKawaguchi/agency/commit/03c82d587d767c1b8edf8cff98cfd140c135cf88)), closes [#5879](https://github.com/KinjiKawaguchi/agency/issues/5879)
+* **web:** make the list of chats the same as its sample ([#5914](https://github.com/KinjiKawaguchi/agency/issues/5914)) ([73d7a56](https://github.com/KinjiKawaguchi/agency/commit/73d7a56b8f5e4bb523e171a35c3ef5353b7c4474))
+* **web:** make the open chat the same as its sample ([#5922](https://github.com/KinjiKawaguchi/agency/issues/5922)) ([af8725f](https://github.com/KinjiKawaguchi/agency/commit/af8725f34a9498bf6cb0eacf19f42fcf9fe08607))
+* **web:** polish organization chart and team pages ([#6149](https://github.com/KinjiKawaguchi/agency/issues/6149)) ([bc77d1b](https://github.com/KinjiKawaguchi/agency/commit/bc77d1bfa977b12340bd7197b4fb7aa8ecf869c4)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** preserve the context of user actions ([#6135](https://github.com/KinjiKawaguchi/agency/issues/6135)) ([3878b6d](https://github.com/KinjiKawaguchi/agency/commit/3878b6d09a02d405c2fb9240cf2151ccf1a822f0)), closes [#5893](https://github.com/KinjiKawaguchi/agency/issues/5893)
+
+
+### Performance
+
+* **web:** load device removal wording with the confirmation ([#5975](https://github.com/KinjiKawaguchi/agency/issues/5975)) ([2064fc4](https://github.com/KinjiKawaguchi/agency/commit/2064fc41759e002674c4e09ad2cfa6e1271a2ee4)), closes [#5863](https://github.com/KinjiKawaguchi/agency/issues/5863)
+* **web:** load inbox filters and decision history words on demand ([#5991](https://github.com/KinjiKawaguchi/agency/issues/5991)) ([2c3a1ee](https://github.com/KinjiKawaguchi/agency/commit/2c3a1ee684b3737fe19e10ab9038386cb8c439d7)), closes [#5863](https://github.com/KinjiKawaguchi/agency/issues/5863)
+* **web:** load request wording only where it is used ([#6041](https://github.com/KinjiKawaguchi/agency/issues/6041)) ([b4dd425](https://github.com/KinjiKawaguchi/agency/commit/b4dd425e8d485180522bf780b9fb949a14575628)), closes [#5863](https://github.com/KinjiKawaguchi/agency/issues/5863)
+
+
+### Refactoring
+
+* **web:** give the device's key a place among the entities ([#6341](https://github.com/KinjiKawaguchi/agency/issues/6341)) ([8b9c5da](https://github.com/KinjiKawaguchi/agency/commit/8b9c5daec92c07dffaf3b03e7c4320b8504d2157))
+* **web:** keep the changes of devices with the settings ([#6281](https://github.com/KinjiKawaguchi/agency/issues/6281)) ([341b0c9](https://github.com/KinjiKawaguchi/agency/commit/341b0c92d1a594d623599fe05f0e14eda460ab82))
+* **web:** move the tabs of a unit to the common parts ([#5793](https://github.com/KinjiKawaguchi/agency/issues/5793)) ([98faf62](https://github.com/KinjiKawaguchi/agency/commit/98faf628705c61fc470e29580271db696e034f98))
+
+
+### Documentation
+
+* **apple:** name the web files where they are now ([#5765](https://github.com/KinjiKawaguchi/agency/issues/5765)) ([dd42aa1](https://github.com/KinjiKawaguchi/agency/commit/dd42aa17ea2be6e9250585db32114a0e7272abaf))
+* say registering and ending a registration of a browser ([#5717](https://github.com/KinjiKawaguchi/agency/issues/5717)) ([2e21e33](https://github.com/KinjiKawaguchi/agency/commit/2e21e3306d95d6838d1e935d9437346864141317))
+* **web:** describe the folders as they are, and mend old paths ([#6369](https://github.com/KinjiKawaguchi/agency/issues/6369)) ([96ee18b](https://github.com/KinjiKawaguchi/agency/commit/96ee18bf3803b4b4f0d1662b2e16e7f804d0cad0))
+
 ## [0.11.1](https://github.com/KinjiKawaguchi/agency/compare/apple-v0.11.0...apple-v0.11.1) (2026-12-21)
 
 
