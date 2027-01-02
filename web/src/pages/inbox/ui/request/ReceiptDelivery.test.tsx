@@ -128,6 +128,36 @@ it.each(['refused', 'applied'] as const)('shows the matching %s log alongside th
   expect(posts).toBe(1)
 })
 
+it.each([
+  ['the answer and the log', 'envelopeCutShort', 'envelopeCutShort'],
+  ['the log alone', undefined, 'envelopeCutShort'],
+  ['the answer alone', 'envelopeCutShort', undefined],
+] as const)('does not say that a decision was not accepted when nobody can know, by %s', async (_from, answered, recorded) => {
+  const node = createTestNode()
+  const user = userEvent.setup()
+  let logged: DecisionEntry | undefined
+  const client = createApiClient((request) => {
+    if (logged !== undefined && request.method === 'GET' && new URL(request.url).pathname === '/api/decisions') return Promise.resolve(Response.json({ entries: [logged] }))
+    if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+    return Promise.resolve(Response.json({ error: 'The home node refused the answer.', code: answered }, { status: 409 }))
+  })
+  renderApp({ path: PROPOSAL_OPEN, node, client, enrolled: true })
+  await user.click((await openDecide()).getByRole('checkbox', { name: /Approve/ }))
+  await user.click(screen.getByRole('button', { name: 'Decide with “Approve”' }))
+  await screen.findByRole('button', { name: 'Decide again' })
+  const kept = loadOutbox()[0]
+  if (kept?.kind !== 'answer') throw new Error('A signed answer must be kept')
+  const { id, target, at, kind } = kept.envelope.body
+  const state = { kind: 'refused', message: 'The team declined this answer.', ...(recorded === undefined ? {} : { code: recorded }) } as const
+  logged = { id, target, kind, org: kept.org, team: kept.team, text: '', decidedAt: at, choice: 'approve', choiceLabel: 'Approve', state }
+  await refreshQueries(DECISIONS_KEY)
+  const article = within(screen.getByRole('article', { name: 'Add a second frontend agent' }))
+  expect(await article.findByText('Not known if it took effect')).toBeVisible()
+  expect(article.getByText('It is not known whether this took effect. Check how it stands now before you decide again.')).toBeVisible()
+  expect(article.queryByText(/did not accept|declined|refused/)).not.toBeInTheDocument()
+  expect(article.getByRole('button', { name: 'Decide again' })).toBeVisible()
+})
+
 it('retries the same signed answer and gives it up before reopening the decision after a refusal', async () => {
   const node = createTestNode()
   const posts: unknown[] = []

@@ -127,5 +127,5 @@ export function ReceiptCard({ me, id, itemKey, choice, note, isSigning = false, 
     const isHeldUp = outbox.isPaused
     return waitingCard(t, { title: words.sending, reason: isHeldUp ? t.inboxPage.decided.signInEnded : words.unconfirmedWhy, choice, note, action, isHeldUp })
   }
-  return <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={teamLabel} isPaused={outbox.isPaused} recordedRefusal={entry?.state.kind === 'refused' ? entry.state.message : undefined} answeredFor={answeredFor(t, entry)} nextRequest={recovery === undefined ? undefined : action} onRetry={() => outbox.sendAgain(id)} onDiscard={discard} />
+  return <UnsentReceipt entry={kept} choice={choice} note={note} teamLabel={teamLabel} isPaused={outbox.isPaused} recordedRefusal={entry?.state.kind === 'refused' ? entry.state : undefined} answeredFor={answeredFor(t, entry)} nextRequest={recovery === undefined ? undefined : action} onRetry={() => outbox.sendAgain(id)} onDiscard={discard} />
 }
