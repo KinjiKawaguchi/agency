@@ -20,6 +20,8 @@ export type HeldChange = Omit<RootChangeRef, 'kind' | 'member' | 'what' | 'custo
   custody?: readonly string[]
   /** What a held `unitChange` does, one change to a line, in the node's English. */
   changes?: readonly string[]
+  /** Each of `changes` as fields, as it came: `linesOf` (`entities/org-change`) reads it where the lines are drawn, so that no other page carries the reader. */
+  changeDetails?: unknown
 }
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
@@ -57,7 +59,7 @@ export function rootChangesOf(me: Me): HeldChange[] {
     const fields = {
       what: text(given.what), kind: text(given.kind), member: text(given.member), label: text(given.label), device: text(given.device),
       team: text(given.team), epic: text(given.epic), kpi: text(given.kpi), replaces: text(given.replaces), unit: text(given.unit), value: text(given.value), by: text(given.by),
-      weeklyBudgetUsd: whole(given.weeklyBudgetUsd), custody: texts(given.custody), changes: texts(given.changes),
+      weeklyBudgetUsd: whole(given.weeklyBudgetUsd), custody: texts(given.custody), changes: texts(given.changes), changeDetails: given.changeDetails,
       newKpi: newKpiOf(given.newKpi),
     }
     return [{ id: one, org: orgId, receivedAt: at, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) }]
