@@ -79,6 +79,14 @@ async fn delegated_pair_limited(
     limited: impl FnOnce(AgentDelegation) -> AgentDelegation,
 ) -> (Running, Running) {
     let (alice, _) = super::alice().await;
+    delegated_over(alice, limited).await
+}
+
+/// As `delegated_pair_limited`, over `alice`, as `super::alice` gives it.
+pub async fn delegated_over(
+    alice: Running,
+    limited: impl FnOnce(AgentDelegation) -> AgentDelegation,
+) -> (Running, Running) {
     let bob = joined_bob(&alice).await;
     put_org_in_units(
         &alice,

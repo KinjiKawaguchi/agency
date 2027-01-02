@@ -9,6 +9,7 @@ use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::push::Candidate;
+use crate::push_versions::UnreadVersion;
 use agency_proto::clock::Duration;
 use agency_proto::history::HistoryEntry;
 use agency_proto::OrgDefinition;
@@ -74,7 +75,11 @@ fn candidate(
 
 /// The agents' versions of the orgs this node's account is the root of, by the key of their unit, hour and kind: the first
 /// of each group.
-pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
+pub(crate) fn unit_candidates(
+    node: &Node,
+    is_hidden: bool,
+    unread: &mut BTreeSet<UnreadVersion>,
+) -> Result<Vec<Candidate>> {
     let account = node.account();
     let since = node.now() - Duration::hours(WITHIN_HOURS);
     let mut told = BTreeSet::new();
@@ -85,7 +90,8 @@ pub(crate) fn unit_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candid
         .into_iter()
         .filter(|doc| doc.body.root.account == account)
     {
-        for entry in recent_agent_entries(node, &doc.body.org, VERSIONS_CONSIDERED, since)? {
+        for entry in recent_agent_entries(node, &doc.body.org, VERSIONS_CONSIDERED, since, unread)?
+        {
             if let Some(one) = candidate(&doc.body, &entry, is_hidden) {
                 if told.insert(one.key.clone()) {
                     found.push(one);
