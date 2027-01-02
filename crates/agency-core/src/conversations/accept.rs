@@ -63,15 +63,15 @@ pub async fn accept_message(
 }
 
 /// What a copy of a taken id is told: `duplicate` once the message is settled, and "send it again later" while this node
-/// has it in hand, since the runtime may yet fail and the sender lets a duplicate go. None for an id that is not taken,
-/// and for one whose hand-over was cut short while nothing is known of it: a runtime stores nothing twice for the same
-/// id, so it is handed over again. What the store says is read once: a hand-over may end between two reads.
+/// has it in hand, since the runtime may yet fail and the sender lets a duplicate go. None while nothing is known of it,
+/// for an id that is not taken and for one whose hand-over was cut short: a runtime stores nothing twice for the same id,
+/// so it is handed over again. An id that is not taken is known when this node told its writer how it ended, and stopped
+/// before its outbox let it go. What the store says is read once: a hand-over may end between two reads.
 fn copy_of(node: &Node, message: &Message) -> Result<Option<Accepted>> {
     match crate::strict_records::message_taken(node, &message.id)? {
-        None => Ok(None),
         Some(TakenMessage::Settled) => Ok(Some(Accepted::Duplicate)),
         Some(TakenMessage::InHand) if node.in_hand().holds(&message.id) => Err(in_hand()),
-        Some(TakenMessage::InHand) => {
+        None | Some(TakenMessage::InHand) => {
             let kept =
                 crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
             Ok(is_known(&kept, &message.id).then_some(Accepted::Duplicate))
@@ -132,8 +132,9 @@ fn note_settled(node: &Node, message: &Message) {
 /// What a runtime's failure leaves. It never undoes what is known by now: a message that the runtime's own conversation
 /// told of meanwhile is settled, as if the runtime had answered. The entry and the mark of a message that the runtime may
 /// have stored stay as they are, and the next copy is handed over again: one that was handed over before, and one whose
-/// answer did not come in time. Else a 400 or a 404 is final, and the entry says `refused` with the node's own words, and
-/// any other failure frees the slot (the id and the entry), since the outbox tries the same message again.
+/// runtime ran and gave no answer that can be read. Else a 400 or a 404 is final, and the entry says `refused` with the
+/// node's own words, and any other failure frees the slot (the id and the entry), since the outbox tries the same message
+/// again.
 fn settle_refusal(
     node: &Node,
     message: &Message,
@@ -147,7 +148,7 @@ fn settle_refusal(
         return Ok(Accepted::Applied);
     }
     let error = message_refusal(failure);
-    if is_repeat || failure.is_stall() {
+    if is_repeat || failure.may_have_acted() {
         return Err(error);
     }
     if failure.is_refusal() {

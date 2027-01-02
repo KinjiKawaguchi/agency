@@ -343,7 +343,8 @@ pub(crate) async fn refused_here(
 }
 
 /// After the outbox settled a message for a team on another node: a refusal or an expiry is said on the member's own
-/// copy. After a delivery only which node took it is noted: that node says what became of it next. A team on this node is
+/// copy, unless more is known of it by now: a try this node stopped waiting for may have reached the agent. After a
+/// delivery only which node took it is noted: that node says what became of it next. A team on this node is
 /// `refused_here`'s, under the write lock.
 pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result<()> {
     let ParcelBody::Message(signed) = &parcel.body else {
@@ -369,6 +370,9 @@ pub(crate) fn settled(node: &Node, parcel: &Parcel, outcome: &Outcome) -> Result
     // The member's copy is also written by `keep_message`, under the same lock; the outbox holds no lock here.
     let _intake = node.intake();
     let kept = crate::strict_records::conversation_to_keep(node, &message.org, &message.team)?;
+    if is_known(&kept, &message.id) {
+        return Ok(());
+    }
     let reason = (state == MessageState::Refused).then(|| reason.clone());
     store(
         node,
