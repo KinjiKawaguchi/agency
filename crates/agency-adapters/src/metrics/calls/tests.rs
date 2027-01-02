@@ -275,6 +275,7 @@ async fn what_another_node_answered_is_the_class_of_its_status_and_a_failure_is_
         Some(PeerError::Status {
             status: code,
             message: "refused".into(),
+            code: None,
         })
     };
     call(status(500), Duration::ZERO).await;

@@ -12,13 +12,15 @@ interface RefusedAnswerProps {
   teamLabel: string
   recovery: AnswerRecovery
   reason?: string
+  /** Said in place of "not accepted", when the decision may have taken effect. */
+  title?: string | undefined
   next?: ReactNode
   onRecover: (choiceOnly: boolean) => void
   children: ReactNode
 }
 
 /** Both receipts offer the same recovery after the team reports the same outcome. */
-export function RefusedAnswer({ org, team, teamLabel, recovery, reason, next, onRecover, children }: RefusedAnswerProps) {
+export function RefusedAnswer({ org, team, teamLabel, recovery, reason, title, next, onRecover, children }: RefusedAnswerProps) {
   const { t } = useI18n()
   const words = t.requestParts.receipt
   const current = useCurrentRequestRead(org, team, () => onRecover(false))
@@ -32,7 +34,7 @@ export function RefusedAnswer({ org, team, teamLabel, recovery, reason, next, on
   )
 
   return (
-    <FramedNotice title={choiceOnly ? wordsRefused : words.notAccepted} reason={choiceOnly ? words.wordsWhy : recovery === 'readCurrent' ? words.currentWhy : reason} actions={<>{action}{next}</>}>
+    <FramedNotice title={choiceOnly ? wordsRefused : (title ?? words.notAccepted)} reason={choiceOnly ? words.wordsWhy : recovery === 'readCurrent' ? words.currentWhy : reason} actions={<>{action}{next}</>}>
       {current.state === 'failed' ? <p role="status">{words.currentUnreadable}</p> : null}
       {children}
     </FramedNotice>

@@ -4,8 +4,8 @@
 use crate::push_facts::{recovery_facts, unit_facts};
 use agency_core::config::PushConfig;
 use agency_core::notice::{
-    approved_text, recovery_text, request_text, root_change_text, team_node_key, team_node_name,
-    unit_text,
+    approved_text, outcome_unknown_text, recovery_text, request_text, root_change_text,
+    team_node_key, team_node_name, unit_text,
 };
 use agency_core::ports::{Clock, Notifier};
 use agency_core::push::{Notice, NoticeKind, PushError};
@@ -197,12 +197,17 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
             team,
             id,
             title,
+            is_outcome_unknown,
         } => (
-            localized(
-                "PUSH_DECISION_REFUSED",
-                "PUSH_DECISION_REFUSED_NO_TITLE",
-                title.as_ref(),
-            ),
+            if *is_outcome_unknown {
+                json!({ "body": outcome_unknown_text(title.as_deref()) })
+            } else {
+                localized(
+                    "PUSH_DECISION_REFUSED",
+                    "PUSH_DECISION_REFUSED_NO_TITLE",
+                    title.as_ref(),
+                )
+            },
             json!({ "type": "decision", "org": org, "team": team, "id": id }),
         ),
         NoticeKind::RootApproved {

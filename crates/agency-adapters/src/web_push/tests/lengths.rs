@@ -46,6 +46,7 @@ pub(super) fn every_kind(text: Option<&str>) -> Vec<Notice> {
             team: id("app"),
             id: "dec-1".into(),
             title: text(),
+            is_outcome_unknown: true,
         },
         NoticeKind::Recovery {
             org: id("acme"),

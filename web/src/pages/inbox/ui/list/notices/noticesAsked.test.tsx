@@ -16,7 +16,7 @@ it('asks for the frame where the viewer may be told of their nodes, though nothi
   const at = (hasNodes: boolean) => (
     <QueryClientProvider client={createQueryClient([0, 0])}>
       <I18nProvider initial="en">
-        <InboxNotices isSeen teams={[]} unsentCount={0} onShowUnsent={() => undefined} isShort={false} hasNodes={hasNodes} />
+        <InboxNotices isSeen teams={[]} unsent={{ unsent: 0, unknown: 0 }} onShowUnsent={() => undefined} isShort={false} hasNodes={hasNodes} />
       </I18nProvider>
     </QueryClientProvider>
   )

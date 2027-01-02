@@ -185,7 +185,7 @@ async fn an_envelope_that_waited_past_its_life_is_refused_as_expired_and_not_a_s
     let log = agency_core::client::decision_log(&alice.node, None).unwrap();
     let state = &log.entries[0].state;
     assert!(
-        matches!(state, agency_proto::client::DecisionState::Refused { message } if message == "expired before it was delivered"),
+        matches!(state, agency_proto::client::DecisionState::Refused { message, .. } if message == "expired before it was delivered"),
         "{state:?}"
     );
 }

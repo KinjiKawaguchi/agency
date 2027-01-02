@@ -383,6 +383,41 @@ describe('going through the requests one after another', () => {
     expect((await run()).querySelector('.run-end')).toHaveTextContent('2decided')
   })
 
+  it.each([409, 202])('tells an answer that may have taken effect apart from those not sent, refused at once or later (%i)', async (status) => {
+    const node = createTestNode()
+    let logged: unknown
+    const state = { kind: 'refused', message: 'The node stopped.', code: 'envelopeCutShort' }
+    const answering: typeof node = {
+      ...node,
+      handle: async (request: Request) => {
+        if (logged !== undefined && new URL(request.url).pathname === '/api/decisions') return Response.json({ entries: [logged] })
+        if (request.method !== 'POST' || !request.url.endsWith('/envelopes')) return node.handle(request)
+        const { envelope: { body } } = await request.clone().json() as { envelope: { body: { id: string; kind: string; target: string; at: string } } }
+        if (body.target !== 'r-20261124-113000-c3d4') return node.handle(request)
+        if (status === 409) return Response.json({ error: state.message, code: state.code }, { status })
+        logged = { id: body.id, kind: body.kind, target: body.target, org: 'acme', team: 'app', text: '', decidedAt: body.at, state }
+        return Response.json({ outcome: 'queued' }, { status })
+      },
+    }
+    const { user } = await start(PROPOSAL, answering)
+    await user.click(await option(/Approve/))
+    await pass(PRESSED)
+    for (let turn = 0; turn < 2; turn += 1) {
+      const answer = (await run()).querySelector<HTMLElement>('.dock-option')
+      if (answer !== null) await user.click(answer)
+      else {
+        await user.type(within(await run()).getByRole('textbox', { name: 'Reply' }), 'My answer.')
+        await user.click(await option(/^Reply$/))
+      }
+      await pass(PRESSED)
+    }
+    await pass(HELD_MS)
+    await waitFor(() => expect(node.decisions()).toHaveLength(2))
+    await refreshQueries()
+    await waitFor(async () => expect((await run()).querySelector('.run-end')).toHaveTextContent('1not known if it took effect'))
+    expect((await run()).querySelector('.run-end')).not.toHaveTextContent('not sent')
+  })
+
   it('keeps Undo available for a pending reply while reporting a comment on the next request', async () => {
     const { user, node } = await start(QUESTION)
     await user.click(await option(/^Add a comment$/))

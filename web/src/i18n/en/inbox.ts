@@ -85,6 +85,7 @@ const inboxDetails = {
     title: 'Handled',
     commentOnly: 'Only a comment',
     failed: 'Could not be sent',
+    unknown: 'Not known if it took effect',
     resend: 'Send again',
     resendFor: (title: string) => `Send again: ${title}`,
     discard: 'Discard',

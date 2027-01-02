@@ -150,6 +150,32 @@ describe('what is new, said by the operating system while the page is hidden', (
     await waitFor(() => expect(history.location.pathname).toBe('/desk'))
   })
 
+  it('leads a decision that may have taken effect to its card, which has the reason and the way to decide again', async () => {
+    const id = 'c'.repeat(32)
+    const entry = { id, org: 'acme', team: 'app', kind: 'answer', target: 'r-1', title: 'Ship it?', text: 'Go.', decidedAt: new Date().toISOString(), state: { kind: 'refused', message: 'The node stopped.', code: 'envelopeCutShort' } }
+    const node = createTestNode()
+    let isLogged = false
+    const client = createApiClient((request) => {
+      const { pathname } = new URL(request.url)
+      if (pathname === `/api/decisions/${id}`) return Promise.resolve(Response.json(entry))
+      if (pathname === '/api/decisions') return Promise.resolve(Response.json({ entries: isLogged ? [entry] : [] }))
+      return node.handle(request)
+    })
+    renderApp({ path: '/org', node, client, enrolled: true })
+    await screen.findByRole('heading', { level: 1, name: 'Units' })
+    await settle()
+    isLogged = true
+    await refreshQueries()
+    await waitFor(() => expect(fake.shown).toHaveLength(1))
+    expect(fake.shown[0]?.options?.body).toBe('Not known if the decision “Ship it?” took effect')
+    vi.spyOn(window, 'focus').mockImplementation(() => undefined)
+    fake.shown[0]?.onclick?.()
+    const again = await screen.findByRole('button', { name: 'Decide again' })
+    const card = within(again.closest('article') as HTMLElement)
+    expect(card.getByText('Not known if it took effect')).toBeInTheDocument()
+    expect(card.getByText(/^It is not known whether this took effect\./)).toBeInTheDocument()
+  })
+
   it('says no title to the operating system when the node hides titles, though the page’s own notice keeps it', async () => {
     const node = createTestNode({ hidesTitles: true })
     renderApp({ path: '/org', node, enrolled: true })

@@ -469,9 +469,9 @@ async fn relay(
             outcome: DeviceChangeOutcome::Queued,
             message: Some(message),
         }),
-        Outcome::Refused(message) => Err(Error::new(
+        Outcome::Refused(refused) => Err(Error::new(
             ErrorKind::Conflict,
-            format!("the root's node refused: {message}"),
+            format!("the root's node refused: {}", refused.message),
         )),
     }
 }

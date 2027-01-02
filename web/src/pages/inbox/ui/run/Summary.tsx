@@ -11,6 +11,7 @@ const TALLY = [
   { is: 'inTalk', icon: 'chat' },
   { is: 'waiting', icon: 'clock' },
   { is: 'failed', icon: null },
+  { is: 'unknown', icon: null },
 ] as const
 
 /** Nothing waits any more: how many of each were done, and how many can go on. */

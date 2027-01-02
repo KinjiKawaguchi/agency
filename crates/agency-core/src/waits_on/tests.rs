@@ -216,11 +216,13 @@ fn what_a_failure_says_of_the_node() {
             PeerError::Status {
                 status: 500,
                 message,
+                code: None,
             },
             Sign::Answered,
         ),
         (PeerError::Unread("torn".into()), Sign::Answered),
         (PeerError::Unreachable("no answer".into()), Sign::Silent),
+        (PeerError::Unopened("refused".into()), Sign::Silent),
         (PeerError::NotConnected("no address".into()), Sign::Nothing),
     ];
     for (failure, sign) in signs {

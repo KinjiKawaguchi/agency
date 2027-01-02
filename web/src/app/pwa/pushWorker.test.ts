@@ -70,6 +70,18 @@ describe('a notice pushed by the node', () => {
     expect(decision).toMatchObject({ title: 'Agency', options: { body: 'A decision was refused', tag: 'decision/dec-1', data: { url: '/desk' } } })
   })
 
+  it('words a decision that may have taken effect as that, never as refused, and opens its card', async () => {
+    const agency = { type: 'decision', org: 'acme', team: 'app', id: 'dec-1', code: 'envelopeCutShort' }
+    const shown = (await pushed(payload({ agency, detail: 'Ship it?' }))).shown[0]
+    expect(shown).toMatchObject({ title: 'Agency', options: { body: 'Not known if the decision “Ship it?” took effect', tag: 'decision/dec-1', data: { url: '/desk?item=decided%3Adec-1' } } })
+    expect((await pushed(payload({ agency, detail: 'Ship it?' }), [], 'ja-JP')).shown[0]?.options.body).toBe('「Ship it?」の決定は、反映されたか分かりません')
+    expect((await pushed(payload({ agency }))).shown[0]?.options.body).toBe('Not known if a decision took effect')
+    expect((await pushed(payload({ agency }), [], 'ja-JP')).shown[0]?.options.body).toBe('反映されたか分からない決定があります')
+    expect((await pushed(payload({ agency: { ...agency, id: 'a/b' } }))).shown[0]?.options.data.url).toBe('/desk')
+    const other = (await pushed(payload({ agency: { ...agency, code: 'conflict' } }))).shown[0]?.options
+    expect([other?.body, other?.data.url]).toEqual(['A decision was refused', '/desk'])
+  })
+
   it('words an agent’s reply by the label the node gave, in both languages, tags it by its conversation and opens that conversation', async () => {
     const reply = { type: 'reply', org: 'acme', team: 'app', talkWith: 'lead' }
     expect((await pushed(payload({ agency: reply, detail: 'Lead' }))).shown[0]).toEqual({

@@ -126,7 +126,8 @@ impl<P> TimedPeers<P> {
                     Err(
                         PeerError::Unreachable(_)
                         | PeerError::Unread(_)
-                        | PeerError::NotConnected(_),
+                        | PeerError::NotConnected(_)
+                        | PeerError::Unopened(_),
                     ) => failure(elapsed, timeout),
                 })
             },

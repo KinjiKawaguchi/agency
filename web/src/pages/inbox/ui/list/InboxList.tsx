@@ -29,6 +29,7 @@ import { isToAnswer } from '../../model/toAnswer'
 import { unreadOf, useSeen } from './seen'
 import type { TroubledTeam } from '@/shared/useTeamsUnread'
 import { useSaysHere } from '@/shared/saidByPage'
+import { isOutcomeUnknown } from '@/shared/refusalCode'
 import { ReadFailed } from '@/shared/ui/read-failed'
 import { DeferredFramedNotice } from '@/shared/ui/deferred-framed-notice'
 import { PlainButton } from '@/shared/ui/plain-button'
@@ -185,7 +186,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
     entry.type === 'sign' ? (
       <SignCard key={entry.key} entry={entry} isSelected={entry.key === selected} query={conditions.query} isManyOrgs={isManyOrgs} onSelect={() => onSelect(entry.key)} />
     ) : (
-      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} isStopped={failed.has(entry.key)} onSelect={() => onSelect(entry.key)} />
+      <RequestCard status={labels && <labels.RequestStatus item={entry.item} />} key={entry.key} entry={entry} isSelected={entry.key === selected} isManyOrgs={isManyOrgs} query={conditions.query} isNew={seen[entry.key] === undefined && isWaiting(entry.item)} unread={unreadOf(entry, seen)} stopped={failed.get(entry.key)} onSelect={() => onSelect(entry.key)} />
     )
   const rows = (list: readonly InboxEntry[], label: string) => (
     <div className="inbox-rows" role="listbox" aria-label={label}>
@@ -193,8 +194,10 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
     </div>
   )
   const waitingRows = useRef<HTMLElement>(null)
-  const showUnsent = () => {
-    const mark = waitingRows.current?.querySelector('.failed-answer-label')
+  const stoppedAnswers = [...failed.values(), ...disclosures]
+  const unknown = stoppedAnswers.filter((answer) => isOutcomeUnknown(answer.code)).length
+  const showUnsent = (kind: 'unsent' | 'unknown') => {
+    const mark = waitingRows.current?.querySelector(`.failed-answer-label[data-kind='${kind}']`)
     const row = mark?.closest<HTMLElement>('button, summary')
     row?.focus({ preventScroll: true })
     ;(row ?? waitingRows.current)?.scrollIntoView?.({ block: 'center' })
@@ -217,7 +220,7 @@ export function InboxList({ me, items, stopped, selected, onSelect, conditions, 
       {isListLost ? null : <InboxTop SearchAndKinds={head.part?.SearchAndKinds} failures={head.failures} onTryAgain={ask} onPointerEnter={atTheirPlace?.onPointerEnter} me={me} raisers={raisers} conditions={conditions} onChange={setConditions} shownCount={shownCount} allCount={error === null && !isSomeUnknown ? allCount : undefined} />}
       {/* When no team was read, the list's own failure says it once; otherwise one line says which teams could not be read. */}
       {error === null ? (
-        <InboxNotices isSeen={isSeen} teams={troubled} unsentCount={failed.size + disclosures.length} onShowUnsent={showUnsent} isShort={me.orgs.some((org) => org.recovery !== undefined)} hasNodes={guestOf(me) === undefined} />
+        <InboxNotices isSeen={isSeen} teams={troubled} unsent={{ unsent: stoppedAnswers.length - unknown, unknown }} onShowUnsent={showUnsent} isShort={me.orgs.some((org) => org.recovery !== undefined)} hasNodes={guestOf(me) === undefined} />
       ) : (
         <InboxFailed error={error} onRetry={onRetry} isSeen={isSeen} isListLost={isListLost} />
       )}
