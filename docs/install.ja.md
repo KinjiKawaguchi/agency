@@ -211,21 +211,25 @@ sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-バイナリは、そのアカウントが実行できて書き込めない場所に置きます。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の前に `sudo -u _agency -H` を付け、`--dir /var/agency/node` を指定して実行してください。
+バイナリは、root が所有するフォルダに置きます。アカウントは実行でき、変えられるのは root だけになります。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の前に `sudo -u _agency -H` を付け、`--dir /var/agency/node` を指定して実行してください。
 
 ```sh
-sudo mkdir -p /usr/local/bin
-sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/bin/agency
+sudo mkdir -p /usr/local/agency/bin
+sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/agency/bin/agency
 cd /
-sudo -u _agency -H /usr/local/bin/agency --dir /var/agency/node init --account <あなたの id> --label "<あなたの名前>" --url http://127.0.0.1:4400
+sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <あなたの id> --label "<あなたの名前>" \
+  --url http://127.0.0.1:4400 --no-local-clients
 ```
 
-次に、デーモンのログを作り、自分のシェルの `PATH` を渡して（`sudo` はスクリプトに `sudo` 自身の `PATH` を渡すため）定義ファイルを書き、読み込みます。
+`--no-local-clients` は、自分のものも含めて、Mac のほかのアカウントをノードに入れないための指定です（[他のアカウントもログインするマシン](#他のアカウントもログインするマシン)）。付けないと、Mac のどのアカウントも `127.0.0.1` に届き、ノードの管理者として扱われます。あなたがそこで読めるものをすべて読め、あなたとして書き込めます。できないのは、あなたが署名に使うブラウザとアプリの署名が要ることだけです。サインインの設定があるノードでは、そのようなリクエストはあなたとして書き込めなくなりますが、あなたとして読むことはでき、チームのエージェントとして振る舞うこともできます。
+この指定を付けると、`http://127.0.0.1:4400/` は自分にも 403 を返します。アプリは、[Cloudflare Access](#cloudflare-access-の背後に置いて外から使う) か [OpenID Connect のプロバイダ](#openid-connect-のプロバイダで外から届くようにする)を通して、ノードの公開アドレスで開きます。ブラウザを追加する前に、どちらかを設定してください。チームのエージェントが `agency mcp` を使うには、[エージェント自身の鍵](#自分用の鍵を持つエージェント)が要ります。指定を省くのは、どのアカウントも、そこで動くどのプログラムも、自分と同じように信頼できる Mac だけにしてください。
+
+次に、デーモンのログを作り、デーモンに持たせる `PATH` を渡して定義ファイルを書き、読み込みます。
 
 ```sh
 sudo install -o _agency -g _agency -m 600 /dev/null /var/log/local.agency.node.log
-sudo env "PATH=$PATH" scripts/launchd-plist.sh --system _agency --agency /usr/local/bin/agency --dir /var/agency/node \
-  --out /Library/LaunchDaemons/local.agency.node.plist
+sudo scripts/launchd-plist.sh --system _agency --agency /usr/local/agency/bin/agency --dir /var/agency/node \
+  --path /usr/local/agency/bin:/usr/bin:/bin:/usr/sbin:/sbin --out /Library/LaunchDaemons/local.agency.node.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
 ```
 
@@ -244,7 +248,8 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
   sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
   ```
 
-- **ツールとログイン。** チームランタイムが実行するツールは、このアカウントが実行できる場所に置きます。macOS は自分のホームフォルダをほかのアカウントに閉じているので、その中のツールは、ディレクトリが `PATH` にあっても見つかりません。ツールには、このアカウントでログインします。ログインのコマンドを `sudo -u _agency -H` を付けて実行し（たとえば `sudo -u _agency -H gh auth login`）、Mac を再起動したあともログインしたままか確かめてください。自分のアカウントのログインは、デーモンには渡りません。
+- **`PATH`。** `PATH` にあるフォルダに書き込める人は、このアカウントで、その鍵を使って何が動くかを決められます。Homebrew のフォルダには、たいてい自分のアカウントが書き込めます。それが `PATH` にあると、自分として動くものは何でもノードとしても動けるので、アカウントを分けた意味がなくなります。`--path` には root が所有するフォルダだけを渡し、チームランタイムが実行するツール（scrum のハーネスなら `scrum`、`node`、`gh`）をそこに置いてください。上のバイナリと同じく `sudo` でコピーし、自分のフォルダへのリンクにはしません。スクリプトは、root 以外も書き込めるフォルダとバイナリをひとつずつ警告し、定義ファイルはそのまま書きます。
+- **ログイン。** ツールには、このアカウントでログインします。ログインのコマンドを `sudo -u _agency -H` を付けて実行し（たとえば `sudo -u _agency -H gh auth login`）、Mac を再起動したあともログインしたままか確かめてください。自分のアカウントのログインは、デーモンには渡りません。
 - **プラグイン。** Linux のシステムのユニットと違い、デーモンはプラグインのプロセスを抑えません。プラグインがノードのプロセスグループの外に出したプロセスは、ノードが終わっても残ります。
 - **すでにあるノード。** この手順は新しいノードを作るものです。キーチェーンの鍵は取り出してコピーできないので、自分のアカウントのノードを移すには、フォルダを動かすだけでは足りません。その手順はここにはありません。
 

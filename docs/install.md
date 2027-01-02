@@ -205,21 +205,25 @@ sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-Put the binary where the account can run it and not write it, and create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H` in front of `agency` and with `--dir /var/agency/node`.
+Put the binary in a folder that root owns, so that the account can run it and nobody but root can change it. Then create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H` in front of `agency` and with `--dir /var/agency/node`.
 
 ```sh
-sudo mkdir -p /usr/local/bin
-sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/bin/agency
+sudo mkdir -p /usr/local/agency/bin
+sudo install -o root -g wheel -m 755 ~/.local/bin/agency /usr/local/agency/bin/agency
 cd /
-sudo -u _agency -H /usr/local/bin/agency --dir /var/agency/node init --account <your id> --label "<your name>" --url http://127.0.0.1:4400
+sudo -u _agency -H /usr/local/agency/bin/agency --dir /var/agency/node init --account <your id> --label "<your name>" \
+  --url http://127.0.0.1:4400 --no-local-clients
 ```
 
-Then make the daemon's log, write its file with the `PATH` of your shell (`sudo` would give the script its own), and load it:
+`--no-local-clients` is what keeps the other accounts of the Mac, your own included, out of the node ([A machine that other accounts log in to](#a-machine-that-other-accounts-log-in-to)). Without it, every account of the Mac reaches `127.0.0.1` and speaks to the node as its owner: it reads everything you can read there, and writes as you, except for what one of your devices must sign. Once the node has a sign-in setting, such a request no longer writes as you, but it still reads as you, and it can act as an agent of your teams.
+With the option, `http://127.0.0.1:4400/` answers 403 to you too. You open the app at the node's public address, through [Cloudflare Access](#reaching-a-node-from-outside-with-cloudflare-access) or [an OpenID Connect provider](#reaching-a-node-from-outside-with-an-openid-connect-provider), so set up one of them before you add your browser. The agents of its teams need [a key of their own](#an-agent-with-a-key-of-its-own) for `agency mcp`. Leave the option out only on a Mac where you trust every account, and every program that runs as one, as you trust yourself.
+
+Then make the daemon's log, write its file with the `PATH` it is to have, and load it:
 
 ```sh
 sudo install -o _agency -g _agency -m 600 /dev/null /var/log/local.agency.node.log
-sudo env "PATH=$PATH" scripts/launchd-plist.sh --system _agency --agency /usr/local/bin/agency --dir /var/agency/node \
-  --out /Library/LaunchDaemons/local.agency.node.plist
+sudo scripts/launchd-plist.sh --system _agency --agency /usr/local/agency/bin/agency --dir /var/agency/node \
+  --path /usr/local/agency/bin:/usr/bin:/bin:/usr/sbin:/sbin --out /Library/LaunchDaemons/local.agency.node.plist
 sudo launchctl bootstrap system /Library/LaunchDaemons/local.agency.node.plist
 ```
 
@@ -238,7 +242,8 @@ The daemon's file belongs to root and nobody else may write it: launchd refuses 
   sudo plutil -insert EnvironmentVariables.AGENCY_SEQUENCER_KEYS_IN_FILES -string 1 /Library/LaunchDaemons/local.agency.node.plist
   ```
 
-- **Tools and logins.** The account must be able to run the tools the team runtime runs: a tool inside your home folder, which macOS closes to other accounts, is not found even when its directory is on the `PATH`. The tools log in as the account: run their login with `sudo -u _agency -H` (for example `sudo -u _agency -H gh auth login`), and check that they still are after the Mac restarted. Your own account's logins are not the daemon's.
+- **The `PATH`.** Whoever may write a folder on it decides what runs as the account, with its keys. Your own account usually may write Homebrew's folders, so with one of them on the `PATH`, whatever runs as you can run as the node too, and the account of its own separates nothing. Give `--path` only folders that root owns, and put the tools the team runtime runs there (for the scrum harness, `scrum`, `node` and `gh`): copies with `sudo`, as for the binary above, not links into a folder of yours. The script warns of each folder, and of the binary, that somebody other than root may write, and writes the file all the same.
+- **Logins.** The tools log in as the account: run their login with `sudo -u _agency -H` (for example `sudo -u _agency -H gh auth login`), and check that they still are after the Mac restarted. Your own account's logins are not the daemon's.
 - **Plugins.** The daemon does not hold a plugin's processes as the system unit on Linux does: a process that a plugin moves out of the node's process group outlives the node.
 - **A node you have.** This makes a new node. Keys in a keychain cannot be copied out of it, so moving the node of your own account takes more than moving its folder, and is not described here.
 
