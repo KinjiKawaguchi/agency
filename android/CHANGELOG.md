@@ -1,5 +1,97 @@
 # Changelog
 
+## [0.9.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.8.0...android-v0.9.0) (2027-01-02)
+
+
+### Features
+
+* **android:** add an always-connected mode for sooner notices ([#5296](https://github.com/KinjiKawaguchi/agency/issues/5296)) ([346ab0c](https://github.com/KinjiKawaguchi/agency/commit/346ab0cfa9d295bba3175c253c03af2449f08ac4))
+* **android:** connect to the kept home when a notice is tapped ([#5279](https://github.com/KinjiKawaguchi/agency/issues/5279)) ([2f3d220](https://github.com/KinjiKawaguchi/agency/commit/2f3d22060bc629a13d98c0332026f8b3fc334af3))
+* **android:** count the agents and list the nodes in members ([#5359](https://github.com/KinjiKawaguchi/agency/issues/5359)) ([2c69442](https://github.com/KinjiKawaguchi/agency/commit/2c69442e919006c8a77344a4e8511626df9a8312))
+* **android:** keep reading while locked in the always-connected mode ([#5372](https://github.com/KinjiKawaguchi/agency/issues/5372)) ([9e9e6df](https://github.com/KinjiKawaguchi/agency/commit/9e9e6dfdb0e1eb33710822216fb12053b632c665))
+* **android:** list the units below on the targets tab ([#5356](https://github.com/KinjiKawaguchi/agency/issues/5356)) ([bcc7e79](https://github.com/KinjiKawaguchi/agency/commit/bcc7e79db84c647d62ec5084e816766dea53f41e))
+* **android:** make claim links and approve claims in settings ([#5567](https://github.com/KinjiKawaguchi/agency/issues/5567)) ([241b367](https://github.com/KinjiKawaguchi/agency/commit/241b36725f877a40d36935278eeafc3af191e4d3))
+* **android:** open the inbox from the requests waiting on a page ([#5352](https://github.com/KinjiKawaguchi/agency/issues/5352)) ([ec56f3e](https://github.com/KinjiKawaguchi/agency/commit/ec56f3e689a0b511bcba10de0b230634dae6fbaf))
+* **android:** open the talk with an agent from its page ([#5351](https://github.com/KinjiKawaguchi/agency/issues/5351)) ([3f7fad2](https://github.com/KinjiKawaguchi/agency/commit/3f7fad2b6b5090cf96059c671e8612718ac4a82f))
+* **android:** say when the node asks about a claim on its Mac ([#5584](https://github.com/KinjiKawaguchi/agency/issues/5584)) ([899ca6b](https://github.com/KinjiKawaguchi/agency/commit/899ca6b90aa282609df62ae1bfa512da4385c321))
+* **android:** set a plugin's rule limits and what a broken rule does ([#5362](https://github.com/KinjiKawaguchi/agency/issues/5362)) ([4bd29ce](https://github.com/KinjiKawaguchi/agency/commit/4bd29ceec8f091b6112446733296a74969af21ab))
+* **android:** show the results by the unit's targets ([#5398](https://github.com/KinjiKawaguchi/agency/issues/5398)) ([8279293](https://github.com/KinjiKawaguchi/agency/commit/8279293ff39ea44525c3ada96b1db6db6d4671a8))
+* **android:** tell of a change that waits for the owner's signature ([#5304](https://github.com/KinjiKawaguchi/agency/issues/5304)) ([50c157d](https://github.com/KinjiKawaguchi/agency/commit/50c157d891fcdf68daa012d6225de3148e8ffcf0))
+* **android:** tell when a team's node is silent for 24 hours ([#5306](https://github.com/KinjiKawaguchi/agency/issues/5306)) ([a1b5a87](https://github.com/KinjiKawaguchi/agency/commit/a1b5a8786ef97f8af7730090e30c2b90ba92d296))
+* **android:** the owner adds an org's first KPI from the goal tab ([#5371](https://github.com/KinjiKawaguchi/agency/issues/5371)) ([a4f63e9](https://github.com/KinjiKawaguchi/agency/commit/a4f63e9efcc2568200f6f92125056a23189c8c18))
+* **android:** the owner sets who may write to a team's agents ([#5305](https://github.com/KinjiKawaguchi/agency/issues/5305)) ([bbfd486](https://github.com/KinjiKawaguchi/agency/commit/bbfd486174662b91b6bb37e030b1c5fa9f0e7d1b))
+* **android:** the settings list beside the open page when wide ([#5353](https://github.com/KinjiKawaguchi/agency/issues/5353)) ([e57f7c2](https://github.com/KinjiKawaguchi/agency/commit/e57f7c2c0ca3341a05982aa6b6b1c1f5b68cb9fd))
+* **android:** turn each kind of notice on or off in the settings ([#5288](https://github.com/KinjiKawaguchi/agency/issues/5288)) ([699e2b0](https://github.com/KinjiKawaguchi/agency/commit/699e2b0bcd3e1fa6921b0faefb1a5b5ece000ca3))
+* **apps:** name an organization's changes as the web does ([#6384](https://github.com/KinjiKawaguchi/agency/issues/6384)) ([f3abde4](https://github.com/KinjiKawaguchi/agency/commit/f3abde4e096211ba1f597ba51d01b2a4922e81fb)), closes [#6375](https://github.com/KinjiKawaguchi/agency/issues/6375)
+* **apps:** say on a KPI that its plugin cannot be read ([#5477](https://github.com/KinjiKawaguchi/agency/issues/5477)) ([3eb26be](https://github.com/KinjiKawaguchi/agency/commit/3eb26be85279219f2723af5997ab2cb47a146e6f))
+* **apps:** say on a KPI why its plugin has no number ([#5503](https://github.com/KinjiKawaguchi/agency/issues/5503)) ([b954b89](https://github.com/KinjiKawaguchi/agency/commit/b954b895d447fb5e50e05156d5ae7a237e7cdb74))
+* **apps:** say why a notified request is not in the inbox ([#5441](https://github.com/KinjiKawaguchi/agency/issues/5441)) ([e24cf34](https://github.com/KinjiKawaguchi/agency/commit/e24cf34eb97e2d1006e063ca339de07592d9f421))
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* **inbox:** describe a held org KPI addition in Japanese ([#5374](https://github.com/KinjiKawaguchi/agency/issues/5374)) ([c9aca9c](https://github.com/KinjiKawaguchi/agency/commit/c9aca9c9d534413ca09c21bdb56975d4f38a0f90))
+* **proto:** list held approvals as a capability ([#5547](https://github.com/KinjiKawaguchi/agency/issues/5547)) ([545245b](https://github.com/KinjiKawaguchi/agency/commit/545245b39c84a2fde561e74876d0f9b224bdaf48))
+* **web,android:** show the seats no one has joined in each unit ([#5539](https://github.com/KinjiKawaguchi/agency/issues/5539)) ([26a7526](https://github.com/KinjiKawaguchi/agency/commit/26a7526e2a34b86b7538cfb2c7fe49700077ec81))
+* **web:** explain changes and gaps in organization history ([#6004](https://github.com/KinjiKawaguchi/agency/issues/6004)) ([23a357b](https://github.com/KinjiKawaguchi/agency/commit/23a357b1728918e832b0d7823f140ab8d07d52ae)), closes [#5897](https://github.com/KinjiKawaguchi/agency/issues/5897)
+* **web:** keep a member’s state and team in view ([#6034](https://github.com/KinjiKawaguchi/agency/issues/6034)) ([6749f4e](https://github.com/KinjiKawaguchi/agency/commit/6749f4e7fabbcf71c5b46aabd450748f9db02654)), closes [#5888](https://github.com/KinjiKawaguchi/agency/issues/5888)
+* **web:** keep only settings in settings, and list them in the menu ([#5729](https://github.com/KinjiKawaguchi/agency/issues/5729)) ([d0ee400](https://github.com/KinjiKawaguchi/agency/commit/d0ee4003571c9c5b8f592f3aad53dd74e7cd943d))
+* **web:** keep plugin rules and settings beside each team plugin ([#6089](https://github.com/KinjiKawaguchi/agency/issues/6089)) ([df47d67](https://github.com/KinjiKawaguchi/agency/commit/df47d67885ffe8f7658d8fac2d74ecbf3eb0bca4)), closes [#5887](https://github.com/KinjiKawaguchi/agency/issues/5887)
+* **web:** keep the organization chart in view while searching ([#6021](https://github.com/KinjiKawaguchi/agency/issues/6021)) ([0755b29](https://github.com/KinjiKawaguchi/agency/commit/0755b29c8ee4663fd2fcc14e6e97c266cd8c4020)), closes [#5886](https://github.com/KinjiKawaguchi/agency/issues/5886)
+* **web:** make claim links and approve claims on the members screen ([#5575](https://github.com/KinjiKawaguchi/agency/issues/5575)) ([43987c8](https://github.com/KinjiKawaguchi/agency/commit/43987c88748b997cf35fd488caca3d12a625df5a))
+* **web:** open the card on a name in the organization and the menu ([#5952](https://github.com/KinjiKawaguchi/agency/issues/5952)) ([2a9fd0e](https://github.com/KinjiKawaguchi/agency/commit/2a9fd0e0c7fec3c01cccd634399d09e9ac52ea55)), closes [#5874](https://github.com/KinjiKawaguchi/agency/issues/5874)
+* **web:** put members, seats and parties in one list ([#5771](https://github.com/KinjiKawaguchi/agency/issues/5771)) ([7a25435](https://github.com/KinjiKawaguchi/agency/commit/7a25435080a18b0b56df490b4db341bef7d87d7c)), closes [#5739](https://github.com/KinjiKawaguchi/agency/issues/5739)
+* **web:** quote selections from request pages ([#6117](https://github.com/KinjiKawaguchi/agency/issues/6117)) ([84579ad](https://github.com/KinjiKawaguchi/agency/commit/84579adaea8bff8abadc0e3c1513f9b8177359cb)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** say who changed what in the org history ([#5761](https://github.com/KinjiKawaguchi/agency/issues/5761)) ([094746d](https://github.com/KinjiKawaguchi/agency/commit/094746d966a17f0f6f073dec519392c4e7f35a99))
+* **web:** show members and keep join approvals in place ([#5979](https://github.com/KinjiKawaguchi/agency/issues/5979)) ([c100c6d](https://github.com/KinjiKawaguchi/agency/commit/c100c6d48fc65dda6496c4b415e7f2122af8f28a)), closes [#5899](https://github.com/KinjiKawaguchi/agency/issues/5899)
+* **web:** show requests and changes to sign as one inbox list ([#5967](https://github.com/KinjiKawaguchi/agency/issues/5967)) ([79b9648](https://github.com/KinjiKawaguchi/agency/commit/79b9648c5c0e3f8f3fe902bf5d656d536f568a5c))
+* **web:** show the lines of the org's chart, and who heads a unit ([#5811](https://github.com/KinjiKawaguchi/agency/issues/5811)) ([27d068d](https://github.com/KinjiKawaguchi/agency/commit/27d068d6d5686f8dc0dcbbe1f773090b7f3aef03))
+* **web:** show who asks in the inbox, and others' requests on demand ([#5776](https://github.com/KinjiKawaguchi/agency/issues/5776)) ([2405ccf](https://github.com/KinjiKawaguchi/agency/commit/2405ccf55658127ba148915cc682421838ad3d6e))
+* **web:** the owner approves a held change from a browser ([#5252](https://github.com/KinjiKawaguchi/agency/issues/5252)) ([5746045](https://github.com/KinjiKawaguchi/agency/commit/5746045c2be69246f9d658d95422fbc923eb8f5c))
+
+
+### Bug fixes
+
+* **android:** a page that hangs does not hold the next one ([#6387](https://github.com/KinjiKawaguchi/agency/issues/6387)) ([f2bca0e](https://github.com/KinjiKawaguchi/agency/commit/f2bca0e4b0868bd0a15bed8cfed7e46473cd6005))
+* **android:** change the home node from its row in settings ([#5850](https://github.com/KinjiKawaguchi/agency/issues/5850)) ([f09573c](https://github.com/KinjiKawaguchi/agency/commit/f09573cbab172697cfdaf49d8eb84e99009a3983))
+* **android:** closing a page does not hold the app's main thread ([#6153](https://github.com/KinjiKawaguchi/agency/issues/6153)) ([c827348](https://github.com/KinjiKawaguchi/agency/commit/c827348991c444259c960869c0335dccb91b8944)), closes [#6071](https://github.com/KinjiKawaguchi/agency/issues/6071)
+* **android:** connect to the kept home when the app is opened ([#5350](https://github.com/KinjiKawaguchi/agency/issues/5350)) ([024635a](https://github.com/KinjiKawaguchi/agency/commit/024635a65e31ebc58d4c5e8a0b743fcde9716a42))
+* **android:** distinguish page stalls from emulator pauses ([#6072](https://github.com/KinjiKawaguchi/agency/issues/6072)) ([70c447a](https://github.com/KinjiKawaguchi/agency/commit/70c447a063e83229d3afd775237a457831de7e32)), closes [#6071](https://github.com/KinjiKawaguchi/agency/issues/6071)
+* **android:** keep an older read of the claims off a newer one ([#5598](https://github.com/KinjiKawaguchi/agency/issues/5598)) ([7b259ff](https://github.com/KinjiKawaguchi/agency/commit/7b259ff673d34a0eff2b74d935db8b7aaba5f281))
+* **android:** keep the app open on a device when it shows the inbox ([#5311](https://github.com/KinjiKawaguchi/agency/issues/5311)) ([4a4db75](https://github.com/KinjiKawaguchi/agency/commit/4a4db75fc45fc626d36c30a25bb8871aa9087216)), closes [#5310](https://github.com/KinjiKawaguchi/agency/issues/5310)
+* **android:** list the requests the other apps list while a send waits ([#5518](https://github.com/KinjiKawaguchi/agency/issues/5518)) ([728bd86](https://github.com/KinjiKawaguchi/agency/commit/728bd86965d725604d4bd66f23676b5806fa5947))
+* **android:** open a request on a device without closing the app ([#5322](https://github.com/KinjiKawaguchi/agency/issues/5322)) ([6fe33b5](https://github.com/KinjiKawaguchi/agency/commit/6fe33b530cd7f4aa72c50a77be0347376b34a878)), closes [#5318](https://github.com/KinjiKawaguchi/agency/issues/5318)
+* **android:** open the tapped request in the screen that signs ([#5325](https://github.com/KinjiKawaguchi/agency/issues/5325)) ([74af8af](https://github.com/KinjiKawaguchi/agency/commit/74af8afcf31ad300708bfab6fbfe72d226563221)), closes [#5324](https://github.com/KinjiKawaguchi/agency/issues/5324)
+* **android:** opening a page does not hold the app's main thread ([#6185](https://github.com/KinjiKawaguchi/agency/issues/6185)) ([b38408f](https://github.com/KinjiKawaguchi/agency/commit/b38408f6726f8a7827d204251108810bc32549b5)), closes [#6071](https://github.com/KinjiKawaguchi/agency/issues/6071)
+* **android:** read the inbox and the talk again by pulling them down ([#5697](https://github.com/KinjiKawaguchi/agency/issues/5697)) ([52f08de](https://github.com/KinjiKawaguchi/agency/commit/52f08de74100315d907d2caa997d71842a39dfc5))
+* **android:** reconnect before the emulator check gives up ([#6121](https://github.com/KinjiKawaguchi/agency/issues/6121)) ([97f277d](https://github.com/KinjiKawaguchi/agency/commit/97f277d529b0d93e9cc192e32a6a5242b5bfef16)), closes [#5365](https://github.com/KinjiKawaguchi/agency/issues/5365)
+* **android:** retry SDK downloads cut short by premature EOF ([#6040](https://github.com/KinjiKawaguchi/agency/issues/6040)) ([0812abb](https://github.com/KinjiKawaguchi/agency/commit/0812abba2cd38d27ab777d0a66dfbe2ab7db7113)), closes [#6038](https://github.com/KinjiKawaguchi/agency/issues/6038)
+* **android:** send the answers to one request in the order written ([#5534](https://github.com/KinjiKawaguchi/agency/issues/5534)) ([25a2c0e](https://github.com/KinjiKawaguchi/agency/commit/25a2c0e69264b1e8ffcc08003837e13e25e833fe))
+* **android:** verify the WebView DNS measurement path ([#6109](https://github.com/KinjiKawaguchi/agency/issues/6109)) ([5d817f3](https://github.com/KinjiKawaguchi/agency/commit/5d817f31c5798f45a784fdadb810b70e000f7593)), closes [#5365](https://github.com/KinjiKawaguchi/agency/issues/5365)
+* call a unit of the org チーム in Japanese ([#5916](https://github.com/KinjiKawaguchi/agency/issues/5916)) ([91fbb5c](https://github.com/KinjiKawaguchi/agency/commit/91fbb5ca6b5f66991e8e1259ea5e81940ad4eac2))
+* **ci:** ask again when adb stands still in the notices check ([#6434](https://github.com/KinjiKawaguchi/agency/issues/6434)) ([22944a5](https://github.com/KinjiKawaguchi/agency/commit/22944a5919fe39f0734d4d9fa4afb12739f08f4d))
+* **ci:** say when the mock WebView check reaches no name sink ([#5380](https://github.com/KinjiKawaguchi/agency/issues/5380)) ([64f45eb](https://github.com/KinjiKawaguchi/agency/commit/64f45eb2f1dafe3745a2727fbf25a2a9dcda6fa4))
+* **ci:** tap the PIN on the emulator instead of typing it ([#5364](https://github.com/KinjiKawaguchi/agency/issues/5364)) ([ccfa8f1](https://github.com/KinjiKawaguchi/agency/commit/ccfa8f17a2b31da77d0fb45125e989dd08446005)), closes [#5363](https://github.com/KinjiKawaguchi/agency/issues/5363)
+* clarify which browsers and apps can sign ([#6010](https://github.com/KinjiKawaguchi/agency/issues/6010)) ([7fa4335](https://github.com/KinjiKawaguchi/agency/commit/7fa4335eba525fcfb2108af89692cac3664cbdc1)), closes [#5894](https://github.com/KinjiKawaguchi/agency/issues/5894)
+* **clients:** keep the good-or-bad word of a KPI change line whole ([#5436](https://github.com/KinjiKawaguchi/agency/issues/5436)) ([b285d77](https://github.com/KinjiKawaguchi/agency/commit/b285d773e1a3d0f7a0a460a9f749446fed29c14d))
+* **clients:** write the KPI change line as one Japanese sentence ([#5432](https://github.com/KinjiKawaguchi/agency/issues/5432)) ([f46ead8](https://github.com/KinjiKawaguchi/agency/commit/f46ead8d0d47c91f616cf06985331d9e1ca1b9b3))
+* **outcomes:** stop promising a projection in the empty results words ([#5489](https://github.com/KinjiKawaguchi/agency/issues/5489)) ([f0f8f2f](https://github.com/KinjiKawaguchi/agency/commit/f0f8f2fa075e59114a4fd1578d090b23b5dbed81))
+* restore controls and details in client views ([#6130](https://github.com/KinjiKawaguchi/agency/issues/6130)) ([a6f7ce0](https://github.com/KinjiKawaguchi/agency/commit/a6f7ce05cbdbf192582345ea3483807763d5bf99)), closes [#5909](https://github.com/KinjiKawaguchi/agency/issues/5909)
+* **web:** align settings with the accepted sample ([#6095](https://github.com/KinjiKawaguchi/agency/issues/6095)) ([a6cc589](https://github.com/KinjiKawaguchi/agency/commit/a6cc58913b5b5e5e9fd8468f85705ee78692b34c)), closes [#5877](https://github.com/KinjiKawaguchi/agency/issues/5877)
+* **web:** keep the answer open and align the inbox list ([#6077](https://github.com/KinjiKawaguchi/agency/issues/6077)) ([03c82d5](https://github.com/KinjiKawaguchi/agency/commit/03c82d587d767c1b8edf8cff98cfd140c135cf88)), closes [#5879](https://github.com/KinjiKawaguchi/agency/issues/5879)
+* **web:** make the list of chats the same as its sample ([#5914](https://github.com/KinjiKawaguchi/agency/issues/5914)) ([73d7a56](https://github.com/KinjiKawaguchi/agency/commit/73d7a56b8f5e4bb523e171a35c3ef5353b7c4474))
+* **web:** say once that teams could not be read, not once per team ([#5907](https://github.com/KinjiKawaguchi/agency/issues/5907)) ([f6f8d65](https://github.com/KinjiKawaguchi/agency/commit/f6f8d6521846d3456e78898ee002fd814ce7dcbf))
+
+
+### Performance
+
+* **web:** keep Android destination labels out of startup ([#5986](https://github.com/KinjiKawaguchi/agency/issues/5986)) ([5f8be0c](https://github.com/KinjiKawaguchi/agency/commit/5f8be0ca7624cd00f3876cb48c5153fd249ece17)), closes [#5863](https://github.com/KinjiKawaguchi/agency/issues/5863)
+* **web:** load device removal wording with the confirmation ([#5975](https://github.com/KinjiKawaguchi/agency/issues/5975)) ([2064fc4](https://github.com/KinjiKawaguchi/agency/commit/2064fc41759e002674c4e09ad2cfa6e1271a2ee4)), closes [#5863](https://github.com/KinjiKawaguchi/agency/issues/5863)
+
+
+### Documentation
+
+* name what is held, what is in talk and what changed ([#5705](https://github.com/KinjiKawaguchi/agency/issues/5705)) ([b802488](https://github.com/KinjiKawaguchi/agency/commit/b802488cb85386281161ed14c40c3b36477acc17))
+* say registering and ending a registration of a browser ([#5717](https://github.com/KinjiKawaguchi/agency/issues/5717)) ([2e21e33](https://github.com/KinjiKawaguchi/agency/commit/2e21e3306d95d6838d1e935d9437346864141317))
+* **web:** describe the folders as they are, and mend old paths ([#6369](https://github.com/KinjiKawaguchi/agency/issues/6369)) ([96ee18b](https://github.com/KinjiKawaguchi/agency/commit/96ee18bf3803b4b4f0d1662b2e16e7f804d0cad0))
+
 ## [0.8.0](https://github.com/KinjiKawaguchi/agency/compare/android-v0.7.0...android-v0.8.0) (2026-12-18)
 
 
