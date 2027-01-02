@@ -4,6 +4,7 @@
 //! admitted only the owner, so nothing here reads a device's signature. Each kind says how it changes a definition, how
 //! the presence prompt and the desk name it, and the checks of its own request; holding, signing again and the limit
 //! they share are the same for every kind.
+use crate::change_notice::Withheld;
 use crate::error::{Error, ErrorKind, Result};
 use crate::node::Node;
 use crate::pending_root::{hold, must_hold, waiting, RootChange};
@@ -230,6 +231,23 @@ impl OwnerChange {
                 crate::talk_custody_changes::words(team, custody, current)
             }
             Self::AddKpi { kpi, .. } => crate::kpi_changes::words(kpi),
+        }
+    }
+
+    /// What a push says of the change, where it withholds what the words say: the same as of a version that an agent signed
+    /// (`change_notice`). `None` where the words hold nothing that is withheld.
+    pub(crate) fn told(&self) -> Option<String> {
+        match self {
+            Self::SetAim { team, .. } | Self::ClearAim { team, .. } => {
+                Some(Withheld::Plan.words(team.as_str()))
+            }
+            Self::SetTarget { unit, .. } | Self::ClearTarget { unit, .. } => {
+                Some(Withheld::Targets.words(unit.as_str()))
+            }
+            Self::AddKpi { kpi, .. } => Some(Withheld::AddedKpi.words(kpi.id.as_str())),
+            Self::SetUnitBudget { .. }
+            | Self::ClearUnitBudget { .. }
+            | Self::SetTalkCustody { .. } => None,
         }
     }
 

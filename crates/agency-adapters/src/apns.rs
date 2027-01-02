@@ -216,8 +216,9 @@ pub fn payload(notice: &Notice, node: Option<&str>) -> Value {
             device,
             version,
             what,
+            is_known,
         } => {
-            let (title, body) = approved_text(org, device, what.as_deref());
+            let (title, body) = approved_text(org, device, what.as_deref(), *is_known);
             (
                 json!({ "title": title, "body": body }),
                 json!({ "type": "approved", "org": org, "id": id, "device": device, "version": version }),

@@ -6,7 +6,7 @@
 //   redirect to the sign-in (Access) is not a failure: it passes through untouched, so an expired sign-in is never hidden.
 // - When the page says the viewer signed out (`signed-out`), it deletes what it kept.
 // - When the node pushes a notice (`push`), it shows it, unless a window of the app is in front, where the page itself tells what
-//   is new. What the notice says and where a tap goes is decided in /push-notice.js, which this file only calls (it is tested
+//   is new. The warning that a change was signed on a device's approval is shown always: no page tells it. What the notice says and where a tap goes is decided in /push-notice.js, which this file only calls (it is tested
 //   there); a tap brings an open window of the app forward, or opens one. A notification never makes a sound again when it
 //   replaces another about the same thing (no `renotify`).
 // It holds no state of its own, which is why a new worker may take over the open pages at once (`skipWaiting`, `claim`).
@@ -81,9 +81,12 @@ self.addEventListener('message', (event) => {
 
 const windowsOfTheApp = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true })
 
+/** Whether no page of the app tells what this notice tells, so that it is shown also while a window is in front. */
+const isToldHereAlone = (data) => notice.kindOf(notice.parse(data) ?? {}) === 'approved'
+
 async function showNotice(data) {
   const content = notice.contentOf(data, self.navigator && self.navigator.language)
-  if (!notice.shouldShow(await windowsOfTheApp())) return
+  if (!isToldHereAlone(data) && !notice.shouldShow(await windowsOfTheApp())) return
   const options = { body: content.body, icon: '/icons/icon-192.png', data: { url: content.url } }
   if (content.tag !== undefined) options.tag = content.tag
   await self.registration.showNotification(content.title, options)

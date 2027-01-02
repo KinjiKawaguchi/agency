@@ -27,7 +27,7 @@ pub enum Destination {
 }
 
 /// A destination that is to be sent a notice again: the key of the notice (`org/team/request`, `device/<id>`,
-/// `decision/<id>`) and when it first failed.
+/// `decision/<id>`) and when it first failed, or when the notice could last not be made.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Retry {
@@ -120,14 +120,18 @@ pub async fn retry_failed(
     let mut kept: Vec<Retry> = vec![];
     let mut reached_iphone = false;
     for retry in earlier {
+        // The whole notice cannot be made in this pass: it is tried again at the next, and that time does not count.
+        if is_unread_now(candidates, &retry.key) {
+            kept.push(Retry {
+                since: clock::format(now),
+                ..retry
+            });
+            continue;
+        }
         if is_expired(&retry, now) {
             continue;
         }
         let Some(candidate) = candidates.iter().find(|one| one.key == retry.key) else {
-            // The thing still waits, and its whole notice cannot be made in this pass: it is tried again at the next.
-            if is_unread_now(candidates, &retry.key) {
-                kept.push(retry);
-            }
             continue;
         };
         let notice = Notice {
