@@ -201,19 +201,22 @@ LaunchAgent はログイン時に `agency serve` を起動し、止まったら�
 上の LaunchAgent が動くのは、自分がサインインしているあいだだけです。だれもサインインしていなくても Mac の起動とともにノードを動かし、自分のアカウントとも分けるには、ノード専用のアカウントで、launchd のデーモンとして動かします。
 FileVault が有効な Mac では、再起動のあと、だれかが画面でディスクのロックを解除するまで、macOS はデーモンを起動しません。
 
-ログインシェルのないアカウントを作ります。macOS では、名前を `_` で始め、id を、このようなアカウントのために決められた範囲から選びます。macOS 26 では 450 から 499 です。自分の Mac での範囲は、`sysadminctl -help` の最後の行に出ます。
+ログインシェルもパスワードもないアカウントを作ります。macOS では、名前を `_` で始め、id を、このようなアカウントのために決められた範囲から選びます。macOS 26 では 450 から 499 です。自分の Mac での範囲は、`sysadminctl -help` の最後の行に出ます。
 ここでは id を 475 にします。`dscl . -search /Users UniqueID 475` と `dscl . -search /Groups PrimaryGroupID 475` がどちらも何も表示しなければ、空いています。どちらかが名前を表示したら、範囲の中の別の id を同じように調べ、初めの 2 つのコマンドで使ってください。
 
 ```sh
 sudo dseditgroup -o create -i 475 -r "Agency" _agency
-sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -shell /usr/bin/false -roleAccount
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -roleAccount
 sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
+sudo dscl . -delete /Users/_agency AuthenticationAuthority
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -create /Users/_agency Password '*'
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-3 つ目のコマンドは、アカウントのホームを決めます。`sysadminctl` は、何を指定しても、このようなアカウントのホームを `/var/empty` にするからです。
+`sysadminctl` が作るこのようなアカウントは、ログインシェルが `/usr/bin/false`、ホームが `/var/empty` で、パスワードは空です。3 つ目のコマンドでホームを決め、続く 3 つのコマンドでパスワードをなくします。こうすると、macOS はこのアカウントのどんなパスワードも受け付けません。
 
 バイナリは、root が所有するフォルダに置きます。アカウントは実行でき、変えられるのは root だけになります。ノードはそのアカウントで作ります。[ノード、組織、チームを作る](#ノード組織チームを作る)のコマンドを、`agency` の代わりに `sudo -u _agency -H /usr/local/agency/bin/agency` とし、`--dir /var/agency/node` を指定して実行してください。
 

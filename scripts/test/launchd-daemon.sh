@@ -77,13 +77,34 @@ attribute() {
   value="$(sudo dscl . -read /Users/_agency "$1" 2>/dev/null || true)"
   if [[ "$value" == *"$1:"* ]]; then printf '%s' "${value#*"$1":}"; fi
 }
+takes_password() { dscl . -authonly _agency "$1" </dev/null >/dev/null 2>&1; }
+# Which kinds of entry macOS keeps for the account's password, never what is in them: on one line, with its three names.
+password_entries() {
+  local marker authorities hash
+  authorities="$(attribute AuthenticationAuthority | grep -oE ';[A-Za-z0-9]+;' | tr -d '\n' || true)"
+  case "$(attribute Password)" in
+    "") marker="none" ;;
+    " *") marker="*" ;;
+    " ********") marker="********" ;;
+    *) marker="another value" ;;
+  esac
+  if [ -n "$(attribute dsAttrTypeNative:ShadowHashData)" ]; then hash="there"; else hash="none"; fi
+  echo "Password: $marker, AuthenticationAuthority: ${authorities:-none}, ShadowHashData: $hash"
+}
 
 echo "== the account"
 range="$(sysadminctl -help 2>&1 | tail -n 1 || true)"
 [[ "$range" == *450-499* ]] || fail "the last line of \`sysadminctl -help\` does not name the range of the guide: $range"
 sudo dseditgroup -o create -i 475 -r "Agency" _agency
-sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -shell /usr/bin/false -roleAccount
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -roleAccount
 sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
+# Without this, a refusal further down would say nothing: `dscl` has to tell one password from another.
+! takes_password "not its password" || fail "macOS takes any password for the account: the check of its password says nothing"
+if takes_password ""; then empty="takes"; else empty="refuses"; fi
+reading "As \`sysadminctl\` makes the account, macOS $empty an empty password for it: \`$(password_entries)\`."
+sudo dscl . -delete /Users/_agency AuthenticationAuthority
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -create /Users/_agency Password '*'
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
@@ -95,18 +116,14 @@ home="$(cd / && sudo -u _agency -H /usr/bin/printenv HOME)"
 shell="$(attribute UserShell)"
 [ "${shell# }" = /usr/bin/false ] || fail "the login shell of the account is$shell"
 
-echo "== what the account has for a password"
-# Only which kinds of entry there are, never what is in them.
-authorities="$(attribute AuthenticationAuthority | grep -oE ';[A-Za-z0-9]+;' | tr -d '\n' || true)"
-case "$(attribute Password)" in
-  "") marker="no entry" ;;
-  " *") marker="\`*\`" ;;
-  " ********") marker="\`********\`" ;;
-  *) marker="another value" ;;
-esac
-if [ -n "$(attribute dsAttrTypeNative:ShadowHashData)" ]; then hash="there"; else hash="not there"; fi
-reading "The account's \`Password\`: $marker; \`AuthenticationAuthority\`: ${authorities:-no entry}; \`ShadowHashData\`: $hash."
-! dscl . -authonly _agency "" </dev/null >/dev/null 2>&1 || fail "the account takes an empty password"
+echo "== the account takes no password"
+entries="$(password_entries)"
+reading "After the guide's steps: \`$entries\`."
+kerberos="$(sudo dscl . -read /Users/_agency | grep -oE '^[A-Za-z:_]*(Kerberos|SRP)[A-Za-z]*' | tr '\n' ' ' || true)"
+reading "Entries for Kerberos that macOS still keeps of the account: ${kerberos:-none}."
+[ "$entries" = "Password: *, AuthenticationAuthority: none, ShadowHashData: none" ] || fail "the account has a password: $entries"
+! takes_password "" || fail "the account takes an empty password"
+! takes_password "not its password" || fail "the account takes a password"
 
 echo "== the binary and the node"
 sudo mkdir -p /usr/local/agency/bin

@@ -195,19 +195,22 @@ If your `PATH` changes (for example, the harness moves), run the script again, t
 The agent above runs while you are signed in. To have the node start with the Mac, with nobody signed in, and run apart from your own account, run it as a launchd daemon under an account of its own.
 On a Mac with FileVault, macOS starts no daemon after a restart until somebody unlocks the disk at the screen.
 
-Make the account, with no login shell. macOS wants a name that begins with `_` and an id in a range it keeps for such accounts: 450 to 499 on macOS 26. The last line of `sysadminctl -help` names the range on your Mac.
+Make the account, with no login shell and no password. macOS wants a name that begins with `_` and an id in a range it keeps for such accounts: 450 to 499 on macOS 26. The last line of `sysadminctl -help` names the range on your Mac.
 The id here is 475. It is free if `dscl . -search /Users UniqueID 475` and `dscl . -search /Groups PrimaryGroupID 475` both print nothing. If one of them prints a name, look for another id of the range in the same way, and use it in the first two commands.
 
 ```sh
 sudo dseditgroup -o create -i 475 -r "Agency" _agency
-sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -shell /usr/bin/false -roleAccount
+sudo sysadminctl -addUser _agency -fullName "Agency" -UID 475 -GID 475 -roleAccount
 sudo dscl . -create /Users/_agency NFSHomeDirectory /var/agency
+sudo dscl . -delete /Users/_agency AuthenticationAuthority
+sudo dscl . -delete /Users/_agency dsAttrTypeNative:ShadowHashData
+sudo dscl . -create /Users/_agency Password '*'
 sudo mkdir -p /var/agency
 sudo chown _agency:_agency /var/agency
 sudo chmod 700 /var/agency
 ```
 
-The third command gives the account its home: `sysadminctl` sets the home of such an account to `/var/empty`, whatever it is told.
+`sysadminctl` makes such an account with the login shell `/usr/bin/false`, the home `/var/empty` and an empty password. The third command gives it its own home, and the next three take the password away, so that macOS accepts none for it.
 
 Put the binary in a folder that root owns, so that the account can run it and nobody but root can change it. Then create the node as that account: run the commands of [Create the node, the org, and the team](#create-the-node-the-org-and-the-team) with `sudo -u _agency -H /usr/local/agency/bin/agency` in place of `agency` and with `--dir /var/agency/node`.
 
