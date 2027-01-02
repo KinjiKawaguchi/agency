@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.5.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.4.0...desktop-v0.5.0) (2027-01-02)
+
+
+### Features
+
+* call a conversation チャット in Japanese ([#5647](https://github.com/KinjiKawaguchi/agency/issues/5647)) ([947b762](https://github.com/KinjiKawaguchi/agency/commit/947b7627085a2f02af7bc960fec5dc04ec10a61c))
+* change a task's status and assignee by the owner's decision ([#5692](https://github.com/KinjiKawaguchi/agency/issues/5692)) ([8ae5776](https://github.com/KinjiKawaguchi/agency/commit/8ae577666327cae8a0abd11f614e2725049ef87f))
+* **desktop:** keep an unanswered signed envelope across a restart ([#5509](https://github.com/KinjiKawaguchi/agency/issues/5509)) ([366eb58](https://github.com/KinjiKawaguchi/agency/commit/366eb585ee23b291b195348efca63c6209cba160))
+* **desktop:** name the orgs the app still waits for ([#5853](https://github.com/KinjiKawaguchi/agency/issues/5853)) ([b005706](https://github.com/KinjiKawaguchi/agency/commit/b005706f71257b0834cf616e8448b58a6d2d46e9))
+* **desktop:** read the decision log for queued and refused decisions ([#5491](https://github.com/KinjiKawaguchi/agency/issues/5491)) ([d500c4f](https://github.com/KinjiKawaguchi/agency/commit/d500c4fe19b86a8f7f25a8ba92a1d5c2d3bf4a5e))
+* **desktop:** sign in both boxes with the app's key once added ([#5410](https://github.com/KinjiKawaguchi/agency/issues/5410)) ([fbba09e](https://github.com/KinjiKawaguchi/agency/commit/fbba09ec185b1edc454f249db98f3e231c4d030f))
+* **desktop:** sign only on a machine whose qualification is recorded ([#5587](https://github.com/KinjiKawaguchi/agency/issues/5587)) ([c89af43](https://github.com/KinjiKawaguchi/agency/commit/c89af43d29b9d81622a19c2cbc2e38246abc2155))
+* **desktop:** speak a message into the composer ([#5229](https://github.com/KinjiKawaguchi/agency/issues/5229)) ([8bd678d](https://github.com/KinjiKawaguchi/agency/commit/8bd678d77877f7dd3cb49a6a7ee612b1a44d245c))
+* **node:** tell what kind of client a device is ([#6399](https://github.com/KinjiKawaguchi/agency/issues/6399)) ([8b38931](https://github.com/KinjiKawaguchi/agency/commit/8b38931a7a67b0bda7382e2890796d794da0feb7))
+
+
+### Bug fixes
+
+* **desktop:** offer the next step when a sending cannot go again ([#5823](https://github.com/KinjiKawaguchi/agency/issues/5823)) ([25581ef](https://github.com/KinjiKawaguchi/agency/commit/25581ef9169cc8543b51d38ecbc320e110a9e970))
+* **desktop:** offer to add the app again when its key is lost ([#5576](https://github.com/KinjiKawaguchi/agency/issues/5576)) ([20cd2b3](https://github.com/KinjiKawaguchi/agency/commit/20cd2b31cebfcba0e56bc9693b3afd01fea563e8))
+* **desktop:** offer to ask again once a request has ended ([#5820](https://github.com/KinjiKawaguchi/agency/issues/5820)) ([c5203b5](https://github.com/KinjiKawaguchi/agency/commit/c5203b50e4af93996d833ed51011e2e616cf034e))
+* **desktop:** say what a request's page shows ([#5409](https://github.com/KinjiKawaguchi/agency/issues/5409)) ([7c35f3e](https://github.com/KinjiKawaguchi/agency/commit/7c35f3e51fe23b0a5d6c2d61cca8dd13ddae8c4d))
+* **desktop:** say where to approve only for the orgs that are awaited ([#5935](https://github.com/KinjiKawaguchi/agency/issues/5935)) ([2315bab](https://github.com/KinjiKawaguchi/agency/commit/2315bab5b9c25d3dd2648b159f5de362241cd970))
+* **desktop:** sign with the old key while a new one waits ([#5683](https://github.com/KinjiKawaguchi/agency/issues/5683)) ([c416502](https://github.com/KinjiKawaguchi/agency/commit/c41650285375ee97841b414c861d077d0ba3fdb6))
+* **desktop:** take zbus 5.19.1, which reads past unknown header fields ([#5773](https://github.com/KinjiKawaguchi/agency/issues/5773)) ([0f7e655](https://github.com/KinjiKawaguchi/agency/commit/0f7e65518c91bdc249101a82066b1dd191ca158a))
+* **desktop:** wait for the org that refused the device ([#5673](https://github.com/KinjiKawaguchi/agency/issues/5673)) ([7f04123](https://github.com/KinjiKawaguchi/agency/commit/7f04123a15a50a5d0235a2288fb29997646bf19e))
+* **lint:** pass clippy 1.101 in both workspaces ([#5572](https://github.com/KinjiKawaguchi/agency/issues/5572)) ([5e2b129](https://github.com/KinjiKawaguchi/agency/commit/5e2b129597cede318469bec88aa02e010f6be202))
+* **web:** make the list of chats the same as its sample ([#5914](https://github.com/KinjiKawaguchi/agency/issues/5914)) ([73d7a56](https://github.com/KinjiKawaguchi/agency/commit/73d7a56b8f5e4bb523e171a35c3ef5353b7c4474))
+
+
+### Performance
+
+* **web:** load request wording only where it is used ([#6041](https://github.com/KinjiKawaguchi/agency/issues/6041)) ([b4dd425](https://github.com/KinjiKawaguchi/agency/commit/b4dd425e8d485180522bf780b9fb949a14575628)), closes [#5863](https://github.com/KinjiKawaguchi/agency/issues/5863)
+
+
+### Refactoring
+
+* **web:** make the notices a feature ([#6357](https://github.com/KinjiKawaguchi/agency/issues/6357)) ([237ac32](https://github.com/KinjiKawaguchi/agency/commit/237ac328dcc29a911027d240a06d810ac04b1b04)), closes [#5605](https://github.com/KinjiKawaguchi/agency/issues/5605)
+
+
+### Documentation
+
+* say registering and ending a registration of a browser ([#5717](https://github.com/KinjiKawaguchi/agency/issues/5717)) ([2e21e33](https://github.com/KinjiKawaguchi/agency/commit/2e21e3306d95d6838d1e935d9437346864141317))
+* **web:** describe the folders as they are, and mend old paths ([#6369](https://github.com/KinjiKawaguchi/agency/issues/6369)) ([96ee18b](https://github.com/KinjiKawaguchi/agency/commit/96ee18bf3803b4b4f0d1662b2e16e7f804d0cad0))
+
 ## [0.4.0](https://github.com/KinjiKawaguchi/agency/compare/desktop-v0.3.1...desktop-v0.4.0) (2026-12-18)
 
 
