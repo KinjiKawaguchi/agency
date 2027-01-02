@@ -143,6 +143,13 @@ describe('a notice pushed by the node', () => {
     for (const windows of [[window({ focused: true })], [window(), window({ focused: true })]]) expect((await pushed(payload(request), windows)).shown).toHaveLength(0)
   })
 
+  it('is shown while a window is in front when it warns of a change signed on a device’s approval, which no page tells', async () => {
+    const approved = { agency: { type: 'approved', org: 'acme', id: '86dde98cf540b29e', device: 'phone', version: 12 }, title: 'Signed', body: 'Look.' }
+    const front = [window({ focused: true })]
+    expect((await pushed(payload(approved), front)).shown).toMatchObject([{ title: 'Signed', options: { body: 'Look.' } }])
+    for (const other of [payload({ agency: { type: 'root', org: 'acme', id: 'x' } }), payload({ agency: { type: 'telegram' } }), '{', undefined]) expect((await pushed(other, front)).shown).toEqual([])
+  })
+
   it('words each kind as the iPhone’s alert does, in both languages, from its own strings file', async () => {
     const strings = (language: 'en' | 'ja'): Map<string, string> => {
       const text = readFileSync(join(process.cwd(), '..', 'apple', 'Shared', `${language}.lproj`, 'Localizable.strings'), 'utf8')
@@ -199,6 +206,23 @@ describe('a notice pushed by the node', () => {
     // A character that hides how a line reads becomes `?`, and a long title or body is cut.
     const odd = (await pushed(payload({ agency: unit, title: 'Scout\u202Egnp.exe', body: 'B'.repeat(500) }))).shown[0]
     expect([odd?.title, Array.from(odd?.options.body ?? '').length]).toEqual(['Scout?gnp.exe', 240])
+  })
+
+  it('shows a change signed on a device’s approval by the node’s own title and body, what to do first, tagged by its version', async () => {
+    const approved = { type: 'approved', org: 'acme', id: '86dde98cf540b29e', device: 'phone', version: 12 }
+    const unless = 'If you did not approve it, remove that device now.'
+    const words = { title: 'A change to acme was signed on device phone\'s approval', body: `${unless} What it changed: ${'w'.repeat(400)}.` }
+    const shown = (await pushed(payload({ agency: approved, ...words }))).shown[0]
+    expect(shown).toMatchObject({ title: words.title, options: { tag: 'approved/86dde98cf540b29e/12', data: { url: '/desk' } } })
+    expect(shown?.options.body?.startsWith(unless)).toBe(true)
+    for (const odd of [{ id: 'a/b' }, { version: '12' }]) expect((await pushed(payload({ agency: { ...approved, ...odd }, ...words }))).shown[0]?.options.tag).toBeUndefined()
+  })
+
+  it('shows a kind it does not know by the node’s own title and body, made printable, and leads to the desk', async () => {
+    const words = { title: 'A newer notice', body: 'Do\u202E this now.' }
+    expect((await pushed(payload({ agency: { type: 'telegram', org: 'acme', id: 'x' }, ...words }))).shown).toEqual([
+      { title: words.title, options: { body: 'Do? this now.', icon: '/icons/icon-192.png', data: { url: '/desk' } } },
+    ])
   })
 
   it('words a broken rule by its unit’s label, opens the unit’s page, and tags it by its plugin, as the node collapses it', async () => {

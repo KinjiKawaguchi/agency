@@ -87,6 +87,13 @@ impl PendingRootChange {
         let kept = node.store().load_org_version(&self.org, mark.version)?;
         Ok(kept.and_then(|kept| (kept.digest() == mark.digest).then_some(mark.version)))
     }
+
+    /// The approvals spent on it in `version`: one spent on a version that was never published signed nothing.
+    pub(crate) fn approvals_in(&self, version: u64) -> impl Iterator<Item = &UsedApproval> {
+        self.approvals
+            .iter()
+            .filter(move |spent| spent.version == version)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -248,7 +255,7 @@ impl PendingRootChange {
         account_of(&self.change)
     }
 
-    fn is_expired(&self, node: &Node) -> bool {
+    pub(crate) fn is_expired(&self, node: &Node) -> bool {
         let end = clock::parse(&self.received_at).map(|at| at + Duration::days(PENDING_ROOT_DAYS));
         end.is_none_or(|end| end <= node.now())
     }

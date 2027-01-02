@@ -252,36 +252,68 @@ fn note_refused(node: &Node, org: &Id, device: &Id, error: &Error) {
     );
 }
 
-/// The held changes this node signed on an approval and still keeps (`PENDING_ROOT_DAYS` after they came), oldest first:
-/// what the owner's other devices are shown and told.
+/// The held changes this node signed on an approval within the time it keeps them (`PENDING_ROOT_DAYS` after they came),
+/// oldest first: what the owner's other devices are shown.
 pub fn used(node: &Node) -> Result<Vec<HeldApprovalUsed>> {
-    used_or(node, &mut fails)
-}
-
-/// `used`, with `on_unread` for a version that cannot be read.
-pub(crate) fn used_or(node: &Node, on_unread: OnUnread<'_>) -> Result<Vec<HeldApprovalUsed>> {
-    let mut all = node.store().pending_roots()?;
-    all.sort_by_key(|one| one.order);
     let mut used = vec![];
-    for one in all {
-        let Standing::Signed(version) = one.standing(node, on_unread)? else {
+    for one in in_order(node)? {
+        if one.is_expired(node) {
             continue;
-        };
-        let desk = one.as_ref_for_desk();
-        for spent in one
-            .approvals
-            .iter()
-            .filter(|spent| spent.version == version)
-        {
-            used.push(HeldApprovalUsed {
-                org: one.org.clone(),
-                id: one.id.clone(),
-                device: spent.device.clone(),
-                version,
-                kind: desk.kind,
-                what: desk.what.clone(),
-            });
         }
+        let desk = one.as_ref_for_desk();
+        let spent = spent_on(node, &one, &mut fails)?;
+        used.extend(spent.into_iter().map(|spent| HeldApprovalUsed {
+            org: one.org.clone(),
+            id: one.id.clone(),
+            device: spent.device,
+            version: spent.version,
+            kind: desk.kind,
+            what: desk.what.clone(),
+        }));
     }
     Ok(used)
+}
+
+/// An approval that a held change was signed on, or may have been.
+pub(crate) struct Spent {
+    pub device: Id,
+    pub version: u64,
+    /// Whether the version was signed. Not known while that version cannot be read.
+    pub is_known: bool,
+}
+
+/// The changes that an approval was spent on, oldest first, each with what it was spent on. `on_unread` takes a version
+/// that cannot be read.
+pub(crate) fn spent(
+    node: &Node,
+    on_unread: OnUnread<'_>,
+) -> Result<Vec<(PendingRootChange, Vec<Spent>)>> {
+    let mut all = vec![];
+    for one in in_order(node)? {
+        let spent = spent_on(node, &one, on_unread)?;
+        all.push((one, spent));
+    }
+    Ok(all)
+}
+
+fn in_order(node: &Node) -> Result<Vec<PendingRootChange>> {
+    let mut all = node.store().pending_roots()?;
+    all.sort_by_key(|one| one.order);
+    Ok(all)
+}
+
+fn spent_on(node: &Node, one: &PendingRootChange, on_unread: OnUnread<'_>) -> Result<Vec<Spent>> {
+    let (version, is_known) = match one.standing(node, on_unread)? {
+        Standing::Waits => return Ok(vec![]),
+        Standing::Signed(version) => (version, true),
+        Standing::Unknown(version) => (version, false),
+    };
+    Ok(one
+        .approvals_in(version)
+        .map(|spent| Spent {
+            device: spent.device.clone(),
+            version,
+            is_known,
+        })
+        .collect())
 }

@@ -4,37 +4,39 @@
 use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
 
 /// What a notice says of a change only by its place.
-enum Withheld {
+pub(crate) enum Withheld {
     Plan,
     Targets,
     Kpi,
     AddedKpi,
-    Answerers,
+    /// Who answers for a seat or an external party; whether somebody did before.
+    Answerers {
+        what: &'static str,
+        is_change: bool,
+    },
+}
+
+impl Withheld {
+    /// What a notice says of it, for the change of `id`.
+    pub(crate) fn words(&self, id: &str) -> String {
+        match self {
+            Self::Plan => format!("change the plan of team {id}"),
+            Self::Targets => format!("change the targets of unit {id}"),
+            Self::Kpi => format!("change KPI {id}"),
+            Self::AddedKpi => format!("add KPI {id}"),
+            Self::Answerers { what, is_change } => {
+                let verb = if *is_change { "change" } else { "say" };
+                format!("{verb} who answers for {what} {id}")
+            }
+        }
+    }
 }
 
 /// What a notice says of the change `words`, whose fields are `fields`.
 pub(super) fn told(words: &str, fields: &HistoryChange) -> String {
-    let (Some(withheld), Some(id)) = (withheld(fields), fields.id.as_deref()) else {
-        return words.to_owned();
-    };
-    match withheld {
-        Withheld::Plan => format!("change the plan of team {id}"),
-        Withheld::Targets => format!("change the targets of unit {id}"),
-        Withheld::Kpi => format!("change KPI {id}"),
-        Withheld::AddedKpi => format!("add KPI {id}"),
-        Withheld::Answerers => {
-            // Of something that is added there is no one before.
-            let verb = if fields.was.is_some() {
-                "change"
-            } else {
-                "say"
-            };
-            let what = match fields.about {
-                ChangeSubject::ExternalParty => "external party",
-                _ => "seat",
-            };
-            format!("{verb} who answers for {what} {id}")
-        }
+    match (withheld(fields), fields.id.as_deref()) {
+        (Some(withheld), Some(id)) => withheld.words(id),
+        _ => words.to_owned(),
     }
 }
 
@@ -63,7 +65,14 @@ fn withheld(fields: &HistoryChange) -> Option<Withheld> {
         }
         ChangeOutcome::Name(_) if fields.about == ChangeSubject::Kpi => Some(Withheld::Kpi),
         ChangeOutcome::AnsweredBy(_) | ChangeOutcome::Step(ChangeStep::TeamOwnerAnswers) => {
-            Some(Withheld::Answerers)
+            Some(Withheld::Answerers {
+                what: match fields.about {
+                    ChangeSubject::ExternalParty => "external party",
+                    _ => "seat",
+                },
+                // Of something that is added there is no one before.
+                is_change: fields.was.is_some(),
+            })
         }
         // Named one by one, so that a value added later is looked at here before it is in a push.
         ChangeOutcome::Name(_)

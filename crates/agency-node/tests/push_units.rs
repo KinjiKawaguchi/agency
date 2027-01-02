@@ -515,8 +515,8 @@ async fn a_whole_notice_to_try_again_waits_while_the_version_cannot_be_read() {
     assert_eq!(held_sent(&alice), [Some(HELD.to_owned())]);
 }
 
-/// A change whose signing was begun in a version that cannot be read may wait or be signed: neither is told until the
-/// version can be read, every other notice goes out, and no list that a person reads leaves the change out.
+/// A change whose signing was begun in a version that cannot be read may wait or be signed: that it may have been signed on
+/// an approval is told, which of the two is told once the version can be read, every other notice goes out, and no list that a person reads leaves the change out.
 #[tokio::test]
 async fn a_change_that_may_be_signed_in_an_unreadable_version_keeps_back_no_other_notice() {
     for is_signed in [false, true] {
@@ -546,28 +546,30 @@ async fn a_change_that_may_be_signed_in_an_unreadable_version_keeps_back_no_othe
         push(node.clone(), alice.logger(), last.clone()).await;
         assert_eq!(requests_sent(&alice), ["r-2"]);
         assert!(held_sent(&alice).is_empty(), "{:?}", held_sent(&alice));
-        assert!(approved_sent(&alice).is_empty());
+        assert_eq!(approved_sent(&alice), [(version, false)]);
         assert_eq!(said_unreadable(&alice, version).len(), 1);
         assert!(pending_root::waiting(node).is_err());
         assert!(held_approvals::used(node).is_err());
         std::fs::write(&path, written).unwrap();
         push(node.clone(), alice.logger(), last).await;
         let (waits, signed) = if is_signed {
-            (vec![], vec![version])
+            (vec![], vec![(version, false), (version, true)])
         } else {
-            (vec![Some(HELD.to_owned())], vec![])
+            (vec![Some(HELD.to_owned())], vec![(version, false)])
         };
         assert_eq!(held_sent(&alice), waits);
         assert_eq!(approved_sent(&alice), signed);
     }
 }
 
-/// The versions that the notices of a change signed on a device's approval name.
-fn approved_sent(running: &Running) -> Vec<u64> {
+/// The version that each notice of a change signed on a device's approval names, and whether it knew that it was signed.
+fn approved_sent(running: &Running) -> Vec<(u64, bool)> {
     sent(running)
         .into_iter()
         .filter_map(|(_, notice)| match notice.kind {
-            NoticeKind::RootApproved { version, .. } => Some(version),
+            NoticeKind::RootApproved {
+                version, is_known, ..
+            } => Some((version, is_known)),
             _ => None,
         })
         .collect()

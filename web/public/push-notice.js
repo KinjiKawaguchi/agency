@@ -8,7 +8,7 @@
 // started (`type: "recovery"`, `org`, and `startedAt`, `finishesAt` when the node gives them) and a held root change (`type:
 // "root"`, `org`, `id`, `waiting`) are worded here, in the viewer's language, and lead to the desk. An agent's reply (`type: "reply"`,
 // `org`, `team`, `talkWith`, and the agent's label as `detail` when the node allows it) is worded here too and leads to its conversation:
-// the payload never carries the reply's text, and nothing here reads one. A version of an agent's unit key (`type: "unit"`) shows the node's own `title` and `body`: the facts carry no label and no change. A broken rule (`type: "rule"`, `org`, `unit`, `plugin`, and the unit's label as `detail`
+// the payload never carries the reply's text, and nothing here reads one. A version of an agent's unit key (`unit`), a change signed on a device's approval (`approved`) and a kind that is not known here show the node's own `title` and `body`. A broken rule (`type: "rule"`, `org`, `unit`, `plugin`, and the unit's label as `detail`
 // when the node allows it) is worded here and leads to the unit's page, whose panels say which rule: the payload never names the rule.
 ;(function (scope) {
   /** A plain identifier: letters, digits, `.`, `_`, `-`. Anything else is never used to make an address or a tag. */
@@ -96,13 +96,13 @@
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : undefined
   }
 
-  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply`, `teamNode`, `unit` or `rule`; a type it does not know gives nothing. */
+  /** `request` unless the payload says `device`, `decision`, `recovery`, `root`, `reply`, `teamNode`, `unit`, `rule` or `approved`; `other` for a type it does not know. */
   function kindOf(payload) {
     const agency = payload.agency
     if (typeof agency !== 'object' || agency === null) return undefined
     if (agency.type === undefined) return 'request'
-    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode', 'unit', 'rule']
-    return known.includes(agency.type) ? agency.type : undefined
+    const known = ['device', 'decision', 'recovery', 'root', 'reply', 'teamNode', 'unit', 'rule', 'approved']
+    return known.includes(agency.type) ? agency.type : 'other'
   }
 
   /** Whether it is about a decision of which nobody can know if it took effect: it is then not told as refused. */
@@ -130,6 +130,8 @@
         return isPlain(agency.org) && isPlain(agency.team) ? 'team-node/' + agency.org + '/' + agency.team : undefined
       case 'unit':
         return isPlain(agency.org) && isPlain(agency.unit) ? 'unit/' + agency.org + '/' + agency.unit + (agency.isRemoval === true ? '/remove' : '/change') : undefined
+      case 'approved':
+        return isPlain(agency.id) && Number.isInteger(agency.version) ? 'approved/' + agency.id + '/' + agency.version : undefined
       case 'rule':
         return isPlain(agency.org) && isPlain(agency.unit) && isPlain(agency.plugin) ? 'rule/' + agency.org + '/' + agency.unit + '/' + agency.plugin : undefined
       case 'request':
@@ -196,7 +198,7 @@
     }
     // A broken rule's tag is of its plugin (`tagOf`), as the node's collapse id is: two rules of one plugin say the same, so one replaces the other.
     if (kind === 'rule') return { title: words.app, body: words.rule(cut(payload.detail, BODY_CHARS)), tag, url }
-    if (kind === 'unit') {
+    if (kind === 'unit' || kind === 'approved' || kind === 'other') {
       const title = cut(payload.title, TITLE_CHARS)
       const body = cut(payload.body, BODY_CHARS)
       return title === undefined || body === undefined ? { title: words.app, body: '', tag, url } : { title, body, tag, url }

@@ -4,6 +4,7 @@
 use crate::change_words::{place_in_a_list, AFTER_THE_LEADING, UNNAMED_RANK};
 use agency_proto::history::HistoryChange;
 use told::told;
+pub(crate) use told::Withheld;
 
 mod told;
 
