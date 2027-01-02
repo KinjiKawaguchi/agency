@@ -229,7 +229,8 @@ async fn a_ticket_that_stays_cut_short_leaves_the_mark_of_another_decision_alone
     memory.lock().unwrap().cannot_create = true;
     accept(&alice, signed.clone()).await.unwrap_err();
     let taken = |id| alice.node.store().envelope_taken(id).unwrap();
-    assert_eq!(taken(&signed.body.id), Some(TakenEnvelope::CutShort));
+    let is_cut_short = matches!(taken(&signed.body.id), Some(TakenEnvelope::CutShort { .. }));
+    assert!(is_cut_short);
     assert_eq!(taken(&other), Some(TakenEnvelope::InHand));
 }
 
