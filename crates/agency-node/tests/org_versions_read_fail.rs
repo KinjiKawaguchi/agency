@@ -1,6 +1,7 @@
 //! The history of an org's versions is read whole or the read fails (agency#2905): a version this node kept and cannot
 //! read is never taken for one it did not keep. What reads the history to decide something does not decide on it, and
-//! what shows it fails; a version this node did not keep is what it was before: nothing is known of it.
+//! what shows it fails; a version this node did not keep is what it was before: nothing is known of it. The push decides
+//! nothing by it: its pass goes on, tells nothing of such a version, and names it for the log.
 mod common;
 
 use agency_core::agent_unit_changes::apply_as_agent;
@@ -10,6 +11,8 @@ use agency_core::devices::add_device;
 use agency_core::invites::{accept_join, invite, invite_for_seat};
 use agency_core::members::remove_member_to_seat;
 use agency_core::orgs::{self, move_team};
+use agency_core::push::notify_waiting;
+use agency_core::push_versions::UnreadVersion;
 use agency_core::reorganize::Reorganization;
 use agency_core::seats;
 use agency_core::unit_take_back::plan;
@@ -322,33 +325,35 @@ fn with_versions(alice: &Running, count: u64) {
     }
 }
 
-#[tokio::test]
-async fn the_pass_that_tells_of_an_agents_versions_fails_while_a_recent_version_cannot_be_read() {
-    let (alice, _) = alice().await;
-    with_versions(&alice, 3);
-    assert!(agency_core::push::notify_waiting(&alice.node).await.is_ok());
-    break_version(&alice, newest(&alice) - 1);
-
-    let error = agency_core::push::notify_waiting(&alice.node)
-        .await
-        .unwrap_err();
-
-    says_it_could_not_be_read(&error);
+/// The versions of `acme` that a push pass could not read.
+async fn unread(alice: &Running) -> Vec<u64> {
+    let pass = notify_waiting(&alice.node).await.unwrap();
+    let of_acme = |one: &UnreadVersion| one.org == acme();
+    assert!(pass.unread.iter().all(of_acme), "{pass:?}");
+    pass.unread.iter().map(|one| one.version).collect()
 }
 
 #[tokio::test]
-async fn the_pass_fails_while_the_version_before_the_ones_it_considers_cannot_be_read() {
+async fn the_push_pass_goes_on_and_names_a_recent_version_that_cannot_be_read() {
+    let (alice, _) = alice().await;
+    with_versions(&alice, 3);
+    assert!(unread(&alice).await.is_empty());
+    let version = newest(&alice) - 1;
+    break_version(&alice, version);
+
+    assert_eq!(unread(&alice).await, [version]);
+}
+
+#[tokio::test]
+async fn the_push_pass_names_the_version_before_the_ones_it_considers_when_it_cannot_be_read() {
     let (alice, _) = alice().await;
     with_versions(&alice, 205);
-    assert!(agency_core::push::notify_waiting(&alice.node).await.is_ok());
+    assert!(unread(&alice).await.is_empty());
     // It considers the newest 200 and compares the oldest with the version before them.
-    break_version(&alice, newest(&alice) - 201);
+    let version = newest(&alice) - 201;
+    break_version(&alice, version);
 
-    let error = agency_core::push::notify_waiting(&alice.node)
-        .await
-        .unwrap_err();
-
-    says_it_could_not_be_read(&error);
+    assert_eq!(unread(&alice).await, [version]);
 }
 
 /// The team moves away from alice's node, in the version after the one that placed it here.
