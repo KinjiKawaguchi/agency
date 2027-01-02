@@ -3,6 +3,7 @@ import type { ChangeKind } from "./ChangeKind.js";
 import type { ChangeOutcome } from "./ChangeOutcome.js";
 import type { ChangeSubject } from "./ChangeSubject.js";
 import type { Id } from "./Id.js";
+import type { NamedId } from "./NamedId.js";
 
 /**
  * One change of a version as fields: the change that the sentence of `changes` at the same place words.
@@ -22,11 +23,25 @@ name?: string,
  */
 member?: Id, 
 /**
+ * The agent a unit's key is for. Absent for a person's key.
+ */
+agent?: NamedId, 
+/**
  * The name of what it was put in: of something added, the unit it is in; of a device, its member; of the sentence
  * that places an added team, its node. As the version itself names it, made printable. Absent where it is in nothing.
  */
 place?: string, 
 /**
+ * The id of the unit that `place` or `became.unit` names: two units may have one name. Absent where neither names a
+ * unit.
+ */
+unit?: Id, 
+/**
  * What it became. Absent where one value does not say the whole of the change: its sentence says it then.
  */
-became?: ChangeOutcome, };
+became?: ChangeOutcome, 
+/**
+ * Whether these fields say all that the sentence says. Where it is `false`, the sentence says more, and a reader
+ * shows it. Absent from a node older than the field, of whose lines this is not known.
+ */
+saysAll?: boolean, };

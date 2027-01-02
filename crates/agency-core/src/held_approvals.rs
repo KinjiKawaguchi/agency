@@ -75,6 +75,7 @@ fn asks_for_presence(node: &Node, current: &SignedOrg) -> bool {
 pub fn terms(node: &Node, org: &Id, handle: &str) -> Result<HeldApprovalTerms> {
     let current = signable_org(node, org)?;
     let held = waiting_change(node, org, handle)?;
+    rank_needed(&current.body, &held.as_ref_for_desk()).ok_or_else(never_approved)?;
     let change = held.as_ref_in(&current.body);
     let custody = rank_needed(&current.body, &change).ok_or_else(never_approved)?;
     Ok(HeldApprovalTerms {
@@ -131,6 +132,9 @@ async fn approve_held(
             "this approval was used already",
         ));
     }
+    // The kind is asked first: working out the fields of a version's lines, under the lock, is for a change that a device
+    // may approve.
+    rank_needed(&current.body, &held.as_ref_for_desk()).ok_or_else(never_approved)?;
     let change = held.as_ref_in(&current.body);
     let needed = rank_needed(&current.body, &change).ok_or_else(never_approved)?;
     let device = check_held_approval(&current, &change, signed, node.now())

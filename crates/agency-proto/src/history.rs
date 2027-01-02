@@ -2,10 +2,15 @@
 //! signed it, and what it changed. `agency audit --json` prints one `HistoryEntry` per line and
 //! `GET /api/orgs/<org>/history` answers them as `OrgHistory`; both are worked out by the same function of the
 //! node, so the two never disagree.
-use crate::org::{printable, Role};
+use crate::agent_settings::RunsOn;
+use crate::org::{printable, Custody, Role};
+use crate::org_nodes::NodeProofMode;
 use crate::Id;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+mod key_terms;
+pub use key_terms::{KeyBound, KeyReach, KeyTerm};
 
 /// Whether a version's signature was checked, and what it showed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -73,6 +78,71 @@ pub enum RootStep {
     RecoveryCancelled,
 }
 
+/// What a change did that needs no value beside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum ChangeStep {
+    /// The org is written in units from this version on.
+    MovedToUnits,
+    /// The version differs in something the node has no words for.
+    Unnamed,
+    /// The member or the device has another key.
+    NewKey,
+    /// The member is an account that only hosts teams.
+    HostsTeams,
+    /// The member is a person, and no longer an account that only hosts teams.
+    Person,
+    /// No one heads the org or the unit.
+    NoHead,
+    /// No member owns the team.
+    NoOwner,
+    /// No agent is said to have added the unit.
+    NoAdder,
+    /// No rule says who may write to the team's agents.
+    NoTalkCustody,
+    /// The team, or the teams of the node, are no longer asked for a node's proof.
+    NoNodeProof,
+    /// The agent has no job any more.
+    NoJob,
+    /// The agent's brief is another one, or a first one. Its text is not in the history.
+    BriefChanged,
+    BriefCleared,
+    /// Nothing says any more what the agent runs on.
+    NoRunsOn,
+    /// The agent's id is never used again.
+    IdRetired,
+    /// The agent's id, which was retired, may be used again.
+    IdFreeAgain,
+    /// The team's practices are others, or first ones. Their text is not in the history.
+    PracticesChanged,
+    PracticesCleared,
+    /// Nothing says any more which runtime the teams of the node run with.
+    NoRuntime,
+    NoSevenDayThreshold,
+}
+
+/// A person, an agent, a unit, an external party or a seat of the org, by its id and its name: the one the later
+/// version gives it, and for what that version no longer has, the one of the version before.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, optional_fields)]
+pub struct NamedId {
+    pub id: Id,
+    /// Made printable. Absent where the org has no one thing of this id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+impl NamedId {
+    pub fn new(id: Id, name: Option<&str>) -> Self {
+        Self {
+            id,
+            name: name.map(printable),
+        }
+    }
+}
+
 /// What a change made of what it is about, where one value says the whole of the sentence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -88,6 +158,54 @@ pub enum ChangeOutcome {
     /// What the member is now, or was added as.
     Role(Role),
     Root(RootStep),
+    /// The account that holds the root now.
+    Account(Id),
+    Step(ChangeStep),
+    /// The name it has now, when the sentence says that it was renamed.
+    Name(String),
+    /// Who heads the org or the unit now.
+    Head(NamedId),
+    /// The member who owns the team now.
+    Owner(NamedId),
+    /// The agent that is said to have added the unit.
+    AddedBy(NamedId),
+    /// The custodies whose keys may write to the team's agents.
+    TalkCustody(Vec<Custody>),
+    /// The id a member takes: what was addressed to it reaches that member. Its name is that of the seat it was, and is
+    /// absent where the id is no seat.
+    Takes(NamedId),
+    /// The id a member gives up.
+    GivesUp(NamedId),
+    /// The team is asked for its node's proof, and was not before; of a node, its teams are asked for it in this mode.
+    NodeProof(NodeProofMode),
+    /// The proof asked of the team changed: its mode, its keys or its node. This is the mode now.
+    NodeProofChanged(NodeProofMode),
+    /// What the unit's key gives and where it stops: of a person's key and of a new one of an agent every term, of a
+    /// changed one of an agent the terms that changed, as they are now.
+    KeyTerms(Vec<KeyTerm>),
+    /// How many keys are revoked, or are no longer.
+    Keys(u32),
+    /// The agent's job now.
+    Job(String),
+    /// What the agent runs on now.
+    RunsOn(RunsOn),
+    /// The names of the sections of the team's working settings that were set, changed or taken away, all of them. The
+    /// node does not read what a section says, so its values are not in the history.
+    WorkingSections(Vec<String>),
+    /// The runtime that the teams of the node run with now.
+    Runtime(String),
+    /// The node's 7-day threshold now, in percent.
+    SevenDayThreshold(u8),
+    /// A member who may read the node's funding now.
+    FundingReader(NamedId),
+    /// A member who reads the node's funding, with another key than before.
+    FundingReaderKey(NamedId),
+    /// A member who may no longer read the node's funding.
+    NoFundingReader(NamedId),
+    /// A key that is taken for the node's proof now, in full.
+    ProofKey(String),
+    /// A key that is no longer taken for the node's proof, in full.
+    NoProofKey(String),
 }
 
 impl ChangeOutcome {
@@ -97,6 +215,14 @@ impl ChangeOutcome {
 
     pub fn node(name: &str) -> Self {
         Self::Node(printable(name))
+    }
+
+    pub fn name(name: &str) -> Self {
+        Self::Name(printable(name))
+    }
+
+    pub fn job(job: &str) -> Self {
+        Self::Job(printable(job))
     }
 }
 
@@ -117,13 +243,24 @@ pub struct HistoryChange {
     /// The member a device is of; for the root and a unit's key, the member who holds it after the change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub member: Option<Id>,
+    /// The agent a unit's key is for. Absent for a person's key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<NamedId>,
     /// The name of what it was put in: of something added, the unit it is in; of a device, its member; of the sentence
     /// that places an added team, its node. As the version itself names it, made printable. Absent where it is in nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
+    /// The id of the unit that `place` or `became.unit` names: two units may have one name. Absent where neither names a
+    /// unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Id>,
     /// What it became. Absent where one value does not say the whole of the change: its sentence says it then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub became: Option<ChangeOutcome>,
+    /// Whether these fields say all that the sentence says. Where it is `false`, the sentence says more, and a reader
+    /// shows it. Absent from a node older than the field, of whose lines this is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says_all: Option<bool>,
 }
 
 impl HistoryChange {
@@ -134,8 +271,11 @@ impl HistoryChange {
             id: None,
             name: None,
             member: None,
+            agent: None,
             place: None,
+            unit: None,
             became: None,
+            says_all: None,
         }
     }
 
@@ -154,13 +294,28 @@ impl HistoryChange {
         self
     }
 
+    pub fn with_agent(mut self, agent: NamedId) -> Self {
+        self.agent = Some(agent);
+        self
+    }
+
     pub fn with_place(mut self, name: &str) -> Self {
         self.place = Some(printable(name));
         self
     }
 
+    pub fn with_unit(mut self, unit: Id) -> Self {
+        self.unit = Some(unit);
+        self
+    }
+
     pub fn with_outcome(mut self, became: ChangeOutcome) -> Self {
         self.became = Some(became);
+        self
+    }
+
+    pub fn with_says_all(mut self, says_all: bool) -> Self {
+        self.says_all = Some(says_all);
         self
     }
 }
@@ -328,6 +483,10 @@ mod tests {
                 "name": printable("Lap\ntop"), "member": "bob"
             })
         );
+        for says_all in [true, false] {
+            let marked = serde_json::to_value(change.clone().with_says_all(says_all)).unwrap();
+            assert_eq!(marked["saysAll"], says_all, "written whichever it is");
+        }
         let bare = HistoryChange::new(ChangeKind::Added, ChangeSubject::RecoveryKey);
         assert_eq!(
             serde_json::to_value(&bare).unwrap(),
@@ -378,6 +537,52 @@ mod tests {
             (
                 ChangeOutcome::Root(RootStep::RecoveryStarted),
                 serde_json::json!({ "root": "recoveryStarted" }),
+            ),
+            (
+                ChangeOutcome::Step(ChangeStep::HostsTeams),
+                serde_json::json!({ "step": "hostsTeams" }),
+            ),
+            (
+                ChangeOutcome::name("Ac\nme"),
+                serde_json::json!({ "name": printable("Ac\nme") }),
+            ),
+            (
+                ChangeOutcome::Head(NamedId::new(Id::parse("bob").unwrap(), Some("B\nob"))),
+                serde_json::json!({ "head": { "id": "bob", "name": printable("B\nob") } }),
+            ),
+            (
+                ChangeOutcome::GivesUp(NamedId::new(Id::parse("dan").unwrap(), None)),
+                serde_json::json!({ "givesUp": { "id": "dan" } }),
+            ),
+            (
+                ChangeOutcome::TalkCustody(vec![Custody::Hardware]),
+                serde_json::json!({ "talkCustody": ["hardware"] }),
+            ),
+            (
+                ChangeOutcome::NodeProofChanged(NodeProofMode::Require),
+                serde_json::json!({ "nodeProofChanged": "require" }),
+            ),
+            (
+                ChangeOutcome::job("Wri\nter"),
+                serde_json::json!({ "job": printable("Wri\nter") }),
+            ),
+            (
+                ChangeOutcome::KeyTerms(vec![
+                    KeyTerm::PairingCode("3f2a-9c01-77be".into()),
+                    KeyTerm::Reach(KeyReach {
+                        whole_subtree: false,
+                        units: vec![NamedId::new(Id::parse("qa").unwrap(), Some("Q\nA"))],
+                        agents: vec![],
+                    }),
+                    KeyTerm::VersionsPerDay(3),
+                    KeyTerm::Without(KeyBound::Until),
+                ]),
+                serde_json::json!({ "keyTerms": [
+                    { "pairingCode": "3f2a-9c01-77be" },
+                    { "reach": { "wholeSubtree": false, "units": [{ "id": "qa", "name": printable("Q\nA") }], "agents": [] } },
+                    { "versionsPerDay": 3 },
+                    { "without": "until" },
+                ] }),
             ),
         ] {
             assert_eq!(written(became), expected);

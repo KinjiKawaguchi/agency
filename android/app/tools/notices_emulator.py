@@ -5,14 +5,14 @@ app under check is built to admit. The app is driven from outside; only the firs
 
     python3 notices_emulator.py <app.apk> <androidTest.apk> <output directory> <adb command...>
 """
-import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Callable
 
 import notices_node
-from notices_device import NODE_PORT, PACKAGE, PIN, Device, Failed, expect, shown_by_app, text, wait
+from notices_adb import Failed, StoodStill, expect, wait
+from notices_device import NODE_PORT, PACKAGE, PIN, Device, shown_by_app, text
 
 REQUEST_TITLE = "A request is waiting for you"
 DEVICE_TITLE = "Device “Spare tablet” is waiting to be added"
@@ -136,7 +136,7 @@ def prepare(device: Device, app: Path, tests: Path) -> None:
     device.run("install", "-r", "-t", str(tests), timeout=300)
     # Approved, not merely verified: the emulator's own verifier looks the test name up after the install, fails, and would otherwise take the state back.
     device.shell(f"pm set-app-links --package {PACKAGE} STATE_APPROVED {notices_node.HOST}")
-    links = device.shell(f"pm get-app-links {PACKAGE}")
+    links = device.ask(f"pm get-app-links {PACKAGE}")
     (device.output / "app-links.txt").write_text(links)
     expect(f"{notices_node.HOST}: approved" in links, f"the app was not built to admit {notices_node.HOST}: {links}")
     device.shell("settings put global auto_time 0")
@@ -161,15 +161,21 @@ def compiles_the_written_patterns(device: Device) -> None:
 
 
 def report(device: Device) -> None:
+    if device.is_gone:
+        # Each question would wait for its whole time, and the check's own would end before the last one.
+        print("the device does not answer: no more is asked of it", flush=True)
+        if device.last_tree:
+            (device.output / "screen.txt").write_text(device.last_tree)
+        return
     try:
         device.capture("failed")
-    except (OSError, subprocess.TimeoutExpired) as failure:
+    except (OSError, StoodStill) as failure:
         print(f"no screenshot: {failure}", flush=True)
     # Keep the hierarchy, including parent/child relationships, in a file the job uploads.
     # A broken final dump must not wipe the last usable tree or hide the failed step.
     try:
         device.screen()
-    except subprocess.TimeoutExpired as failure:
+    except StoodStill as failure:
         print(f"no fresh screen: {failure}", flush=True)
     if device.last_tree:
         (device.output / "screen.txt").write_text(device.last_tree)
@@ -180,8 +186,8 @@ def report(device: Device) -> None:
                           ("windows", "dumpsys window"), ("input", "dumpsys input"), ("events", "logcat -d -b events")]:
         # A device that is gone is often why the check failed: what it cannot say is left out, and the failure stays the one reported.
         try:
-            (device.output / f"{name}.txt").write_text(device.shell(command))
-        except (Failed, subprocess.TimeoutExpired) as failure:
+            (device.output / f"{name}.txt").write_text(device.ask(command))
+        except (Failed, StoodStill) as failure:
             print(f"no {name}: {failure}", flush=True)
 
 
@@ -213,8 +219,12 @@ def main(app: Path, tests: Path, output: Path, adb: list[str]) -> int:
             step()
             print(f"passed: {title}", flush=True)
         return 0
-    except (Failed, subprocess.TimeoutExpired) as failure:
+    except Failed as failure:
         print(f"failed: {failure}", flush=True)
+        report(device)
+        return 1
+    except StoodStill as failure:
+        print(f"::error::The notices were not checked to the end, and nothing here says that the app is wrong. {failure}", flush=True)
         report(device)
         return 1
     finally:

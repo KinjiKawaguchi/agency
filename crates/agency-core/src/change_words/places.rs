@@ -1,4 +1,5 @@
 //! Where something was put or moved to, by the name the version itself gives it, for the history's fields.
+use super::says::Says;
 use agency_proto::history::{ChangeOutcome, HistoryChange};
 use agency_proto::{Id, OrgDefinition};
 
@@ -16,10 +17,14 @@ pub(super) fn put_in(
     definition: &OrgDefinition,
     unit: Option<&Id>,
 ) -> HistoryChange {
-    match unit.and_then(|id| unit_name(definition, id)) {
-        Some(name) => fields.with_place(&name),
+    match named(definition, unit) {
+        Some((id, name)) => fields.with_place(&name).with_unit(id.clone()),
         None => fields,
     }
+}
+
+fn named<'a>(definition: &OrgDefinition, unit: Option<&'a Id>) -> Option<(&'a Id, String)> {
+    unit.and_then(|id| Some((id, unit_name(definition, id)?)))
 }
 
 /// `fields` of something that differs from what it was by its unit alone (`is_only_move`), with the unit it is in now.
@@ -29,13 +34,13 @@ pub(super) fn moved_to(
     definition: &OrgDefinition,
     unit: Option<&Id>,
     is_only_move: bool,
-) -> HistoryChange {
-    let name = unit
-        .filter(|_| is_only_move)
-        .and_then(|id| unit_name(definition, id));
-    match name {
-        Some(name) => fields.with_outcome(ChangeOutcome::unit(&name)),
-        None => fields,
+) -> (HistoryChange, Says) {
+    match named(definition, unit.filter(|_| is_only_move)) {
+        Some((id, name)) => (
+            fields.with_unit(id.clone()),
+            Says::Value(ChangeOutcome::unit(&name)),
+        ),
+        None => (fields, Says::InFields),
     }
 }
 
@@ -77,10 +82,6 @@ fn is_name_of_one(label: &str, versions: [&OrgDefinition; 2], origin: &str) -> b
     !label.trim().is_empty() && !label.contains("://") && !versions.into_iter().any(is_taken)
 }
 
-pub(super) fn node_outcome(
-    before: &OrgDefinition,
-    after: &OrgDefinition,
-    origin: &str,
-) -> ChangeOutcome {
-    ChangeOutcome::node(node_name(before, after, origin))
+pub(super) fn node_outcome(before: &OrgDefinition, after: &OrgDefinition, origin: &str) -> Says {
+    Says::Value(ChangeOutcome::node(node_name(before, after, origin)))
 }
