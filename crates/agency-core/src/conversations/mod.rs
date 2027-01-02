@@ -93,6 +93,15 @@ impl ConversationRecord {
     }
 }
 
+/// Whether the records say how the message `id` ended: its state is no longer `queued`, or its agent replied to it.
+pub(crate) fn is_known(records: &[ConversationRecord], id: &EnvelopeId) -> bool {
+    let is_queued = |record: &ConversationRecord| matches!(&record.entry, RecordEntry::Message { state, .. } if *state == MessageState::Queued);
+    records
+        .iter()
+        .any(|record| record.is_message(id) && !is_queued(record))
+        || is_answered(records, id)
+}
+
 /// The records with the message `id` set to `state`, with `reason` for a refusal: a change, numbered anew when stored.
 /// The text is never touched.
 pub fn with_state(

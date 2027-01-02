@@ -6,7 +6,7 @@ use crate::strict_read::read_one_strict;
 use agency_core::agent_messages::{CopiedMessage, DroppedCopies, SentRecord, TakenRecord};
 use agency_core::conversations::{ConversationMarks, ConversationReads, ConversationRecord};
 use agency_core::error::Result;
-use agency_core::ports::ConversationStore;
+use agency_core::ports::{ConversationStore, TakenMessage};
 use agency_proto::{EnvelopeId, Id};
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
@@ -21,6 +21,12 @@ const CONVERSATIONS: &str = "conversations";
 /// The agent messages of an org: `agent-messages/<org>/sent.json`, and `agent-messages/<org>/<team>.taken.json` for
 /// each team this node runs.
 const AGENT_MESSAGES: &str = "agent-messages";
+
+/// The entry beside an id that is being handed to a runtime: an entry of the same file, so that both are written at
+/// once, and one that a release which knows no marks reads over.
+fn in_hand_key(id: &EnvelopeId) -> String {
+    format!("in-hand:{}", id.as_str())
+}
 
 /// What the file at `path` holds, the default when the node keeps none, and an error that names the file when it is there
 /// and cannot be read or parsed: never the default for a file that could not be read.
@@ -37,6 +43,30 @@ impl DataDir {
     /// the file is there and cannot be read.
     fn taken(&self) -> Result<BTreeMap<String, String>> {
         Ok(read_one_strict(&self.taken_path())?.unwrap_or_default())
+    }
+
+    /// The ids taken, those a copy could still come of, with `more` written beside them in one write. An id is kept only
+    /// while a copy of it could still be taken (an hour and five minutes): after that a copy is refused as expired
+    /// before this record is asked, so the file holds the ids of that window only.
+    fn add_taken(&self, more: &[String], at: &str) -> Result<()> {
+        let now = agency_proto::clock::parse(at);
+        let is_kept = |recorded: &str| {
+            now.is_none_or(|now| agency_proto::message::is_still_replayable(recorded, now))
+        };
+        let taken: BTreeMap<String, String> = self
+            .taken()?
+            .into_iter()
+            .filter(|(_, recorded)| is_kept(recorded))
+            .chain(more.iter().map(|key| (key.clone(), at.to_owned())))
+            .collect();
+        write_json(&self.taken_path(), &taken)
+    }
+
+    /// The ids taken without the entries `gone`.
+    fn drop_taken(&self, gone: &[String]) -> Result<()> {
+        let mut taken = self.taken()?;
+        taken.retain(|key, _| !gone.contains(key));
+        write_json(&self.taken_path(), &taken)
     }
 
     fn conversation_path(&self, org: &Id, team: &Id) -> PathBuf {
@@ -89,20 +119,29 @@ impl ConversationStore for DataDir {
     }
 
     fn record_message_taken(&self, id: &EnvelopeId, at: &str) -> Result<()> {
-        let mut taken = self.taken()?;
-        // A message's id is kept only while a copy of it could still be taken (an hour and five minutes): after that
-        // a copy is refused as expired before this record is asked, so the file holds the ids of that window only.
-        if let Some(now) = agency_proto::clock::parse(at) {
-            taken.retain(|_, recorded| agency_proto::message::is_still_replayable(recorded, now));
-        }
-        taken.insert(id.as_str().to_owned(), at.to_owned());
-        write_json(&self.taken_path(), &taken)
+        self.add_taken(&[id.as_str().to_owned()], at)
+    }
+
+    fn record_message_in_hand(&self, id: &EnvelopeId, at: &str) -> Result<()> {
+        self.add_taken(&[id.as_str().to_owned(), in_hand_key(id)], at)
+    }
+
+    fn message_taken(&self, id: &EnvelopeId) -> Result<Option<TakenMessage>> {
+        let taken = self.taken()?;
+        let state = if taken.contains_key(&in_hand_key(id)) {
+            TakenMessage::InHand
+        } else {
+            TakenMessage::Settled
+        };
+        Ok(taken.contains_key(id.as_str()).then_some(state))
+    }
+
+    fn settle_message_in_hand(&self, id: &EnvelopeId) -> Result<()> {
+        self.drop_taken(&[in_hand_key(id)])
     }
 
     fn forget_message_taken(&self, id: &EnvelopeId) -> Result<()> {
-        let mut taken = self.taken()?;
-        taken.remove(id.as_str());
-        write_json(&self.taken_path(), &taken)
+        self.drop_taken(&[id.as_str().to_owned(), in_hand_key(id)])
     }
 
     fn conversation(&self, org: &Id, team: &Id) -> Result<Vec<ConversationRecord>> {

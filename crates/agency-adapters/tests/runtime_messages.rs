@@ -52,6 +52,30 @@ fn handed() -> RuntimeMessage {
 }
 
 #[tokio::test]
+async fn a_runtime_that_ran_and_gave_no_answer_may_have_the_message() {
+    let busy = r#"{"error":{"status":503,"message":"the harness is busy"}}"#;
+    for (answer, code, may_have_it) in [
+        ("", 1, true),
+        ("not json", 0, true),
+        (r#"{"result":7}"#, 0, true),
+        (busy, 1, false),
+    ] {
+        let fake = taking_messages();
+        fake.answer("message", answer, code);
+        let error = CommandRuntime::default()
+            .message(&fake.team("app"), handed())
+            .await
+            .unwrap_err();
+        assert_eq!(error.status, 503);
+        assert_eq!(error.may_have_acted(), may_have_it, "{error:?}");
+    }
+    let mut team = taking_messages().team("app");
+    team.runtime.command = vec!["/nonexistent".into()];
+    let error = CommandRuntime::default().message(&team, handed()).await;
+    assert!(!error.unwrap_err().may_have_acted(), "it never ran");
+}
+
+#[tokio::test]
 async fn a_runtime_that_lists_only_one_of_the_ops_is_not_run_for_either() {
     for ops in [
         r#"["describe","view","decide","message"]"#,
