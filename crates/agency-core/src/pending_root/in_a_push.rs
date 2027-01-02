@@ -2,10 +2,10 @@
 //! message, so a version an agent signed is said in the words of `change_notice`.
 use super::{PendingRootChange, RootChange};
 use crate::change_notice::noticed;
-use crate::change_words::every_change_leading_first;
+use crate::change_words::every_change_with_fields;
 use crate::node::Node;
 use crate::push_versions::{readable, UnreadVersion};
-use agency_proto::org::{printable, SignedOrg};
+use agency_proto::org::SignedOrg;
 use agency_proto::OrgDefinition;
 use std::collections::BTreeSet;
 
@@ -38,10 +38,10 @@ impl PendingRootChange {
 /// What a notice says of `held`, worked out from the two versions. The sentences it is held with are not read: another
 /// release may have worded them, and only the fields of a sentence, which those have not, tell what to withhold.
 fn told_over(before: &OrgDefinition, held: &SignedOrg) -> String {
-    let (changes, details): (Vec<String>, Vec<_>) = every_change_leading_first(before, &held.body)
+    let (changes, details): (Vec<String>, Vec<_>) = every_change_with_fields(before, &held.body)
         .into_iter()
         .unzip();
-    printable(&noticed(&opening_of(held), &changes, Some(&details)))
+    noticed(&opening_of(held), &changes, Some(&details))
 }
 
 #[cfg(test)]
