@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
 import type { HistoryEntry } from '@/api/clientApi'
+import { sayingOf } from '@/entities/org-change'
 import { useI18n } from '@/i18n'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/ui/toggle-group'
 import { KindIcon } from '../kind/KindIcon'
 import type { KindFilter, OwnWords } from './historyLines'
-import { namesIn, sayingOf } from './sayings'
+import { namesIn } from './names'
 import '@/i18n/areas/history'
 
 const FILTERS: readonly KindFilter[] = ['all', 'added', 'changed', 'removed']

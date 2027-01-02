@@ -94,6 +94,15 @@ describe('a change of which the node says what became', () => {
     expect(carol).toEqual({ name: 'Carol', rest: 'を「回答のみ」として追加', aside: 'Web', isWhole: true })
   })
 
+  it('names a unit by its id too, since two units may have one name', () => {
+    const agent = { about: 'agent', id: 'scout', name: 'Scout' } as const
+    expect(at({ kind: 'changed', ...agent, became: { unit: 'Web' }, unit: 'web-2' })?.rest).toBe('を「Web (web-2)」に移動')
+    expect(at({ kind: 'changed', ...WEB, became: { unit: '画面' }, unit: 'screens' }, en as unknown as typeof ja)?.rest).toBe(' moved under “画面 (screens)”')
+    expect(at({ kind: 'added', ...agent, place: 'Web', unit: 'web-2' })?.aside).toBe('Web (web-2)')
+    expect(at({ kind: 'added', ...agent, place: 'web', unit: 'web' })?.aside).toBe('web')
+    expect(at({ kind: 'added', ...agent, place: '', unit: 'web' })?.aside).toBe('エージェント')
+  })
+
   it('says a change as without it where the fields go together in a way it does not know', () => {
     const plain = at({ kind: 'changed', ...WEB })
     for (const became of [{ weeklyBudgetUsd: 5 }, { role: 'answerer' }, { root: 'newKey' }, { unit: '' }, { node: '' }] as const) expect(at({ kind: 'changed', ...WEB, became })).toEqual(plain)
@@ -166,5 +175,15 @@ describe('the node’s sentence beside a change', () => {
       expect(moreOf('make bob an answerer, and more', { ...fields, saysAll: false }, saying)).toBe('make bob an answerer, and more')
       expect(moreOf('make bob an answerer', fields, saying)).toBeUndefined()
     })
+  })
+
+  it('stands beside what the page says where the fields hold more than that: what a thing was before, the agent of a key, or a value the page has no words for', () => {
+    const budget = { kind: 'changed', about: 'weeklyBudget', id: 'app', name: 'App', became: { weeklyBudgetUsd: 60 }, saysAll: true } as const
+    const more = (fields: HistoryChange) => moreOf('the sentence', fields, sayingOf(fields, names, ja))
+    expect(more(budget)).toBeUndefined()
+    expect(more({ ...budget, was: { weeklyBudgetUsd: 50 } })).toBe('the sentence')
+    expect(more({ kind: 'removed', about: 'unitKey', id: 'app', name: 'App', saysAll: true })).toBeUndefined()
+    expect(more({ kind: 'removed', about: 'unitKey', id: 'app', name: 'App', agent: { id: 'scout' }, saysAll: true })).toBe('the sentence')
+    expect(more({ kind: 'changed', ...APP, became: { head: { id: 'bob' } }, saysAll: true })).toBe('the sentence')
   })
 })
