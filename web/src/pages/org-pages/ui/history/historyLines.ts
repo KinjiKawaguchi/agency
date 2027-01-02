@@ -1,6 +1,6 @@
 import type { ChangeKind, HistoryChange, HistoryEntry } from '@/api/clientApi'
+import type { ChangeLine, Saying } from '@/entities/org-change'
 import { contains } from '../find/pageSearch'
-import type { Saying } from './sayings'
 import { signerOf } from './signer'
 
 /** Changes this node does not keep, one after the other: `first` and `last` are the same for one alone. */
@@ -17,12 +17,6 @@ export interface HistoryDay {
   /** A moment of the day, as the node gave it. */
   at: string | undefined
   lines: readonly HistoryLine[]
-}
-
-/** A change of an entry: the node's sentence, and the same in fields where the node gives them. */
-export interface ChangeLine {
-  said: string
-  fields: HistoryChange | undefined
 }
 
 export type KindFilter = ChangeKind | 'all'

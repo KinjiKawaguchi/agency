@@ -1,9 +1,9 @@
 import { useState } from 'react'
+import { moreOf, type ChangeLine } from '@/entities/org-change'
 import { useI18n } from '@/i18n'
 import { Button } from '@/shared/ui/button'
 import { KindIcon } from '../kind/KindIcon'
-import type { ChangeLine, OwnWords } from './historyLines'
-import { moreOf } from './sayings'
+import type { OwnWords } from './historyLines'
 import '@/i18n/areas/history'
 
 /** How many changes of one entry are shown before the rest is asked for. */
