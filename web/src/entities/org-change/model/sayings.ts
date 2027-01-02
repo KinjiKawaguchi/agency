@@ -1,6 +1,5 @@
-import type { ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange, HistoryEntry } from '@/api/clientApi'
+import type { ChangeKind, ChangeOutcome, ChangeSubject, HistoryChange } from '@/api/clientApi'
 import type { Messages } from '@/i18n/en'
-import { signerOf } from './signer'
 
 /** One change in the viewer's words: the name of what it is about stands out, what was done to it follows, and what or whose it is stands small at the end. */
 export interface Saying {
@@ -29,11 +28,14 @@ function restOf(about: ChangeSubject, kind: ChangeKind, { done }: SayingWords): 
 const MOVES_UNDER: ReadonlySet<ChangeSubject> = new Set(['department', 'team'] satisfies ChangeSubject[])
 const MOVES_INTO: ReadonlySet<ChangeSubject> = new Set(['agent', 'member', 'seat'] satisfies ChangeSubject[])
 
+/** A unit by its name and its id, since two units may have one name; by the name alone where the node gives no id, or one that reads the same. */
+const unitOf = (name: string, id: string | undefined): string => (id === undefined || id === name ? name : `${name} (${id})`)
+
 /** An amount with its thousands apart, as both languages write it. */
 const amountOf = (usd: number): string => usd.toLocaleString('en-US')
 
 /** What became of the thing, in words. Nothing where the fields go together in a way this app does not know: the change is said as without it. */
-function becameOf(kind: ChangeKind, about: ChangeSubject, became: ChangeOutcome, words: SayingWords['became']): string | undefined {
+function becameOf({ kind, unit: id }: HistoryChange, about: ChangeSubject, became: ChangeOutcome, words: SayingWords['became']): string | undefined {
   if (kind === 'removed') return undefined
   if ('weeklyBudgetUsd' in became) {
     if (about !== 'weeklyBudget') return undefined
@@ -48,7 +50,8 @@ function becameOf(kind: ChangeKind, about: ChangeSubject, became: ChangeOutcome,
   if ('root' in became) return about === 'root' ? words.root[became.root] : undefined
   if ('node' in became) return about === 'team' && became.node !== '' ? words.movedToNode(became.node) : undefined
   if (!('unit' in became) || became.unit === '') return undefined
-  return MOVES_UNDER.has(about) ? words.movedUnder(became.unit) : MOVES_INTO.has(about) ? words.movedTo(became.unit) : undefined
+  const unit = unitOf(became.unit, id)
+  return MOVES_UNDER.has(about) ? words.movedUnder(unit) : MOVES_INTO.has(about) ? words.movedTo(unit) : undefined
 }
 
 /** The node's line on where an added team runs: it has the node for its place, and nothing became of it. */
@@ -56,7 +59,7 @@ const nodeOf = ({ kind, about, place }: HistoryChange): string | undefined => (k
 
 /** What a change by its fields says whole: what became of the thing, or where an added team runs. */
 function wholeOf(fields: HistoryChange, about: ChangeSubject, { became: words }: SayingWords): string | undefined {
-  if (fields.became !== undefined) return becameOf(fields.kind, about, fields.became, words)
+  if (fields.became !== undefined) return becameOf(fields, about, fields.became, words)
   const node = nodeOf(fields)
   return node === undefined ? undefined : words.placedOnNode(node)
 }
@@ -66,7 +69,7 @@ function wholeOf(fields: HistoryChange, about: ChangeSubject, { became: words }:
  * no name; the node's own sentence stands there then.
  */
 export function sayingOf(fields: HistoryChange, names: ReadonlyMap<string, string>, words: SayingWords): Saying | undefined {
-  const { kind, about, id, name, member, place } = fields
+  const { kind, about, id, name, member, place, unit } = fields
   if (!isKnown(about, words)) return undefined
   const whole = wholeOf(fields, about, words)
   const rest = whole ?? restOf(about, kind, words)
@@ -79,7 +82,7 @@ export function sayingOf(fields: HistoryChange, names: ReadonlyMap<string, strin
   // What became of a thing says where it is now, or needs no place.
   if (whole !== undefined && kind === 'changed') return { name: thing, rest, aside: undefined, isWhole: true }
   // What it was put in, or whose it is, by the name that the version itself gives; from a node that does not give it, by the newest name of who holds it. What has words of its own says already what it is.
-  const aside = firstSaid(place, holder) ?? (Object.hasOwn(words.done, about) ? undefined : words.subjects[about])
+  const aside = firstSaid(place === undefined || place === '' ? undefined : unitOf(place, unit), holder) ?? (Object.hasOwn(words.done, about) ? undefined : words.subjects[about])
   return { name: thing, rest, aside, ...(whole === undefined ? {} : { isWhole: true }) }
 }
 
@@ -92,32 +95,16 @@ const plainOf = ({ about, id, name, member }: HistoryChange): readonly string[] 
 
 /**
  * The node's sentence where it says more than the page does in the viewer's words: a right that somebody got or lost is never only "changed". The node marks each line whose fields say all of its
- * sentence; what became of the thing is then in them, and where `saying` has no words for that, the sentence has. A sentence that is known to say only that the thing changed never stands beside the
+ * sentence; what became of the thing is then in them, and where `saying` has no words for that, the sentence has. `saying` never says what the thing was before, nor which agent a key is for. A sentence that is known to say only that the thing changed never stands beside the
  * page's words. From a node that gives no mark, a sentence that is not known says more; what a budget became stands in the entry's record alone there, since the page says already that the budget
  * changed.
  */
 export function moreOf(said: string, fields: HistoryChange, saying?: Saying): string | undefined {
   const { kind, about, saysAll } = fields
   if (plainOf(fields).includes(said)) return undefined
-  if (saysAll === false) return said
+  if (saysAll === false || fields.was !== undefined || fields.agent !== undefined) return said
   if (saying?.isWhole === true) return undefined
   if (saysAll === true) return fields.became === undefined ? undefined : said
   const canSayMore = about === 'unitKey' || (kind === 'changed' && MANY_WAYS.has(about)) || (kind === 'added' && about === 'member')
   return canSayMore ? said : undefined
-}
-
-/**
- * The names of the members by their id, as the history itself gives them, the newest last. Only of versions whose signature is right: whoever wrote another could give one member the name of
- * somebody else.
- */
-export function namesIn(entries: readonly HistoryEntry[]): ReadonlyMap<string, string> {
-  return new Map(
-    entries.flatMap((entry) => {
-      const signer = signerOf(entry)
-      if (signer === undefined) return []
-      const signed = entry.signer?.member === undefined || signer.key === 'agent' ? [] : [[entry.signer.member, entry.signer.name] as const]
-      const changed = (entry.changeDetails ?? [] /* stand-in-ok(optional): an older node gives no fields, in an answer that has come */).filter(({ about }) => about === 'member').map(({ id, name }) => [id, name] as const)
-      return [...signed, ...changed].flatMap(([id, name]) => (id === undefined || name === undefined || name === '' ? [] : [[id, name] as const]))
-    }),
-  )
 }

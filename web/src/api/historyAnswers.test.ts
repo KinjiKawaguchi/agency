@@ -61,26 +61,14 @@ describe('reading the history answer', () => {
     expect(changeWith({})).not.toHaveProperty('saysAll')
     for (const saysAll of [true, false]) expect(changeWith({ saysAll })?.saysAll).toBe(saysAll)
     expect(changeWith({ saysAll: true, became: { role: 'member' } })?.saysAll).toBe(true)
-    for (const more of [{ became: {} }, { became: { head: { id: 'bob' } } }, { became: { keyTerms: [{ without: 'until' }] } }, { became: { account: 'bob' } }, { became: { role: 'observer' } }, { colour: 'red' }]) expect(changeWith({ saysAll: true, ...more })?.saysAll).toBe(false)
+    for (const more of [{ became: {} }, { became: { colour: 'red' } }, { became: { role: 'observer' } }, { colour: 'red' }]) expect(changeWith({ saysAll: true, ...more })?.saysAll).toBe(false)
     expect(changeWith({ colour: 'red' })).not.toHaveProperty('saysAll')
   })
 
-  it('keeps the id of the unit something is in, and leaves the sentence to name the agent of a key', () => {
+  it('keeps the id of the unit something is in, the agent of a key, and what a thing was before', () => {
     expect(changeWith({ saysAll: true, place: 'Finance', unit: 'finance-2' })).toMatchObject({ place: 'Finance', unit: 'finance-2', saysAll: true })
-    const ofAgent = changeWith({ saysAll: true, agent: { id: 'scout', name: 'Scout' } })
-    expect(ofAgent?.saysAll).toBe(false)
-    expect(ofAgent).not.toHaveProperty('agent')
-  })
-
-  it('leaves the sentence to say what a thing was before, and each value that no page has words for', () => {
-    const budget = changeWith({ saysAll: true, became: { weeklyBudgetUsd: 60 }, was: { weeklyBudgetUsd: 50 } })
-    expect(budget).toMatchObject({ became: { weeklyBudgetUsd: 60 }, saysAll: false })
-    expect(budget).not.toHaveProperty('was')
-    for (const became of [{ custody: 'browser' }, { answeredBy: [{ id: 'carol' }] }, { plannedWeeklyBudgetUsd: 80 }, { step: 'shownToTeams' }]) {
-      const line = changeWith({ saysAll: true, became })
-      expect(line?.saysAll).toBe(false)
-      expect(line).not.toHaveProperty('became')
-    }
+    const more = { agent: { id: 'scout', name: 'Scout' }, became: { weeklyBudgetUsd: 60 }, was: { weeklyBudgetUsd: 50 }, saysAll: true }
+    expect(changeWith(more)).toEqual({ kind: 'changed', about: 'team', id: 'app', name: 'App', ...more })
   })
 
   it('reads a valid signature with its signer, and an invalid or unchecked one with none: the node gives the signer for a valid signature only', () => {

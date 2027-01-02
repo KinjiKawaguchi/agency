@@ -48,6 +48,17 @@ describe('the history of a node that gives its words as fields', () => {
     expect(changesShown()).toEqual(sentences)
   })
 
+  it('tells two units of one name apart by their ids', async () => {
+    const changes = ['move agent scout to unit web', 'add agent writer (Writer) to unit web-2']
+    const changeDetails = [
+      { kind: 'changed', about: 'agent', id: 'scout', name: 'Scout', unit: 'web', became: { unit: 'Web' }, saysAll: true },
+      { kind: 'added', about: 'agent', id: 'writer', name: 'Writer', place: 'Web', unit: 'web-2', saysAll: true },
+    ]
+    open([{ version: 1, ...kept, changes, changeDetails }], 'ja')
+    await entryOf('#1')
+    expect(changesShown()).toEqual(['Scoutを「Web (web)」に移動', 'Writerを追加Web (web-2)'])
+  })
+
   it('says what became of a thing in the viewer’s language, with none of the node’s sentences beside it, which stand in the record', async () => {
     const team = { kind: 'changed', about: 'team', id: 'infra', name: 'Infra', became: { node: 'Lab' } }
     const changes = ['make carol an answerer', 'start a recovery', 'change team infra', 'move team infra to the node https://lab.example']
