@@ -142,6 +142,7 @@ async fn a_reply_of_an_agent_elsewhere_is_named_by_the_definitions_label_never_i
         text: "When is the launch?".into(),
         state: MessageState::Delivered,
         reason: None,
+        is_unconfirmed: false,
     };
     let reply = RecordEntry::Reply {
         id: "y-1".into(),

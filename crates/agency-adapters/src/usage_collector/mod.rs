@@ -241,6 +241,8 @@ fn connect(
             config_dir,
             renew,
             command,
+            // The sessions' own, which the node never opens.
+            session_config_dir: _,
         } => {
             let store = ClaudeConfigDir::new(config_dir.clone(), home.clone(), user.clone());
             let mut usage = ClaudeUsage::new(Arc::new(store), clock.clone(), USAGE_URL.to_owned())
@@ -260,6 +262,7 @@ fn connect(
         UsageCollector::Codex {
             codex_home,
             command,
+            session_codex_home: _,
         } => {
             let command = command.clone().unwrap_or_else(|| PathBuf::from("codex"));
             let usage = CodexUsage::new(command, codex_home.clone(), codex::ANSWER_WITHIN);

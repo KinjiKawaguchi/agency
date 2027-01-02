@@ -75,6 +75,22 @@ async fn a_runtime_that_ran_and_gave_no_answer_may_have_the_message() {
     assert!(!error.unwrap_err().may_have_acted(), "it never ran");
 }
 
+/// The runtime is asked what it takes before it is given a message: a failure of that question is none of the message.
+#[tokio::test]
+async fn a_runtime_that_did_not_say_what_it_takes_was_not_given_the_message() {
+    for answer in ["", "not json"] {
+        let fake = taking_messages();
+        fake.answer("describe", answer, 0);
+        let error = CommandRuntime::default()
+            .message(&fake.team("app"), handed())
+            .await
+            .unwrap_err();
+        assert_eq!(error.status, 503);
+        assert!(!error.may_have_acted(), "{error:?}");
+        assert!(!fake.read("calls").contains("message"));
+    }
+}
+
 #[tokio::test]
 async fn a_runtime_that_lists_only_one_of_the_ops_is_not_run_for_either() {
     for ops in [

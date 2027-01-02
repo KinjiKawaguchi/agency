@@ -32,6 +32,7 @@ fn message(handed_at: Option<&str>) -> ConversationRecord {
             text: "Where are we?".into(),
             state: MessageState::Queued,
             reason: None,
+            is_unconfirmed: false,
         },
         seq: 1,
         handed: handed_at.map(|at| Handed {

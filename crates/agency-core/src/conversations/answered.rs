@@ -114,6 +114,7 @@ mod tests {
             text: "What is the key?".into(),
             state: MessageState::Delivered,
             reason: None,
+            is_unconfirmed: false,
         })];
         assert!(!is_answered(&records, &id));
         for n in 1..HELD_ANSWERS {
@@ -150,6 +151,7 @@ mod tests {
             text: "What is the key?".into(),
             state,
             reason: None,
+            is_unconfirmed: false,
         })
     }
 

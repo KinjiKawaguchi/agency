@@ -102,13 +102,33 @@ pub(crate) fn is_known(records: &[ConversationRecord], id: &EnvelopeId) -> bool 
         || is_answered(records, id)
 }
 
-/// The records with the message `id` set to `state`, with `reason` for a refusal: a change, numbered anew when stored.
-/// The text is never touched.
+/// The records with the message `id` set to `state`, with `reason` for a refusal, as the team's side says: a change,
+/// numbered anew when stored. The text is never touched.
 pub fn with_state(
     records: Vec<ConversationRecord>,
     id: &EnvelopeId,
     state: MessageState,
     reason: Option<String>,
+) -> Vec<ConversationRecord> {
+    with_word(records, id, state, reason, false)
+}
+
+/// As `with_state`, when this node ends the message by itself.
+pub(crate) fn ended_here(
+    records: Vec<ConversationRecord>,
+    id: &EnvelopeId,
+    state: MessageState,
+    reason: Option<String>,
+) -> Vec<ConversationRecord> {
+    with_word(records, id, state, reason, true)
+}
+
+fn with_word(
+    records: Vec<ConversationRecord>,
+    id: &EnvelopeId,
+    state: MessageState,
+    reason: Option<String>,
+    is_unconfirmed: bool,
 ) -> Vec<ConversationRecord> {
     records
         .into_iter()
@@ -119,6 +139,7 @@ pub fn with_state(
                     text,
                     state,
                     reason: reason.clone(),
+                    is_unconfirmed,
                 })
             }
             _ => record,
@@ -193,6 +214,10 @@ pub enum RecordEntry {
         state: MessageState,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
+        /// The state is this node's own word: it ended the message by its clock or its tries, and what the team's side
+        /// says of it later holds instead.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        is_unconfirmed: bool,
     },
     /// The agent's reply to the messages it answers.
     #[serde(rename_all = "camelCase")]
@@ -263,6 +288,7 @@ mod tests {
                 text: "hi".into(),
                 state: MessageState::Queued,
                 reason: None,
+                is_unconfirmed: false,
             },
             seq: 0,
             handed: None,

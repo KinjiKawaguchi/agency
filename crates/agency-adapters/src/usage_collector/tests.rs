@@ -184,6 +184,7 @@ impl UsageSource for Scripted {
 fn spec() -> UsageCollector {
     UsageCollector::Claude {
         config_dir: Some("/home/alice/.claude-a".into()),
+        session_config_dir: None,
         renew: true,
         command: None,
     }
@@ -545,4 +546,64 @@ async fn a_readings_file_that_cannot_be_written_is_said_and_costs_nothing_else()
         said[0].starts_with("readings of \"a\" cannot be kept"),
         "{said:?}"
     );
+}
+
+fn connected(dir: &Path, collector: &UsageCollector) -> Arc<dyn UsageSource> {
+    let clock = Arc::new(ManualClock::at(NOW));
+    let log: Log = Arc::new(|_| {});
+    let data_dir = dir.join("data");
+    connect(clock, dir.join("home"), "alice".into(), data_dir, log)(collector).unwrap()
+}
+
+#[tokio::test]
+async fn the_usage_of_a_claude_source_is_read_with_the_login_and_not_from_the_sessions_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let (login, session) = (dir.path().join("login"), dir.path().join("session"));
+    std::fs::create_dir_all(&session).unwrap();
+    std::fs::write(session.join(".credentials.json"), login_text(SECRET, 1)).unwrap();
+    let source = connected(
+        dir.path(),
+        &UsageCollector::Claude {
+            config_dir: Some(login.clone()),
+            session_config_dir: Some(session),
+            renew: false,
+            command: None,
+        },
+    );
+    let Err(Failure::NoLogin(said)) = source.read().await else {
+        panic!("only the session's directory holds a login");
+    };
+    assert!(said.contains(&login.display().to_string()), "{said}");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn codex_is_asked_for_the_usage_of_the_login_and_not_of_the_sessions_home() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let (program, noted) = (dir.path().join("codex"), dir.path().join("noted"));
+    let script = format!(
+        "#!/bin/sh\nprintf %s \"$CODEX_HOME\" > '{}'\n",
+        noted.display()
+    );
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let source = connected(
+        dir.path(),
+        &UsageCollector::Codex {
+            codex_home: Some("/home/alice/.codex-login".into()),
+            session_codex_home: Some("/home/alice/.codex-session".into()),
+            command: Some(program),
+        },
+    );
+    // A program that was just written can still be held open by a process that another test forked, and does not start.
+    for _ in 0..50 {
+        let _ = source.read().await;
+        if noted.exists() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let asked = std::fs::read_to_string(&noted).unwrap();
+    assert_eq!(asked, "/home/alice/.codex-login");
 }

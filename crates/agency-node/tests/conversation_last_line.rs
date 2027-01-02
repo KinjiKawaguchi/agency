@@ -71,6 +71,7 @@ async fn the_last_line_is_the_accounts_own_message_when_that_is_the_newest() {
         text: "Where  are\twe?".into(),
         state: agency_core::conversations::MessageState::Delivered,
         reason: None,
+        is_unconfirmed: false,
     };
     let row = row_after(&alice, vec![reply_saying("Older words."), message]).await;
     assert_eq!(row["last"]["kind"], "message");

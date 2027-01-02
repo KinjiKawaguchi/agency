@@ -40,6 +40,7 @@ fn keep_refused(alice: &Running, name: &str, reasons: &[&str]) {
                 text: "Are you there?".into(),
                 state: MessageState::Refused,
                 reason: Some((*reason).to_owned()),
+                is_unconfirmed: false,
             },
             seq: 0,
             handed: None,
