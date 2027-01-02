@@ -1,16 +1,18 @@
 //! The owner is told when an agent's unit key signed a version the root's node took (agency#2024): once for each unit,
 //! hour and kind (a version that removes something is a notice of its own), in the node's words from the difference and
 //! never the agent's, and only to a token that names the kind. The first pass of a node that has not told of agents'
-//! versions yet records the ones that are there and tells nothing old.
+//! versions yet records the ones that are there and tells nothing old. A version held for the owner is told in the same
+//! words, by the token that wants what waits for the root key.
 mod common;
 
 use agency_core::config::PushConfig;
 use agency_core::notice::{Notice, NoticeKind};
 use agency_core::push::notify_waiting;
 use agency_proto::clock::Duration;
-use agency_proto::org::{OrgDefinition, SignedOrg};
+use agency_proto::org::{OrgDefinition, Person, SignedOrg};
 use agency_proto::org_units::Agent;
-use agency_proto::Signed;
+use agency_proto::seat::Seat;
+use agency_proto::{AccountKey, Signed};
 use common::agent_unit::{agent_key, current, delegated_with};
 use common::{body, id, post, Running, TOKEN};
 use serde_json::{json, Value};
@@ -42,6 +44,14 @@ fn units_sent(running: &Running) -> Vec<(String, NoticeKind)> {
 
 /// The next version of alice's org with `edit` made, signed by scout's key for `dev`, with a note scout wrote.
 async fn agent_version(alice: &Running, edit: impl FnOnce(&mut OrgDefinition)) {
+    let (status, answer) = send_agent_version(alice, edit).await;
+    assert_eq!(status, 200, "{answer}");
+}
+
+async fn send_agent_version(
+    alice: &Running,
+    edit: impl FnOnce(&mut OrgDefinition),
+) -> (reqwest::StatusCode, Value) {
     let mut next = OrgDefinition::successor_of(&current(alice), alice.node.now_text());
     edit(&mut next);
     let doc: SignedOrg = Signed::sign_agent_unit(
@@ -57,8 +67,7 @@ async fn agent_version(alice: &Running, edit: impl FnOnce(&mut OrgDefinition)) {
         "/fed/v1/orgs/acme/unit-versions",
         &serde_json::to_value(doc).unwrap(),
     );
-    let (status, answer) = body(request.send().await.unwrap()).await;
-    assert_eq!(status, 200, "{answer}");
+    body(request.send().await.unwrap()).await
 }
 
 fn add(name: &'static str) -> impl FnOnce(&mut OrgDefinition) {
@@ -290,4 +299,69 @@ async fn an_agents_version_older_than_a_day_is_never_news() {
         units_sent(&alice).is_empty(),
         "a version of 25 hours ago is for the history, not a push"
     );
+}
+
+/// alice's node with the seat `designer` in `dev` and a token for what waits for the root key, and a version of scout's
+/// held for the owner: it adds carol, and lets bob answer for the seat.
+async fn with_a_held_version() -> Running {
+    let alice = delegated_with(10, 2, 5).await;
+    register(&alice, TOKEN_A, Some(json!(["root"]))).await;
+    notify_waiting(&alice.node).await.unwrap();
+    agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
+        let seat = body.seat_in(Seat::new(id("designer"), "Designer"), Some(id("dev")));
+        body.seats.push(seat);
+        Ok(())
+    })
+    .unwrap();
+    let (status, answer) = send_agent_version(&alice, |body| {
+        let key = AccountKey::from_seed([0x73; 32]).public();
+        let carol = Person::new(id("carol"), "Carol", id("carol"), key);
+        let carol = body.person_in(carol, Some(id("dev")));
+        body.people.push(carol);
+        body.seats[0].relays = vec![id("bob")];
+    })
+    .await;
+    assert_eq!(status, 202, "{answer}");
+    alice
+}
+
+/// What the notices of a held change say it changes.
+fn held_sent(running: &Running) -> Vec<Option<String>> {
+    sent(running)
+        .into_iter()
+        .filter_map(|(_, notice)| match notice.kind {
+            NoticeKind::RootChange { what, .. } => Some(what),
+            _ => None,
+        })
+        .collect()
+}
+
+const HELD: &str = "sign what the agent scout changed in unit dev: add member carol (Carol); change who answers for seat designer";
+
+#[tokio::test]
+async fn a_held_version_is_told_once_in_the_words_of_a_unit_notice() {
+    let alice = with_a_held_version().await;
+    notify_waiting(&alice.node).await.unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(held_sent(&alice), [Some(HELD.to_owned())]);
+}
+
+/// The fields are read over the version it was signed after, which is not the newest here.
+#[tokio::test]
+async fn a_held_version_is_told_in_the_same_words_once_the_org_moved_on() {
+    let alice = with_a_held_version().await;
+    agent_version(&alice, add("w1")).await;
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(held_sent(&alice), [Some(HELD.to_owned())]);
+}
+
+#[tokio::test]
+async fn a_held_version_is_told_without_what_it_changes_where_the_version_before_it_is_not_kept() {
+    let alice = with_a_held_version().await;
+    agent_version(&alice, add("w1")).await;
+    let signed_after = current(&alice).body.version - 1;
+    let kept = format!("orgs/acme.history/{signed_after:06}.json");
+    std::fs::remove_file(alice.data_dir().join(kept)).unwrap();
+    notify_waiting(&alice.node).await.unwrap();
+    assert_eq!(held_sent(&alice), [None]);
 }

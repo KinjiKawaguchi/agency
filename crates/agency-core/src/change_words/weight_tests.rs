@@ -68,8 +68,8 @@ fn weighty() -> Vec<(&'static str, &'static str, Value, &'static str)> {
     ]
 }
 
-/// The lines in the order they lead in, the groups apart: what may approve, act, spend and see goes before a removal, and
-/// that before a name. A group holds each value that says the same kind of thing, whatever it is about.
+/// The lines in the order they lead in, the groups apart: what may approve, act, spend and see goes before a removal, that
+/// before a move and who added something, and those before a name. A group holds each value that says the same kind of thing, whatever it is about.
 #[test]
 fn each_line_leads_in_the_order_of_what_it_weighs() {
     use ChangeStep::*;
@@ -88,12 +88,8 @@ fn each_line_leads_in_the_order_of_what_it_weighs() {
             (Member, None),
             (Seat, Some(ChangeOutcome::AnsweredBy(vec![bob.clone()]))),
             (ExternalParty, Some(step(TeamOwnerAnswers))),
-            (Agent, Some(ChangeOutcome::unit("Ops"))),
-            (Seat, Some(step(NoUnit))),
-            (Agent, Some(ChangeOutcome::AddedBy(bob))),
-            (ExternalParty, Some(step(NoAdder))),
         ],
-        vec![(Node, None)],
+        vec![(Node, None), (Team, Some(ChangeOutcome::node("Host")))],
         vec![
             (UnitKey, None),
             (Root, None),
@@ -108,6 +104,12 @@ fn each_line_leads_in_the_order_of_what_it_weighs() {
         vec![
             (Kpi, Some(step(ShownToTeams))),
             (Kpi, Some(step(NotShownToTeams))),
+        ],
+        vec![
+            (Agent, Some(ChangeOutcome::unit("Ops"))),
+            (Seat, Some(step(NoUnit))),
+            (Agent, Some(ChangeOutcome::AddedBy(bob))),
+            (ExternalParty, Some(step(NoAdder))),
         ],
         vec![(Device, name()), (Member, name()), (Node, name())],
     ];
@@ -129,7 +131,7 @@ fn each_line_leads_in_the_order_of_what_it_weighs() {
         places.push(found[0]);
     }
     let removal = place(ChangeKind::Removed, Agent, &None);
-    places.insert(places.len() - 1, removal);
+    places.insert(places.len() - 2, removal);
     assert!(places.windows(2).all(|two| two[0] < two[1]), "{places:?}");
     for about in [Seat, Team, Department, Agent, ExternalParty, Kpi, Org] {
         assert_eq!(
@@ -165,6 +167,33 @@ fn what_weighs_is_named_among_many_small_changes_and_ahead_of_them() {
             );
         }
     }
+}
+
+/// Where a team that is added runs leads as a node does. The line that adds it has a place too, its unit, and is counted
+/// with the others.
+#[test]
+fn where_an_added_team_runs_leads_with_the_nodes() {
+    let mut after = base();
+    after["units"].as_array_mut().unwrap().push(
+        json!({ "id": "web", "label": "Web", "parent": "ops", "team": { "node": "https://host.example" } }),
+    );
+    let changes = every_change_leading_first(&read(&base()), &read(&after));
+    let said: Vec<(&str, Option<u8>)> = changes
+        .iter()
+        .map(|(words, fields)| (words.as_str(), lead_rank(fields)))
+        .collect();
+    let node = HistoryChange::new(ChangeKind::Changed, ChangeSubject::Node);
+    assert_eq!(
+        said,
+        [
+            (
+                "place team web on the node https://host.example",
+                lead_rank(&node)
+            ),
+            ("add team web (Web)", None),
+        ]
+    );
+    assert!(changes[1].1.place.is_some(), "{changes:?}");
 }
 
 /// Every move and every agent said to have added something is named, however many there are.

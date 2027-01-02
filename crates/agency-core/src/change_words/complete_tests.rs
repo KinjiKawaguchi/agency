@@ -244,20 +244,14 @@ fn every_field_of_the_definition_is_said() {
 
 #[test]
 fn every_field_of_a_unit_is_said() {
-    // A unit that stops being a team is removed and added as a department, which says the whole of it anew.
-    let together: Together = &[&["team", "label", "parent", "head", "plan"]];
-    check_on::<OrgUnit>(&definition(), "/units/0", &["id"], together, |field| {
+    check::<OrgUnit>("/units/0", &["id"], |field| {
         Some(match field {
             "label" => [json!("Dev"), json!("Development")],
             "parent" => [Value::Null, json!("ops")],
             "head" => [Value::Null, json!("scout")],
-            "team" => [json!({ "node": "https://host.example" }), Value::Null],
+            "team" => [team(), Value::Null],
             "addedBy" => [Value::Null, json!("scout")],
-            "plan" => [
-                Value::Null,
-                json!({ "allocation": { "newFeature": 100, "improvement": 0, "maintenance": 0, "debt": 0, "incident": 0 },
-                    "weeklyBudgetUsd": 10 }),
-            ],
+            "plan" => [Value::Null, plan(10)],
             "weeklyBudgetUsd" => [Value::Null, json!(10)],
             "targets" => [
                 Value::Null,
@@ -266,6 +260,37 @@ fn every_field_of_a_unit_is_said() {
             _ => return None,
         })
     });
+}
+
+fn team() -> Value {
+    json!({ "node": "https://host.example" })
+}
+
+/// The same of a unit that becomes a team beside the other change, and a plan that goes with the team.
+#[test]
+fn every_field_of_a_unit_that_becomes_a_team_is_said() {
+    fn case(field: &str) -> Option<[Value; 2]> {
+        Some(match field {
+            "label" => [json!("Dev"), json!("Development")],
+            "parent" => [json!("ops"), json!("qa")],
+            "head" => [json!("scout"), json!("alice")],
+            "team" => [Value::Null, team()],
+            "addedBy" => [json!("scout"), Value::Null],
+            "plan" => [plan(10), plan(20)],
+            "weeklyBudgetUsd" => [json!(10), json!(20)],
+            "targets" => [
+                json!([{ "kpi": "speed", "value": "3", "by": "2026-12-31" }]),
+                Value::Null,
+            ],
+            _ => return None,
+        })
+    }
+    check::<OrgUnit>("/units/0", &["id"], case);
+}
+
+fn plan(usd: u32) -> Value {
+    json!({ "allocation": { "newFeature": 100, "improvement": 0, "maintenance": 0, "debt": 0, "incident": 0 },
+        "weeklyBudgetUsd": usd })
 }
 
 #[test]

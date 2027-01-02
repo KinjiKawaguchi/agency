@@ -6,7 +6,8 @@ use super::plans::plan_lines;
 use super::says::Says;
 use super::{added, change, changed, removed, Change};
 use agency_proto::history::{ChangeOutcome, ChangeSubject};
-use agency_proto::org::{Department, TeamPlace};
+use agency_proto::org::{Department, TeamPlace, TeamPlan};
+use agency_proto::org_model::Unit;
 use agency_proto::{Id, OrgDefinition};
 
 /// The kind of a change to a team, or to who heads a unit: never only counted.
@@ -44,7 +45,70 @@ pub(super) fn department_and_team_changes(
         |entry, was, now| team_lines(entry, both, was, now),
         changes,
     );
+    turned_unit_changes(both, changes);
     team_node_changes(before, after, changes);
+}
+
+/// The lines of each unit that became a team or stopped being one. It is said as one that goes and one that comes, which
+/// say nothing of what it was: so the unit it is in, its head, its plan and its name have lines of their own, as of a unit
+/// that stays what it is. `head_changes` says who heads one that is a team now.
+fn turned_unit_changes(both: [&OrgDefinition; 2], changes: &mut Vec<Change>) {
+    let [units_before, units_after] = both.map(|one| one.units().collect::<Vec<_>>());
+    for now in &units_after {
+        let (Some(was), Some(_)) = (only(&units_before, &now.id), only(&units_after, &now.id))
+        else {
+            continue;
+        };
+        if was.team.is_some() == now.team.is_some() {
+            continue;
+        }
+        let team = Entry::listed(TEAM, ChangeSubject::Team, &now.id, &now.label);
+        let department =
+            Entry::listed("department", ChangeSubject::Department, &now.id, &now.label);
+        let entry = if now.team.is_some() {
+            &team
+        } else {
+            let (old, new) = (was.head.as_ref(), now.head.as_ref());
+            changes.extend(headed(both[1], (&now.id, &now.label), old, new));
+            &department
+        };
+        changes.extend(entry.moved(both, was.parent.as_ref(), now.parent.as_ref()));
+        // A plan is a team's, before or after.
+        let [old, new] = both.map(|one| plan_of(one, &now.id));
+        changes.extend(plan_lines(&team, both, old.as_ref(), new.as_ref()));
+        changes.extend(entry.renamed(&was.label, &now.label));
+    }
+}
+
+/// The unit `id` of `units`, where one has that id: a department and a team may share one in a definition not written in
+/// units, and neither became the other then.
+fn only<'a>(units: &'a [Unit], id: &Id) -> Option<&'a Unit> {
+    let mut found = units.iter().filter(|one| &one.id == id);
+    found.next().filter(|_| found.next().is_none())
+}
+
+/// The plan of unit `id` as the definition writes it, also where it writes one for a unit that is no team.
+fn plan_of(definition: &OrgDefinition, id: &Id) -> Option<TeamPlan> {
+    match definition.written_unit(id) {
+        Some(unit) => unit.plan.clone(),
+        None => definition.team(id).and_then(|team| team.plan),
+    }
+}
+
+/// Who heads the department `id` now, where that is another one.
+fn headed(
+    after: &OrgDefinition,
+    (id, label): (&Id, &str),
+    was: Option<&Id>,
+    now: Option<&Id>,
+) -> Option<Change> {
+    (was != now).then(|| {
+        let fields = changed(ChangeSubject::Department)
+            .with_id(id)
+            .with_name(label);
+        let words = format!("make {} the head of department {id}", named(now));
+        change(TEAM, fields, Says::head(after, now), words)
+    })
 }
 
 fn department_lines(
@@ -53,20 +117,14 @@ fn department_lines(
     was: &Department,
     now: &Department,
 ) -> Vec<Change> {
-    let headed = (was.head != now.head).then(|| {
-        let fields = changed(ChangeSubject::Department)
-            .with_id(&now.id)
-            .with_name(&now.label);
-        let words = format!(
-            "make {} the head of department {}",
-            named(&now.head),
-            now.id
-        );
-        change(TEAM, fields, Says::head(both[1], now.head.as_ref()), words)
-    });
     [
         entry.moved(both, was.parent.as_ref(), now.parent.as_ref()),
-        headed,
+        headed(
+            both[1],
+            (&now.id, &now.label),
+            was.head.as_ref(),
+            now.head.as_ref(),
+        ),
         entry.renamed(&was.label, &now.label),
         entry.beside(&["parent", "head", "label"], was, now),
     ]
@@ -189,8 +247,8 @@ pub(super) fn budget_changes(
     }
 }
 
-fn named(head: &Option<Id>) -> &str {
-    head.as_ref().map_or("no one", Id::as_str)
+fn named(head: Option<&Id>) -> &str {
+    head.map_or("no one", Id::as_str)
 }
 
 /// Who heads a team, and the org: a team's head is the unit's, in a definition written in units.
@@ -199,12 +257,14 @@ pub(super) fn head_changes(
     after: &OrgDefinition,
     changes: &mut Vec<Change>,
 ) {
+    let units_before: Vec<Unit> = before.units().collect();
     for unit in after.units().filter(|unit| unit.team.is_some()) {
-        let has_another_head = before
-            .units()
-            .any(|old| old.id == unit.id && old.head != unit.head);
-        if has_another_head {
-            let words = format!("make {} the head of team {}", named(&unit.head), unit.id);
+        if only(&units_before, &unit.id).is_some_and(|old| old.head != unit.head) {
+            let words = format!(
+                "make {} the head of team {}",
+                named(unit.head.as_ref()),
+                unit.id
+            );
             let fields = changed(ChangeSubject::Team)
                 .with_id(&unit.id)
                 .with_name(&unit.label);
@@ -218,7 +278,7 @@ pub(super) fn head_changes(
             "org",
             changed(ChangeSubject::Org).with_name(&after.label),
             Says::head(after, head.as_ref()),
-            format!("make {} the org's head", named(&head)),
+            format!("make {} the org's head", named(head.as_ref())),
         ));
     }
 }

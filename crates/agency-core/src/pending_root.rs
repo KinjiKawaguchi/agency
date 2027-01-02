@@ -17,7 +17,9 @@ use agency_proto::root_change::{
 use agency_proto::{Id, Signed};
 use serde::{Deserialize, Serialize};
 
+mod in_a_push;
 mod seat_words;
+use in_a_push::opening_of;
 pub(crate) use seat_words::{quoted_label, seat_words};
 
 /// A change someone asked the root to sign, checked and held.
@@ -240,12 +242,9 @@ impl PendingRootChange {
                 seat_label,
                 device,
             } => seat_words::unplaced_claim(seat, seat_label, device),
-            RootChange::Unit { held, changes } => format!(
-                "sign what the agent {} changed in unit {}: {}",
-                held.signer,
-                held.unit.as_ref().map_or("?", |unit| unit.as_str()),
-                changes.join("; ")
-            ),
+            RootChange::Unit { held, changes } => {
+                format!("{}{}", opening_of(held), changes.join("; "))
+            }
             RootChange::Owner(change) => change.words(None),
         }
     }

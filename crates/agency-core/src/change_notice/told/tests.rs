@@ -1,4 +1,4 @@
-use super::super::{placed, what};
+use super::super::{noticed, placed};
 use crate::change_words::{every_change_leading_first, every_change_with_fields};
 use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
 use agency_proto::OrgDefinition;
@@ -14,7 +14,7 @@ fn notice(before: &Value, after: &Value) -> String {
         every_change_with_fields(&read(before), &read(after))
             .into_iter()
             .unzip();
-    what(&words, &fields)
+    noticed("", &words, Some(&fields))
 }
 
 fn key(seed: u8) -> Value {
@@ -95,4 +95,42 @@ fn what_is_said_once_stands_where_its_weightiest_change_does() {
     for both in [[light.clone(), heavy.clone()], [heavy, light]] {
         assert_eq!(placed(&words, &both), alone);
     }
+}
+
+/// The moves of a reorganisation and who added each unit do not push out of a notice what a version changes few of.
+#[test]
+fn twenty_moves_leave_a_budget_a_node_a_key_and_a_removal_in_the_notice() {
+    let seats = |unit: Option<&str>| -> Value {
+        (0..20)
+            .map(|n| json!({ "id": format!("seat-{n}"), "label": format!("Seat {n}"), "unit": unit }))
+            .collect()
+    };
+    let mut before = org(1);
+    before["units"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "id": "ops", "label": "Ops" }));
+    before["agents"] = json!([{ "id": "scout", "label": "Scout", "unit": "dev" }, { "id": "bot", "label": "Bot" }]);
+    let mut after = before.clone();
+    before["seats"] = seats(None);
+    after["seats"] = seats(Some("ops"));
+    after["units"][1]["weeklyBudgetUsd"] = json!(60);
+    after["units"][1]["addedBy"] = json!("scout");
+    after["units"][0]["team"]["node"] = json!("https://new.example");
+    after["nodes"] = json!([{ "origin": "https://new.example", "label": "New" }]);
+    after["root"]["agentDelegations"] = json!([{ "unit": "dev", "agent": "scout", "publicKey": key(6), "units": [],
+        "agents": [], "externals": [], "weeklyBudgetCeilingUsd": 0 }]);
+    after["agents"] = json!([{ "id": "scout", "label": "Scout", "unit": "dev" }]);
+    let said = notice(&before, &after);
+    for one in [
+        "add node https://new.example (New)",
+        "move team dev to the node https://new.example",
+        "set a key of unit dev for agent scout",
+        "set a weekly budget of 60 USD for unit ops",
+        "remove agent bot",
+    ] {
+        assert!(said.contains(one), "{one} is not named: {said}");
+    }
+    assert!(said.contains("move seat seat-0 to unit ops"), "{said}");
+    assert!(said.ends_with(" more"), "{said}");
 }
