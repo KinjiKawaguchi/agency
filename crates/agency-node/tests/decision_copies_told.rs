@@ -82,7 +82,7 @@ impl Way {
             Change::TeamMoved => {
                 drop(move_team(node, &acme, &id("app"), ELSEWHERE.into()).unwrap())
             }
-            Change::TooOld => drop(self.alice.clock.advance(Duration::days(8))),
+            Change::TooOld => self.alice.clock.advance(Duration::days(8)),
         }
         self.alice.clock.advance(Duration::minutes(1));
     }
@@ -164,7 +164,9 @@ async fn a_copy_of_what_is_in_hand_comes_again_whatever_changed_since() {
         if matches!(change, Change::TooOld) {
             way.alice.clock.advance(Duration::days(8));
         }
-        assert_eq!(way.told().await, COME_AGAIN, "{change:?}");
+        let at_once = tokio::time::timeout(std::time::Duration::from_secs(10), way.told()).await;
+        let told = at_once.expect("a copy does not wait for the first one");
+        assert_eq!(told, COME_AGAIN, "{change:?}");
         way.memory.lock().unwrap().decision_gate = None;
         gate.release.notify_one();
         assert_eq!(first.await.unwrap(), Ok(Accepted::Applied));
