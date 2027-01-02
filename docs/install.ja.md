@@ -678,6 +678,16 @@ JSON を 1 つ出力します。`source` が使う資金源、`env` がセッシ
 | `overThreshold` | 読める資金源がすべてしきい値を超えています。これは 100% までの余裕が最も大きい資金源です。セッションは続け、概要画面でそのことを伝えます。 |
 | `none` | すべての資金源が上限に達しています（どれかの窓が 100）。`source` はなく、コマンドは終了コード 3 で終わります。 |
 
+`env` には、ログインのディレクトリが入ります。使用量を読むログインとは別のディレクトリでセッションを動かすときは、そのディレクトリも `collector` に絶対パスで書きます。`claude` では `sessionConfigDir`、`codex` では `sessionCodexHome` です。
+
+```json
+{ "id": "personal-2", "label": "Claude (personal 2)", "kind": "subscription",
+  "collector": { "type": "claude", "configDir": "/Users/alice/.claude-accounts/personal-2",
+    "sessionConfigDir": "/Users/alice/.claude-accounts/sessions-2" } }
+```
+
+使用量は、これまでどおり `configDir`（`codexHome`）のログインで読みます。ノードが `claude` に更新させるのも、`configDir` のログインです。`pick` と `list` は、セッションのディレクトリを `env` に入れます。ノードがセッションのディレクトリを開くことはありません。そこには、同じサブスクリプションで自分でログインしてください。別のサブスクリプションでログインすると、使用量は別のもののままになります。この設定を知らない版のノードは設定ファイルを受け付けないので、先にノードを更新してから書いてください。
+
 `agency funding list` は、同じ資金源を優先順に、`env` としきい値、いまの状態とともに出力します。すべての設定ディレクトリと、どのログインがしきい値を超えているかを知る必要があるプログラム向けです。資金源ごとに 3 つの旗があり、いつも出力されます。
 
 | 旗 | 真になるとき |
