@@ -30,9 +30,9 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('.hs-change').first()).toHaveText('Bob addedMember')
       // The node's own sentences are a press away, in the window.
       await page.getByRole('button', { name: 'What the node recorded' }).first().click()
-      await expect(page.getByText('add member bob (Bob)')).toBeInViewport()
+      await expect(page.getByText('add member bob ("Bob")')).toBeInViewport()
       await page.keyboard.press('Escape')
-      await expect(page.getByText('add member bob (Bob)')).toBeHidden()
+      await expect(page.getByText('add member bob ("Bob")')).toBeHidden()
       expect(await pageScrollsSideways(page)).toBe(false)
       expect(await stickingOut(page)).toEqual([])
       await screenshot(page, { path: `${DIRECTORY}/history-${theme}-${viewport.name}.png`, fullPage: true, animations: 'disabled' })

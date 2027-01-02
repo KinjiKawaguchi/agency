@@ -1,13 +1,14 @@
 //! The words of a change in a push notice. A push leaves the org's machines and lights up a locked screen, so the amounts of
-//! a team's plan, the name and the number of a KPI that changes, and who answers for a seat or an external party stay in
+//! a team's plan, the name of a KPI and what it measures, and who answers for a seat or an external party stay in
 //! the history: the notice says that there is such a change, and of what.
-use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
+use agency_proto::history::{ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
 
 /// What a notice says of a change only by its place.
 enum Withheld {
     Plan,
     Targets,
     Kpi,
+    AddedKpi,
     Answerers,
 }
 
@@ -20,14 +21,27 @@ pub(super) fn told(words: &str, fields: &HistoryChange) -> String {
         Withheld::Plan => format!("change the plan of team {id}"),
         Withheld::Targets => format!("change the targets of unit {id}"),
         Withheld::Kpi => format!("change KPI {id}"),
-        Withheld::Answerers if fields.about == ChangeSubject::ExternalParty => {
-            format!("change who answers for external party {id}")
+        Withheld::AddedKpi => format!("add KPI {id}"),
+        Withheld::Answerers => {
+            // Of something that is added there is no one before.
+            let verb = if fields.was.is_some() {
+                "change"
+            } else {
+                "say"
+            };
+            let what = match fields.about {
+                ChangeSubject::ExternalParty => "external party",
+                _ => "seat",
+            };
+            format!("{verb} who answers for {what} {id}")
         }
-        Withheld::Answerers => format!("change who answers for seat {id}"),
     }
 }
 
 fn withheld(fields: &HistoryChange) -> Option<Withheld> {
+    if fields.about == ChangeSubject::Kpi && fields.kind == ChangeKind::Added {
+        return Some(Withheld::AddedKpi);
+    }
     match fields.became.as_ref()? {
         ChangeOutcome::PlannedWeeklyBudgetUsd(_)
         | ChangeOutcome::PlannedShares(_)
@@ -35,6 +49,12 @@ fn withheld(fields: &HistoryChange) -> Option<Withheld> {
         | ChangeOutcome::NoAim(_)
         | ChangeOutcome::Step(ChangeStep::NoPlan) => Some(Withheld::Plan),
         ChangeOutcome::Target(_) | ChangeOutcome::NoTarget(_) => Some(Withheld::Targets),
+        // What an added KPI measures is a part of its addition: there is nothing before it.
+        ChangeOutcome::KpiKind(_) | ChangeOutcome::KpiUnit(_) | ChangeOutcome::GoodWhen(_)
+            if fields.was.is_none() =>
+        {
+            Some(Withheld::AddedKpi)
+        }
         ChangeOutcome::KpiKind(_)
         | ChangeOutcome::KpiUnit(_)
         | ChangeOutcome::GoodWhen(_)
@@ -50,6 +70,7 @@ fn withheld(fields: &HistoryChange) -> Option<Withheld> {
         | ChangeOutcome::Step(_)
         | ChangeOutcome::WeeklyBudgetUsd(_)
         | ChangeOutcome::Unit(_)
+        | ChangeOutcome::InUnit(_)
         | ChangeOutcome::Node(_)
         | ChangeOutcome::Role(_)
         | ChangeOutcome::Root(_)

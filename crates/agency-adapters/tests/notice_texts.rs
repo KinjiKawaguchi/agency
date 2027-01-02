@@ -99,7 +99,7 @@ fn a_notice_is_sent_with_nothing_that_hides_or_reorders_a_line() {
 
 /// The words of a version, as long as the node writes them (750 octets and how many more there are) and each character
 /// one that JSON writes in two, with every id as long as an id may be: APNs takes no payload of more than 4,096 octets,
-/// and one record of Web Push holds 3,993. Both say how many more changes there are.
+/// and a message of Web Push holds 1,945, for which it is shortened. Both say how many more changes there are.
 #[test]
 fn the_notices_of_a_version_are_within_what_a_push_takes_and_say_how_many_more_there_are() {
     let longest = || id(&"o".repeat(40));
@@ -124,7 +124,7 @@ fn the_notices_of_a_version_are_within_what_a_push_takes_and_say_how_many_more_t
         let notice = Notice { kind, badge: 99 };
         for (payload, most) in [
             (apns::payload(&notice, None).to_string(), 4_096),
-            (web_push::payload(&notice).to_string(), 3_993),
+            (web_push::message(&notice).unwrap(), 1_945),
         ] {
             let octets = payload.len();
             assert!(octets <= most, "{octets} octets: {payload}");

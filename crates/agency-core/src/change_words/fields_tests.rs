@@ -111,14 +111,22 @@ fn members_their_devices_their_claims_and_seats_are_named_with_what_was_done() {
                     .with_was(ChangeOutcome::name("Laptop"))
                     .with_outcome(ChangeOutcome::name("Desk"))
             ),
-            said("add device Phone for bob", of_bob(Added, &phone, "Phone")),
             said(
-                "bob takes seat dan (Dan)",
+                "add device \"Phone\" for bob",
+                of_bob(Added, &phone, "Phone")
+            ),
+            said(
+                format!("state no place where the key of device {phone} of bob is kept"),
+                of_bob(Changed, &phone, "Phone")
+                    .with_outcome(ChangeOutcome::Step(ChangeStep::NoCustody))
+            ),
+            said(
+                "bob takes seat dan (\"Dan\")",
                 bob(Changed)
                     .with_outcome(ChangeOutcome::Takes(NamedId::new(id("dan"), Some("Dan"))))
             ),
             said(
-                "add member carol (Carol)",
+                "add member carol (\"Carol\")",
                 one(Added, About::Member)
                     .with_id("carol")
                     .with_name("Carol")
@@ -300,7 +308,7 @@ fn the_org_its_units_and_their_budgets() {
     );
     assert_fields_of(
         &all,
-        "add department ops (Ops)",
+        "add department ops (\"Ops\")",
         one(Added, About::Department)
             .with_id("ops")
             .with_name("Ops"),
@@ -334,7 +342,10 @@ fn nodes_and_the_settings_of_agents_and_teams() {
     let node = |kind, name: &str| one(kind, About::Node).with_id(origin).with_name(name);
     assert_eq!(
         fields(&before, &added),
-        [said(format!("add node {origin} (Two)"), node(Added, "Two"))]
+        [said(
+            format!("add node {origin} (\"Two\")"),
+            node(Added, "Two")
+        )]
     );
     let renamed = next(&added, |body| {
         *body = body
@@ -386,10 +397,10 @@ fn nodes_and_the_settings_of_agents_and_teams() {
     );
     assert_fields_of(
         &all,
-        "change the practices of team app",
+        "set the practices of team app",
         one(Changed, About::Team)
             .with_id("app")
             .with_name("App")
-            .with_outcome(ChangeOutcome::Step(ChangeStep::PracticesChanged)),
+            .with_outcome(ChangeOutcome::Step(ChangeStep::PracticesGiven)),
     );
 }

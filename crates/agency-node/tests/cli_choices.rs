@@ -363,7 +363,7 @@ fn root_sign_takes_no_answer_from_a_pipe_and_lists_the_key_it_would_sign() {
         "it says why: {said}"
     );
     let line = format!(
-        "  held-phone  add device Phone for alice (pairing code {})  (asked ",
+        "  held-phone  add device \"Phone\" for alice (pairing code {})  (asked ",
         phone.public().pairing_code()
     );
     assert!(said.contains(&line), "the listing names the key: {said}");
@@ -480,7 +480,7 @@ fn root_sign_names_a_change_it_may_not_sign_and_still_offers_the_rest() {
         "{said}"
     );
     assert!(
-        said.contains("Sign 1 change for acme: add device CLI for alice"),
+        said.contains("Sign 1 change for acme: add device \"CLI\" for alice"),
         "the rest is still offered: {said}"
     );
     assert!(

@@ -55,10 +55,10 @@ fn weighty() -> Vec<(&'static str, &'static str, Value, &'static str)> {
         ("/units/0", "weeklyBudgetUsd", json!(9), "set a weekly budget of 9 USD for unit dev"),
         ("/kpis/0", "shownToTeams", json!(true), "show teams the number of KPI speed"),
         ("/people/1", "unit", json!("ops"), "move member bob to unit ops"),
-        ("/agents/0", "unit", json!("ops"), "move agent scout to unit ops"),
+        ("/agents/0", "unit", json!("ops"), "move agent scout from unit dev to unit ops"),
         ("/seats/8", "unit", json!("ops"), "move seat seat-8 to unit ops"),
         ("/units/0", "parent", json!("ops"), "move team dev to unit ops"),
-        ("/units/1", "parent", json!("ops"), "move department qa to unit ops"),
+        ("/units/1", "parent", json!("ops"), "move department qa from unit dev to unit ops"),
         ("/units/1", "parent", Value::Null, "take department qa out of unit dev"),
         ("/units/1", "addedBy", json!("scout"), "say that agent scout added unit qa"),
         ("/agents/0", "addedBy", json!("scout"), "say that agent scout added agent scout"),
@@ -190,7 +190,7 @@ fn where_an_added_team_runs_leads_with_the_nodes() {
                 "place team web on the node https://host.example",
                 lead_rank(&node)
             ),
-            ("add team web (Web)", None),
+            ("add team web (\"Web\") to unit ops", None),
         ]
     );
     assert!(changes[1].1.place.is_some(), "{changes:?}");

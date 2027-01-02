@@ -67,7 +67,7 @@ test('a browser that states its custody is added once the root key’s passphras
   expect(isAdded(), 'the device is not added').toBe(false)
 
   const signed = await node.signHeld()
-  expect(signed.includes('Signed: add device Browser for alice (version '), 'root-sign signs the device with the passphrase').toBe(true)
+  expect(signed.includes('Signed: add device "Browser" for alice (version '), 'root-sign signs the device with the passphrase').toBe(true)
   expect(isWaiting(), 'nothing waits for the root key').toBe(false)
   expect(isAdded(), 'the device is added').toBe(true)
 

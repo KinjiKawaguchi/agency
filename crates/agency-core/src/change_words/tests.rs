@@ -75,7 +75,7 @@ fn every_claim_is_named_however_many_other_changes_there_are() {
     let said = describe(Some(&before), &after);
     for n in 0..6 {
         assert!(
-            said.contains(&format!("bob takes seat seat-{n} (Seat {n})")),
+            said.contains(&format!("bob takes seat seat-{n} (\"Seat {n}\")")),
             "{said}"
         );
     }
@@ -161,8 +161,11 @@ fn a_new_member_who_takes_a_seat_is_said_to() {
     .with_formerly(vec![Id::parse("seat-0").unwrap()]);
     after.people.push(person);
     let said = describe(Some(&before), &after);
-    assert!(said.contains("carol takes seat seat-0 (Seat 0)"), "{said}");
-    assert!(said.contains("add member carol (Carol)"), "{said}");
+    assert!(
+        said.contains("carol takes seat seat-0 (\"Seat 0\")"),
+        "{said}"
+    );
+    assert!(said.contains("add member carol (\"Carol\")"), "{said}");
 }
 
 /// acme with a department `dev` holding the team `app`, and the root's person in `dev`.
@@ -237,7 +240,7 @@ fn agents_and_heads_in_units_are_said() {
     assert_eq!(
         said,
         [
-            "add agent lead (Lead)",
+            "add agent lead (\"Lead\") to unit dev",
             "make lead the head of team app",
             "make lead the org's head"
         ],

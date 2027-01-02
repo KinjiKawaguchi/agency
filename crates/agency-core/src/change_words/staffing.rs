@@ -24,6 +24,11 @@ pub(super) fn staffing_changes(
         &before.seats,
         &after.seats,
         |fields, seat| put_in(fields, after, after.seat_unit(seat).as_ref()),
+        |entry, seat| {
+            let answered = entry.first_answered(after, &seat.relays);
+            let asked = entry.asked(&[], &seat.ask_about);
+            [answered, asked].into_iter().flatten().collect()
+        },
         |entry, was, now| seat_lines(entry, both, was, now),
         changes,
     );
@@ -37,6 +42,12 @@ pub(super) fn staffing_changes(
         &before.externals,
         &after.externals,
         |fields, _| fields,
+        |entry, party| {
+            let answered = entry.first_answered(after, &party.relays);
+            let adder = entry.added_by(after, None, party.added_by());
+            let asked = entry.asked(&[], &party.ask_about);
+            [answered, adder, asked].into_iter().flatten().collect()
+        },
         |entry, was, now| external_lines(entry, both, was, now),
         changes,
     );
@@ -50,6 +61,10 @@ pub(super) fn staffing_changes(
         before.agents(),
         after.agents(),
         |fields, agent| put_in(fields, after, agent.unit.as_ref()),
+        |entry, agent| {
+            let adder = entry.added_by(after, None, agent.added_by());
+            adder.into_iter().collect()
+        },
         |entry, was, now| agent_lines(entry, both, was, now),
         changes,
     );

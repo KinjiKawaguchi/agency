@@ -2,7 +2,8 @@
 //! is when two things have one id.
 use super::complete_tests::{definition, read, set};
 use super::{every_change, every_change_with_fields};
-use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange};
+use agency_proto::history::{ChangeOutcome, ChangeSubject, HistoryChange, NamedId};
+use agency_proto::Id;
 use serde_json::{json, Value};
 
 /// A team with a plan, which aims at two KPIs.
@@ -80,8 +81,9 @@ fn what_is_taken_out_of_a_unit_says_which_one_by_name() {
     let outside = with(&inside, "/units/1", "parent", Value::Null);
     let (words, fields) = only_line(&inside, &outside);
     assert_eq!(words, "take department qa out of unit dev");
-    assert_eq!(fields.was, Some(ChangeOutcome::unit("Dev")));
-    assert_eq!(fields.unit.as_ref().map(|id| id.as_str()), Some("dev"));
+    let dev = NamedId::new(Id::parse("dev").unwrap(), Some("Dev"));
+    assert_eq!(fields.was, Some(ChangeOutcome::InUnit(dev)));
+    assert_eq!(fields.unit, None);
     let (words, fields) = only_line(&outside, &inside);
     assert_eq!(words, "move department qa to unit dev");
     assert_eq!(fields.was, None);

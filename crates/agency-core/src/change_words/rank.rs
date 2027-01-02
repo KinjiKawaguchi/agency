@@ -37,7 +37,6 @@ pub fn lead_rank(change: &HistoryChange) -> Option<u8> {
         ChangeSubject::Device => DEVICES,
         ChangeSubject::Member => PEOPLE,
         ChangeSubject::Node => NODES,
-        ChangeSubject::Team if is_placed_on_a_node(change) => NODES,
         ChangeSubject::Root
         | ChangeSubject::RecoveryKey
         | ChangeSubject::SequencerKey
@@ -57,12 +56,6 @@ pub fn lead_rank(change: &HistoryChange) -> Option<u8> {
     Some(rank)
 }
 
-/// Whether it says where a team that is added runs: a change of the team that gives a place and no value. The line that
-/// adds the team has a place too, which is its unit.
-fn is_placed_on_a_node(change: &HistoryChange) -> bool {
-    change.kind == ChangeKind::Changed && change.place.is_some() && change.became.is_none()
-}
-
 /// The place of a change that leads for what it says, whatever it is about. What something is in, and which agent added
 /// it, decide whose key reaches it and whose budget it counts in, so neither is only counted. There can be as many of
 /// them as the org has units, so they come after what a version changes few of.
@@ -71,7 +64,9 @@ fn rank_of_value(became: &ChangeOutcome) -> Option<u8> {
         ChangeOutcome::AnsweredBy(_) | ChangeOutcome::Step(ChangeStep::TeamOwnerAnswers) => {
             Some(PEOPLE)
         }
-        ChangeOutcome::Node(_) => Some(NODES),
+        ChangeOutcome::Node(_) | ChangeOutcome::Step(ChangeStep::Placed) => Some(NODES),
+        // Both sides of it stand together, so that the one that goes does not read as a removal alone.
+        ChangeOutcome::Step(ChangeStep::UnitTurned) => Some(REMOVALS),
         ChangeOutcome::Unit(_)
         | ChangeOutcome::AddedBy(_)
         | ChangeOutcome::Step(ChangeStep::NoUnit | ChangeStep::NoAdder) => Some(MOVES),

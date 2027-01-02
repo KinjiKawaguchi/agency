@@ -51,7 +51,7 @@ fn a_node_added_is_said_with_each_field_it_sets() {
         &with(vec![mac(Some(90), vec![reader])], 2),
     );
     for words in [
-        "add node https://mac.example (Mac)",
+        "add node https://mac.example (\"Mac\")",
         "run the teams of node https://mac.example with scrum-harness",
         "set the 7-day threshold of node https://mac.example to 90%",
         "let member bob read the funding of node https://mac.example",

@@ -4,11 +4,11 @@
 //!
 //! A team's working settings (agency#5253) are named by section: which sections a version sets, changes or takes away,
 //! never their values, which the node does not read.
+use super::entries::quoted;
 use super::says::Says;
 use super::{change, changed, Change};
 use agency_proto::agent_settings::RunsOn;
 use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject};
-use agency_proto::org::printable;
 use agency_proto::working_settings::WorkingSettings;
 use agency_proto::OrgDefinition;
 
@@ -21,19 +21,21 @@ pub(super) fn settings_changes(
     changes: &mut Vec<Change>,
 ) {
     for agent in after.agents() {
-        let Some(old) = before.agents().iter().find(|one| one.id == agent.id) else {
-            continue;
-        };
+        // Of an agent that is added, each of these is a first one.
+        let old = before.agents().iter().find(|one| one.id == agent.id);
+        let old_job = old.and_then(|one| one.job.as_ref());
+        let old_brief = old.and_then(|one| one.brief.as_ref());
+        let old_runs_on = old.and_then(|one| one.runs_on.as_ref());
         let id = &agent.id;
         let of = || {
             changed(ChangeSubject::Agent)
                 .with_id(id)
                 .with_name(&agent.label)
         };
-        if old.job != agent.job {
+        if old_job != agent.job.as_ref() {
             let words = agent.job.as_deref().map_or_else(
                 || format!("clear the job of agent {id}"),
-                |job| format!("make agent {id} {}", printable(job)),
+                |job| format!("make agent {id} {}", quoted(job)),
             );
             let says = agent.job.as_deref().map_or_else(
                 || Says::step(ChangeStep::NoJob),
@@ -41,16 +43,16 @@ pub(super) fn settings_changes(
             );
             changes.push(change(SETTINGS, of(), says, words));
         }
-        if old.brief != agent.brief {
-            let (verb, step) = if agent.brief.is_some() {
-                ("change", ChangeStep::BriefChanged)
-            } else {
-                ("clear", ChangeStep::BriefCleared)
+        if old_brief != agent.brief.as_ref() {
+            let (verb, step) = match (old_brief, &agent.brief) {
+                (_, None) => ("clear", ChangeStep::BriefCleared),
+                (None, Some(_)) => ("set", ChangeStep::BriefGiven),
+                (Some(_), Some(_)) => ("change", ChangeStep::BriefChanged),
             };
             let words = format!("{verb} the brief of agent {id}");
             changes.push(change(SETTINGS, of(), Says::step(step), words));
         }
-        if old.runs_on != agent.runs_on {
+        if old_runs_on != agent.runs_on.as_ref() {
             let words = agent.runs_on.as_ref().map_or_else(
                 || format!("clear what agent {id} runs on"),
                 |runs_on| format!("run agent {id} on {}", runs_on_words(runs_on)),
@@ -75,7 +77,9 @@ pub(super) fn settings_changes(
             after.team_practices(&unit.id),
         );
         if old != new {
-            let (verb, step) = if new.is_some() {
+            let (verb, step) = if old.is_none() {
+                ("set", ChangeStep::PracticesGiven)
+            } else if new.is_some() {
                 ("change", ChangeStep::PracticesChanged)
             } else {
                 ("clear", ChangeStep::PracticesCleared)

@@ -35,7 +35,7 @@ describe('the owner’s history, on a page of the organization', () => {
     expect(screen.getByText('The signature cannot be checked')).toBeInTheDocument()
     expect(screen.getByText('This node does not keep this record.')).toBeInTheDocument()
     expect(screen.getAllByText('Who made the change is unknown')).toHaveLength(1)
-    expect(screen.getByText('add member bob (Bob)')).toBeInTheDocument()
+    expect(screen.getByText('add member bob ("Bob")')).toBeInTheDocument()
   })
 
   it('says a valid signature, an invalid one, and a fork, each as the node says it, and gives no verdict of its own', async () => {

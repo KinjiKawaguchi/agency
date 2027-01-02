@@ -24,7 +24,7 @@ test('a browser that states its custody is held for the root key, and not added 
   expect(approved).toContain('waits for the owner of the root key')
 
   const signing = await node.signHeld()
-  expect(signing).toContain('add device Browser for alice (browser key')
+  expect(signing).toContain('add device "Browser" for alice (browser key')
   expect(signing).toContain('Waits, not signed here')
   expect(node.agency('status')).toContain('1 change(s) wait for the root key')
 

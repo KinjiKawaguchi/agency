@@ -121,7 +121,12 @@ fn an_id_that_is_taken_or_given_up_is_named_where_it_is_a_seat() {
         ],
     );
     let takes = ChangeOutcome::Takes(named("designer", Some("Designer")));
-    check(&before, &taken, "bob takes seat designer (Designer)", takes);
+    check(
+        &before,
+        &taken,
+        "bob takes seat designer (\"Designer\")",
+        takes,
+    );
     let other = ChangeOutcome::Takes(named("gone", None));
     check(&before, &taken, "bob takes gone, which is no seat", other);
     let gives = ChangeOutcome::GivesUp(named("designer", Some("Designer")));
@@ -199,10 +204,14 @@ fn what_is_put_in_a_unit_or_moved_to_it_has_the_units_id_beside_its_name() {
                 ("/units/0", "parent", json!(unit)),
             ],
         );
-        let added = fields_of(&before, &after, "add agent clerk (Clerk)");
+        let added = fields_of(
+            &before,
+            &after,
+            &format!("add agent clerk (\"Clerk\") to unit {unit}"),
+        );
         assert_eq!(added.place.as_deref(), Some("Finance"));
         assert_eq!(added.unit.as_ref().map(Id::as_str), Some(unit));
-        for what in ["member bob", "department qa", "team dev"] {
+        for what in ["member bob", "department qa from unit dev", "team dev"] {
             let words = format!("move {what} to unit {unit}");
             let moved = fields_of(&before, &after, &words);
             assert_eq!(moved.became, Some(ChangeOutcome::unit("Finance")));
@@ -366,7 +375,7 @@ fn who_reads_a_nodes_funding_is_named_by_id_and_name() {
 }
 
 /// What a brief, practices or a section of the working settings say is not in the fields, and the line says so: they
-/// changed, or were cleared.
+/// were set, changed or cleared.
 #[test]
 fn a_text_that_is_not_shown_is_only_said_to_have_changed() {
     let secret = "do-not-show";
@@ -386,12 +395,12 @@ fn a_text_that_is_not_shown_is_only_said_to_have_changed() {
     let sections = vec!["alerts".to_owned(), "storyPoints".to_owned()];
     for (words, became) in [
         (
-            "change the brief of agent scout",
-            ChangeOutcome::Step(ChangeStep::BriefChanged),
+            "set the brief of agent scout",
+            ChangeOutcome::Step(ChangeStep::BriefGiven),
         ),
         (
-            "change the practices of team dev",
-            ChangeOutcome::Step(ChangeStep::PracticesChanged),
+            "set the practices of team dev",
+            ChangeOutcome::Step(ChangeStep::PracticesGiven),
         ),
         (
             "change the working settings of team dev: alerts, storyPoints",
@@ -400,7 +409,23 @@ fn a_text_that_is_not_shown_is_only_said_to_have_changed() {
     ] {
         check(&before, &after, words, became);
     }
-    for (from, to) in [(&before, &after), (&after, &before)] {
+    let other = with(
+        &after,
+        &[
+            ("/agents/0", "brief", json!("Read.")),
+            ("/units/0/team", "practices", json!("Write tests first.")),
+        ],
+    );
+    for (words, step) in [
+        ("change the brief of agent scout", ChangeStep::BriefChanged),
+        (
+            "change the practices of team dev",
+            ChangeStep::PracticesChanged,
+        ),
+    ] {
+        check(&after, &other, words, ChangeOutcome::Step(step));
+    }
+    for (from, to) in [(&before, &after), (&after, &before), (&after, &other)] {
         let all = every_change_with_fields(&read(from), &read(to));
         assert!(
             !serde_json::to_string(&all).unwrap().contains(secret),

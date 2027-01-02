@@ -51,7 +51,7 @@ pub struct RootChangeRef {
     pub device: Option<Id>,
     /// The key the change puts in the org: a joiner's account key (`addMember`), the key of a device added
     /// (`addDevice`) or of a seat's claiming device (`claimSeat`). An approval binds it (`held_approval`), so an approval
-    /// of "add device iPhone" is good for that key only.
+    /// of "add device "iPhone"" is good for that key only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<crate::keys::PublicKey>,
     /// Where that key is kept, as the device says (`addDevice`, `claimSeat`): an approval of a device of a better custody
@@ -104,7 +104,7 @@ pub struct RootChangeRef {
     /// The KPI an `addKpi` states, whole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_kpi: Option<Kpi>,
-    /// What it changes, in English words: "add member carol (Carol)", "add device iPhone for bob".
+    /// What it changes, in English words: `add member carol ("Carol")`, `add device "iPhone" for bob`.
     pub what: String,
     pub received_at: String,
 }
