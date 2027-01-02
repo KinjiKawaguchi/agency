@@ -37,6 +37,8 @@ pub struct MemoryRuntimeState {
     /// does. Off, it only records the decision and the request keeps waiting; a test of what the node does about a second decision
     /// on an answered request turns it on, since then the node's addressee check is the only guard.
     pub moves_turn_on_decide: bool,
+    /// How many of the next decisions it takes and gives no answer to in time, as a harness does on a busy machine.
+    pub decide_answers_lost: u32,
     /// The priorities it was asked to set, in order: the ticket's target, the choice, and `by`. It takes
     /// every one; `unprioritizable` makes it refuse.
     pub prioritized: Vec<(String, PriorityChoice, Id)>,
@@ -805,6 +807,13 @@ impl TeamRuntime for MemoryRuntime {
             waiting.remove(position);
         }
         state.applied.push(decision);
+        if state.decide_answers_lost > 0 {
+            state.decide_answers_lost -= 1;
+            return Err(RuntimeError {
+                status: 503,
+                message: format!("{} 20 seconds", RuntimeError::STALL_PREFIX),
+            });
+        }
         Ok(())
     }
 
