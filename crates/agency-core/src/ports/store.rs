@@ -241,8 +241,11 @@ pub trait AppliedLog {
     /// Whether the envelope was applied. A record that is there and cannot be read is an error, never "not applied", and
     /// is not written over by the records that follow.
     fn is_applied(&self, id: &EnvelopeId) -> Result<bool>;
-    /// Records the id with a mark beside it, in one write: the envelope is being applied.
-    fn record_applying(&self, id: &EnvelopeId, at: &str) -> Result<()>;
+    /// Records the id with a mark beside it, in one write: the envelope is being applied. `document` is the digest of the
+    /// whole signed envelope, which this node has verified.
+    fn record_applying(&self, id: &EnvelopeId, document: &str, at: &str) -> Result<()>;
+    /// `envelope_taken`, when the envelope recorded with this id is the very document whose digest is given.
+    fn document_taken(&self, id: &EnvelopeId, document: &str) -> Result<Option<TakenEnvelope>>;
     /// How far the envelope with this id is, none when the id is not recorded: one answer from one read, since another
     /// process may write between two.
     fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>>;

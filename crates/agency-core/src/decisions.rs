@@ -155,12 +155,12 @@ pub enum Accepted {
 /// nobody can know whether it took effect. That refusal is final: a decision is never applied again by itself, since an
 /// answer or a judgement carries no id the runtime could catch a copy by, and its person looks and decides. A new ticket
 /// is the exception: it is handed over again, since the runtime makes at most one for an envelope's id.
-fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
-    match crate::strict_records::envelope_taken(node, &envelope.id)? {
+fn refuse_a_copy(kind: EnvelopeKind, taken: Option<TakenEnvelope>) -> Result<Option<Accepted>> {
+    match taken {
         None => Ok(None),
         Some(TakenEnvelope::Applied) => Ok(Some(Accepted::Duplicate)),
         Some(TakenEnvelope::InHand) => Err(in_hand()),
-        Some(TakenEnvelope::CutShort) if envelope.kind == EnvelopeKind::CreateTicket => Ok(None),
+        Some(TakenEnvelope::CutShort) if kind == EnvelopeKind::CreateTicket => Ok(None),
         Some(TakenEnvelope::CutShort) => Err(cut_short()),
     }
 }
@@ -200,14 +200,15 @@ pub(crate) fn find_cut_short(node: &Node) {
 /// over. The caller holds the write lock, and runs this to its end.
 async fn recorded_first<T>(
     node: &Node,
-    id: &EnvelopeId,
+    signed: &Signed<Envelope>,
     effect: impl std::future::Future<Output = Result<T>>,
 ) -> Result<T> {
+    let id = &signed.body.id;
     let _held = node.in_hand().take(id).ok_or_else(in_hand)?;
     let is_repeat =
         crate::strict_records::envelope_taken(node, id)? == Some(TakenEnvelope::CutShort);
     node.store()
-        .record_applying(id, &node.now_text())
+        .record_applying(id, &signed.digest(), &node.now_text())
         .map_err(|_| {
             Error::new(
                 ErrorKind::Unavailable,
@@ -369,6 +370,44 @@ pub(crate) async fn accept_envelope_for(
     signed: Signed<Envelope>,
     asker: unseen::Asker,
 ) -> Result<(Accepted, Answered)> {
+    match verify_and_apply(node, org, team, &signed, asker).await {
+        Err(error) if is_refusal(&error) => {
+            let copy = told_before(node, &signed).unwrap_or(Err(error))?;
+            Ok((copy, Answered::default()))
+        }
+        other => other,
+    }
+}
+
+/// What a document that is refused now is told when this node took this very one before: the same body under the same
+/// signature, which passed every check then. A person who left, a device taken away, a team that moved or a time that ran
+/// out since says nothing of what became of the first copy, and its sender has to know that. Only who holds the signed
+/// document is told, and only how that one ended; one that differs in anything gets its refusal. A record that cannot be
+/// read says nothing.
+fn told_before(node: &Node, signed: &Signed<Envelope>) -> Option<Result<Accepted>> {
+    let store = node.store();
+    match store
+        .document_taken(&signed.body.id, &signed.digest())
+        .ok()??
+    {
+        TakenEnvelope::Applied => Some(Ok(Accepted::Duplicate)),
+        TakenEnvelope::InHand => Some(Err(in_hand())),
+        TakenEnvelope::CutShort => Some(Err(cut_short())),
+    }
+}
+
+/// Whether a failure is a refusal, which the sender does not try again after.
+fn is_refusal(error: &Error) -> bool {
+    !matches!(error.kind, ErrorKind::Unavailable | ErrorKind::Internal)
+}
+
+async fn verify_and_apply(
+    node: &Node,
+    org: &Id,
+    team: &Id,
+    signed: &Signed<Envelope>,
+    asker: unseen::Asker,
+) -> Result<(Accepted, Answered)> {
     let envelope = &signed.body;
     envelope.validate().map_err(Error::bad_request)?;
     if &envelope.org != org || &envelope.team != team {
@@ -383,7 +422,7 @@ pub(crate) async fn accept_envelope_for(
     let found =
         definition.and_then(|definition| definition.device(&envelope.account, &signed.signer));
     let is_valid = unseen::check(
-        &signed,
+        signed,
         Kind::Envelope,
         found.map(|(_, device)| &device.public_key),
     );
@@ -436,11 +475,12 @@ pub(crate) async fn accept_envelope_for(
         return Err(in_hand());
     }
     let _guard = node.write_lock().lock().await;
-    if let Some(copy) = refuse_a_copy(node, envelope)? {
+    let taken = crate::strict_records::envelope_taken(node, &envelope.id)?;
+    if let Some(copy) = refuse_a_copy(envelope.kind, taken)? {
         return Ok((copy, Answered::default()));
     }
     if !envelope.kind.answers_a_request() {
-        recorded_first(node, &envelope.id, async {
+        recorded_first(node, signed, async {
             match envelope.kind {
                 EnvelopeKind::Prioritize => {
                     crate::priorities::apply(node, &hosted, envelope, &person.id).await
@@ -452,7 +492,7 @@ pub(crate) async fn accept_envelope_for(
             }
         })
         .await?;
-        crate::applied_decisions::note_applied(node, &signed, &person.id, None, None);
+        crate::applied_decisions::note_applied(node, signed, &person.id, None, None);
         return Ok((Accepted::Applied, Answered::default()));
     }
     let definition = definition.ok_or_else(|| Error::internal("the org's definition is gone"))?;
@@ -467,7 +507,7 @@ pub(crate) async fn accept_envelope_for(
         on_behalf_of: on_behalf_of.as_ref().map(|party| party.id.to_string()),
         payload: envelope.payload.clone(),
     };
-    recorded_first(node, &envelope.id, async {
+    recorded_first(node, signed, async {
         node.runtime()
             .decide(&hosted, decision)
             .await
@@ -478,7 +518,7 @@ pub(crate) async fn accept_envelope_for(
     let asked = answered.request.as_ref().and_then(|request| {
         crate::applied_decisions::asked_at(request, envelope.payload.choice.as_deref())
     });
-    crate::applied_decisions::note_applied(node, &signed, &person.id, party, asked);
+    crate::applied_decisions::note_applied(node, signed, &person.id, party, asked);
     Ok((Accepted::Applied, answered))
 }
 

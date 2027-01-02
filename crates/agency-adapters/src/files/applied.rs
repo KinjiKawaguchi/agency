@@ -12,6 +12,38 @@ use std::path::PathBuf;
 const IN_HAND: &str = "in-hand:";
 const CUT_SHORT: &str = "cut-short:";
 
+/// The entry that names the whole signed envelope an id was recorded for, by its digest. It stays for as long as its id.
+const DOCUMENT: &str = "document:";
+
+fn document_key(id: &EnvelopeId, document: &str) -> String {
+    format!("{DOCUMENT}{}:{document}", id.as_str())
+}
+
+/// `applied` without the document recorded for `id`.
+fn without_document(
+    applied: BTreeMap<String, String>,
+    id: &EnvelopeId,
+) -> BTreeMap<String, String> {
+    let prefix = document_key(id, "");
+    let entries = applied.into_iter();
+    entries
+        .filter(|(key, _)| !key.starts_with(&prefix))
+        .collect()
+}
+
+/// How far the envelope with this id is, in the record as it was read.
+fn state_in(applied: &BTreeMap<String, String>, id: &EnvelopeId) -> Option<TakenEnvelope> {
+    let has = |mark: &str| applied.contains_key(&format!("{mark}{}", id.as_str()));
+    let state = if has(CUT_SHORT) {
+        TakenEnvelope::CutShort
+    } else if has(IN_HAND) {
+        TakenEnvelope::InHand
+    } else {
+        TakenEnvelope::Applied
+    };
+    has("").then_some(state)
+}
+
 impl DataDir {
     fn applied_path(&self) -> PathBuf {
         self.0.join("applied.json")
@@ -49,8 +81,8 @@ impl AppliedLog for DataDir {
         Ok(self.applied()?.contains_key(id.as_str()))
     }
 
-    fn record_applying(&self, id: &EnvelopeId, at: &str) -> Result<()> {
-        let mut applied = self.applied()?;
+    fn record_applying(&self, id: &EnvelopeId, document: &str, at: &str) -> Result<()> {
+        let mut applied = without_document(self.applied()?, id);
         // What was applied longer ago than an envelope can be sent again is dropped as a new one is written, so
         // the file (read and written for each decision) holds the ids of the window and not of every decision.
         if let Some(now) = agency_proto::clock::parse(at) {
@@ -58,6 +90,7 @@ impl AppliedLog for DataDir {
                 .retain(|_, recorded| agency_proto::envelope::is_still_replayable(recorded, now));
         }
         applied.insert(id.as_str().to_owned(), at.to_owned());
+        applied.insert(document_key(id, document), at.to_owned());
         // One that was cut short is in hand again.
         applied.remove(&format!("{CUT_SHORT}{}", id.as_str()));
         applied.insert(format!("{IN_HAND}{}", id.as_str()), at.to_owned());
@@ -65,16 +98,13 @@ impl AppliedLog for DataDir {
     }
 
     fn envelope_taken(&self, id: &EnvelopeId) -> Result<Option<TakenEnvelope>> {
+        Ok(state_in(&self.applied()?, id))
+    }
+
+    fn document_taken(&self, id: &EnvelopeId, document: &str) -> Result<Option<TakenEnvelope>> {
         let applied = self.applied()?;
-        let has = |mark: &str| applied.contains_key(&format!("{mark}{}", id.as_str()));
-        let state = if has(CUT_SHORT) {
-            TakenEnvelope::CutShort
-        } else if has(IN_HAND) {
-            TakenEnvelope::InHand
-        } else {
-            TakenEnvelope::Applied
-        };
-        Ok(has("").then_some(state))
+        let is_same = applied.contains_key(&document_key(id, document));
+        Ok(is_same.then(|| state_in(&applied, id)).flatten())
     }
 
     fn settle_applying(&self, id: &EnvelopeId) -> Result<()> {
@@ -100,7 +130,7 @@ impl AppliedLog for DataDir {
     }
 
     fn forget_applied(&self, id: &EnvelopeId) -> Result<()> {
-        let mut applied = self.applied()?;
+        let mut applied = without_document(self.applied()?, id);
         applied.remove(id.as_str());
         applied.remove(&format!("{IN_HAND}{}", id.as_str()));
         write_json(&self.applied_path(), &applied)
@@ -160,5 +190,58 @@ impl AppliedLog for DataDir {
         }
         changes.insert(format!("{org}/{team}/{op}/{target}"), at.to_owned());
         write_json(&self.task_changes_path(), &changes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const AT: &str = "2026-12-01T12:00:00Z";
+    const LATER: &str = "2026-12-01T13:00:00Z";
+    const AFTER_ITS_WINDOW: &str = "2026-12-08T12:06:00Z";
+
+    fn id(byte: u8) -> EnvelopeId {
+        EnvelopeId::from_bytes([byte; 16])
+    }
+
+    fn told(data: &DataDir, document: &str) -> Option<TakenEnvelope> {
+        data.document_taken(&id(1), document).unwrap()
+    }
+
+    #[test]
+    fn only_the_document_an_id_was_recorded_for_is_told_how_far_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_owned());
+        data.record_applying(&id(1), "ab12", AT).unwrap();
+        assert_eq!(told(&data, "ab12"), Some(TakenEnvelope::InHand));
+        data.cut_short_applying(&|_| false).unwrap();
+        assert_eq!(told(&data, "ab12"), Some(TakenEnvelope::CutShort));
+        data.record_applying(&id(1), "ab12", LATER).unwrap();
+        data.settle_applying(&id(1)).unwrap();
+        assert_eq!(told(&data, "ab12"), Some(TakenEnvelope::Applied));
+        for other in ["", "ab1", "ab123", "cd34"] {
+            assert_eq!(told(&data, other), None, "{other}");
+        }
+        assert_eq!(data.document_taken(&id(2), "ab12").unwrap(), None);
+    }
+
+    #[test]
+    fn a_document_is_kept_for_as_long_as_its_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = DataDir::new(dir.path().to_owned());
+        data.record_applying(&id(1), "ab12", AT).unwrap();
+        data.record_applying(&id(1), "cd34", LATER).unwrap();
+        assert_eq!(told(&data, "ab12"), None, "another document has the id now");
+        data.forget_applied(&id(1)).unwrap();
+        assert!(data.applied().unwrap().is_empty());
+        data.record_applying(&id(1), "ab12", AT).unwrap();
+        data.record_applying(&id(2), "ab12", AFTER_ITS_WINDOW)
+            .unwrap();
+        let kept = data.applied().unwrap();
+        assert!(
+            kept.keys().all(|key| key.contains(id(2).as_str())),
+            "{kept:?}"
+        );
     }
 }
