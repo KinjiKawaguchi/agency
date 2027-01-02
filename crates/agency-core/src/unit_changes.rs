@@ -222,7 +222,8 @@ fn refused(root_node: &str, error: PeerError) -> Error {
         }
         PeerError::Unreachable(message)
         | PeerError::Unread(message)
-        | PeerError::NotConnected(message) => {
+        | PeerError::NotConnected(message)
+        | PeerError::Unopened(message) => {
             Error::new(ErrorKind::Unavailable, format!("{root_node}: {message}"))
         }
     }

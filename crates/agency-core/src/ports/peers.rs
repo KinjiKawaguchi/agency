@@ -9,6 +9,7 @@ use agency_proto::org::{SignedOrg, Versions};
 use agency_proto::refusal::RefusalCode;
 use agency_proto::request_talk::RequestsInTalk;
 use agency_proto::root_change::RootAnswer;
+use agency_proto::runtime::RuntimeError;
 use agency_proto::tickets::Tickets;
 use agency_proto::timeline::Timelines;
 use agency_proto::view::FederatedView;
@@ -31,6 +32,8 @@ pub enum PeerError {
     Unread(String),
     /// This node did not connect: it has no address for the node that it may connect to.
     NotConnected(String),
+    /// No connection to the node came about, so it was given nothing.
+    Unopened(String),
 }
 
 /// What a try says of the node it went to.
@@ -47,7 +50,7 @@ impl PeerError {
     pub fn sign(&self) -> Sign {
         match self {
             Self::Status { .. } | Self::Unread(_) => Sign::Answered,
-            Self::Unreachable(_) => Sign::Silent,
+            Self::Unreachable(_) | Self::Unopened(_) => Sign::Silent,
             Self::NotConnected(_) => Sign::Nothing,
         }
     }
@@ -59,9 +62,25 @@ impl PeerError {
         match self {
             Self::Status { status: 404, .. } => ReasonCode::NotServed,
             Self::Status { .. } => ReasonCode::Refused,
-            Self::Unreachable(_) | Self::Unread(_) | Self::NotConnected(_) => {
+            Self::Unreachable(_) | Self::Unread(_) | Self::NotConnected(_) | Self::Unopened(_) => {
                 ReasonCode::CouldNotReach
             }
+        }
+    }
+
+    /// Whether the node was given what was sent and may have acted on it, though no answer says so: none came back, or
+    /// one that could not be read, or the node says this of its team's runtime.
+    pub fn may_have_acted(&self) -> bool {
+        match self {
+            Self::NotConnected(_) | Self::Unopened(_) => false,
+            Self::Unreachable(_) | Self::Unread(_) => true,
+            Self::Status {
+                status, message, ..
+            } => RuntimeError {
+                status: *status,
+                message: message.clone(),
+            }
+            .may_have_acted(),
         }
     }
 }
@@ -72,9 +91,10 @@ impl std::fmt::Display for PeerError {
             Self::Status {
                 status, message, ..
             } => write!(f, "{message} ({status})"),
-            Self::Unreachable(message) | Self::Unread(message) | Self::NotConnected(message) => {
-                f.write_str(message)
-            }
+            Self::Unreachable(message)
+            | Self::Unread(message)
+            | Self::NotConnected(message)
+            | Self::Unopened(message) => f.write_str(message),
         }
     }
 }

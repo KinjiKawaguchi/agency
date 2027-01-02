@@ -17,6 +17,7 @@ use agency_proto::clock::{self, Duration};
 use agency_proto::digest::sha256_hex;
 use agency_proto::org::SignedOrg;
 use agency_proto::refusal::RefusalCode;
+use agency_proto::runtime::RuntimeError;
 use agency_proto::{DeviceChange, Envelope, Signed};
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +50,10 @@ pub struct Parcel {
     /// the other parcels, and for one kept by a release that numbered none.
     #[serde(default)]
     pub order: u64,
+    /// For a decision: a try was handed over, and how it ended is not known. Written before each try, so that a stop in
+    /// the middle leaves it, and taken back only after a try that cannot have acted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_handed_over: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -121,6 +126,7 @@ impl Parcel {
             last_error: None,
             last_code: None,
             order: 0,
+            is_handed_over: false,
         }
     }
 }
@@ -147,23 +153,67 @@ fn is_applied_here(node: &Node, parcel: &Parcel) -> bool {
     }
 }
 
-async fn send(node: &Node, parcel: &Parcel) -> Outcome {
+/// How one try ended, and whether the receiver may have acted on it though no answer says so.
+struct Tried {
+    outcome: Outcome,
+    may_have_acted: bool,
+}
+
+impl Tried {
+    /// A try for a team on this node: the runtime's failure is in the words of the outcome.
+    fn here(outcome: Outcome) -> Self {
+        let may_have_acted = match &outcome {
+            Outcome::Unreachable(message) => RuntimeError {
+                status: 503,
+                message: message.clone(),
+            }
+            .may_have_acted(),
+            Outcome::Delivered | Outcome::Refused(_) => false,
+        };
+        Self {
+            outcome,
+            may_have_acted,
+        }
+    }
+}
+
+async fn send(node: &Node, parcel: &Parcel) -> Tried {
     match &parcel.body {
         ParcelBody::Envelope(signed) if is_applied_here(node, parcel) => {
-            return apply_here(node, signed).await;
+            return Tried::here(apply_here(node, signed).await);
         }
         ParcelBody::Message(signed) if is_applied_here(node, parcel) => {
-            return crate::conversations::apply_here(node, signed).await;
+            return Tried::here(crate::conversations::apply_here(node, signed).await);
         }
         _ => {}
     }
-    match (&parcel.body, outcome_of(post(node, parcel).await)) {
+    let sent = post(node, parcel).await;
+    let may_have_acted = sent.as_ref().is_err_and(PeerError::may_have_acted);
+    // The receiver looks at the age before the id, and keeps no id for longer: it does not say that no try was applied.
+    let is_too_old = matches!(&sent, Err(PeerError::Status { code, .. }) if *code == Some(RefusalCode::EnvelopeExpired));
+    let outcome = match (&parcel.body, outcome_of(sent)) {
         // The team's node is another machine: its refusal is kept and shown in this node's own words only.
         (ParcelBody::Message(_), Outcome::Refused(said)) => {
             Outcome::Refused(crate::conversations::refusal::in_own_words(&said.message).into())
         }
+        (_, Outcome::Refused(_)) if is_too_old && parcel.is_handed_over => not_known(),
         (_, outcome) => outcome,
+    };
+    Tried {
+        outcome,
+        may_have_acted,
     }
+}
+
+/// Notes that a decision is handed over, before its try: this node may stop before it knows how the try ended.
+fn note_handed_over(node: &Node, parcel: &Parcel) -> Result<()> {
+    if parcel.is_handed_over || !matches!(parcel.body, ParcelBody::Envelope(_)) {
+        return Ok(());
+    }
+    node.store().put_parcel(&Parcel {
+        is_handed_over: true,
+        ..parcel.clone()
+    })
 }
 
 /// Sends the parcel to the node it is for.
@@ -206,11 +256,14 @@ pub(crate) fn outcome_of<T>(sent: Result<T, PeerError>) -> Outcome {
 
 /// Delivers one parcel, then removes it, moves it to the refused box, or schedules its next attempt.
 pub async fn deliver(node: &Node, parcel: &Parcel) -> Result<Outcome> {
-    let outcome = known_end(
-        node,
-        parcel,
-        bounded(node, parcel, send(node, parcel).await),
-    );
+    note_handed_over(node, parcel)?;
+    let tried = send(node, parcel).await;
+    let outcome = known_end(node, parcel, bounded(node, parcel, tried.outcome));
+    let is_decision = matches!(parcel.body, ParcelBody::Envelope(_));
+    let parcel = &Parcel {
+        is_handed_over: parcel.is_handed_over || (is_decision && tried.may_have_acted),
+        ..parcel.clone()
+    };
     if let Outcome::Refused(refused) = &outcome {
         let reason = Some(refused.message.clone());
         tell_here(node, parcel, MessageState::Refused, reason).await;
@@ -238,12 +291,24 @@ fn known_end(node: &Node, parcel: &Parcel, outcome: Outcome) -> Outcome {
     };
     match crate::strict_records::envelope_taken(node, &signed.body.id) {
         Ok(Some(TakenEnvelope::Applied)) => Outcome::Delivered,
-        Ok(Some(TakenEnvelope::CutShort)) => {
-            let error = crate::decisions::cut_short();
-            Outcome::Refused(Refused::new(error.message, error.code))
-        }
+        Ok(Some(TakenEnvelope::CutShort)) => not_known(),
         _ => outcome,
     }
+}
+
+/// The end of a decision of which nobody can know whether it took effect.
+fn not_known() -> Outcome {
+    let error = crate::decisions::cut_short();
+    Outcome::Refused(Refused::new(error.message, error.code))
+}
+
+/// How a parcel ends whose time is over. That it expired is said only when no try can have acted.
+fn expiry(node: &Node, parcel: &Parcel) -> Outcome {
+    let end = match parcel.is_handed_over {
+        true => not_known(),
+        false => Outcome::Refused(EXPIRED_REASON.into()),
+    };
+    known_end(node, parcel, end)
 }
 
 /// An attempt that failed for the last time that a decision for a team on this node is tried is a refusal.
@@ -312,7 +377,7 @@ pub const EXPIRED_REASON: &str = "expired before it was delivered";
 
 /// Whether a parcel can no longer be of use, and so is not retried any more. An envelope more than 7 days old
 /// is refused by every node, so it moves to the refused box with `EXPIRED_REASON` (the decision log and the desk
-/// show it as refused, as for any refusal). A version of an org is of no use to a node that the org's latest version
+/// show it as refused, as for any refusal), or as one of which nobody can know it when a try may have acted (`expiry`). A version of an org is of no use to a node that the org's latest version
 /// places no team on, once a newer version is waiting for that node: the node left the org, and nothing is queued
 /// for it after the version that removed it, so that version is the newest that is waiting, and it stays however many
 /// versions the root signs after it (it is what tells the node it was removed). Only the older ones are dropped.
@@ -383,7 +448,7 @@ async fn sweep(node: &Node, parcels: Vec<Parcel>) -> Result<Swept> {
     for parcel in parcels {
         match staleness(node, &parcel, &newest) {
             Some(Stale::Expired) => {
-                let outcome = known_end(node, &parcel, Outcome::Refused(EXPIRED_REASON.into()));
+                let outcome = expiry(node, &parcel);
                 tell_here(node, &parcel, MessageState::Expired, None).await;
                 settle(node, &parcel, &outcome)?;
                 swept.refused.push(outcome);

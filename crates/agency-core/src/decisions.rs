@@ -165,7 +165,7 @@ fn refuse_a_copy(node: &Node, envelope: &Envelope) -> Result<Option<Accepted>> {
     }
 }
 
-/// What is said of a decision whose node stopped while it applied it.
+/// What is said of a decision of which nobody can know whether it took effect.
 const CUT_SHORT: &str = "The team's node stopped while it was applying this, so it may or may not have taken effect. Check how it stands now before you decide again.";
 
 /// The refusal of a decision of which nobody can know whether it took effect.

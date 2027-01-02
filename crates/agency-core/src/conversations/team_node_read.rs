@@ -97,9 +97,10 @@ fn checked(feed: &ConversationFeed, org: &Id, team: &Id) -> Result<()> {
 fn unanswered(error: PeerError) -> Error {
     let why = match error {
         PeerError::Status { status, .. } => format!("it answered {status}"),
-        PeerError::Unreachable(_) | PeerError::Unread(_) | PeerError::NotConnected(_) => {
-            "it could not be reached".to_owned()
-        }
+        PeerError::Unreachable(_)
+        | PeerError::Unread(_)
+        | PeerError::NotConnected(_)
+        | PeerError::Unopened(_) => "it could not be reached".to_owned(),
     };
     Error::new(
         ErrorKind::Unavailable,

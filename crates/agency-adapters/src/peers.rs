@@ -42,6 +42,9 @@ pub fn read_headers(auth: &ReadAuth) -> Vec<(&'static str, String)> {
 
 /// How long one request to another node is waited for.
 pub const TIMEOUT: Duration = Duration::from_secs(8);
+/// How long a connection to another node is waited for: less than the whole request, so that a machine that is off is
+/// told from a node that was given the request and did not answer (`PeerError::may_have_acted`).
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct HttpPeers {
     http: reqwest::Client,
@@ -65,7 +68,8 @@ impl HttpPeers {
             // Others choose where this node sends (team places, invite links, team domains); a
             // redirect would send its requests, and their headers, somewhere else.
             .redirect(reqwest::redirect::Policy::none())
-            .timeout(TIMEOUT);
+            .timeout(TIMEOUT)
+            .connect_timeout(CONNECT_TIMEOUT);
         let builder = if allows_local {
             builder.dns_resolver(std::sync::Arc::new(AnyAddress(lookup)))
         } else {
@@ -116,10 +120,12 @@ fn unsent(error: reqwest::Error) -> PeerError {
     let has_no_address =
         std::iter::successors(std::error::Error::source(&error), |one| one.source())
             .any(|one| one.is::<NoAddress>());
+    let is_unopened = error.is_connect();
     let words = error.without_url().to_string();
-    match has_no_address {
-        true => PeerError::NotConnected(words),
-        false => PeerError::Unreachable(words),
+    match (has_no_address, is_unopened) {
+        (true, _) => PeerError::NotConnected(words),
+        (false, true) => PeerError::Unopened(words),
+        (false, false) => PeerError::Unreachable(words),
     }
 }
 
