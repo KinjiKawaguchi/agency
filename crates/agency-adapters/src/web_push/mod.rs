@@ -31,9 +31,10 @@ use vapid::Vapid;
 const TTL_SECONDS: &str = "3600";
 /// A title or a label longer than this is cut, so a message always fits the one record.
 const TEXT_CHARS: usize = 200;
-/// The most octets of the body of a unit's notice, which names changes one by one: more than the core puts in it, and
-/// what is left of the one record beside the longest title.
-const UNIT_BODY_OCTETS: usize = 900;
+/// The most octets of the body of a notice that names changes one by one, of a unit or of what waits for the root key:
+/// more than the core puts in it, so that how many more there are is never cut off, and what is left of the one record
+/// beside the longest title.
+const CHANGES_BODY_OCTETS: usize = 900;
 
 pub struct WebPush {
     http: reqwest::Client,
@@ -222,7 +223,7 @@ pub fn payload(notice: &Notice) -> Value {
             let (title, body) = root_change_text(org, what.as_deref());
             (
                 json!({ "type": "root", "org": org, "id": id, "waiting": waiting }),
-                json!({ "title": cut(&title), "body": cut(&body) }),
+                json!({ "title": cut(&title), "body": cut_octets(&body, CHANGES_BODY_OCTETS) }),
             )
         }
         NoticeKind::Reply {
@@ -267,7 +268,7 @@ pub fn payload(notice: &Notice) -> Value {
             );
             (
                 crate::push_facts::unit_facts(org, unit, agent, *is_removal),
-                json!({ "title": cut(&title), "body": cut_octets(&body, UNIT_BODY_OCTETS) }),
+                json!({ "title": cut(&title), "body": cut_octets(&body, CHANGES_BODY_OCTETS) }),
             )
         }
         NoticeKind::TeamNode {

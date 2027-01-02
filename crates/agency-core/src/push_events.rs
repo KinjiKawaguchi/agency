@@ -8,8 +8,10 @@ use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::orgs::recovery_takes_effect;
 use crate::push::Candidate;
+use crate::push_versions::UnreadVersion;
 use agency_proto::client::DecisionState;
 use agency_proto::{clock, Id};
+use std::collections::BTreeSet;
 
 /// The devices waiting to be added, by their device id (`d-` and the pairing code). A device that asks
 /// again with the same key is the same one.
@@ -82,7 +84,11 @@ pub(crate) fn recovery_candidates(node: &Node) -> Result<Vec<Candidate>> {
 }
 
 /// The changes held for the owner's `agency root-sign`, by handle. Each is told once, like a device request.
-pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Result<Vec<Candidate>> {
+pub(crate) fn root_change_candidates(
+    node: &Node,
+    is_hidden: bool,
+    unread: &mut BTreeSet<UnreadVersion>,
+) -> Result<Vec<Candidate>> {
     let held = crate::pending_root::waiting(node)?;
     let count = |org: &agency_proto::Id| {
         let in_org = held.iter().filter(|one| &one.org == org).count();
@@ -92,15 +98,15 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Result<Vec
         .iter()
         .map(|one| (count(&one.org), one.clone()))
         .collect();
-    counted
+    let candidates = counted
         .into_iter()
         .map(|(waiting, one)| {
             let what = if is_hidden {
                 None
             } else {
-                one.what_in_a_push(node)?
+                one.what_in_a_push(node, unread)
             };
-            Ok(Candidate {
+            Candidate {
                 key: format!("root/{}", one.notice_id()),
                 notice: Notice {
                     kind: NoticeKind::RootChange {
@@ -111,9 +117,10 @@ pub(crate) fn root_change_candidates(node: &Node, is_hidden: bool) -> Result<Vec
                     },
                     badge: 0,
                 },
-            })
+            }
         })
-        .collect()
+        .collect();
+    Ok(candidates)
 }
 
 /// The held changes the root's node signed on a device's approval, by handle and version: each is told once, to every

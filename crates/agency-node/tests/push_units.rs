@@ -8,14 +8,17 @@ mod common;
 use agency_core::config::PushConfig;
 use agency_core::notice::{Notice, NoticeKind};
 use agency_core::push::notify_waiting;
+use agency_node::background::{push, NamedVersions};
+use agency_proto::agent_unit_keys::AgentDelegation;
 use agency_proto::clock::Duration;
-use agency_proto::org::{OrgDefinition, Person, SignedOrg};
+use agency_proto::org::{OrgDefinition, Person, SignedOrg, TeamPlace};
 use agency_proto::org_units::Agent;
 use agency_proto::seat::Seat;
 use agency_proto::{AccountKey, Signed};
-use common::agent_unit::{agent_key, current, delegated_with};
+use common::agent_unit::{agent_key, current, delegated_over, delegated_with};
 use common::{body, id, post, Running, TOKEN};
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 const TOKEN_A: &str = "ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12";
 const TOKEN_B: &str = "cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34ef56ab12cd34";
@@ -305,7 +308,12 @@ async fn an_agents_version_older_than_a_day_is_never_news() {
 /// held for the owner: it adds carol, and lets bob answer for the seat.
 async fn with_a_held_version() -> Running {
     let alice = delegated_with(10, 2, 5).await;
-    register(&alice, TOKEN_A, Some(json!(["root"]))).await;
+    hold_a_version(&alice).await;
+    alice
+}
+
+async fn hold_a_version(alice: &Running) {
+    register(alice, TOKEN_A, Some(json!(["root", "request", "unit"]))).await;
     notify_waiting(&alice.node).await.unwrap();
     agency_core::orgs::amend(&alice.node, &id("acme"), |body| {
         let seat = body.seat_in(Seat::new(id("designer"), "Designer"), Some(id("dev")));
@@ -313,7 +321,7 @@ async fn with_a_held_version() -> Running {
         Ok(())
     })
     .unwrap();
-    let (status, answer) = send_agent_version(&alice, |body| {
+    let (status, answer) = send_agent_version(alice, |body| {
         let key = AccountKey::from_seed([0x73; 32]).public();
         let carol = Person::new(id("carol"), "Carol", id("carol"), key);
         let carol = body.person_in(carol, Some(id("dev")));
@@ -322,7 +330,6 @@ async fn with_a_held_version() -> Running {
     })
     .await;
     assert_eq!(status, 202, "{answer}");
-    alice
 }
 
 /// What the notices of a held change say it changes.
@@ -355,13 +362,68 @@ async fn a_held_version_is_told_in_the_same_words_once_the_org_moved_on() {
     assert_eq!(held_sent(&alice), [Some(HELD.to_owned())]);
 }
 
+/// The file of the version that the change of `with_a_held_version` was signed after, once the org moved on by one.
+fn signed_after(alice: &Running) -> std::path::PathBuf {
+    let version = current(alice).body.version - 1;
+    let kept = format!("orgs/acme.history/{version:06}.json");
+    alice.data_dir().join(kept)
+}
+
 #[tokio::test]
 async fn a_held_version_is_told_without_what_it_changes_where_the_version_before_it_is_not_kept() {
     let alice = with_a_held_version().await;
     agent_version(&alice, add("w1")).await;
-    let signed_after = current(&alice).body.version - 1;
-    let kept = format!("orgs/acme.history/{signed_after:06}.json");
-    std::fs::remove_file(alice.data_dir().join(kept)).unwrap();
+    std::fs::remove_file(signed_after(&alice)).unwrap();
     notify_waiting(&alice.node).await.unwrap();
     assert_eq!(held_sent(&alice), [None]);
+}
+
+/// A version among the newest ones that cannot be read keeps back the words of the change that is held over it, and what an
+/// agent changed in the version after it, and nothing else: a request is told. The log names the version once.
+#[tokio::test]
+async fn a_version_that_cannot_be_read_keeps_back_no_other_notice_and_is_named_once_in_the_log() {
+    let (alice, memory) = common::alice().await;
+    let limited = |delegation: AgentDelegation| delegation.with_limits(10, 50, 2, 5);
+    let (alice, _bob) = delegated_over(alice, limited).await;
+    let app = TeamPlace::new(id("app"), "app", alice.node.config().url.clone());
+    agency_core::orgs::add_team(&alice.node, &id("acme"), app).unwrap();
+    hold_a_version(&alice).await;
+    agent_version(&alice, add("w1")).await;
+    let unread = current(&alice).body.version - 1;
+    std::fs::write(signed_after(&alice), "{").unwrap();
+    let ask = |id: &str| {
+        let asked = (id.to_owned(), "Ship it?".to_owned());
+        memory.lock().unwrap().requests.push(asked);
+    };
+    let named = Arc::new(NamedVersions::default());
+    for request in ["r-2", "r-3"] {
+        ask(request);
+        push(alice.node.clone(), alice.logger(), named.clone()).await;
+    }
+    let requests: Vec<String> = sent(&alice)
+        .into_iter()
+        .filter_map(|(_, notice)| match notice.kind {
+            NoticeKind::Request { request, .. } => Some(request),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(requests, ["r-2", "r-3"]);
+    assert_eq!(held_sent(&alice), [None]);
+    assert!(units_sent(&alice).is_empty(), "{:?}", units_sent(&alice));
+    let log = std::fs::read_to_string(alice.data_dir().join("logs/node.jsonl")).unwrap();
+    let line = format!("version {unread} of the org acme cannot be read");
+    let said: Vec<&str> = log.lines().filter(|one| one.contains(&line)).collect();
+    assert_eq!(said.len(), 1, "{log}");
+    assert!(said[0].contains("\"level\":\"error\""), "{said:?}");
+}
+
+/// A person who reads the history gets the error, and no list with a gap in it.
+#[tokio::test]
+async fn a_read_of_the_history_still_fails_on_a_version_that_cannot_be_read() {
+    let alice = with_a_held_version().await;
+    agent_version(&alice, add("w1")).await;
+    std::fs::write(signed_after(&alice), "{").unwrap();
+    let read = common::get(&alice, "/api/orgs/acme/history").header("x-agency-token", TOKEN);
+    let (status, answer) = body(read.send().await.unwrap()).await;
+    assert_eq!(status, 500, "{answer}");
 }

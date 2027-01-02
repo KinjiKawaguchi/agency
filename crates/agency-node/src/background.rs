@@ -9,11 +9,13 @@ use agency_adapters::system::OutboxWake;
 use agency_core::invites::finish_joins;
 use agency_core::outbox::deliver_due;
 use agency_core::push::notify_waiting;
+use agency_core::push_versions::UnreadVersion;
 use agency_core::ships::record_all;
 use agency_core::views::refresh;
 use agency_core::Node;
+use std::collections::BTreeSet;
 use std::future::Future;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How often each kind of work runs. The pause is counted from the end of a run, so a slow run never overlaps
@@ -62,7 +64,13 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     let wake = Arc::new(OutboxWake::default());
     node.set_outbox_bell(wake.clone());
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
-    every(schedule.push, node.clone(), logger.clone(), push);
+    let named = Arc::new(NamedVersions::default());
+    every(
+        schedule.push,
+        node.clone(),
+        logger.clone(),
+        move |node, logger| push(node, logger, named.clone()),
+    );
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
     every(
         REFUSED_PRUNE_EVERY,
@@ -155,9 +163,30 @@ async fn replicas(node: Arc<Node>, logger: Logger) {
     }
 }
 
-async fn push(node: Arc<Node>, logger: Logger) {
+/// The versions of orgs that the log named as unreadable since the process started.
+#[derive(Default)]
+pub struct NamedVersions(Mutex<BTreeSet<UnreadVersion>>);
+
+impl NamedVersions {
+    /// Whether `version` was not named yet; it is from now on.
+    fn is_new(&self, version: UnreadVersion) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(version)
+    }
+}
+
+/// One push pass. A version it could not read is an error in the log once, and not at every pass.
+pub async fn push(node: Arc<Node>, logger: Logger, named: Arc<NamedVersions>) {
     match notify_waiting(&node).await {
         Ok(pass) => {
+            for version in pass.unread {
+                let line = version.line();
+                if named.is_new(version) {
+                    logger.error("push", &line);
+                }
+            }
             for recovery in pass.recoveries {
                 logger.warn("recovery", &recovery);
                 eprintln!("agency: {recovery}");
