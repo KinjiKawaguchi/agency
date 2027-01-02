@@ -41,6 +41,8 @@ enum Call {
     LandsAndRefuses,
     Refuses(u16),
     Down,
+    /// What came late is carried out now, and the node stops before this call is.
+    LandsAndHangs,
     /// Carries it out, and the node stops before it is told.
     Hangs,
     /// The node stops before the runtime does anything.
@@ -54,7 +56,10 @@ struct State {
     thread: Vec<ThreadMessage>,
     is_team_s_turn: bool,
     is_block_cleared: bool,
-    late: Option<RuntimeDecision>,
+    /// A call that is to land, and when it came: the harness writes that time.
+    late: Option<(RuntimeDecision, Timestamp)>,
+    /// The view as it was last read, until the next call.
+    kept: Option<TeamView>,
     /// The view is not shown when the node looks for a decision, and is when it asks who the addressee is.
     looks_fail: bool,
 }
@@ -88,29 +93,30 @@ impl Harness {
         Timestamp::parse(&agency_proto::clock::format(now)).unwrap()
     }
 
-    fn says(&self, from: &str, by: Option<Id>, payload: &Payload) {
+    fn says(&self, from: &str, by: Option<Id>, payload: &Payload, at: Timestamp) {
         let message = ThreadMessage {
             from: from.into(),
             text: payload.text.clone(),
             choice: payload.choice.clone(),
             by,
-            at: self.now(),
+            at,
         };
         self.state.lock().unwrap().thread.push(message);
     }
 
     /// An agent of the team writes in the request, which is the addressee's turn again.
     fn agent_replies(&self) {
-        self.says("dev", None, &words("Both are there now"));
+        self.says("dev", None, &words("Both are there now"), self.now());
         self.state.lock().unwrap().is_team_s_turn = false;
     }
 
     fn land(&self) {
         let late = self.state.lock().unwrap().late.take();
-        self.carry_out(&late.expect("a call came late")).unwrap();
+        let (decision, at) = late.expect("a call came late");
+        self.carry_out(&decision, at).unwrap();
     }
 
-    fn carry_out(&self, decision: &RuntimeDecision) -> Result<(), RuntimeError> {
+    fn carry_out(&self, decision: &RuntimeDecision, at: Timestamp) -> Result<(), RuntimeError> {
         if decision.kind == EnvelopeKind::Judge {
             let mut state = self.state.lock().unwrap();
             let was_cleared = std::mem::replace(&mut state.is_block_cleared, true);
@@ -131,7 +137,7 @@ impl Harness {
                         == (&decision.payload.text, &decision.payload.choice)
             });
         if !is_same {
-            self.says("owner", Some(decision.by.clone()), &decision.payload);
+            self.says("owner", Some(decision.by.clone()), &decision.payload, at);
         }
         self.state.lock().unwrap().is_team_s_turn = true;
         Ok(())
@@ -147,12 +153,16 @@ impl Harness {
             state.calls.push(name);
             state.next.pop_front().unwrap_or(Call::Answers)
         };
-        let carried = || decision.as_ref().map_or(Ok(()), |one| self.carry_out(one));
+        let carried = || {
+            let one = decision.as_ref();
+            one.map_or(Ok(()), |one| self.carry_out(one, self.now()))
+        };
         match call {
             Call::Answers => carried(),
             Call::Silent => carried().and(Err(silent())),
             Call::Late => {
-                self.state.lock().unwrap().late = decision;
+                let at = self.now();
+                self.state.lock().unwrap().late = decision.map(|one| (one, at));
                 Err(silent())
             }
             Call::LandsFirst => {
@@ -165,12 +175,33 @@ impl Harness {
             }
             Call::Refuses(status) => Err(refusal(status)),
             Call::Down => Err(refusal(503)),
+            Call::LandsAndHangs => {
+                self.land();
+                std::future::pending().await
+            }
             Call::Hangs => {
                 carried()?;
                 std::future::pending().await
             }
             Call::HangsIdle => std::future::pending().await,
         }
+    }
+
+    fn looked(&self) -> Result<(), RuntimeError> {
+        match self.state.lock().unwrap().looks_fail {
+            true => Err(refusal(503)),
+            false => Ok(()),
+        }
+    }
+
+    async fn kept(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        let kept = self.state.lock().unwrap().kept.clone();
+        let view = match kept {
+            Some(view) => view,
+            None => self.shown(team).await?,
+        };
+        self.state.lock().unwrap().kept = Some(view.clone());
+        Ok(view)
     }
 
     async fn shown(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
@@ -201,16 +232,20 @@ impl Harness {
 #[async_trait]
 impl PartialRuntime for Harness {
     async fn view(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
-        let mut view = self.shown(team).await?;
+        let mut view = self.kept(team).await?;
         view.requests.retain(|one| one.waits_for_addressee());
         Ok(view)
     }
 
     async fn view_with_team_turn(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
-        if self.state.lock().unwrap().looks_fail {
-            return Err(refusal(503));
-        }
-        self.shown(team).await
+        self.looked()?;
+        self.kept(team).await
+    }
+
+    async fn view_anew(&self, team: &HostedTeam) -> Result<TeamView, RuntimeError> {
+        self.looked()?;
+        self.state.lock().unwrap().kept = None;
+        self.kept(team).await
     }
 
     async fn talk_setup(
@@ -225,7 +260,9 @@ impl PartialRuntime for Harness {
         _team: &HostedTeam,
         decision: RuntimeDecision,
     ) -> Result<(), RuntimeError> {
-        self.called("decide".into(), Some(decision)).await
+        let answer = self.called("decide".into(), Some(decision)).await;
+        self.state.lock().unwrap().kept = None;
+        answer
     }
 
     async fn prioritize(
@@ -467,7 +504,8 @@ async fn a_reply_that_never_arrived_is_handed_over_again() {
         let reply = here.reply();
         if were_said_before {
             let by = Some(here.alice.node.account());
-            here.harness.says("owner", by, &reply.body.payload);
+            here.harness
+                .says("owner", by, &reply.body.payload, here.harness.now());
             here.harness.agent_replies();
         }
         assert_eq!(here.tried(&reply).await, COME_AGAIN);
@@ -478,13 +516,16 @@ async fn a_reply_that_never_arrived_is_handed_over_again() {
     }
 }
 
-/// The look does not hold the reply up: the runtime may show no view and take a decision all the same.
+/// The words may stand there already, and the harness would write them again after the team's reply.
 #[tokio::test]
-async fn a_look_without_an_answer_does_not_refuse_the_decision() {
+async fn a_reply_is_not_handed_over_again_while_the_view_does_not_come() {
     let here = here(&[Call::Late]).await;
     let reply = here.reply();
     assert_eq!(here.tried(&reply).await, COME_AGAIN);
     here.looks_fail(true);
+    assert_eq!(here.tried(&reply).await, COME_AGAIN);
+    assert_eq!(here.harness.calls(), 1);
+    here.looks_fail(false);
     assert_eq!(here.tried(&reply).await, Ok(Accepted::Applied));
     assert_eq!(here.harness.calls(), 2);
 }
@@ -570,18 +611,13 @@ async fn a_reply_that_is_not_there_after_a_stop_is_not_handed_over_again() {
     assert_eq!((here.harness.calls(), here.harness.times()), (1, 0));
 }
 
-/// The first call landed before the second was made, in which the node stopped: it is looked for since the first.
+/// The first call lands during the second, in which the node stops: it is looked for since the first.
 #[tokio::test]
 async fn a_reply_of_an_earlier_call_is_found_after_a_stop_in_a_later_one() {
-    let mut here = here(&[Call::Late, Call::HangsIdle]).await;
+    let mut here = here(&[Call::Late, Call::LandsAndHangs]).await;
     let reply = here.reply();
     assert_eq!(here.tried(&reply).await, COME_AGAIN);
-    here.harness.land();
-    here.harness.agent_replies();
-    // No look sees it before the second call.
-    here.looks_fail(true);
     here.stopped(&reply).await;
-    here.looks_fail(false);
     assert_eq!(here.tried(&reply).await, Ok(Accepted::Applied));
     assert_eq!((here.harness.calls(), here.harness.times()), (2, 1));
 }

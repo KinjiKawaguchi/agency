@@ -1,7 +1,7 @@
 //! An answer or a judgement on its way to the team's runtime. `decide` carries no id the runtime could catch a second call
 //! by, so after a call that may have acted this node looks in the team's view for what the call would have left there:
-//! right after it, before each later try, and when a later try is refused. One that is there took effect. One that is not
-//! is handed over again at the outbox's pace, and is never told as refused, since the first call may have been carried out
+//! right after it, before each later try, and when a later try is refused. One that is there took effect. Nothing is handed
+//! over again before the view was seen without it. One that is not there is handed over again at the outbox's pace, and is never told as refused, since the first call may have been carried out
 //! and its request be gone. After a stop of the node in the middle it is looked for and not handed over again.
 use super::{check_addressee, cut_short, is_refusal, note_unsettled, recorded_first, Answered};
 use crate::config::HostedTeam;
@@ -52,20 +52,15 @@ pub(super) async fn apply(
     answer: &Answer<'_>,
     taken: Option<TakenEnvelope>,
 ) -> Result<Answered> {
-    match taken {
-        Some(TakenEnvelope::CutShort { since }) => {
-            return match look(node, answer, &since, Reading::Anew).await {
-                Look::There(answered) => Ok(took_effect(node, answer, *answered)),
-                Look::NotThere => Err(cut_short()),
-                Look::NotShown => Err(not_shown()),
+    if let Some(TakenEnvelope::CutShort { since } | TakenEnvelope::Unanswered { since }) = &taken {
+        match look(node, answer, since, Reading::Anew).await {
+            Look::There(answered) => return Ok(took_effect(node, answer, *answered)),
+            Look::NotShown => return Err(not_shown()),
+            Look::NotThere if matches!(taken, Some(TakenEnvelope::CutShort { .. })) => {
+                return Err(cut_short())
             }
+            Look::NotThere => {}
         }
-        Some(TakenEnvelope::Unanswered { since }) => {
-            if let Look::There(answered) = look(node, answer, &since, Reading::Anew).await {
-                return Ok(took_effect(node, answer, *answered));
-            }
-        }
-        _ => {}
     }
     match hand_over(node, answer).await {
         Ok(answered) => Ok(noted(node, answer, answered)),
