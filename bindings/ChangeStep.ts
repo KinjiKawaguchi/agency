@@ -3,4 +3,4 @@
 /**
  * What a change did that needs no value beside it.
  */
-export type ChangeStep = "movedToUnits" | "unnamed" | "newKey" | "hostsTeams" | "person" | "noHead" | "noOwner" | "noAdder" | "noTalkCustody" | "noNodeProof";
+export type ChangeStep = "movedToUnits" | "unnamed" | "newKey" | "hostsTeams" | "person" | "noHead" | "noOwner" | "noAdder" | "noTalkCustody" | "noNodeProof" | "noJob" | "briefChanged" | "briefCleared" | "noRunsOn" | "idRetired" | "idFreeAgain" | "practicesChanged" | "practicesCleared" | "noRuntime" | "noSevenDayThreshold";

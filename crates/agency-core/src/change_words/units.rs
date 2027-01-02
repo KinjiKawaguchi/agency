@@ -126,6 +126,10 @@ fn target_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut V
 
 /// Keys a version revokes, and keys it takes back off the list, which enrol again.
 fn revoked_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
+    let keys = |count: usize| match u32::try_from(count) {
+        Ok(count) => Says::Value(ChangeOutcome::Keys(count)),
+        Err(_) => Says::SentenceOnly("it says how many keys, more than the field holds"),
+    };
     let missing = |from: &OrgDefinition, to: &OrgDefinition| {
         from.revoked
             .iter()
@@ -136,15 +140,13 @@ fn revoked_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut 
     if revoked > 0 {
         let words = format!("revoke {revoked} key(s)");
         let fields = removed(ChangeSubject::RevokedKeys);
-        let says = Says::SentenceOnly("it says how many keys");
-        changes.push(change("revoked key", fields, says, words));
+        changes.push(change("revoked key", fields, keys(revoked), words));
     }
     let restored = missing(before, after);
     if restored > 0 {
         let words = format!("stop revoking {restored} key(s)");
         let fields = added(ChangeSubject::RevokedKeys);
-        let says = Says::SentenceOnly("it says how many keys");
-        changes.push(change("revoked key", fields, says, words));
+        changes.push(change("revoked key", fields, keys(restored), words));
     }
 }
 
@@ -159,14 +161,14 @@ fn retired_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut 
         // The removal of an agent is said, and retiring its id goes with it.
         if !is_removed_here(id) {
             let fields = changed(ChangeSubject::Agent).with_id(id);
-            let says = Says::SentenceOnly("it says that the id is no longer free");
+            let says = Says::step(ChangeStep::IdRetired);
             let words = format!("retire the agent id {id}");
             changes.push(change("agent", fields, says, words));
         }
     }
     for id in old.iter().filter(|id| !new.contains(id)) {
         let fields = changed(ChangeSubject::Agent).with_id(id);
-        let says = Says::SentenceOnly("it says that the id is free again");
+        let says = Says::step(ChangeStep::IdFreeAgain);
         let words = format!("let the agent id {id} be used again");
         changes.push(change("agent", fields, says, words));
     }

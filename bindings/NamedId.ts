@@ -2,7 +2,8 @@
 import type { Id } from "./Id.js";
 
 /**
- * A person, an agent or a seat of the org, by its id and the name the later version gives it.
+ * A person, an agent, a unit, an external party or a seat of the org, by its id and its name: the one the later
+ * version gives it, and for what that version no longer has, the one of the version before.
  */
 export type NamedId = { id: Id, 
 /**

@@ -17,20 +17,31 @@ pub(super) fn put_in(
     definition: &OrgDefinition,
     unit: Option<&Id>,
 ) -> HistoryChange {
-    match unit.and_then(|id| unit_name(definition, id)) {
-        Some(name) => fields.with_place(&name),
+    match named(definition, unit) {
+        Some((id, name)) => fields.with_place(&name).with_unit(id.clone()),
         None => fields,
     }
 }
 
-/// What became of something that differs from what it was by its unit alone (`is_only_move`): the unit it is in now.
+fn named<'a>(definition: &OrgDefinition, unit: Option<&'a Id>) -> Option<(&'a Id, String)> {
+    unit.and_then(|id| Some((id, unit_name(definition, id)?)))
+}
+
+/// `fields` of something that differs from what it was by its unit alone (`is_only_move`), with the unit it is in now.
 /// One that is in no unit any more, or that changed in something else too, is only said to have changed.
-pub(super) fn moved_to(definition: &OrgDefinition, unit: Option<&Id>, is_only_move: bool) -> Says {
-    unit.filter(|_| is_only_move)
-        .and_then(|id| unit_name(definition, id))
-        .map_or(Says::InFields, |name| {
-            Says::Value(ChangeOutcome::unit(&name))
-        })
+pub(super) fn moved_to(
+    fields: HistoryChange,
+    definition: &OrgDefinition,
+    unit: Option<&Id>,
+    is_only_move: bool,
+) -> (HistoryChange, Says) {
+    match named(definition, unit.filter(|_| is_only_move)) {
+        Some((id, name)) => (
+            fields.with_unit(id.clone()),
+            Says::Value(ChangeOutcome::unit(&name)),
+        ),
+        None => (fields, Says::InFields),
+    }
 }
 
 /// The node at `origin` as `after` names it, where that name can mean no other node; its origin otherwise. Nothing keeps

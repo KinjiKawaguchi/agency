@@ -2,9 +2,12 @@
 //! The sentence is written again from the fields alone and is the same, byte for byte. The matches below have no `_` over
 //! a subject or an outcome, so one added later does not compile here until it has its sentence.
 //! Bounds: the changes of `property_tests` and those below, any number of them together and both ways, on one small org.
+mod keys;
+
 use super::complete_tests::{definition, key, read, set};
 use super::property_tests::changes;
 use super::{all_changes, Change, UNNAMED_WORDS};
+use agency_proto::agent_settings::RunsOn;
 use agency_proto::history::{
     ChangeKind, ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange, RootStep,
 };
@@ -48,8 +51,10 @@ fn plain(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> String {
         (ChangeSubject::SequencerKey, ChangeKind::Added) => "set the sequencer key".into(),
         (ChangeSubject::SequencerKey, ChangeKind::Changed) => "replace the sequencer key".into(),
         (ChangeSubject::SequencerKey, ChangeKind::Removed) => "remove the sequencer key".into(),
-        (ChangeSubject::UnitKey, ChangeKind::Removed) => format!("remove the key of unit {id}"),
-        (ChangeSubject::Root, ChangeKind::Changed) => format!("make {member} the root"),
+        (ChangeSubject::UnitKey, ChangeKind::Removed) => match &fields.agent {
+            Some(agent) => format!("remove the key of unit {id} for agent {}", agent.id),
+            None => format!("remove the key of unit {id}"),
+        },
         (ChangeSubject::WeeklyBudget, ChangeKind::Removed) => {
             format!("clear the weekly budget of unit {id}")
         }
@@ -93,7 +98,20 @@ fn step_sentence(fields: &HistoryChange, step: ChangeStep) -> String {
         ChangeStep::NoTalkCustody => {
             format!("set no rule for who may write to the agents of team {id}")
         }
+        ChangeStep::NoNodeProof if fields.about == ChangeSubject::Node => {
+            format!("stop asking the teams of node {id} for the node's proof")
+        }
         ChangeStep::NoNodeProof => format!("stop asking team {id} for a node's proof"),
+        ChangeStep::NoJob => format!("clear the job of agent {id}"),
+        ChangeStep::BriefChanged => format!("change the brief of agent {id}"),
+        ChangeStep::BriefCleared => format!("clear the brief of agent {id}"),
+        ChangeStep::NoRunsOn => format!("clear what agent {id} runs on"),
+        ChangeStep::IdRetired => format!("retire the agent id {id}"),
+        ChangeStep::IdFreeAgain => format!("let the agent id {id} be used again"),
+        ChangeStep::PracticesChanged => format!("change the practices of team {id}"),
+        ChangeStep::PracticesCleared => format!("clear the practices of team {id}"),
+        ChangeStep::NoRuntime => format!("clear the runtime of node {id}"),
+        ChangeStep::NoSevenDayThreshold => format!("clear the 7-day threshold of node {id}"),
     }
 }
 
@@ -121,7 +139,11 @@ fn sentences_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> V
         ChangeOutcome::Root(RootStep::NewKey) => "move the root to a new key".into(),
         ChangeOutcome::Root(RootStep::RecoveryStarted) => "start a recovery".into(),
         ChangeOutcome::Root(RootStep::RecoveryCancelled) => "cancel the waiting recovery".into(),
+        ChangeOutcome::Account(account) => format!("make {account} the root"),
         ChangeOutcome::Step(step) => step_sentence(fields, *step),
+        ChangeOutcome::Name(name) if fields.about == ChangeSubject::Node => {
+            format!("rename node {id} to {name}")
+        }
         ChangeOutcome::Name(name) => format!("rename the org to {name}"),
         ChangeOutcome::Head(head) => match fields.about {
             ChangeSubject::Org => format!("make {} the org's head", head.id),
@@ -141,6 +163,49 @@ fn sentences_of(fields: &HistoryChange, origin_of: &dyn Fn(&str) -> String) -> V
             None => format!("{id} takes {}, which is no seat", taken.id),
         },
         ChangeOutcome::GivesUp(given) => format!("{id} gives up {}", given.id),
+        ChangeOutcome::KeyTerms(terms) => keys::sentence(fields, terms),
+        ChangeOutcome::Keys(count) if fields.kind == ChangeKind::Added => {
+            format!("stop revoking {count} key(s)")
+        }
+        ChangeOutcome::Keys(count) => format!("revoke {count} key(s)"),
+        ChangeOutcome::Job(job) => format!("make agent {id} {job}"),
+        ChangeOutcome::RunsOn(RunsOn {
+            product,
+            model,
+            effort,
+        }) => {
+            let model = model.as_ref().map_or(String::new(), |of| format!(" {of}"));
+            let effort = effort
+                .as_ref()
+                .map_or(String::new(), |of| format!(" ({of})"));
+            format!("run agent {id} on {product}{model}{effort}")
+        }
+        ChangeOutcome::WorkingSections(names) => {
+            let names = names.join(", ");
+            format!("change the working settings of team {id}: {names}")
+        }
+        ChangeOutcome::Runtime(runtime) => format!("run the teams of node {id} with {runtime}"),
+        ChangeOutcome::SevenDayThreshold(percent) => {
+            format!("set the 7-day threshold of node {id} to {percent}%")
+        }
+        ChangeOutcome::FundingReader(member) => {
+            format!("let member {} read the funding of node {id}", member.id)
+        }
+        ChangeOutcome::FundingReaderKey(member) => {
+            let member = &member.id;
+            format!("pin another key of member {member} to read the funding of node {id}")
+        }
+        ChangeOutcome::NoFundingReader(member) => {
+            format!("stop member {} reading the funding of node {id}", member.id)
+        }
+        ChangeOutcome::ProofKey(key) => format!("take key {key} for the proof of node {id}"),
+        ChangeOutcome::NoProofKey(key) => {
+            format!("no longer take key {key} for the proof of node {id}")
+        }
+        ChangeOutcome::NodeProof(mode) if fields.about == ChangeSubject::Node => {
+            let mode = mode.name();
+            format!("ask the teams of node {id} for the node's proof ({mode})")
+        }
         ChangeOutcome::NodeProof(mode) => {
             format!("ask team {id} for its node's proof ({})", mode.name())
         }
@@ -202,6 +267,7 @@ fn device(seed: u8, label: &str) -> Value {
 /// The changes that only `base` can have, beside those of `property_tests`.
 fn more_changes() -> Vec<(&'static str, &'static str, Value)> {
     let proof = |mode: &str| json!({ "mode": mode, "keys": [key(9)] });
+    let reader = |member: &str, digit: &str| json!({ "member": member, "key": digit.repeat(32) });
     let other = "https://other.example";
     vec![
         ("", "seats", json!([])),
@@ -221,6 +287,27 @@ fn more_changes() -> Vec<(&'static str, &'static str, Value)> {
         ("/units/1", "head", json!("bob")),
         ("/units/1", "parent", json!("ops")),
         ("/units/1", "addedBy", json!("scout")),
+        (
+            "/units/0/team",
+            "workingSettings",
+            json!({ "storyPoints": { "scale": [1, 2] }, "alerts": 1 }),
+        ),
+        ("/units/0/team", "workingSettings", json!({ "alerts": 2 })),
+        (
+            "/nodes/0",
+            "funding",
+            json!({ "sevenDayThreshold": 80, "readers": [reader("alice", "a"), reader("bob", "a")] }),
+        ),
+        (
+            "/nodes/0",
+            "funding",
+            json!({ "sevenDayThreshold": 90, "readers": [reader("bob", "b")] }),
+        ),
+        (
+            "/nodes/0",
+            "proof",
+            json!({ "mode": "warn", "keys": [key(18)] }),
+        ),
         ("/nodes/0", "proof", proof("warn")),
         ("/nodes/0", "proof", proof("require")),
         ("/root", "publicKey", key(15)),
@@ -228,11 +315,25 @@ fn more_changes() -> Vec<(&'static str, &'static str, Value)> {
         ("/root", "account", json!("bob")),
         ("/agents/0", "unit", json!("qa")),
         ("/agents/0", "job", json!("Tester")),
+        ("/agents/0", "job", json!("Wri\nter")),
+        ("/agents/0", "brief", json!("Look")),
+        ("/agents/0", "runsOn", json!({ "product": "codex" })),
+        (
+            "/agents/0",
+            "runsOn",
+            json!({ "product": "codex", "effort": "high" }),
+        ),
+        (
+            "/agents/0",
+            "runsOn",
+            json!({ "product": "claude-code", "model": "claude-opus-5-5", "effort": "low" }),
+        ),
     ]
 }
 
 fn every_change_here() -> Vec<(&'static str, &'static str, Value)> {
-    changes().into_iter().chain(more_changes()).collect()
+    let all = changes().into_iter().chain(more_changes());
+    all.chain(keys::changes()).collect()
 }
 
 fn with(chosen: &[(&str, &str, Value)]) -> OrgDefinition {

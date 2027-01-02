@@ -1,5 +1,6 @@
 //! How much of a change's sentence its fields say. Each change is made with one of these, so none is made without the
 //! choice: a sentence that says more than its fields names why.
+use super::places::unit_name;
 use agency_proto::history::{ChangeOutcome, ChangeStep, NamedId};
 use agency_proto::{Id, OrgDefinition};
 
@@ -45,6 +46,15 @@ pub(super) fn person_of(definition: &OrgDefinition, id: &Id) -> NamedId {
 pub(super) fn agent_of(definition: &OrgDefinition, id: &Id) -> NamedId {
     let agent = definition.agents().iter().find(|one| &one.id == id);
     NamedId::new(id.clone(), agent.map(|one| one.label.as_str()))
+}
+
+pub(super) fn unit_of(definition: &OrgDefinition, id: &Id) -> NamedId {
+    NamedId::new(id.clone(), unit_name(definition, id).as_deref())
+}
+
+pub(super) fn external_of(definition: &OrgDefinition, id: &Id) -> NamedId {
+    let party = definition.externals.iter().find(|one| &one.id == id);
+    NamedId::new(id.clone(), party.map(|one| one.label.as_str()))
 }
 
 pub(super) fn seat_of(definition: &OrgDefinition, id: &Id) -> NamedId {
