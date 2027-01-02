@@ -64,12 +64,12 @@ pub fn start(node: Arc<Node>, logger: Logger, schedule: Schedule) {
     let wake = Arc::new(OutboxWake::default());
     node.set_outbox_bell(wake.clone());
     every(schedule.replicas, node.clone(), logger.clone(), replicas);
-    let named = Arc::new(NamedVersions::default());
+    let unread = Arc::new(UnreadVersions::default());
     every(
         schedule.push,
         node.clone(),
         logger.clone(),
-        move |node, logger| push(node, logger, named.clone()),
+        move |node, logger| push(node, logger, unread.clone()),
     );
     every(AUDIT_PRUNE_EVERY, node.clone(), logger.clone(), prune_audit);
     every(
@@ -163,29 +163,29 @@ async fn replicas(node: Arc<Node>, logger: Logger) {
     }
 }
 
-/// The versions of orgs that the log named as unreadable since the process started.
+/// The versions of orgs that the last push pass could not read.
 #[derive(Default)]
-pub struct NamedVersions(Mutex<BTreeSet<UnreadVersion>>);
+pub struct UnreadVersions(Mutex<BTreeSet<UnreadVersion>>);
 
-impl NamedVersions {
-    /// Whether `version` was not named yet; it is from now on.
-    fn is_new(&self, version: UnreadVersion) -> bool {
-        self.0
+impl UnreadVersions {
+    /// Those of `unread`, what this pass could not read, that the pass before it could, or did not need.
+    fn new_among(&self, unread: BTreeSet<UnreadVersion>) -> Vec<UnreadVersion> {
+        let mut last = self
+            .0
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .insert(version)
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let new = unread.difference(&last).cloned().collect();
+        *last = unread;
+        new
     }
 }
 
-/// One push pass. A version it could not read is an error in the log once, and not at every pass.
-pub async fn push(node: Arc<Node>, logger: Logger, named: Arc<NamedVersions>) {
+/// One push pass. A version it cannot read is an error in the log when a pass first finds it so, and not at every pass.
+pub async fn push(node: Arc<Node>, logger: Logger, last: Arc<UnreadVersions>) {
     match notify_waiting(&node).await {
         Ok(pass) => {
-            for version in pass.unread {
-                let line = version.line();
-                if named.is_new(version) {
-                    logger.error("push", &line);
-                }
+            for version in last.new_among(pass.unread) {
+                logger.error("push", &version.line());
             }
             for recovery in pass.recoveries {
                 logger.warn("recovery", &recovery);

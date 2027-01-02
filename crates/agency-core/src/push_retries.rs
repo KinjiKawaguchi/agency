@@ -8,6 +8,7 @@ use crate::error::Result;
 use crate::node::Node;
 use crate::notice::{Notice, NoticeKind};
 use crate::push::{record_token_sends, remove_tokens, sent_of, Candidate, Pass, PushError};
+use crate::push_events::whole_key;
 use crate::web_push::{record_sends, remove_subscriptions, wanting};
 use agency_proto::clock;
 use serde::{Deserialize, Serialize};
@@ -85,6 +86,13 @@ async fn send_again(
     }
 }
 
+/// Whether the notice of `key` is told for now by one that says less (`whole_key`).
+fn is_unread_now(candidates: &[Candidate], key: &str) -> bool {
+    candidates
+        .iter()
+        .any(|one| whole_key(&one.key).as_deref() == Some(key))
+}
+
 fn is_expired(retry: &Retry, now: clock::OffsetDateTime) -> bool {
     clock::parse(&retry.since)
         .is_none_or(|since| now - since >= clock::Duration::hours(RETRY_HOURS))
@@ -112,12 +120,16 @@ pub async fn retry_failed(
     let mut kept: Vec<Retry> = vec![];
     let mut reached_iphone = false;
     for retry in earlier {
-        let Some(candidate) = candidates.iter().find(|one| one.key == retry.key) else {
-            continue;
-        };
         if is_expired(&retry, now) {
             continue;
         }
+        let Some(candidate) = candidates.iter().find(|one| one.key == retry.key) else {
+            // The thing still waits, and its whole notice cannot be made in this pass: it is tried again at the next.
+            if is_unread_now(candidates, &retry.key) {
+                kept.push(retry);
+            }
+            continue;
+        };
         let notice = Notice {
             badge,
             ..candidate.notice.clone()

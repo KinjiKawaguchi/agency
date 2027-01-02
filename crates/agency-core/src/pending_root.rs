@@ -20,8 +20,11 @@ use serde::{Deserialize, Serialize};
 mod asked_words;
 mod in_a_push;
 mod seat_words;
+mod still_waiting;
 use in_a_push::opening_of;
 pub(crate) use seat_words::{quoted_label, seat_words};
+pub use still_waiting::waiting;
+pub(crate) use still_waiting::{fails, notes, waiting_or, OnUnread, Standing};
 
 /// A change someone asked the root to sign, checked and held.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -436,22 +439,6 @@ pub(crate) fn hold(node: &Node, org: &Id, change: RootChange) -> Result<RootAnsw
         pending: id,
         message: waiting_message(),
     }))
-}
-
-/// The changes that wait for the owner, oldest first; expired ones are dropped on the way.
-pub fn waiting(node: &Node) -> Result<Vec<PendingRootChange>> {
-    let mut all = node.store().pending_roots()?;
-    all.sort_by_key(|one| one.order);
-    let mut kept = vec![];
-    for one in all {
-        if one.is_expired(node) {
-            crate::invites::release_held_invite(node, &one)?;
-            node.store().remove_pending_root(&one.id)?;
-        } else if one.signed_in(node)?.is_none() {
-            kept.push(one);
-        }
-    }
-    Ok(kept)
 }
 
 /// Drops a held change unsigned; a join's invite can be used again.

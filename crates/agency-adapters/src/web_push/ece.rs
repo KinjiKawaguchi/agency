@@ -18,9 +18,8 @@ const RECORD_OVERHEAD: usize = 1 + 16;
 const HEADER_LEN: usize = 16 + 4 + 1 + 65;
 /// The longest message one record holds (RFC 8291, section 4).
 pub const MAX_MESSAGE: usize = RECORD_SIZE as usize - HEADER_LEN - RECORD_OVERHEAD;
-/// The length of every body the node sends. The longest message of each kind of notice today (two texts of 200
-/// characters of four octets each, and the facts) is under `PADDED_MESSAGE`, and it is half the most a push service
-/// must take (RFC 8030, section 7.2).
+/// The length of every body the node sends: half the most a push service must take (RFC 8030, section 7.2). Two texts of
+/// 200 characters of four octets each, and the facts, are under `PADDED_MESSAGE`; a longer message is shortened (`fit`).
 pub const BODY_LEN: usize = 2048;
 /// The length every message is padded to before it is encrypted.
 pub const PADDED_MESSAGE: usize = BODY_LEN - HEADER_LEN - RECORD_OVERHEAD;

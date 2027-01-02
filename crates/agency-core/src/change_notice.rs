@@ -63,6 +63,15 @@ pub(crate) fn noticed(
     words
 }
 
+/// The end of `words` that says how many more changes there are, as `noticed` writes it. What a change says ends in an id,
+/// a number or a name in quotation marks, so no name reads as this.
+pub(crate) fn counted_rest(words: &str) -> Option<&str> {
+    let rest = &words[words.rfind("; and ")?..];
+    let count = rest.strip_prefix("; and ")?.strip_suffix(" more")?;
+    let is_count = !count.is_empty() && count.bytes().all(|one| one.is_ascii_digit());
+    is_count.then_some(rest)
+}
+
 /// `words`, where a first change is longer than a push carries cut at a character.
 fn cut(mut words: String) -> String {
     if words.len() > MOST_OCTETS {
@@ -88,6 +97,23 @@ mod tests {
 
     fn what(changes: &[String], details: &[HistoryChange]) -> String {
         noticed("", changes, Some(details))
+    }
+
+    #[test]
+    fn how_many_more_there_are_is_read_from_the_end_alone() {
+        for (words, rest) in [
+            (
+                "add seat w1; move seat w2; and 12 more",
+                Some("; and 12 more"),
+            ),
+            ("add seat w1", None),
+            ("add seat w1; and more", None),
+            ("add seat w1; and some more", None),
+            ("add seat w1; and  more", None),
+            ("add seat w1 (\"Pat; and 3 more\")", None),
+        ] {
+            assert_eq!(counted_rest(words), rest, "{words}");
+        }
     }
 
     #[test]
