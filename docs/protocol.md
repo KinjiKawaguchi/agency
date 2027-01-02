@@ -2563,7 +2563,7 @@ A 400, a 401 or a 409 of the Client API is `Refusal { error, code }`: the node's
 | `claimEmailIsGuest` | 409 | A claim link was asked for an address that is a guest already |
 | `deviceKeyRevoked` | 409 | A device asks to be added with a key an org of the account has revoked (see "Devices"): it needs a new key |
 | `teamMovedAway` | 409 | The team's current version places it on another node than this one, which held it before (see "Decision envelopes") |
-| `envelopeCutShort` | 409 | The team's node stopped while it was applying the decision, so nobody can know whether it took effect (see "Decision envelopes") |
+| `envelopeCutShort` | 409 | Nobody can know whether the decision took effect: the team's node stopped while it was applying it, or a try was handed over whose end is not known (see "Decision envelopes") |
 | `rootKeyAtTerminal` | 409 | A draft of the org, where the root key is asked for at a terminal only: the change is made with the commands on the machine that holds the key (see "A draft where the root key asks for the owner's presence") |
 | `promptUp` | 409 | An approval of a draft while the machine that holds the root key shows another prompt |
 | `promptPaused` | 409 | An approval of a draft within ten minutes of a prompt of the org that was refused or ran out of time, or after three prompts in a minute; `Retry-After` says when to ask again |

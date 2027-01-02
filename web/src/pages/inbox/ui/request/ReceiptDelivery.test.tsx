@@ -15,8 +15,8 @@ beforeAll(() => warmInbox())
 it.each([
   ['judge', 'Drop support for the old export format?', 'this device cannot write to agents: its key is not kept as this team takes'],
   ['answer', 'Add a second frontend agent', 'the request does not offer this choice'],
-  ['judge', 'Drop support for the old export format?', 'The node stopped.', 'envelopeCutShort', /^The team’s node stopped while it was applying this, so it may or may not have taken effect\./],
-  ['answer', 'Add a second frontend agent', 'The node stopped.', 'envelopeCutShort', /^The team’s node stopped while it was applying this, so it may or may not have taken effect\./],
+  ['judge', 'Drop support for the old export format?', 'The node stopped.', 'envelopeCutShort', /^It is not known whether this took effect\./],
+  ['answer', 'Add a second frontend agent', 'The node stopped.', 'envelopeCutShort', /^It is not known whether this took effect\./],
 ] as const)('gives the draft back for a refused %s in the node log', async (kind, title, message, code?: string, said?: RegExp) => {
   const node = createTestNode()
   const note = 'Keep this with my answer.'

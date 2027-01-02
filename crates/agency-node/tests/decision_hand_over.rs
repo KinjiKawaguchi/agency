@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex};
 type Memory = Arc<Mutex<MemoryRuntimeState>>;
 type Work = tokio::task::JoinHandle<Result<Accepted, ErrorKind>>;
 
-const CUT_SHORT: &str = "The team's node stopped while it was applying this, so it may or may not have taken effect. Check how it stands now before you decide again.";
+const CUT_SHORT: &str = "It is not known whether this took effect. Check how it stands now before you decide again.";
 
 /// Bob's answer to a request of alice's team, on its way from his node to hers, whose runtime holds what it is given.
 struct Way {

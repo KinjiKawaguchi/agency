@@ -173,7 +173,7 @@ describe('what is new, said by the operating system while the page is hidden', (
     const again = await screen.findByRole('button', { name: 'Decide again' })
     const card = within(again.closest('article') as HTMLElement)
     expect(card.getByText('Not known if it took effect')).toBeInTheDocument()
-    expect(card.getByText(/^The team’s node stopped while it was applying this/)).toBeInTheDocument()
+    expect(card.getByText(/^It is not known whether this took effect\./)).toBeInTheDocument()
   })
 
   it('says no title to the operating system when the node hides titles, though the page’s own notice keeps it', async () => {

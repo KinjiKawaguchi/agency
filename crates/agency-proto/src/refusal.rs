@@ -85,7 +85,8 @@ pub enum RefusalCode {
     DeviceKeyRevoked,
     /// The team's current version places it on another node than this one, which held it before.
     TeamMovedAway,
-    /// The team's node stopped while it was applying the decision, so nobody can know whether it took effect.
+    /// Nobody can know whether the decision took effect: the team's node stopped while it was applying it, or a try was
+    /// handed over whose end is not known.
     EnvelopeCutShort,
     /// A claim link was asked for the node owner's own address.
     ClaimEmailIsOwner,
