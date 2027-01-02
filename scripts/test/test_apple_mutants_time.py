@@ -3,6 +3,7 @@ and the record that names the part of the run a file was in when its time ended.
 from __future__ import annotations
 
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -58,7 +59,49 @@ class TheShareOfAFile(unittest.TestCase):
         self.assertEqual(AM.share_of(300, 5), 300)
 
 
+# A real limit that ends a real process: far more than a process takes to start, and far less than the stand-ins below would live.
+LIMIT_SECONDS = 3
+LIVES_SECONDS = 40
+# How long a test waits for what comes at once on a machine that is free. It is less than the stand-ins have left when the limit comes, so none of them is taken for killed because it ended.
+SOON_SECONDS = 20
+
+# A process that holds a lock on a file, which the system takes back when the process ends, however it ends.
+HOLDER = f"""import fcntl, os, sys, time
+if 'own-session' in sys.argv:
+    os.setsid()
+held = open(sys.argv[1], 'w')
+fcntl.flock(held, fcntl.LOCK_EX)
+held.write('held')
+held.flush()
+time.sleep({LIVES_SECONDS})
+"""
+
+
+def comes_true(is_so) -> bool:
+    """Whether `is_so` is true before the test has waited too long: it is asked again and again, so no test waits for a moment that a slow machine misses."""
+    deadline = time.monotonic() + SOON_SECONDS
+    while not is_so():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.02)
+    return True
+
+
+def is_free(path: Path) -> bool:
+    """Whether no process holds the lock on the file any more."""
+    with open(path) as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+
 class OnATerminal(unittest.TestCase):
+    def assert_ended(self, lock: Path, said: str) -> None:
+        self.assertTrue(lock.exists() and lock.read_text() == 'held', 'the process had not started when the limit came: the check below would prove nothing')
+        self.assertTrue(comes_true(lambda: is_free(lock)), said)
+
     def test_what_a_process_prints_is_in_the_log_and_in_the_output(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / 'log'
@@ -73,7 +116,7 @@ class OnATerminal(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / 'log'
             with contextlib.redirect_stdout(io.StringIO()):
-                code = AM.run_muter([sys.executable, '-c', 'import time; print("found 4 mutants"); time.sleep(30)'], directory, 1, log)
+                code = AM.run_muter([sys.executable, '-c', f'import time; print("found 4 mutants"); time.sleep({LIVES_SECONDS})'], directory, LIMIT_SECONDS, log)
             self.assertEqual(code, (None, True))
             self.assertIn('found 4 mutants', log.read_text())
 
@@ -105,24 +148,20 @@ class OnATerminal(unittest.TestCase):
 
     def test_a_process_that_left_the_group_of_its_parent_is_killed_with_it(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            ready, marker = Path(directory) / 'ready', Path(directory) / 'lived-on'
-            child = Path(directory) / 'child.py'
-            child.write_text(f'import os, time\nos.setsid()\nopen({str(ready)!r}, "w").close()\ntime.sleep(1)\nopen({str(marker)!r}, "w").close()\n')
-            self.assertEqual(AM.run_muter(['sh', '-c', f'{sys.executable} {child} & wait'], directory, 0.8), (None, True))
-            self.assertTrue(ready.exists(), 'the process had not started when the limit came: the check below would prove nothing')
-            time.sleep(1.2)
-            self.assertFalse(marker.exists(), 'a process of another session survived the limit')
+            lock, holder = Path(directory) / 'lock', Path(directory) / 'holder.py'
+            holder.write_text(HOLDER)
+            self.assertEqual(AM.run_muter(['sh', '-c', f'{sys.executable} {holder} {lock} own-session & wait'], directory, LIMIT_SECONDS), (None, True))
+            self.assert_ended(lock, 'a process of another session survived the limit')
 
     def test_a_process_left_behind_by_one_that_ended_is_killed_with_the_group(self) -> None:
         for log in (None, 'log'):
             with self.subTest(log=log), tempfile.TemporaryDirectory() as directory:
-                ready, marker = Path(directory) / 'ready', Path(directory) / 'lived-on'
-                script = f'( (touch {ready}; sleep 0.8; touch {marker}) & ) ; sleep 30'
+                lock, holder = Path(directory) / 'lock', Path(directory) / 'holder.py'
+                holder.write_text(HOLDER)
+                script = f'( {sys.executable} {holder} {lock} & ) ; sleep {LIVES_SECONDS}'
                 with contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(AM.run_muter(['sh', '-c', script], directory, 0.3, Path(directory) / log if log else None), (None, True))
-                self.assertTrue(ready.exists(), 'the process had not started when the limit came: the check below would prove nothing')
-                time.sleep(0.9)
-                self.assertFalse(marker.exists(), 'a process left behind by the one that ended survived the limit')
+                    self.assertEqual(AM.run_muter(['sh', '-c', script], directory, LIMIT_SECONDS, Path(directory) / log if log else None), (None, True))
+                self.assert_ended(lock, 'a process left behind by the one that ended survived the limit')
 
     def test_the_whole_of_a_long_output_is_in_the_log(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -173,19 +212,17 @@ class OnATerminal(unittest.TestCase):
             self.assertEqual(len(os.listdir('/dev/fd')), before)
 
     def test_the_processes_below_a_process_include_the_ones_below_those(self) -> None:
-        process = subprocess.Popen(['sh', '-c', 'sh -c "sleep 5 & wait" & wait'])
+        process = subprocess.Popen(['sh', '-c', f'sh -c "sleep {LIVES_SECONDS} & wait" & wait'])
         try:
-            time.sleep(0.7)
-            self.assertEqual(len(AM.descendants(process.pid)), 2)
+            self.assertTrue(comes_true(lambda: len(AM.descendants(process.pid)) == 2), AM.descendants(process.pid))
         finally:
             AM.kill_tree(process)
             process.wait()
 
     def test_the_processes_below_one_are_found_by_their_parents(self) -> None:
-        process = subprocess.Popen(['sh', '-c', 'sleep 5 & sleep 5 & wait'])
+        process = subprocess.Popen(['sh', '-c', f'sleep {LIVES_SECONDS} & sleep {LIVES_SECONDS} & wait'])
         try:
-            subprocess.run(['sleep', '0.5'], check=True)
-            self.assertEqual(len(AM.descendants(process.pid)), 2)
+            self.assertTrue(comes_true(lambda: len(AM.descendants(process.pid)) == 2), AM.descendants(process.pid))
             self.assertEqual(AM.descendants(process.pid + 10_000_000), [])
         finally:
             AM.kill_tree(process)
