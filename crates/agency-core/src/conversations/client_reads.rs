@@ -424,6 +424,7 @@ fn item_of(
             text,
             state,
             reason,
+            ..
         } => ConversationItem::Message {
             id: id.clone(),
             at,

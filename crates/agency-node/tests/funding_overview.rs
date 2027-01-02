@@ -228,6 +228,7 @@ fn with_subscription(running: &Running, source: &str) -> tempfile::NamedTempFile
         usage_file: Some(file.path().into()),
         collector: Some(UsageCollector::Claude {
             config_dir: None,
+            session_config_dir: None,
             renew: false,
             command: None,
         }),

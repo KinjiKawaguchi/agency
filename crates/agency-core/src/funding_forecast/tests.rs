@@ -37,6 +37,7 @@ fn claude(id: &str, threshold: Option<u32>) -> FundingConfig {
         usage_file: None,
         collector: Some(UsageCollector::Claude {
             config_dir: None,
+            session_config_dir: None,
             renew: true,
             command: None,
         }),
@@ -477,6 +478,7 @@ fn leaves_out_a_source_without_a_collector_and_one_of_another_tool() {
     let codex = FundingConfig {
         collector: Some(UsageCollector::Codex {
             codex_home: None,
+            session_codex_home: None,
             command: None,
         }),
         ..claude("c", None)

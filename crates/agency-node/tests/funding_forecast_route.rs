@@ -22,6 +22,7 @@ fn source(name: &str) -> FundingConfig {
         usage_file: None,
         collector: Some(UsageCollector::Claude {
             config_dir: None,
+            session_config_dir: None,
             renew: false,
             command: None,
         }),

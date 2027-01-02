@@ -27,6 +27,7 @@ fn source(name: &str, threshold: Option<u32>, is_collected: bool) -> FundingConf
         usage_file: None,
         collector: is_collected.then_some(UsageCollector::Claude {
             config_dir: None,
+            session_config_dir: None,
             renew: false,
             command: None,
         }),

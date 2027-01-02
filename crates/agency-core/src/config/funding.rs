@@ -53,6 +53,24 @@ pub enum Tool {
 }
 
 impl UsageCollector {
+    /// The directory a session runs with, as its tool's variable names it: the one set for sessions, or else the login's.
+    /// None is the tool's default.
+    pub fn session_dir(&self) -> Option<&Path> {
+        let (session, login) = match self {
+            Self::Claude {
+                session_config_dir,
+                config_dir,
+                ..
+            } => (session_config_dir, config_dir),
+            Self::Codex {
+                session_codex_home,
+                codex_home,
+                ..
+            } => (session_codex_home, codex_home),
+        };
+        session.as_deref().or(login.as_deref())
+    }
+
     pub fn tool(&self) -> Tool {
         match self {
             Self::Claude { .. } => Tool::Claude,
@@ -68,11 +86,15 @@ impl UsageCollector {
 pub enum UsageCollector {
     /// A Claude subscription login. `config_dir` is the directory Claude Code runs with as
     /// `CLAUDE_CONFIG_DIR`, written exactly as it is set there (an absolute path); without it, the
-    /// default login (`~/.claude`).
+    /// default login (`~/.claude`). The usage is read with this login.
     #[serde(rename_all = "camelCase")]
     Claude {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         config_dir: Option<PathBuf>,
+        /// The `CLAUDE_CONFIG_DIR` of the sessions that run on this source, when it is another one than the
+        /// login's; without it, `config_dir`. The node gives it to who starts a session, and never opens it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session_config_dir: Option<PathBuf>,
         /// Whether the node runs `claude` once, within limits, to renew the login when its access token
         /// has expired and nobody has used the login (default true). It never renews a token itself.
         #[serde(default = "default_true", skip_serializing_if = "is_true")]
@@ -88,6 +110,9 @@ pub enum UsageCollector {
     Codex {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         codex_home: Option<PathBuf>,
+        /// The `CODEX_HOME` of the sessions that run on this source, as `session_config_dir` is for Claude.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session_codex_home: Option<PathBuf>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         command: Option<PathBuf>,
     },
@@ -104,6 +129,7 @@ mod tests {
             default,
             UsageCollector::Claude {
                 config_dir: None,
+                session_config_dir: None,
                 renew: true,
                 command: None
             }
@@ -121,6 +147,7 @@ mod tests {
             off,
             UsageCollector::Claude {
                 config_dir: Some("/home/alice/.claude-a".into()),
+                session_config_dir: None,
                 renew: false,
                 command: Some("/opt/bin/claude".into())
             }
@@ -129,6 +156,13 @@ mod tests {
             serde_json::to_string(&off).unwrap(),
             r#"{"type":"claude","configDir":"/home/alice/.claude-a","renew":false,"command":"/opt/bin/claude"}"#
         );
+        for text in [
+            r#"{"type":"claude","configDir":"/home/alice/.claude-a","sessionConfigDir":"/srv/members/a"}"#,
+            r#"{"type":"codex","codexHome":"/home/alice/.codex-a","sessionCodexHome":"/srv/members/x"}"#,
+        ] {
+            let read: UsageCollector = serde_json::from_str(text).unwrap();
+            assert_eq!(serde_json::to_string(&read).unwrap(), text);
+        }
         assert!(
             serde_json::from_str::<UsageCollector>(r#"{"type":"claude","renews":false}"#).is_err()
         );

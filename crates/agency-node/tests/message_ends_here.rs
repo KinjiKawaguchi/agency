@@ -3,13 +3,14 @@
 mod common;
 
 use agency_adapters::memory::AgentMessageGate;
-use agency_core::conversations::{accept_message, ConversationRecord, MessageState, RecordEntry};
+use agency_core::conversations::{accept_message, read_runtime, ConversationRecord};
+use agency_core::conversations::{MessageState, RecordEntry};
 use agency_core::outbox::{deliver_due, LOCAL_TRIES};
 use agency_core::unseen::Asker;
 use agency_proto::clock::Duration;
 use agency_proto::runtime::RuntimeError;
 use agency_proto::{Message, Signed};
-use common::talk::{ready, send, written, Memory, MESSAGES};
+use common::talk::{delivered, ready, reply, send, written, Memory, MESSAGES};
 use common::{id, Running};
 use reqwest::StatusCode;
 
@@ -70,6 +71,48 @@ async fn a_message_cut_short_ends_with_its_hour() {
     assert_eq!(state(&alice), (MessageState::Expired, None));
     assert_eq!(waiting(&alice), 0);
     assert!(memory.lock().unwrap().messages.is_empty());
+}
+
+/// The runtime tells that it delivered the message, and the agent's reply to it. Answers how many entries are kept then.
+async fn told_late(alice: &Running, memory: &Memory, signed: &Signed<Message>) -> usize {
+    let (news, answer) = (
+        delivered(alice, &signed.body.id),
+        reply(alice, "r-1", &signed.body.id),
+    );
+    memory.lock().unwrap().conversation.extend([news, answer]);
+    read_runtime(&alice.node, &id("acme"), &id("app"), 0)
+        .await
+        .unwrap();
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    kept.unwrap().len()
+}
+
+/// The runtime had taken it before the node stopped, and tells so after its hour.
+#[tokio::test]
+async fn a_message_cut_short_that_arrived_all_the_same_is_shown_with_its_reply() {
+    let (alice, memory, signed) = cut_short().await;
+    alice.clock.advance(Duration::minutes(61));
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(state(&alice), (MessageState::Expired, None));
+    assert_eq!(told_late(&alice, &memory, &signed).await, 2);
+    let kept = alice.node.store().conversation(&id("acme"), &id("app"));
+    assert!(kept.unwrap().iter().any(|record| matches!(
+        &record.entry,
+        RecordEntry::Message {
+            state: MessageState::Delivered,
+            ..
+        }
+    )));
+}
+
+/// The node knows that its runtime never had this one, so nothing the runtime tells of it is believed.
+#[tokio::test]
+async fn what_a_runtime_tells_of_a_message_it_was_never_given_is_dropped() {
+    let (alice, memory, signed) = queued().await;
+    alice.clock.advance(Duration::minutes(61));
+    deliver_due(&alice.node).await.unwrap();
+    assert_eq!(told_late(&alice, &memory, &signed).await, 1);
+    assert_eq!(state(&alice), (MessageState::Expired, None));
 }
 
 #[tokio::test]

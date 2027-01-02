@@ -65,11 +65,13 @@ fn path_text(path: &Path) -> String {
 }
 
 fn env_of(collector: &UsageCollector) -> BTreeMap<String, String> {
-    let (name, path) = match collector {
-        UsageCollector::Claude { config_dir, .. } => ("CLAUDE_CONFIG_DIR", config_dir),
-        UsageCollector::Codex { codex_home, .. } => ("CODEX_HOME", codex_home),
+    let name = match collector.tool() {
+        Tool::Claude => "CLAUDE_CONFIG_DIR",
+        Tool::Codex => "CODEX_HOME",
     };
-    path.iter()
+    collector
+        .session_dir()
+        .iter()
         .map(|path| (name.to_owned(), path_text(path)))
         .collect()
 }
@@ -340,6 +342,7 @@ mod tests {
             id,
             Some(UsageCollector::Claude {
                 config_dir: dir,
+                session_config_dir: None,
                 renew: true,
                 command: None,
             }),
@@ -362,6 +365,44 @@ mod tests {
 
     fn source_of(pick: &Pick) -> Option<&str> {
         pick.chosen.as_ref().map(|chosen| chosen.source.as_str())
+    }
+
+    /// Each tool, with a login and a session directory of its own, either alone, and none.
+    #[test]
+    fn a_session_is_handed_its_own_directory_or_else_the_logins() {
+        let at = |path: Option<&str>| path.map(std::path::PathBuf::from);
+        let now = clock::parse(NOW).unwrap();
+        for (login, session, handed) in [
+            (Some("/login"), Some("/session"), Some("/session")),
+            (None, Some("/session"), Some("/session")),
+            (Some("/login"), None, Some("/login")),
+            (None, None, None),
+        ] {
+            let claude = UsageCollector::Claude {
+                config_dir: at(login),
+                session_config_dir: at(session),
+                renew: true,
+                command: None,
+            };
+            let codex = UsageCollector::Codex {
+                codex_home: at(login),
+                session_codex_home: at(session),
+                command: None,
+            };
+            for (collector, name) in [(claude, "CLAUDE_CONFIG_DIR"), (codex, "CODEX_HOME")] {
+                let expected: BTreeMap<String, String> = handed
+                    .iter()
+                    .map(|dir| (name.to_owned(), (*dir).to_owned()))
+                    .collect();
+                let tool = collector.tool();
+                let sources = [source("a", Some(collector), None)];
+                let usage = Usage::default();
+                let picked = pick(&sources, &usage, tool, now).unwrap();
+                assert_eq!(picked.chosen.unwrap().env, expected, "picked");
+                let listed = list(&sources, &usage, None, now).unwrap();
+                assert_eq!(listed[0].env, expected, "listed");
+            }
+        }
     }
 
     #[test]
@@ -484,12 +525,14 @@ mod tests {
     fn lists_how_to_run_each_source_and_leaves_out_the_ones_without_a_collector() {
         let codex = UsageCollector::Codex {
             codex_home: Some("/home/alice/.codex-2".into()),
+            session_codex_home: None,
             command: None,
         };
         let default_login = source(
             "main",
             Some(UsageCollector::Claude {
                 config_dir: None,
+                session_config_dir: None,
                 renew: true,
                 command: None,
             }),
