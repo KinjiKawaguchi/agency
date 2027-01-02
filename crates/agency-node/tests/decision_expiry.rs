@@ -122,7 +122,7 @@ async fn a_later_answer_does_not_take_back_that_a_try_was_handed_over() {
     assert_eq!(after_its_days(&bob).await.1.as_deref(), Some(NOT_KNOWN));
 }
 
-/// The team's node no longer knows the id, or its clock runs ahead: that it refuses the age says nothing of a try.
+/// The team's node no longer knows the id: that it refuses the age says nothing of a try.
 #[tokio::test]
 async fn a_node_that_finds_the_decision_too_old_does_not_say_what_became_of_a_try() {
     for was_handed_over in [false, true] {
@@ -131,9 +131,46 @@ async fn a_node_that_finds_the_decision_too_old_does_not_say_what_became_of_a_tr
             stopped_while_handing_over(&bob, &memory).await;
         }
         alice.clock.advance(Duration::days(8));
+        alice
+            .node
+            .store()
+            .forget_applied(&EnvelopeId::from_bytes([7; 16]))
+            .unwrap();
         deliver_due(&bob.node).await.unwrap();
         let (message, code) = end(&bob);
         assert_eq!(code.is_some(), was_handed_over, "{message}");
+    }
+}
+
+/// What answers in place of the team's node: 403 with this body.
+async fn refusing_with(body: &'static str) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new()
+        .fallback(move || async move { (axum::http::StatusCode::FORBIDDEN, body) });
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    origin
+}
+
+/// A proxy in front of the team's node refuses in its own way: that says nothing of the try before it.
+#[tokio::test]
+async fn a_refusal_that_no_node_wrote_does_not_say_what_became_of_a_try() {
+    let (proxy, node) = ("<h1>Forbidden</h1>", r#"{"error":"not yours"}"#);
+    for (said, is_handed_over, code) in [
+        (proxy, true, Some(NOT_KNOWN)),
+        (proxy, false, None),
+        (node, true, None),
+    ] {
+        let (_alice, bob, _) = on_its_way().await;
+        let parcel = Parcel {
+            to: refusing_with(said).await,
+            is_handed_over,
+            ..parcel(&bob)
+        };
+        bob.node.store().put_parcel(&parcel).unwrap();
+        deliver_due(&bob.node).await.unwrap();
+        let (message, told) = end(&bob);
+        assert_eq!(told.as_deref(), code, "{said} {is_handed_over}: {message}");
     }
 }
 

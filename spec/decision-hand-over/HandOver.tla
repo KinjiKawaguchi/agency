@@ -31,7 +31,8 @@
 \*             set another one in between
 \*   wasCut    a connection was lost after the sending, a node stopped, or the runtime gave no answer
 \*
-\* The actions: Send is `deliver` up to its post (note_handed_over); Arrive is `accept_envelope_for` with refuse_a_copy and
+\* The actions: Send is `deliver` up to its post (note_handed_over); Arrive is `accept_envelope_for` with refuse_a_copy,
+\* after_a_refusal (RefusedNow) and
 \* the look of answering::apply; Act, Decline, Fail, Silent and Land are the runtime's, and Write is somebody who writes in
 \* the thread or sets another priority; Settle is the end of recorded_first and answering::after_a_failure with the answer to the sender, and its
 \* file may not be written; NoConnection and Lose are the PeerErrors that cannot and that may have acted, and Lose is also a
@@ -43,9 +44,8 @@
 \* cleared its block it does not show. What a runtime without ids cannot give is assumed in Write: nobody writes in the
 \* thread between an answer and an earlier call of it that lands after the node looked, and nobody sets another priority
 \* between a call without an answer, or one that is still to land, and the next one (agency#6423).
-\* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic; the envelope
-\* passes the checks made before its id is read (the member, the device, the place of the team) each time it arrives. A team
-\* on the sending node itself is not modelled.
+\* Assumed of the nodes: one process of the team's node hands decisions over; writing applied.json is atomic; an id is kept
+\* for as long as its envelope is fresh. A team on the sending node itself is not modelled.
 EXTENDS Naturals
 
 VARIABLES kind, isOld, isUp, mark, hand, isRepeat, box, isNoted, wasNoted, try, effects, isLate, isLast, isOverlap, wasCut
@@ -148,15 +148,34 @@ LookedFor ==
     \/ ~IsThere /\ mark = "cutShort" /\ Told("notKnown")
     \/ ~IsThere /\ mark = "unanswered" /\ (Begin \/ ToldAnd("notKnown", "cutShort"))
 
+\* Every check passes.
+Taken ==
+    CASE hand # "idle" -> ComeAgain
+      [] hand = "idle" /\ mark = "inHand" -> ComeAgain
+      [] hand = "idle" /\ mark = "applied" -> Told("delivered")
+      [] hand = "idle" /\ mark = "cutShort" /\ kind = "priority" -> Told("notKnown")
+      [] hand = "idle" /\ mark \in {"cutShort", "unanswered"} /\ kind \in {"answer", "judge"} -> LookedFor
+      [] OTHER -> Begin
+
+\* A check refuses the envelope: its time is over, its person or the device is gone, or the team moved. The same document
+\* as one that was taken before is told what became of that one.
+RefusedNow ==
+    CASE hand # "idle" \/ mark = "inHand" -> ComeAgain
+      [] hand = "idle" /\ mark = "applied" -> Told("delivered")
+      [] hand = "idle" /\ mark \in {"cutShort", "unanswered"} ->
+            \/ ComeAgain
+            \/ IsThere /\ ToldAnd("delivered", "applied")
+            \/ ~IsThere /\ ToldAnd("notKnown", "cutShort")
+      [] OTHER -> Told(IF isOld /\ wasNoted THEN "notKnown" ELSE "refused")
+
+\* The node keeps no id for longer than its envelope is fresh.
+IsForgotten == isOld /\ Told(IF wasNoted THEN "notKnown" ELSE "refused")
+
 Arrive ==
     /\ try = "sent" /\ isUp
-    /\ CASE isOld -> Told(IF wasNoted THEN "notKnown" ELSE "refused")
-         [] ~isOld /\ hand # "idle" -> ComeAgain
-         [] ~isOld /\ hand = "idle" /\ mark = "inHand" -> ComeAgain
-         [] ~isOld /\ hand = "idle" /\ mark = "applied" -> Told("delivered")
-         [] ~isOld /\ hand = "idle" /\ mark = "cutShort" /\ kind = "priority" -> Told("notKnown")
-         [] ~isOld /\ hand = "idle" /\ mark \in {"cutShort", "unanswered"} /\ kind \in {"answer", "judge"} -> LookedFor
-         [] OTHER -> Begin
+    /\ \/ RefusedNow
+       \/ IsForgotten
+       \/ ~isOld /\ Taken
     /\ UNCHANGED <<kind, isOld, wasCut>>
 
 \* The team's runtime.
