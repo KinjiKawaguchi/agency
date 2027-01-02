@@ -19,6 +19,7 @@ pub(super) fn department_and_team_changes(
     changes: &mut Vec<Change>,
 ) {
     let both = [before, after];
+    let units = both.map(|one| one.units().collect::<Vec<_>>());
     let departments = List {
         kind: "department",
         about: ChangeSubject::Department,
@@ -29,6 +30,12 @@ pub(super) fn department_and_team_changes(
         &before.groups().collect::<Vec<_>>(),
         &after.groups().collect::<Vec<_>>(),
         |fields, one| put_in(fields, after, one.parent.as_ref()),
+        |_, one| match turned(&units, &one.id) {
+            Some(_) => vec![],
+            None => headed(after, (&one.id, &one.label), None, one.head.as_ref())
+                .into_iter()
+                .collect(),
+        },
         |entry, was, now| department_lines(entry, both, was, now),
         changes,
     );
@@ -42,26 +49,26 @@ pub(super) fn department_and_team_changes(
         &before.teams().collect::<Vec<_>>(),
         &after.teams().collect::<Vec<_>>(),
         |fields, one| put_in(fields, after, one.department.as_ref()),
+        |entry, one| match turned(&units, &one.id) {
+            Some(_) => vec![],
+            None => plan_lines(entry, both, None, one.plan.as_ref()),
+        },
         |entry, was, now| team_lines(entry, both, was, now),
         changes,
     );
-    turned_unit_changes(both, changes);
+    turned_unit_changes(both, &units, changes);
     team_node_changes(before, after, changes);
 }
 
 /// The lines of each unit that became a team or stopped being one. It is said as one that goes and one that comes, which
 /// say nothing of what it was: so the unit it is in, its head, its plan and its name have lines of their own, as of a unit
 /// that stays what it is. `head_changes` says who heads one that is a team now.
-fn turned_unit_changes(both: [&OrgDefinition; 2], changes: &mut Vec<Change>) {
-    let [units_before, units_after] = both.map(|one| one.units().collect::<Vec<_>>());
-    for now in &units_after {
-        let (Some(was), Some(_)) = (only(&units_before, &now.id), only(&units_after, &now.id))
-        else {
-            continue;
-        };
-        if was.team.is_some() == now.team.is_some() {
-            continue;
-        }
+fn turned_unit_changes(
+    both: [&OrgDefinition; 2],
+    units: &[Vec<Unit>; 2],
+    changes: &mut Vec<Change>,
+) {
+    for (was, now) in units[1].iter().filter_map(|one| turned(units, &one.id)) {
         let team = Entry::listed(TEAM, ChangeSubject::Team, &now.id, &now.label);
         let department =
             Entry::listed("department", ChangeSubject::Department, &now.id, &now.label);
@@ -78,6 +85,12 @@ fn turned_unit_changes(both: [&OrgDefinition; 2], changes: &mut Vec<Change>) {
         changes.extend(plan_lines(&team, both, old.as_ref(), new.as_ref()));
         changes.extend(entry.renamed(&was.label, &now.label));
     }
+}
+
+/// The unit `id` as it was and as it is, where it is a team in one of the two versions only.
+fn turned<'a>([before, after]: &'a [Vec<Unit>; 2], id: &Id) -> Option<(&'a Unit, &'a Unit)> {
+    let (was, now) = (only(before, id)?, only(after, id)?);
+    (was.team.is_some() != now.team.is_some()).then_some((was, now))
 }
 
 /// The unit `id` of `units`, where one has that id: a department and a team may share one in a definition not written in
@@ -259,7 +272,9 @@ pub(super) fn head_changes(
 ) {
     let units_before: Vec<Unit> = before.units().collect();
     for unit in after.units().filter(|unit| unit.team.is_some()) {
-        if only(&units_before, &unit.id).is_some_and(|old| old.head != unit.head) {
+        // A team has a head only in a definition written in units, where no two share an id.
+        let old = only(&units_before, &unit.id).and_then(|old| old.head.as_ref());
+        if old != unit.head.as_ref() {
             let words = format!(
                 "make {} the head of team {}",
                 named(unit.head.as_ref()),

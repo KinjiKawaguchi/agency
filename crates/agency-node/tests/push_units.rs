@@ -336,7 +336,7 @@ fn held_sent(running: &Running) -> Vec<Option<String>> {
         .collect()
 }
 
-const HELD: &str = "sign what the agent scout changed in unit dev: add member carol (Carol); change who answers for seat designer";
+const HELD: &str = "sign what the agent scout changed in unit dev: add member carol (\"Carol\") to unit dev; change who answers for seat designer";
 
 #[tokio::test]
 async fn a_held_version_is_told_once_in_the_words_of_a_unit_notice() {

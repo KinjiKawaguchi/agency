@@ -39,8 +39,8 @@ fn a_department_that_becomes_a_team_says_what_changes_of_it() {
         said(&department, &team),
         [
             "remove department app",
-            "add team app (Mobile)",
-            "move team app to unit ops",
+            "add team app (\"Mobile\") to unit ops",
+            "move team app from unit dev to unit ops",
             "plan a weekly budget of 50 USD for team app",
             "plan the work of team app as 100% new features, 0% improvement, 0% maintenance, 0% debt, 0% incidents",
             "aim project \"app#1\" of team app at KPI speed",
@@ -57,10 +57,10 @@ fn a_team_that_becomes_a_department_says_what_changes_of_it() {
     assert_eq!(
         said(&team, &department),
         [
-            "add department app (App)",
+            "add department app (\"App\") to unit dev",
             "remove team app",
             "make alice the head of department app",
-            "move department app to unit dev",
+            "move department app from unit ops to unit dev",
             "take away the plan of team app, with its weekly budget of 50 USD",
             "take the aim at KPI speed off project \"app#1\" of team app",
             "rename department app from \"Mobile\" to \"App\"",
@@ -79,11 +79,15 @@ fn a_unit_that_only_turns_says_no_more_than_that() {
         &json!({ "node": "https://host.example" }),
     );
     let placed = "place team app on the node https://host.example";
-    let turned = ["remove department app", "add team app (App)", placed];
+    let added = "add team app (\"App\") to unit dev";
+    let turned = ["remove department app", added, placed];
     assert_eq!(said(&department, &team), turned);
     assert_eq!(
         said(&team, &department),
-        ["add department app (App)", "remove team app"]
+        [
+            "add department app (\"App\") to unit dev",
+            "remove team app"
+        ]
     );
 }
 

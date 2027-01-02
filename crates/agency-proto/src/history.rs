@@ -92,6 +92,10 @@ pub enum ChangeStep {
     Unnamed,
     /// The member or the device has another key.
     NewKey,
+    /// The member has a key, and had none: the root's node hosted them.
+    FirstKey,
+    /// The member has no key any more: the root's node hosts them.
+    NoKey,
     /// The member is an account that only hosts teams.
     HostsTeams,
     /// The member is a person, and no longer an account that only hosts teams.
@@ -108,7 +112,9 @@ pub enum ChangeStep {
     NoNodeProof,
     /// The agent has no job any more.
     NoJob,
-    /// The agent's brief is another one, or a first one. Its text is not in the history.
+    /// The agent has a brief, and had none. Its text is not in the history.
+    BriefGiven,
+    /// The agent's brief is another one. Its text is not in the history.
     BriefChanged,
     BriefCleared,
     /// Nothing says any more what the agent runs on.
@@ -117,7 +123,9 @@ pub enum ChangeStep {
     IdRetired,
     /// The agent's id, which was retired, may be used again.
     IdFreeAgain,
-    /// The team's practices are others, or first ones. Their text is not in the history.
+    /// The team has practices, and had none. Their text is not in the history.
+    PracticesGiven,
+    /// The team's practices are others. Their text is not in the history.
     PracticesChanged,
     PracticesCleared,
     /// Nothing says any more which runtime the teams of the node run with.
@@ -129,8 +137,10 @@ pub enum ChangeStep {
     NoCustody,
     /// The owner of the team that asks answers for the seat, since it names no one who does.
     TeamOwnerAnswers,
-    /// What to ask the member, the seat or the external party about is another text, or a first one. It is not in the
-    /// history.
+    /// The org says what to ask the member, the seat or the external party about, and did not before. The text is not in
+    /// the history.
+    AskAboutGiven,
+    /// What to ask the member, the seat or the external party about is another text. It is not in the history.
     AskAboutChanged,
     AskAboutCleared,
     /// The root's node hosts the member, who has no node.
@@ -173,6 +183,8 @@ pub enum ChangeOutcome {
     WeeklyBudgetUsd(u32),
     /// The name of the unit it moved to, when nothing else of it changed.
     Unit(String),
+    /// The unit it was in, of something that moved or is in no unit any more (`was`).
+    InUnit(NamedId),
     /// The name of the node the team moved to; its origin where the org gives it no name, or one that could mean another
     /// node.
     Node(String),
@@ -296,8 +308,8 @@ pub struct HistoryChange {
     /// that places an added team, its node. As the version itself names it, made printable. Absent where it is in nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
-    /// The id of the unit that `place` or `became.unit` names: two units may have one name. Absent where neither names a
-    /// unit.
+    /// The id of the unit that something was put in or moved to, which `place` or `became.unit` names: two units may have
+    /// one name. Absent where it is in none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unit: Option<Id>,
     /// What it became. Absent where one value does not say the whole of the change: its sentence says it then.

@@ -123,7 +123,7 @@ fn twenty_moves_leave_a_budget_a_node_a_key_and_a_removal_in_the_notice() {
     after["agents"] = json!([{ "id": "scout", "label": "Scout", "unit": "dev" }]);
     let said = notice(&before, &after);
     for one in [
-        "add node https://new.example (New)",
+        "add node https://new.example (\"New\")",
         "move team dev to the node https://new.example",
         "set a key of unit dev for agent scout",
         "set a weekly budget of 60 USD for unit ops",

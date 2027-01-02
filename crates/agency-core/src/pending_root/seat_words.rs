@@ -11,7 +11,7 @@ pub(super) fn unplaced_claim(seat: &Id, label: &str, device: &Device) -> String 
     format!(
         "host seat {seat} ({}) as a member, with device {} ({})",
         quoted_label(label),
-        device.label,
+        quoted_label(&device.label),
         device.id
     )
 }

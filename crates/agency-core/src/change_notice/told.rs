@@ -8,6 +8,7 @@ enum Withheld {
     Plan,
     Targets,
     Kpi,
+    FirstKpi,
     Answerers,
 }
 
@@ -20,6 +21,7 @@ pub(super) fn told(words: &str, fields: &HistoryChange) -> String {
         Withheld::Plan => format!("change the plan of team {id}"),
         Withheld::Targets => format!("change the targets of unit {id}"),
         Withheld::Kpi => format!("change KPI {id}"),
+        Withheld::FirstKpi => format!("say what KPI {id} measures"),
         Withheld::Answerers if fields.about == ChangeSubject::ExternalParty => {
             format!("change who answers for external party {id}")
         }
@@ -35,6 +37,12 @@ fn withheld(fields: &HistoryChange) -> Option<Withheld> {
         | ChangeOutcome::NoAim(_)
         | ChangeOutcome::Step(ChangeStep::NoPlan) => Some(Withheld::Plan),
         ChangeOutcome::Target(_) | ChangeOutcome::NoTarget(_) => Some(Withheld::Targets),
+        // Of a KPI that is added there is nothing before.
+        ChangeOutcome::KpiKind(_) | ChangeOutcome::KpiUnit(_) | ChangeOutcome::GoodWhen(_)
+            if fields.was.is_none() =>
+        {
+            Some(Withheld::FirstKpi)
+        }
         ChangeOutcome::KpiKind(_)
         | ChangeOutcome::KpiUnit(_)
         | ChangeOutcome::GoodWhen(_)
@@ -50,6 +58,7 @@ fn withheld(fields: &HistoryChange) -> Option<Withheld> {
         | ChangeOutcome::Step(_)
         | ChangeOutcome::WeeklyBudgetUsd(_)
         | ChangeOutcome::Unit(_)
+        | ChangeOutcome::InUnit(_)
         | ChangeOutcome::Node(_)
         | ChangeOutcome::Role(_)
         | ChangeOutcome::Root(_)

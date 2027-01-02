@@ -1,10 +1,10 @@
 //! Members, in words: a new member, a new key or role, devices, and the ids a member takes (`formerly`).
-use super::entries::{unit_field, Entry};
+use super::entries::{named_in, quoted, unit_field, Entry};
 use super::places::put_in;
 use super::says::{seat_of, Says};
 use super::{added, change, changed, removed, Change, CLAIM};
 use agency_proto::history::{ChangeOutcome, ChangeStep, ChangeSubject, HistoryChange};
-use agency_proto::org::{printable, Custody, Device, HostedBy, Person, Role};
+use agency_proto::org::{Custody, Device, HostedBy, Person, Role};
 use agency_proto::{Id, OrgDefinition};
 
 /// Members, with words of their own for what matters most: a new key, a new role, and devices.
@@ -16,6 +16,7 @@ pub(super) fn member_changes(
     for person in &after.people {
         let Some(old) = before.people.iter().find(|one| one.id == person.id) else {
             changes.push(added_member(after, person));
+            changes.extend(first_member_lines(person));
             device_changes(&[], person, changes);
             claim_changes(before, after, &[], person, changes);
             continue;
@@ -62,14 +63,7 @@ fn member_lines(both: [&OrgDefinition; 2], old: &Person, person: &Person) -> Vec
     let fields = member_fields(person, changed(ChangeSubject::Member));
     let entry = Entry::new("member", format!("member {}", person.id), fields);
     let (was, now) = (before.unit_of(old), after.unit_of(person));
-    let hosted = (old.hosted_by != person.hosted_by).then(|| {
-        let (step, verb) = match person.hosted_by {
-            Some(HostedBy::Root) => (ChangeStep::HostedByRoot, "let"),
-            None => (ChangeStep::NotHostedByRoot, "no longer let"),
-        };
-        let words = format!("{verb} the root's node host member {}", person.id);
-        entry.line(Says::step(step), words)
-    });
+    let hosted = (old.hosted_by != person.hosted_by).then(|| hosted_line(&entry, person));
     // The line on hosting teams only says a kind that comes or goes. Any other kind, which a later release may add, is left
     // to `beside`, so that it does not go unsaid.
     let kind = (old.is_node() != person.is_node()).then_some("kind");
@@ -90,6 +84,51 @@ fn member_lines(both: [&OrgDefinition; 2], old: &Person, person: &Person) -> Vec
     .collect()
 }
 
+fn role_line(person: &Person) -> Change {
+    let role = if person.role == Role::Answerer {
+        "an answerer"
+    } else {
+        "a member"
+    };
+    let words = format!("make {} {role}", person.id);
+    let says = Says::Value(ChangeOutcome::Role(person.role));
+    let fields = member_fields(person, changed(ChangeSubject::Member));
+    change("member", fields, says, words)
+}
+
+fn hosted_line(entry: &Entry, person: &Person) -> Change {
+    let (step, verb) = match person.hosted_by {
+        Some(HostedBy::Root) => (ChangeStep::HostedByRoot, "let"),
+        None => (ChangeStep::NotHostedByRoot, "no longer let"),
+    };
+    let words = format!("{verb} the root's node host member {}", person.id);
+    entry.line(Says::step(step), words)
+}
+
+/// What a member who is added brings beside the name, the unit, the role and the kind, which the line that adds them says,
+/// and beside their devices and the ids they take. The account is said where it is another word than the member's id, and the
+/// role of an account that only hosts teams where it may answer, since the line that adds it says only what it is for.
+fn first_member_lines(person: &Person) -> Vec<Change> {
+    let fields = member_fields(person, changed(ChangeSubject::Member));
+    let entry = Entry::new("member", format!("member {}", person.id), fields);
+    let account = (person.account != person.id).then(|| {
+        let words = format!("let account {} act as member {}", person.account, person.id);
+        entry.line(
+            Says::Value(ChangeOutcome::Account(person.account.clone())),
+            words,
+        )
+    });
+    let role = (person.is_node() && person.role == Role::Answerer).then(|| role_line(person));
+    let hosted = person
+        .hosted_by
+        .is_some()
+        .then(|| hosted_line(&entry, person));
+    [account, role, hosted, entry.asked(&[], &person.ask_about)]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
 fn added_member(after: &OrgDefinition, person: &Person) -> Change {
     let role = if person.is_node() {
         " as an account that only hosts teams"
@@ -98,7 +137,6 @@ fn added_member(after: &OrgDefinition, person: &Person) -> Change {
     } else {
         ""
     };
-    let label = printable(&person.label);
     let unit = after.unit_of(person);
     let fields = put_in(
         member_fields(person, added(ChangeSubject::Member)),
@@ -112,23 +150,30 @@ fn added_member(after: &OrgDefinition, person: &Person) -> Change {
     } else {
         Says::InFields
     };
-    change(
-        "member",
-        fields,
-        says,
-        format!("add member {} ({label}){role}", person.id),
-    )
+    let words = format!(
+        "add member {} {}{role}",
+        person.id,
+        named_in(&person.label, &fields)
+    );
+    change("member", fields, says, words)
 }
 
 fn account_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
     let fields = || member_fields(person, changed(ChangeSubject::Member));
     if old.public_key != person.public_key {
-        changes.push(change(
-            "member",
-            fields(),
-            Says::step(ChangeStep::NewKey),
-            format!("replace the key of member {}", person.id),
-        ));
+        let id = &person.id;
+        let (step, words) = match (&old.public_key, &person.public_key) {
+            (None, _) => (ChangeStep::FirstKey, format!("give member {id} a key")),
+            (Some(_), None) => (
+                ChangeStep::NoKey,
+                format!("take the key of member {id} away"),
+            ),
+            (Some(_), Some(_)) => (
+                ChangeStep::NewKey,
+                format!("replace the key of member {id}"),
+            ),
+        };
+        changes.push(change("member", fields(), Says::step(step), words));
     }
     if old.account != person.account {
         let (was, now) = (&old.account, &person.account);
@@ -141,14 +186,7 @@ fn account_changes(old: &Person, person: &Person, changes: &mut Vec<Change>) {
         changes.push(change("member", fields, says, words));
     }
     if old.role != person.role {
-        let role = if person.role == Role::Answerer {
-            "an answerer"
-        } else {
-            "a member"
-        };
-        let words = format!("make {} {role}", person.id);
-        let says = Says::Value(ChangeOutcome::Role(person.role));
-        changes.push(change("member", fields(), says, words));
+        changes.push(role_line(person));
     }
     let is_node_changed = old.is_node() != person.is_node();
     if is_node_changed {
@@ -179,7 +217,7 @@ fn claim_changes(
     };
     for id in person.formerly.iter().filter(|id| !old.contains(id)) {
         let what = match before.seats.iter().find(|seat| &seat.id == id) {
-            Some(seat) => format!("seat {id} ({})", printable(&seat.label)),
+            Some(seat) => format!("seat {id} ({})", quoted(&seat.label)),
             None => format!("{id}, which is no seat"),
         };
         let says = Says::Value(ChangeOutcome::Takes(seat_of(before, id)));
@@ -204,21 +242,16 @@ fn device_changes(before: &[Device], person: &Person, changes: &mut Vec<Change>)
                 .with_member(person.id.clone())
                 .with_place(&person.label)
         };
+        let words = format!("device {} of {}", device.id, person.id);
+        let entry = Entry::new("device", words, of(changed(ChangeSubject::Device)));
         match before.iter().find(|one| one.id == device.id) {
             None => {
-                let label = printable(&device.label);
-                changes.push(change(
-                    "device",
-                    of(added(ChangeSubject::Device)),
-                    Says::InFields,
-                    format!("add device {label} for {}", person.id),
-                ));
+                let words = format!("add device {} for {}", quoted(&device.label), person.id);
+                let fields = of(added(ChangeSubject::Device));
+                changes.push(change("device", fields, Says::InFields, words));
+                changes.push(first_custody(&entry, device));
             }
-            Some(was) => {
-                let words = format!("device {} of {}", device.id, person.id);
-                let entry = Entry::new("device", words, of(changed(ChangeSubject::Device)));
-                changes.extend(device_lines(&entry, was, device));
-            }
+            Some(was) => changes.extend(device_lines(&entry, was, device)),
         }
     }
     for device in before {
@@ -232,6 +265,16 @@ fn device_changes(before: &[Device], person: &Person, changes: &mut Vec<Change>)
             changes.push(change("device", fields, Says::InFields, words));
         }
     }
+}
+
+/// Where the key of a device that is added is kept, also where nothing says so: what rests on it goes by that.
+fn first_custody(entry: &Entry, device: &Device) -> Change {
+    let of = entry.words();
+    let words = match device.custody {
+        Some(_) => format!("keep the key of {of} in {}", custody_words(device.custody)),
+        None => format!("state no place where the key of {of} is kept"),
+    };
+    entry.line(Says::Value(custody(device.custody)), words)
 }
 
 /// Each thing of a device that changed, where its key is kept among them: who may approve what rests on it.

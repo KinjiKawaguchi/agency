@@ -63,17 +63,27 @@ fn what_is_added_names_the_unit_it_is_in_and_nothing_where_it_is_in_none() {
     after["seats"] = json!([{ "id": "designer", "label": "Designer", "unit": "screens" }]);
     let place = |words: &str| fields_of(&before, &after, words).place;
     assert_eq!(
-        place("add department screens (Screens)").as_deref(),
+        place("add department screens (\"Screens\") to unit product").as_deref(),
         Some("Product")
     );
-    assert_eq!(place("add team web (Web)").as_deref(), Some("Screens"));
-    assert_eq!(place("add agent builder (Builder)").as_deref(), Some("Web"));
     assert_eq!(
-        place("add seat designer (Designer)").as_deref(),
+        place("add team web (\"Web\") to unit screens").as_deref(),
         Some("Screens")
     );
-    assert_eq!(place("add department top (Top)"), None);
-    let carol = fields_of(&before, &after, "add member carol (Carol) as answerer");
+    assert_eq!(
+        place("add agent builder (\"Builder\") to unit web").as_deref(),
+        Some("Web")
+    );
+    assert_eq!(
+        place("add seat designer (\"Designer\") to unit screens").as_deref(),
+        Some("Screens")
+    );
+    assert_eq!(place("add department top (\"Top\")"), None);
+    let carol = fields_of(
+        &before,
+        &after,
+        "add member carol (\"Carol\") to unit web as answerer",
+    );
     assert_eq!(carol.place.as_deref(), Some("Web"));
     assert_eq!(carol.became, Some(ChangeOutcome::Role(Role::Answerer)));
     // Its node is no move: the team was nowhere before.
@@ -94,7 +104,11 @@ fn what_only_moved_names_the_unit_it_is_in_now() {
         after_edits(&before, &[(at, field, json!("product"))], words)
     };
     assert_eq!(
-        to("/units/1", "parent", "move department qa to unit product"),
+        to(
+            "/units/1",
+            "parent",
+            "move department qa from unit dev to unit product"
+        ),
         (None, unit("Product"))
     );
     assert_eq!(
@@ -102,7 +116,11 @@ fn what_only_moved_names_the_unit_it_is_in_now() {
         (None, unit("Product"))
     );
     assert_eq!(
-        to("/agents/0", "unit", "move agent scout to unit product"),
+        to(
+            "/agents/0",
+            "unit",
+            "move agent scout from unit dev to unit product"
+        ),
         (None, unit("Product"))
     );
     assert_eq!(
@@ -110,7 +128,11 @@ fn what_only_moved_names_the_unit_it_is_in_now() {
         (None, unit("Product"))
     );
     assert_eq!(
-        to("/seats/0", "unit", "move seat designer to unit product"),
+        to(
+            "/seats/0",
+            "unit",
+            "move seat designer from unit dev to unit product"
+        ),
         (None, unit("Product"))
     );
 }
@@ -129,7 +151,9 @@ fn check_move_with_edit(at: &str, field: &str, what: &str, more: &str, value: Va
     let mut after = before.clone();
     set(&mut after, at, field, &json!("product"));
     set(&mut after, at, more, &value);
-    let words = format!("move {what} to unit product");
+    let is_in_dev = ["department qa", "agent scout", "seat designer"].contains(&what);
+    let from = if is_in_dev { " from unit dev" } else { "" };
+    let words = format!("move {what}{from} to unit product");
     let moved = fields_of(&before, &after, &words);
     assert_eq!(moved.became, unit("Product"), "{words}");
     assert_eq!(
@@ -168,7 +192,7 @@ fn a_move_and_another_edit_together_have_a_line_each() {
             "agent scout",
             "brief",
             json!("Look"),
-            "change the brief of agent scout",
+            "set the brief of agent scout",
         ),
         (
             "/people/1",
@@ -176,7 +200,7 @@ fn a_move_and_another_edit_together_have_a_line_each() {
             "member bob",
             "askAbout",
             json!(["billing"]),
-            "change what to ask member bob about",
+            "say what to ask member bob about",
         ),
         (
             "/seats/0",
@@ -232,7 +256,7 @@ fn a_member_that_moved_and_got_a_key_a_role_or_a_seat_has_a_line_for_each() {
         (
             "formerly",
             json!(["designer"]),
-            "bob takes seat designer (Designer)",
+            "bob takes seat designer (\"Designer\")",
             Some(ChangeOutcome::Takes(NamedId::new(
                 Id::parse("designer").unwrap(),
                 Some("Designer"),
@@ -356,7 +380,12 @@ fn a_name_is_the_one_of_the_version_that_made_the_change() {
     let mut renamed = moved.clone();
     set(&mut renamed, "/units/2", "label", &json!("Products"));
     assert_eq!(
-        fields_of(&before, &moved, "move department qa to unit product").became,
+        fields_of(
+            &before,
+            &moved,
+            "move department qa from unit dev to unit product"
+        )
+        .became,
         unit("Product")
     );
     // The version that renames the unit moves nothing.

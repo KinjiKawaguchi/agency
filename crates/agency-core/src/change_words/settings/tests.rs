@@ -53,10 +53,10 @@ fn each_setting_is_said_and_a_brief_is_never_quoted() {
     );
     let said = every_change(&before(), &after);
     for words in [
-        "make agent lead Reviewer",
-        "change the brief of agent lead",
+        "make agent lead \"Reviewer\"",
+        "set the brief of agent lead",
         "run agent lead on claude-code claude-opus-5-5 (high)",
-        "change the practices of team app",
+        "set the practices of team app",
     ] {
         assert!(said.iter().any(|one| one == words), "{words}: {said:?}");
     }
@@ -98,7 +98,7 @@ fn a_brief_changed_among_many_changes_is_still_named() {
             .push(OrgUnit::new(id(&format!("u{n}")), "U"));
     }
     let said = describe(Some(&before()), &after);
-    assert!(said.contains("change the brief of agent lead"), "{said}");
+    assert!(said.contains("set the brief of agent lead"), "{said}");
 }
 
 #[test]

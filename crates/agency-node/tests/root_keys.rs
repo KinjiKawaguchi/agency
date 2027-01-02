@@ -279,7 +279,7 @@ async fn the_presence_prompt_names_what_the_version_changes() {
     assert_eq!(
         prompts,
         [
-            "acme: add department ops (ops)",
+            "acme: add department ops (\"ops\")",
             "acme: add a recovery key",
             "acme: move the root to a new key",
         ],
@@ -319,7 +319,7 @@ async fn the_prompt_names_a_key_swap_a_role_and_counts_what_it_does_not_name() {
     );
     assert_eq!(
         prompts[1],
-        "acme: add department a (a), add department b (b), add department c (c), add department d (d), and 1 other changes: department"
+        "acme: add department a (\"a\"), add department b (\"b\"), add department c (\"c\"), add department d (\"d\"), and 1 other changes: department"
     );
 }
 

@@ -17,6 +17,7 @@ use agency_proto::root_change::{
 use agency_proto::{Id, Signed};
 use serde::{Deserialize, Serialize};
 
+mod asked_words;
 mod in_a_push;
 mod seat_words;
 use in_a_push::opening_of;
@@ -217,26 +218,8 @@ impl PendingRootChange {
 
     fn raw_what(&self) -> String {
         match &self.change {
-            RootChange::Join { request } => {
-                format!(
-                    "add member {} ({})",
-                    request.body.account, request.body.label
-                )
-            }
-            RootChange::Device { change } => match &change.body.op {
-                DeviceOp::Add { device } => {
-                    format!("add device {} for {}", device.label, change.body.account)
-                }
-                DeviceOp::Remove { device } => {
-                    format!("remove device {device} of {}", change.body.account)
-                }
-                DeviceOp::Rename { device, label } => {
-                    format!(
-                        "rename device {device} of {} to {label}",
-                        change.body.account
-                    )
-                }
-            },
+            RootChange::Join { request } => asked_words::joining(&request.body),
+            RootChange::Device { change } => asked_words::of_a_device(&change.body),
             RootChange::ClaimSeat {
                 seat,
                 seat_label,

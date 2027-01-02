@@ -157,10 +157,10 @@ fn part_line(
 /// Who a unit says added it, which decides what that agent's key may take back.
 fn adder_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Vec<Change>) {
     for unit in after.units() {
-        let (Some(old), Some(new)) = (before.written_unit(&unit.id), after.written_unit(&unit.id))
-        else {
+        let Some(new) = after.written_unit(&unit.id) else {
             continue;
         };
+        let old = before.written_unit(&unit.id);
         let id = &unit.id;
         let about = if unit.team.is_some() {
             ChangeSubject::Team
@@ -169,7 +169,7 @@ fn adder_changes(before: &OrgDefinition, after: &OrgDefinition, changes: &mut Ve
         };
         let fields = changed(about).with_id(id).with_name(&unit.label);
         let entry = Entry::new(TEAM, format!("unit {id}"), fields);
-        changes.extend(entry.added_by(after, old.added_by(), new.added_by()));
+        changes.extend(entry.added_by(after, old.and_then(|one| one.added_by()), new.added_by()));
     }
 }
 
