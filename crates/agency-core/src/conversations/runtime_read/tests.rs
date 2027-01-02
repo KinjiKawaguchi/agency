@@ -36,6 +36,7 @@ fn message(
             text: "What I wrote".into(),
             state,
             reason: None,
+            is_unconfirmed: false,
         },
         seq: u64::from(n),
         handed: None,
@@ -160,6 +161,85 @@ fn a_reply_to_a_message_the_member_did_not_send_that_agent_is_dropped() {
     assert_eq!(merged.dropped, 1, "owner's message, answered to bob");
 }
 
+/// Messages that this node ended by itself, each in `state`.
+fn ended_by_us(ids: &[u8], state: MessageState) -> Vec<ConversationRecord> {
+    ids.iter().fold(vec![], |kept, n| {
+        let one = message("owner", "lead", *n, MessageState::Queued, 90);
+        crate::conversations::ended_here([kept, vec![one]].concat(), &mid(*n), state, None)
+    })
+}
+
+#[test]
+fn a_reply_to_messages_this_node_had_ended_shows_that_they_arrived() {
+    for state in [MessageState::Expired, MessageState::Refused] {
+        let kept = ended_by_us(&[1, 2, 3], state);
+        let merged = merge_runtime(kept, &[reply("r-1", &[1, 2], "owner", "lead")], now());
+        assert_eq!((merged.kept, merged.replies, merged.dropped), (1, 1, 0));
+        let states = [1, 2, 3].map(|n| state_of(&merged.records, n));
+        assert_eq!(
+            states,
+            [MessageState::Delivered, MessageState::Delivered, state]
+        );
+    }
+}
+
+#[test]
+fn a_reply_to_a_message_the_teams_side_ended_is_dropped() {
+    let told = ConversationEntry {
+        message: Some(mid(1)),
+        ..entry(ConversationEntryKind::Expired, "owner", "lead")
+    };
+    let kept = ended_by_us(&[1], MessageState::Expired);
+    let said = [told, reply("r-1", &[1], "owner", "lead")];
+    let merged = merge_runtime(kept, &said, now());
+    assert_eq!((merged.kept, merged.dropped), (1, 1));
+    assert_eq!(state_of(&merged.records, 1), MessageState::Expired);
+}
+
+/// A feed's `refused` that gives no reason word the node knows says less than the sentence this node has; one that does
+/// says more. Either way the end is the team's side's from then on.
+#[test]
+fn a_refusal_without_a_reason_keeps_the_reason_this_node_has() {
+    use crate::conversations::refusal::{NO_AGENT, RUNTIME_REFUSED};
+    let custody = format!("{RUNTIME_REFUSED}: custody");
+    for (ended, word, kept_reason) in [
+        (MessageState::Refused, None, NO_AGENT),
+        (MessageState::Refused, Some("in my words"), NO_AGENT),
+        (MessageState::Refused, Some("custody"), custody.as_str()),
+        (MessageState::Expired, None, RUNTIME_REFUSED),
+    ] {
+        let waits = vec![message("owner", "lead", 1, MessageState::Queued, 5)];
+        let own = (ended == MessageState::Refused).then(|| NO_AGENT.to_owned());
+        let records = crate::conversations::ended_here(waits, &mid(1), ended, own);
+        let told = ConversationEntry {
+            message: Some(mid(1)),
+            refused_because: word.map(str::to_owned),
+            ..entry(ConversationEntryKind::Refused, "owner", "lead")
+        };
+        let merged = merge_runtime(records, &[told], now());
+        assert_eq!((merged.kept, merged.dropped), (1, 0), "{ended:?} {word:?}");
+        let RecordEntry::Message {
+            state,
+            reason,
+            is_unconfirmed,
+            ..
+        } = &merged.records[0].entry
+        else {
+            panic!("a message");
+        };
+        assert_eq!(*state, MessageState::Refused);
+        assert_eq!(reason.as_deref(), Some(kept_reason), "{ended:?} {word:?}");
+        assert!(!is_unconfirmed);
+    }
+}
+
+#[test]
+fn a_reply_leaves_a_message_that_waits_as_it_is() {
+    let kept = vec![message("owner", "lead", 1, MessageState::Queued, 5)];
+    let merged = merge_runtime(kept, &[reply("r-1", &[1], "owner", "lead")], now());
+    assert_eq!(state_of(&merged.records, 1), MessageState::Queued);
+}
+
 #[test]
 fn an_agent_gives_one_member_at_most_sixty_replies_an_hour() {
     let records = vec![message("owner", "lead", 1, MessageState::Delivered, 5)];
@@ -270,7 +350,8 @@ fn reads_keep_two_seconds_apart_and_back_off_after_failures() {
 
 /// The lifecycle of a message under any feed (agency#2762). Proved over feeds of up to 12 entries about 3 messages, each
 /// delivered, expired or refused, with any reason text: a message leaves `queued` at most once, to the state of the first
-/// entry about it, and never moves again; a refused one keeps only the node's words, a protocol word at most. Assumed: the
+/// entry about it, and never moves again; a refused one keeps only the node's words, a protocol word at most. One that this
+/// node ended by itself before the feed came moves in the same way, and stays so while no entry is about it. Assumed: the
 /// feed passed `ConversationFeed::check` (its shape is not what is proved here) and each entry names the member and the
 /// agent the message was handed to (`handed`, tested above).
 mod lifecycle {
@@ -305,8 +386,15 @@ mod lifecycle {
         #[test]
         fn a_message_leaves_waiting_once_to_the_first_state_said_of_it(
             said in prop::collection::vec(state_entry(), 0..=12),
+            ended in prop::array::uniform3(prop::option::of(prop_oneof![Just(MessageState::Expired), Just(MessageState::Refused)])),
         ) {
-            let records: Vec<_> = (1..=3).map(|n| message("owner", "lead", n, MessageState::Queued, 5)).collect();
+            let before = |n: u8| ended[usize::from(n) - 1].unwrap_or(MessageState::Queued);
+            let records: Vec<_> = (1..=3)
+                .flat_map(|n| match ended[usize::from(n) - 1] {
+                    Some(state) => ended_by_us(&[n], state),
+                    None => vec![message("owner", "lead", n, MessageState::Queued, 5)],
+                })
+                .collect();
             let entries: Vec<_> = said
                 .iter()
                 .enumerate()
@@ -323,7 +411,7 @@ mod lifecycle {
             for kept in [&paged, &whole] {
                 for n in 1..=3u8 {
                     let first = said.iter().find(|(m, ..)| *m == n);
-                    let expected = first.map_or(MessageState::Queued, |(_, kind, _)| state_of_kind(*kind));
+                    let expected = first.map_or(before(n), |(_, kind, _)| state_of_kind(*kind));
                     prop_assert_eq!(state_of(kept, n), expected, "message {}", n);
                     let reason = kept.iter().find_map(|record| match &record.entry {
                         RecordEntry::Message { id, reason, .. } if id == &mid(n) => Some(reason.clone()),

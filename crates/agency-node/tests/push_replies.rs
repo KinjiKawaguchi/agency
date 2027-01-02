@@ -111,6 +111,7 @@ fn keep(alice: &Running, records: Vec<ConversationRecord>) {
         text: "When is the launch?".into(),
         state: MessageState::Delivered,
         reason: None,
+        is_unconfirmed: false,
     };
     let mut all = vec![record("alice", "lead", "2026-11-24T11:00:00Z", message)];
     all.extend(records);
@@ -368,6 +369,7 @@ async fn each_agent_is_named_by_its_own_label_when_two_of_a_team_reply() {
                 text: "When is the launch?".into(),
                 state: MessageState::Delivered,
                 reason: None,
+                is_unconfirmed: false,
             },
         )
     };
@@ -446,6 +448,7 @@ async fn two_teams_replies_with_the_same_id_are_each_told() {
         text: "When is the launch?".into(),
         state: MessageState::Delivered,
         reason: None,
+        is_unconfirmed: false,
     };
     let records = vec![
         record("alice", "lead", "2026-11-24T11:00:00Z", message),
